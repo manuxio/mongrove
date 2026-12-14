@@ -44,7 +44,8 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
       ...current,
       ...patch,
       query: { ...current.query, ...patch.query },
-      reconnect: { ...current.reconnect, ...patch.reconnect }
+      reconnect: { ...current.reconnect, ...patch.reconnect },
+      workspaceColor: { ...current.workspaceColor, ...patch.workspaceColor }
     }
     set({ settings: next })
     // Main merges nested groups field by field, so the patch is sent as it is.

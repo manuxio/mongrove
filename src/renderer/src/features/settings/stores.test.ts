@@ -24,7 +24,8 @@ describe('useSettingsStore', () => {
       ...stored,
       ...patch,
       query: { ...stored.query, ...patch.query },
-      reconnect: { ...stored.reconnect, ...patch.reconnect }
+      reconnect: { ...stored.reconnect, ...patch.reconnect },
+      workspaceColor: { ...stored.workspaceColor, ...patch.workspaceColor }
     }
     return Promise.resolve(stored)
   })

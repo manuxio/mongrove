@@ -7,8 +7,8 @@ import { noRequest, plainObjectRequest, type IpcRegistrar } from './handler'
 
 /**
  * Validates the `settings:set` request: it must be a plain object. Unknown keys and invalid
- * values are dropped, nested groups (`query`, `reconnect`) are merged field by field (the
- * response tells the renderer what was actually applied).
+ * values are dropped, nested groups (`query`, `reconnect`, `workspaceColor`) are merged field
+ * by field (the response tells the renderer what was actually applied).
  */
 export function validateSettingsPatch(raw: unknown): SettingsPatch {
   const patch: SettingsPatch | null = sanitizeSettingsPatch(plainObjectRequest(raw))

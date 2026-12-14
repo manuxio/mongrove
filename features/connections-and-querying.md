@@ -77,8 +77,13 @@ fills those gaps so the behaviour is documented in one place.
   background after a find and can be cancelled.
 - **Stop** aborts the request in Mongrove and kills the server operation (found by its
   `comment`) when the user has the privilege.
-- **Workspace tint** strength is 16% in the light theme and 30% in the dark theme, lowered
-  per colour so text keeps a contrast of at least 4.5:1.
+- **Workspace colour**: the per-connection switch "Show this colour in the workspace"
+  decides whether the connection's colour shows in the workspace when one of its tabs is
+  active; *how* it shows is a global choice in Settings › Appearance › *Connection colour
+  in the workspace*: None, Line (default: a 3 px line under the top bar), Border (a 2 px
+  frame around the main area) or Tint (the chrome mixed with the colour at a chosen
+  strength, lowered per colour and theme so text keeps a contrast of at least 4.5:1). See
+  `features/settings.md`. The switch's hint points to that setting.
 
 ## Translations
 
@@ -130,3 +135,4 @@ packaged renderer with Playwright.
 
 - 2026-12-14 — first version (@mongrove-maintainers)
 - 2026-12-15 — tabs of a disconnected connection are remembered and offered again on reconnect (@mongrove-maintainers)
+- 2026-12-15 — the workspace tint switch becomes "Show this colour in the workspace"; the style (none, line, border, tint) and the tint strength are chosen in Settings › Appearance (@mongrove-maintainers)

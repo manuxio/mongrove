@@ -123,7 +123,7 @@ export function SafetyAppearance({
         onCheckedChange={(tintWorkspace) => update({ tintWorkspace })}
         label={t('safety.tint')}
         disabled={appearance.color === null}
-        description={appearance.color === null ? t('safety.tintNeedsColor') : undefined}
+        description={appearance.color === null ? t('safety.tintNeedsColor') : t('safety.tintHint')}
       />
 
       <div className="flex flex-col gap-3 rounded-md border border-border p-3">

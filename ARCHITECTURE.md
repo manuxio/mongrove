@@ -90,7 +90,7 @@ src/
         connections/
         explorer/            # side tree
         tabs/
-        environment/         # workspace tint, warning bar
+        environment/         # workspace colour, warning bar
         query/
         results/             # tree view, table view, document editor
         documents/           # PasteDialog, copy

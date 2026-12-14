@@ -48,6 +48,31 @@ export interface ReconnectSettings {
   restoreTabs: RestoreTabsMode
 }
 
+/**
+ * How the colour of the active tab's connection shows in the workspace (§13), for
+ * connections with "show this colour in the workspace" on:
+ * - `none`: not shown;
+ * - `line`: a line along the bottom of the top bar;
+ * - `border`: a frame around the main area (tab strip and tab content);
+ * - `tint`: the chrome (top bar, sidebar, tab strip, status bar) mixed with the colour.
+ */
+export const WORKSPACE_COLOR_STYLES = ['none', 'line', 'border', 'tint'] as const
+export type WorkspaceColorStyle = (typeof WORKSPACE_COLOR_STYLES)[number]
+
+/** Tint strength range in percent (whole numbers; the slider moves in steps of 2). */
+export const WORKSPACE_TINT_MIN = 0
+export const WORKSPACE_TINT_MAX = 40
+export const WORKSPACE_TINT_STEP = 2
+
+export interface WorkspaceColorSettings {
+  style: WorkspaceColorStyle
+  /**
+   * Tint only: percentage of the connection colour mixed into the chrome, 0–40. Lowered per
+   * colour and theme when chrome text would drop below 4.5:1 contrast.
+   */
+  strength: number
+}
+
 /** User settings persisted by main in userData/settings.json. */
 export interface Settings {
   language: LanguageSetting
@@ -56,16 +81,18 @@ export interface Settings {
   uiScale: UiScale
   query: QuerySettings
   reconnect: ReconnectSettings
+  workspaceColor: WorkspaceColorSettings
 }
 
 /**
  * A settings patch: top-level fields replace the current value, nested groups (`query`,
- * `reconnect`) are merged field by field.
+ * `reconnect`, `workspaceColor`) are merged field by field.
  */
 export type SettingsPatch = Partial<
-  Omit<Settings, 'query' | 'reconnect'> & {
+  Omit<Settings, 'query' | 'reconnect' | 'workspaceColor'> & {
     query: Partial<QuerySettings>
     reconnect: Partial<ReconnectSettings>
+    workspaceColor: Partial<WorkspaceColorSettings>
   }
 >
 
@@ -80,13 +107,19 @@ export const DEFAULT_RECONNECT_SETTINGS: ReconnectSettings = {
   restoreTabs: 'ask'
 }
 
+export const DEFAULT_WORKSPACE_COLOR_SETTINGS: WorkspaceColorSettings = {
+  style: 'line',
+  strength: 12
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   theme: 'system',
   accent: 'green',
   uiScale: 'default',
   query: DEFAULT_QUERY_SETTINGS,
-  reconnect: DEFAULT_RECONNECT_SETTINGS
+  reconnect: DEFAULT_RECONNECT_SETTINGS,
+  workspaceColor: DEFAULT_WORKSPACE_COLOR_SETTINGS
 }
 
 export interface AppInfo {

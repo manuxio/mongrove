@@ -48,13 +48,12 @@
  */
 :root {
   /*
-   * Workspace tint hook (§13). features/environment sets --tint to the active
-   * connection's colour and --tint-strength-light / --tint-strength-dark to the
-   * per-theme percentages that keep text contrast >= 4.5:1 (see
-   * features/environment/tint.ts). Default: no tint.
+   * Workspace colour hooks (§13), see the end of this file. Default: nothing shown.
    */
   --tint: transparent;
-  --tint-strength: var(--tint-strength-light, 0%);
+  --tint-strength: 0%;
+  --mg-ws-line: 0px;
+  --mg-ws-frame: 0px;
 
   --mg-surface: #ffffff;
   --mg-surface-muted: #f6f7f8;
@@ -100,18 +99,75 @@
   --mg-warning: #f0b45b; /* 10.0:1 on surface */
   --mg-success: #4cc38a; /* 8.4:1 on surface */
   --mg-focus: #4ed1a0;
-  --tint-strength: var(--tint-strength-dark, 0%);
 
   color-scheme: dark;
 }
 
 /*
- * Derived tokens, declared for both themes so they resolve against the theme
- * that applies to the element. Set --tint / --tint-strength on <html>.
+ * Workspace colour (§13): how the active tab's connection colour shows in the workspace.
+ * features/environment sets `data-workspace-color` (none is "no attribute") plus --tint (the
+ * colour) and --tint-strength-light / --tint-strength-dark (tint only: the user's strength,
+ * capped per theme so chrome text keeps >= 4.5:1, see features/environment/tint.ts) on
+ * <html>; the Settings preview sets the same on its mock window. Everything is expressed as
+ * inherited variables, so the nearest scope wins (the preview is not affected by the real
+ * workspace around it).
+ *   line   — 3 px line in the colour along the bottom of the top bar;
+ *   border — 2 px frame in the colour around the main area (tab strip + tab content);
+ *   tint   — the chrome background mixed with the colour.
+ */
+[data-workspace-color] {
+  --tint-strength: 0%;
+  --mg-ws-line: 0px;
+  --mg-ws-frame: 0px;
+}
+
+[data-workspace-color='line'] {
+  --mg-ws-line: 3px;
+}
+
+[data-workspace-color='border'] {
+  --mg-ws-frame: 2px;
+}
+
+[data-workspace-color='tint'] {
+  --tint-strength: var(--tint-strength-light, 0%);
+}
+
+.dark[data-workspace-color='tint'],
+.dark [data-workspace-color='tint'] {
+  --tint-strength: var(--tint-strength-dark, 0%);
+}
+
+/*
+ * Derived tokens, declared for both themes and for every workspace colour scope so they
+ * resolve against the theme and the tint that apply to the element.
  */
 :root,
-.dark {
+.dark,
+[data-workspace-color] {
   --mg-chrome: color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel));
+}
+
+@layer components {
+  /* Top bar: the line replaces its bottom border (drawn over it, no layout change). */
+  [data-workspace-part='top-bar'] {
+    position: relative;
+  }
+
+  [data-workspace-part='top-bar']::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    bottom: -1px;
+    height: var(--mg-ws-line);
+    background-color: var(--tint);
+    pointer-events: none;
+  }
+
+  /* Main area: a real border, so it never covers the scrollbars of the content. */
+  [data-workspace-part='main'] {
+    border: var(--mg-ws-frame) solid var(--tint);
+  }
 }
 
 @layer base {

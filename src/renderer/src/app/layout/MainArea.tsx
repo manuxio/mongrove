@@ -7,7 +7,11 @@ export function MainArea(): React.JSX.Element {
   const { t } = useTranslation('layout')
 
   return (
-    <main aria-label={t('main.label')} className="flex min-w-0 flex-1 flex-col bg-surface">
+    <main
+      aria-label={t('main.label')}
+      data-workspace-part="main"
+      className="flex min-w-0 flex-1 flex-col bg-surface"
+    >
       <TabStrip />
       <div className="min-h-0 flex-1 overflow-auto">
         <TabContent />

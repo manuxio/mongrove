@@ -6,6 +6,7 @@ import { LanguageSelector } from './LanguageSelector'
 import { RowSelect } from './RowSelect'
 import { SettingRow, SettingsSection } from './SettingRow'
 import { useAppInfo } from './useAppInfo'
+import { WorkspaceColorSetting } from './WorkspaceColorSetting'
 
 const UI_SCALE_PX: Record<UiScale, number> = { small: 12, default: 13, large: 14 }
 
@@ -14,7 +15,7 @@ interface SectionProps {
   update: (patch: SettingsPatch) => void
 }
 
-/** Language, theme, accent colour and interface text size. */
+/** Language, theme, accent colour, interface text size and the workspace colour style. */
 export function AppearanceSection({ settings, update }: SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings')
   const info = useAppInfo()
@@ -69,6 +70,7 @@ export function AppearanceSection({ settings, update }: SectionProps): React.JSX
           />
         )}
       </SettingRow>
+      <WorkspaceColorSetting value={settings.workspaceColor} update={update} />
     </SettingsSection>
   )
 }
