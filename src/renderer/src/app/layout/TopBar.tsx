@@ -1,0 +1,35 @@
+import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+import { IconButton } from '../../components/ui/IconButton'
+import { LogoIcon, MoonIcon, SunIcon } from '../../components/ui/icons'
+
+interface TopBarProps {
+  isDark: boolean
+  onToggleTheme: () => void
+  /** Toolbar buttons (Connect, SmartShell, Aggregate, …), added by later phases. */
+  toolbar?: ReactNode
+}
+
+export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.JSX.Element {
+  const { t } = useTranslation('layout')
+  const themeLabel = isDark ? t('topBar.switchToLight') : t('topBar.switchToDark')
+
+  return (
+    <header className="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-chrome px-4">
+      <div className="flex shrink-0 items-center gap-2">
+        <LogoIcon className="text-xl text-accent" />
+        <span className="text-[0.9375rem] font-bold">{t('appName')}</span>
+      </div>
+      <div
+        role="toolbar"
+        aria-label={t('topBar.toolbarLabel')}
+        className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto"
+      >
+        {toolbar}
+      </div>
+      <IconButton label={themeLabel} onClick={onToggleTheme}>
+        {isDark ? <SunIcon className="text-base" /> : <MoonIcon className="text-base" />}
+      </IconButton>
+    </header>
+  )
+}

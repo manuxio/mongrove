@@ -1,6 +1,60 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import {
+  IPC,
+  IPC_EVENTS,
+  type EventChannel,
+  type EventPayload,
+  type InvokeChannel,
+  type InvokeRequest,
+  type InvokeResponse,
+  type MongroveApi,
+  type Unsubscribe
+} from '@shared/ipc-contract'
+import { IPC_ERROR_CODES, isIpcError, type IpcError, type IpcResult } from '@shared/types/ipc'
 
-// The typed API is defined in src/shared/ipc-contract.ts.
-const api = {}
+// Only type imports and plain constants from @shared: this file is bundled as a sandboxed
+// CommonJS preload and must not pull in main-process code.
+
+/**
+ * Invokes a channel and unwraps the `IpcResult` envelope. On failure it rejects with a plain
+ * `IpcError` object (not an `Error` instance), because `contextBridge` drops custom
+ * properties of `Error`s and the renderer needs the `code`.
+ */
+async function invoke<C extends InvokeChannel>(
+  channel: C,
+  ...request: InvokeRequest<C> extends void ? [] : [InvokeRequest<C>]
+): Promise<InvokeResponse<C>> {
+  const result = (await ipcRenderer.invoke(channel, ...request)) as IpcResult<InvokeResponse<C>>
+  if (result.ok) return result.value
+  const error: IpcError = isIpcError(result.error)
+    ? result.error
+    : { name: 'MongroveIpcError', code: IPC_ERROR_CODES.internal, message: 'Internal error' }
+  // Rejecting with a plain object on purpose (see above).
+  // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+  return Promise.reject(error)
+}
+
+function subscribe<E extends EventChannel>(
+  channel: E,
+  callback: (payload: EventPayload<E>) => void
+): Unsubscribe {
+  // The IpcRendererEvent is not forwarded: it exposes `sender` (ipcRenderer) to the page.
+  const listener = (_event: IpcRendererEvent, payload: EventPayload<E>): void => callback(payload)
+  ipcRenderer.on(channel, listener)
+  return () => {
+    ipcRenderer.removeListener(channel, listener)
+  }
+}
+
+const api: MongroveApi = {
+  app: {
+    getInfo: () => invoke(IPC.app.getInfo)
+  },
+  settings: {
+    get: () => invoke(IPC.settings.get),
+    set: (patch) => invoke(IPC.settings.set, patch),
+    onChanged: (callback) => subscribe(IPC_EVENTS.settings.changed, callback)
+  }
+}
 
 contextBridge.exposeInMainWorld('api', api)

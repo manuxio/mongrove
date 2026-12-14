@@ -1,0 +1,47 @@
+{
+  "app": {
+    "about": "Informazioni su {appName}",
+    "services": "Servizi",
+    "hide": "Nascondi {appName}",
+    "hideOthers": "Nascondi altre",
+    "showAll": "Mostra tutte",
+    "quit": "Esci da {appName}"
+  },
+  "file": {
+    "label": "File",
+    "closeWindow": "Chiudi finestra",
+    "quit": "Esci da {appName}"
+  },
+  "edit": {
+    "label": "Modifica",
+    "undo": "Annulla",
+    "redo": "Ripeti",
+    "cut": "Taglia",
+    "copy": "Copia",
+    "paste": "Incolla",
+    "pasteAndMatchStyle": "Incolla e adatta stile",
+    "delete": "Elimina",
+    "selectAll": "Seleziona tutto"
+  },
+  "view": {
+    "label": "Vista",
+    "reload": "Ricarica",
+    "forceReload": "Forza ricaricamento",
+    "toggleDevTools": "Mostra/nascondi strumenti per sviluppatori",
+    "resetZoom": "Dimensioni reali",
+    "zoomIn": "Aumenta zoom",
+    "zoomOut": "Riduci zoom",
+    "toggleFullScreen": "Attiva/disattiva schermo intero"
+  },
+  "window": {
+    "label": "Finestra",
+    "minimize": "Riduci a icona",
+    "zoom": "Ingrandisci",
+    "close": "Chiudi",
+    "bringAllToFront": "Porta tutto in primo piano"
+  },
+  "help": {
+    "label": "Aiuto",
+    "about": "Informazioni su {appName}"
+  }
+}

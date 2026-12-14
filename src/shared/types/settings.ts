@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export interface AppInfo {
   version: string
-  platform: 'win32' | 'darwin' | 'linux' | string
+  platform: string
   /** Locale reported by the OS, e.g. "it-IT". */
   systemLocale: string
 }

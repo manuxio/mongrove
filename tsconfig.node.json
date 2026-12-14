@@ -10,6 +10,8 @@
     "vitest.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
-    "src/shared/**/*"
+    "src/shared/**/*",
+    "tests/**/*",
+    "src/shared/**/*.test.ts"
   ]
 }

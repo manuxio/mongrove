@@ -1,0 +1,10 @@
+out/
+dist/
+release/
+coverage/
+node_modules/
+package-lock.json
+docs/mockups/
+docs/reference/
+# Hand-written documentation and specifications are not reformatted.
+*.md

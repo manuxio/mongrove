@@ -1,0 +1,33 @@
+{
+  "appName": "Mongrove",
+  "topBar": {
+    "toolbarLabel": "Barra degli strumenti principale",
+    "switchToLight": "Passa al tema chiaro",
+    "switchToDark": "Passa al tema scuro"
+  },
+  "sidebar": {
+    "title": "Connessioni aperte",
+    "textSize": "Dimensione del testo dell'albero",
+    "textSizeButton": "aA",
+    "searchLabel": "Cerca nelle connessioni aperte",
+    "searchPlaceholder": "Cerca connessioni",
+    "searchShortcut": "Ctrl F",
+    "treeLabel": "Albero delle connessioni",
+    "emptyTitle": "Nessuna connessione aperta",
+    "emptyMessage": "Connettiti a un server per sfogliare qui i suoi database e le sue collezioni.",
+    "resize": "Ridimensiona la barra laterale"
+  },
+  "main": {
+    "label": "Area delle schede"
+  },
+  "tabs": {
+    "stripLabel": "Schede aperte",
+    "emptyTitle": "Nessuna scheda aperta",
+    "emptyMessage": "Fai doppio clic su una collezione nell'albero per aprirla."
+  },
+  "statusBar": {
+    "label": "Barra di stato",
+    "ready": "Pronto",
+    "connections": "{count, plural, =0 {Nessuna connessione aperta} one {# connessione aperta} other {# connessioni aperte}}"
+  }
+}

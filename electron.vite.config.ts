@@ -3,7 +3,7 @@ import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-const shared = resolve(__dirname, 'src/shared')
+const shared = resolve(import.meta.dirname, 'src/shared')
 
 export default defineConfig({
   main: {
@@ -22,7 +22,7 @@ export default defineConfig({
     resolve: {
       alias: {
         '@shared': shared,
-        '@renderer': resolve(__dirname, 'src/renderer/src')
+        '@renderer': resolve(import.meta.dirname, 'src/renderer/src')
       }
     },
     plugins: [react(), tailwindcss()]

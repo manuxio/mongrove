@@ -1,0 +1,18 @@
+{
+  "title": "Settings",
+  "language": {
+    "label": "Language",
+    "description": "Changes apply immediately.",
+    "system": "System language",
+    "names": {
+      "en": "English",
+      "it": "Italiano"
+    }
+  },
+  "theme": {
+    "label": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  }
+}

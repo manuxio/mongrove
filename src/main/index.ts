@@ -1,5 +1,10 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
+import { resolveLanguageSetting } from '@shared/i18n/resolve'
+import { applyAppMenu, changeMainLanguage, initMainI18n } from './i18n'
+import type { LanguageCode } from '@shared/locales/languages'
+import type { Settings } from '@shared/types/settings'
+import { setupMainProcess } from './ipc'
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -35,7 +40,23 @@ function createWindow(): BrowserWindow {
   return win
 }
 
-void app.whenReady().then(() => {
+void app.whenReady().then(async () => {
+  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+  const { settingsService } = await setupMainProcess({
+    userDataDir: app.getPath('userData'),
+    rendererDir: join(__dirname, '../renderer'),
+    devServerUrl: !app.isPackaged ? devServerUrl : undefined
+  })
+
+  // The same OS locale is reported to the renderer by app:getInfo.
+  const languageOf = (setting: Settings): LanguageCode =>
+    resolveLanguageSetting(setting.language, app.getSystemLocale())
+  initMainI18n(languageOf(settingsService.get()))
+  applyAppMenu()
+  settingsService.onChange((settings) => {
+    void changeMainLanguage(languageOf(settings))
+  })
+
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

@@ -1,0 +1,36 @@
+{
+  "appName": "Mongrove",
+  "actions": {
+    "ok": "OK",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "save": "Salva",
+    "apply": "Applica",
+    "delete": "Elimina",
+    "edit": "Modifica",
+    "copy": "Copia",
+    "refresh": "Aggiorna",
+    "retry": "Riprova",
+    "confirm": "Conferma",
+    "back": "Indietro",
+    "next": "Avanti",
+    "search": "Cerca",
+    "yes": "Sì",
+    "no": "No"
+  },
+  "status": {
+    "loading": "Caricamento…",
+    "saving": "Salvataggio…",
+    "error": "Errore",
+    "unknownError": "Si è verificato un errore.",
+    "noResults": "Nessun risultato"
+  },
+  "documentCount": "{count, plural, =0 {Nessun documento} one {# documento} other {# documenti}}",
+  "errors": {
+    "ipc": {
+      "invalidRequest": "La richiesta non è valida.",
+      "forbidden": "Questa richiesta non è consentita.",
+      "internal": "Qualcosa è andato storto. Riprova."
+    }
+  }
+}

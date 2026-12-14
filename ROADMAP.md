@@ -3,12 +3,12 @@
 Each phase ends with an app that starts and has been tried against a real MongoDB.
 
 ## Phase 0 — Setup
-- [ ] Scaffold electron-vite + React + TypeScript + Tailwind
-- [ ] Lint (ESLint + Prettier), Vitest, folder structure as in ARCHITECTURE.md
-- [ ] Typed IPC contract and EJSON serialisation
-- [ ] Light/dark theme, base layout (sidebar + tab area)
-- [ ] i18n: i18next in renderer and main, en + it files, language selector, missing-key check in CI
-- [ ] electron-builder configured (Windows as first target)
+- [x] Scaffold electron-vite + React + TypeScript + Tailwind
+- [x] Lint (ESLint + Prettier), Vitest, folder structure as in ARCHITECTURE.md
+- [x] Typed IPC contract and EJSON serialisation
+- [x] Light/dark theme, base layout (sidebar + tab area)
+- [x] i18n: i18next in renderer and main, en + it files, language selector, missing-key check in CI
+- [x] electron-builder configured (Windows as first target)
 
 ## Phase 1 — Exploring and querying
 - [ ] Connection manager (direct, replica set, URI, auth)
@@ -16,9 +16,9 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [ ] SSH tunnel (password and private key)
 - [ ] Saved connections with encrypted credentials
 - [ ] Connection management (list, groups, duplicate, delete)
-- [ ] Environment and colour per connection, workspace tint, warning bar
+- [ ] Environment and colour per connection, workspace tint and warning bar (per window, from the active tab)
 - [ ] Open read-only and unlock per tab
-- [ ] Read preference and query timeout, Stop button
+- [ ] Read preference (per connection, overridable per tab) and query timeout, Stop button
 - [ ] Tree: databases, Collections (N), GridFS Buckets (N), System (N), Indexes (N)
 - [ ] Tree search (Ctrl+F) and aA button
 - [ ] Multiple tabs + breadcrumb
@@ -37,13 +37,17 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [ ] Tolerant paste parser (arrays, documents separated by spaces/commas, shell, EJSON) with tests
 - [ ] Paste preview with `_id` handling and batched inserts
 - [ ] Paste by dropping .json/.txt files
+- [ ] Paste into the document editor (adds/replaces fields, changes highlighted)
+- [ ] Typed confirmation (collection or database name) for destructive operations on protected connections
 - [ ] Load / Save query, Set default query
 - [ ] History log (queries, pipelines, shell, errors) shared between windows
 - [ ] History: docked side panel (Ctrl+H), toolbar buttons, Collection history node
 - [ ] History in the Query field (recent-queries menu, Alt+↑/↓) and in SmartShell (↑/↓, Ctrl+R)
 - [ ] History: collection/database/connection/all scopes, filters, reopen on another connection, notes, export
+- [ ] History: start page of a newly opened connection with its latest queries
+- [ ] Command palette (Ctrl+K): search commands, collections and history
 - [ ] Indexes: list with usage, create, drop, hide
-- [ ] Create / rename / drop databases and collections, views, validation
+- [ ] Create / rename / drop databases and collections, capped collections, views, validation
 - [ ] Bulk changes with preview and typed confirmation
 - [ ] Field name autocompletion
 
@@ -74,6 +78,7 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [ ] Server status tab: header, indicators, auto-refresh
 - [ ] Operations/s chart, replica set members
 - [ ] Current operations with filter and Kill
+- [ ] Index suggestion when a query does a COLLSCAN (from Explain and server status)
 - [ ] Profiler and slow query view
 - [ ] Import connections from Studio 3T
 - [ ] Import/export connections (list of URIs, JSON file without secrets)
@@ -89,5 +94,6 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 
 ## Phase 6 — Polish and distribution
 - [ ] Settings (default page size, history limit, theme, fonts)
+- [ ] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
 - [ ] Installers for Windows, macOS, Linux
 - [ ] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues)
