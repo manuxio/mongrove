@@ -19,7 +19,50 @@
  * Errors: handlers return an `IpcResult` envelope; the preload unwraps it and rejects with an
  * `IpcError` (see `src/shared/types/ipc.ts`), which carries an i18n error code.
  */
+import type {
+  ConnectionConfig,
+  ConnectionSecretsPatch,
+  ConnectionStatus,
+  ConnectionTestResult,
+  SavedConnection
+} from './types/connection'
+import type { CollectionRef, DatabaseContents, DatabaseInfo, IndexInfo } from './types/explorer'
+import type {
+  CancelRequest,
+  CountRequest,
+  CountResponse,
+  ExplainRequest,
+  ExplainResponse,
+  FindRequest,
+  FindResponse
+} from './types/query'
 import type { AppInfo, Settings } from './types/settings'
+
+export interface SaveConnectionRequest {
+  config: ConnectionConfig
+  secrets: ConnectionSecretsPatch
+}
+
+export interface TestConnectionRequest {
+  config: ConnectionConfig
+  /** Secrets typed in the dialog; missing ones are taken from the stored connection `config.id`. */
+  secrets: ConnectionSecretsPatch
+}
+
+export type FileKind = 'pem' | 'sshKey' | 'any'
+
+export interface OpenFileRequest {
+  kind: FileKind
+}
+
+export interface ConnectionIdRequest {
+  connectionId: string
+}
+
+export interface DatabaseRef {
+  connectionId: string
+  database: string
+}
 
 /** Invoke channel names. */
 export const IPC = {
@@ -29,6 +72,30 @@ export const IPC = {
   settings: {
     get: 'settings:get',
     set: 'settings:set'
+  },
+  dialog: {
+    openFile: 'dialog:openFile'
+  },
+  connections: {
+    list: 'connections:list',
+    save: 'connections:save',
+    delete: 'connections:delete',
+    duplicate: 'connections:duplicate',
+    test: 'connections:test',
+    connect: 'connections:connect',
+    disconnect: 'connections:disconnect',
+    statuses: 'connections:statuses'
+  },
+  explorer: {
+    listDatabases: 'explorer:listDatabases',
+    databaseContents: 'explorer:databaseContents',
+    listIndexes: 'explorer:listIndexes'
+  },
+  query: {
+    find: 'query:find',
+    count: 'query:count',
+    explain: 'query:explain',
+    cancel: 'query:cancel'
   }
 } as const
 
@@ -36,6 +103,12 @@ export const IPC = {
 export const IPC_EVENTS = {
   settings: {
     changed: 'settings:changed'
+  },
+  connections: {
+    /** The list of saved connections changed (any window). */
+    changed: 'connections:changed',
+    /** A live connection changed state. */
+    status: 'connections:status'
   }
 } as const
 
@@ -44,11 +117,37 @@ export interface InvokeContract {
   [IPC.settings.get]: { request: void; response: Settings }
   /** Merges the patch into the current settings; returns the merged, validated result. */
   [IPC.settings.set]: { request: Partial<Settings>; response: Settings }
+
+  /** Native open-file dialog; returns the chosen path or null. */
+  [IPC.dialog.openFile]: { request: OpenFileRequest; response: string | null }
+
+  [IPC.connections.list]: { request: void; response: SavedConnection[] }
+  /** Creates (unknown id) or updates a connection. */
+  [IPC.connections.save]: { request: SaveConnectionRequest; response: SavedConnection }
+  [IPC.connections.delete]: { request: ConnectionIdRequest; response: void }
+  /** Copies config and secrets under a new id and name. */
+  [IPC.connections.duplicate]: { request: ConnectionIdRequest; response: SavedConnection }
+  [IPC.connections.test]: { request: TestConnectionRequest; response: ConnectionTestResult }
+  [IPC.connections.connect]: { request: ConnectionIdRequest; response: ConnectionStatus }
+  [IPC.connections.disconnect]: { request: ConnectionIdRequest; response: void }
+  [IPC.connections.statuses]: { request: void; response: ConnectionStatus[] }
+
+  [IPC.explorer.listDatabases]: { request: ConnectionIdRequest; response: DatabaseInfo[] }
+  [IPC.explorer.databaseContents]: { request: DatabaseRef; response: DatabaseContents }
+  [IPC.explorer.listIndexes]: { request: CollectionRef; response: IndexInfo[] }
+
+  [IPC.query.find]: { request: FindRequest; response: FindResponse }
+  [IPC.query.count]: { request: CountRequest; response: CountResponse }
+  [IPC.query.explain]: { request: ExplainRequest; response: ExplainResponse }
+  /** Stops a running find/count/explain; resolves even if it already finished. */
+  [IPC.query.cancel]: { request: CancelRequest; response: void }
 }
 
 export interface EventContract {
   /** Broadcast to every window after the settings change. */
   [IPC_EVENTS.settings.changed]: Settings
+  [IPC_EVENTS.connections.changed]: SavedConnection[]
+  [IPC_EVENTS.connections.status]: ConnectionStatus
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -70,5 +169,31 @@ export interface MongroveApi {
     get(): Promise<Settings>
     set(patch: Partial<Settings>): Promise<Settings>
     onChanged(callback: (settings: Settings) => void): Unsubscribe
+  }
+  dialog: {
+    openFile(request: OpenFileRequest): Promise<string | null>
+  }
+  connections: {
+    list(): Promise<SavedConnection[]>
+    save(request: SaveConnectionRequest): Promise<SavedConnection>
+    delete(connectionId: string): Promise<void>
+    duplicate(connectionId: string): Promise<SavedConnection>
+    test(request: TestConnectionRequest): Promise<ConnectionTestResult>
+    connect(connectionId: string): Promise<ConnectionStatus>
+    disconnect(connectionId: string): Promise<void>
+    statuses(): Promise<ConnectionStatus[]>
+    onChanged(callback: (connections: SavedConnection[]) => void): Unsubscribe
+    onStatus(callback: (status: ConnectionStatus) => void): Unsubscribe
+  }
+  explorer: {
+    listDatabases(connectionId: string): Promise<DatabaseInfo[]>
+    databaseContents(ref: DatabaseRef): Promise<DatabaseContents>
+    listIndexes(ref: CollectionRef): Promise<IndexInfo[]>
+  }
+  query: {
+    find(request: FindRequest): Promise<FindResponse>
+    count(request: CountRequest): Promise<CountResponse>
+    explain(request: ExplainRequest): Promise<ExplainResponse>
+    cancel(operationId: string): Promise<void>
   }
 }
