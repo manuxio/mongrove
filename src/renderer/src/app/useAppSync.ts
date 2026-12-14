@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useConnectionsStore } from '../features/connections/store'
-import { useWorkspaceTint } from '../features/environment/useWorkspaceTint'
+import { useWorkspaceColor } from '../features/environment/useWorkspaceColor'
 import { startExplorerConnectionSync } from '../features/explorer/store'
 import { useQueryStore } from '../features/query/store'
 import { installReconnectOffer, rememberClosingTabs } from '../features/session/reconnect'
@@ -13,7 +13,7 @@ import { useTabShortcuts } from '../features/tabs/useTabShortcuts'
  * Window-level wiring: loads connections, keeps tabs / tree / per-tab query state in step
  * with connection changes (remembering the tabs of a disconnected connection and offering them
  * on reconnect), restores and saves the window session, moves tabs between windows,
- * applies the workspace tint and the tab shortcuts.
+ * applies the workspace colour and the tab shortcuts.
  */
 export function useAppSync(): void {
   useEffect(() => {
@@ -47,6 +47,6 @@ export function useAppSync(): void {
     }
   }, [])
 
-  useWorkspaceTint()
+  useWorkspaceColor()
   useTabShortcuts()
 }

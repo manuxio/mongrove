@@ -30,8 +30,28 @@ fills those gaps so the behaviour is documented in one place.
 
 - **Connect** in the top bar opens the connection manager (mockup 12). It has a searchable
   list grouped by the connection's group, a detail pane with *Safety and appearance* edited
-  in place (saved automatically), and the actions New connection, Paste URI, Edit,
-  Duplicate, Delete… and Connect. Double-click or Enter on a connection connects.
+  in place, and the actions New connection, Paste URI, Edit, Duplicate, Delete… and
+  Connect. Double-click or Enter on a connection connects.
+- **Safety and appearance** (detail pane) works on a draft: changes show at once in the
+  pane's previews but are saved, and reach the workspace, only with **Save** (Ctrl/Cmd+S
+  while the manager has focus). **Discard changes** goes back to the saved values; both are
+  disabled while nothing changed, and an "Unsaved changes" mark shows when something did.
+  Selecting another connection, closing the manager (Esc, ×, click outside), Connect,
+  Edit…, Duplicate, New connection or Paste URI with unsaved changes first asks
+  **Save** / **Discard** / **Cancel** (Connect after Save uses the saved values). A failed
+  save shows its error in the pane and keeps the draft. Fields, in order:
+  - *Environment* and *Connection colour*.
+  - *In the workspace*: None / Line / Border / Tint (needs a colour; default None), how the
+    colour shows while a tab of this connection is active. With Tint, a *Tint strength*
+    slider (0–40 %, step 2, default 12 %).
+  - *Show a warning bar above the workspace*, with title, message and *Bar colour*:
+    *Same as environment* (default), *Same as connection colour* or a palette colour, each
+    option showing the colour it resolves to, and a live preview of the bar.
+  - *Preview*: a small mock window (top bar, warning bar, sidebar, tab strip with an active
+    tab, content, status bar) in the current theme, drawn with the same tokens, markers and
+    CSS as the real workspace, showing the whole result. When the tint is capped for
+    readability, "Limited to N% to keep text readable" appears under it.
+  - *Read-only by default*, *Typed confirmation*.
 - **Connection dialog** (mockup 04): tabs General, Authentication, TLS, SSH tunnel, Advanced;
   *Test connection* shows the topology, replica set name and time, or a translated error.
 - **Tree**: shows open connections only. The environment badge comes before the connection
@@ -40,7 +60,7 @@ fills those gaps so the behaviour is documented in one place.
 - **Tabs**: a new tab every time a collection is opened (several per collection allowed),
   reorderable by drag, closed with ×, middle-click or Ctrl+W; Ctrl+Tab / Ctrl+Shift+Tab
   cycle through them.
-- **Warning bar**: full width under the top bar (mockup 15), in the connection's colour,
+- **Warning bar**: full width under the top bar (mockup 15), in the colour chosen for it,
   with *Unlock editing in this tab* / *Lock editing*. Unlocking a tab of a production
   connection asks for confirmation.
 - **Query tab**: Run (Ctrl+Enter; F5 when the focus is in the tab), Run count, Stop, read
@@ -77,8 +97,36 @@ fills those gaps so the behaviour is documented in one place.
   background after a find and can be cancelled.
 - **Stop** aborts the request in Mongrove and kills the server operation (found by its
   `comment`) when the user has the privilege.
-- **Workspace tint** strength is 16% in the light theme and 30% in the dark theme, lowered
-  per colour so text keeps a contrast of at least 4.5:1.
+- **Workspace colour** follows the active tab's connection (switching to a tab of another
+  connection switches style); nothing shows when that connection has no colour or None:
+  - *Line*: a 3 px line in the colour along the full width of the bottom of the top bar,
+    drawn over its border (no layout change, no background change).
+  - *Border*: a 2 px frame in the colour around the main area (tab strip and tab content),
+    inside the window; a real border, so it never covers scrollbars.
+  - *Tint*: soft gradients from the colour, interpolated in oklab with ease-out stops (no
+    hard edges): the top bar fades from its left edge to the plain chrome at 68 % of its
+    width, the sidebar fades diagonally from its top, the status bar from its left end;
+    the tab strip stays neutral. The strength is the strongest point (top-left of the top
+    bar), lowered per colour and theme so that every chrome text keeps at least 4.5:1
+    (palette colours cap at 15–16 % in the light theme, 29–30 % in the dark theme).
+  - Tabs keep their top border in their connection colour in every style.
+  - Implementation: `data-workspace-color` and `--tint`, `--tint-strength-light`,
+    `--tint-strength-dark` on `<html>`; `app/styles.css` turns them into inherited
+    variables read by the parts marked `data-workspace-part` (top-bar, sidebar, main,
+    status-bar). The preview sets the same on its mock window.
+- **Warning bar colour**: *Same as environment* uses production red `#c0392b`, test orange
+  `#d35400`, development green `#1e8449`, none grey `#57606a`; *Same as connection colour*
+  falls back to the environment's when the connection has no colour. The bar is solid and
+  looks the same in both themes; its text is black or white, whichever contrasts more
+  (>= 4.5:1 for every colour offered, covered by tests).
+- **Native-app selection**: the chrome (tree, top bar, tabs, status bar, toolbars, buttons,
+  labels, menus, titles) is not selectable; a double-click in the tree never selects text.
+  Fields, result values (tree and table), query code, the explain summary, connection
+  details, error messages and the About values stay selectable for copying.
+- **Errors in the interface**: a failing component no longer blanks the window. The
+  explorer tree, the tab content, the connection manager pane and the Settings content
+  show "Something went wrong in this panel" with Retry and the error in a details box;
+  anything else shows a full-window message with *Reload window*.
 
 ## Translations
 
@@ -102,6 +150,13 @@ BSON type names and MongoDB names are not translated.
 - New files in the app data folder: `connections.json`, `secrets.json` (encrypted values).
 - BSON values cross IPC as canonical EJSON; results are read with `promoteValues: false`, so
   Int32, Int64, Double and Decimal128 stay distinct.
+- `appearance.workspaceColor: { style: 'none' | 'line' | 'border' | 'tint'; strength: 0–40 }`
+  replaces the `tintWorkspace` boolean: on load `true` becomes `{ style: 'tint', strength:
+  12 }`, `false` or missing `{ style: 'none', strength: 12 }`.
+  `appearance.warningBarColor: 'environment' | 'connection' | <palette colour>`, missing
+  read as `'environment'`. Main validates both (invalid values reject the entry); the
+  renderer also normalises what it receives (`shared/connections/appearance.ts`), so data
+  from an older main process never breaks a component.
 
 ## Implementation notes
 
@@ -116,7 +171,10 @@ Renderer: `features/{connections,explorer,tabs,environment,query,results}`. New 
 Unit and integration tests on `mongodb-memory-server` (standalone, one-member replica set,
 server with authentication) and an in-process SSH server: connection options, URI parsing,
 secrets, connect/test/status events, SSH tunnel errors, explorer, find/count/explain,
-timeout and cancel, parser safety, shell formatting round trips. The end-to-end flow
+timeout and cancel, parser safety, shell formatting round trips. Appearance: `workspaceColor` validation and the
+`tintWorkspace` migration, renderer normalisation, warning bar colours and their text
+contrast, tint cap per palette colour and theme, gradient stops never above the cap, the
+Safety and appearance draft (dirty, save, discard, failed save), error boundary. The end-to-end flow
 (connect, tree, query, table, Explain, language and theme switch) was checked by driving the
 packaged renderer with Playwright.
 
@@ -130,3 +188,4 @@ packaged renderer with Playwright.
 
 - 2026-12-14 — first version (@mongrove-maintainers)
 - 2026-12-15 — tabs of a disconnected connection are remembered and offered again on reconnect (@mongrove-maintainers)
+- 2026-12-15 — workspace colour style per connection (none, line, border, tint as soft gradients, with strength and a whole-window preview) replacing the "tint workspace" switch; warning bar colour per connection; explicit Save / Discard in the Safety and appearance pane; non-selectable chrome; the window no longer goes blank on errors (error boundaries) (@mongrove-maintainers)

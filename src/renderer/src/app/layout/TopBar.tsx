@@ -18,7 +18,10 @@ export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.J
   const themeLabel = isDark ? t('topBar.switchToLight') : t('topBar.switchToDark')
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-chrome px-4">
+    <header
+      data-workspace-part="top-bar"
+      className="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-chrome px-4"
+    >
       <div className="flex shrink-0 items-center gap-2">
         <LogoIcon className="text-xl text-accent" />
         <span className="text-[0.9375rem] font-bold">{t('appName')}</span>

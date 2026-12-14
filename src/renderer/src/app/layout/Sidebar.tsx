@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary'
 import { ExplorerSearch } from '../../features/explorer/ExplorerSearch'
 import { ExplorerTree } from '../../features/explorer/ExplorerTree'
 import { useExplorerStore } from '../../features/explorer/store'
@@ -16,6 +17,7 @@ export function Sidebar({ width }: SidebarProps): React.JSX.Element {
     <aside
       aria-labelledby="sidebar-title"
       style={{ width }}
+      data-workspace-part="sidebar"
       className="flex shrink-0 flex-col bg-chrome"
     >
       <div className="flex min-h-10 items-center justify-between gap-2 px-4 pt-3">
@@ -39,7 +41,9 @@ export function Sidebar({ width }: SidebarProps): React.JSX.Element {
         <ExplorerSearch />
       </div>
       <div className="min-h-0 flex-1">
-        <ExplorerTree />
+        <ErrorBoundary>
+          <ExplorerTree />
+        </ErrorBoundary>
       </div>
     </aside>
   )

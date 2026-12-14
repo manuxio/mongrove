@@ -1,16 +1,13 @@
 /**
- * Workspace tint maths (PROJECT.md §13): the chrome background is
+ * Workspace colour (PROJECT.md §13). With the `tint` style the chrome gets soft gradients
+ * from the connection colour whose strongest point is
  * `color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel))` (see
- * app/styles.css). This module reproduces that mix to pick a strength that keeps every text
- * colour used on the chrome at >= 4.5:1 in both themes.
+ * app/styles.css; every other stop mixes less colour). This module reproduces that mix to
+ * cap the connection's strength so that every text colour used on the chrome stays at
+ * >= 4.5:1 in both themes, and builds the CSS variables shared by the real workspace and
+ * the preview in the connection manager.
  */
-
-/**
- * Strength we aim for in each theme: a clearly visible tint. Lowered per colour when
- * contrast needs it. The light theme has less headroom (its darkest muted/status texts start
- * at 5.65:1 on the plain chrome, the dark theme's at 7.05:1), so it gets a lighter tint.
- */
-export const TARGET_TINT_STRENGTH = { light: 0.16, dark: 0.3 } as const
+import type { WorkspaceColorStyle } from '@shared/types/connection'
 
 /** Minimum contrast for normal text (WCAG 2.x AA). */
 export const MIN_CONTRAST = 4.5
@@ -99,22 +96,52 @@ export function minChromeContrast(tintHex: string, strength: number, theme: Chro
   return Math.min(...texts.map((hex) => contrastRatio(parseHex(hex) ?? [0, 0, 0], bg)))
 }
 
-/** Highest strength (whole percent, 0..1) that keeps every chrome text >= 4.5:1. */
-export function maxSafeStrength(tintHex: string, theme: ChromeTheme): number {
-  for (let percent = 100; percent > 0; percent--) {
+/**
+ * Highest strength (whole percent, as 0..1, at most `upToPercent`) that keeps every chrome
+ * text >= 4.5:1.
+ */
+export function maxSafeStrength(tintHex: string, theme: ChromeTheme, upToPercent = 100): number {
+  for (let percent = Math.min(100, Math.round(upToPercent)); percent > 0; percent--) {
     if (minChromeContrast(tintHex, percent / 100, theme) >= MIN_CONTRAST) return percent / 100
   }
   return 0
 }
 
 /**
- * The strength to use for a colour in each theme: the target, lowered when that theme would
- * drop below 4.5:1. Zero for an invalid colour.
+ * The strength (0..1) to use for a colour in each theme: the requested percentage, lowered
+ * when that theme would drop below 4.5:1. Zero for an invalid colour. The light theme has
+ * less headroom (its darkest muted/status texts start at 5.65:1 on the plain chrome, the
+ * dark theme's at 7.05:1), so it is capped lower.
  */
-export function tintStrengthsFor(tintHex: string): Record<ChromeTheme, number> {
+export function tintStrengthsFor(
+  tintHex: string,
+  requestedPercent: number
+): Record<ChromeTheme, number> {
   if (!parseHex(tintHex)) return { light: 0, dark: 0 }
   return {
-    light: Math.min(TARGET_TINT_STRENGTH.light, maxSafeStrength(tintHex, 'light')),
-    dark: Math.min(TARGET_TINT_STRENGTH.dark, maxSafeStrength(tintHex, 'dark'))
+    light: maxSafeStrength(tintHex, 'light', requestedPercent),
+    dark: maxSafeStrength(tintHex, 'dark', requestedPercent)
+  }
+}
+
+const percent = (value: number): string => `${Math.round(value * 100)}%`
+
+/**
+ * CSS custom properties for a workspace colour, set together with the
+ * `data-workspace-color` attribute (the style) on the element that scopes it: <html> for
+ * the real workspace, the mock window in Settings for the preview. app/styles.css turns the
+ * attribute into the line, the frame or the chrome tint.
+ */
+export function workspaceColorVars(
+  color: string,
+  style: WorkspaceColorStyle,
+  strengthPercent: number
+): Record<string, string> {
+  const strengths =
+    style === 'tint' ? tintStrengthsFor(color, strengthPercent) : { light: 0, dark: 0 }
+  return {
+    '--tint': color,
+    '--tint-strength-light': percent(strengths.light),
+    '--tint-strength-dark': percent(strengths.dark)
   }
 }

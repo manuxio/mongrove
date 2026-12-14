@@ -9,6 +9,7 @@ export function StatusBar(): React.JSX.Element {
   return (
     <footer
       aria-label={t('statusBar.label')}
+      data-workspace-part="status-bar"
       className="flex min-h-6 shrink-0 flex-wrap items-center justify-between gap-x-4 border-t border-border bg-chrome px-3 text-ui-sm text-fg-muted"
     >
       <span role="status">{t('statusBar.ready')}</span>

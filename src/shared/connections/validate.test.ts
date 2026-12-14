@@ -82,6 +82,65 @@ describe('validateConnectionConfig', () => {
     expect(validateConnectionConfig(input)).toEqual(input)
   })
 
+  it('reads a missing warning bar colour as the environment colour (older files)', () => {
+    const old = variant((c) => delete c['appearance']['warningBarColor'])
+    expect(validateConnectionConfig(old)).toEqual(valid())
+    expect(valid().appearance.warningBarColor).toBe('environment')
+  })
+
+  it('accepts every warning bar colour choice', () => {
+    for (const choice of ['environment', 'connection', '#8e44ad', '#c0392b']) {
+      const input = variant((c) => (c['appearance']['warningBarColor'] = choice))
+      expect(validateConnectionConfig(input)).toEqual(input)
+    }
+  })
+
+  it('rejects a warning bar colour outside the choices', () => {
+    for (const choice of ['red', '#123456', null, 7]) {
+      invalid(
+        variant((c) => (c['appearance']['warningBarColor'] = choice)),
+        'appearance.warningBarColor'
+      )
+    }
+  })
+
+  it('migrates the tintWorkspace boolean of older files to workspaceColor', () => {
+    const old = (tint: boolean | undefined): unknown =>
+      variant((c) => {
+        delete c['appearance']['workspaceColor']
+        if (tint !== undefined) c['appearance']['tintWorkspace'] = tint
+      })
+    expect(validateConnectionConfig(old(true)).appearance.workspaceColor).toEqual({
+      style: 'tint',
+      strength: 12
+    })
+    expect(validateConnectionConfig(old(false)).appearance.workspaceColor).toEqual({
+      style: 'none',
+      strength: 12
+    })
+    expect(validateConnectionConfig(old(undefined))).toEqual(valid())
+    expect(JSON.stringify(validateConnectionConfig(old(true)))).not.toContain('tintWorkspace')
+  })
+
+  it('accepts every workspace colour style and strengths from 0 to 40', () => {
+    for (const style of ['none', 'line', 'border', 'tint']) {
+      for (const strength of [0, 12, 40]) {
+        const input = variant((c) => (c['appearance']['workspaceColor'] = { style, strength }))
+        expect(validateConnectionConfig(input)).toEqual(input)
+      }
+    }
+  })
+
+  it('rejects an invalid workspace colour', () => {
+    const set = (value: unknown): unknown =>
+      variant((c) => (c['appearance']['workspaceColor'] = value))
+    invalid(set('tint'), 'appearance.workspaceColor')
+    invalid(set({ style: 'glow', strength: 12 }), 'appearance.workspaceColor.style')
+    for (const strength of [-2, 41, 12.5, '12', undefined]) {
+      invalid(set({ style: 'tint', strength }), 'appearance.workspaceColor.strength')
+    }
+  })
+
   it('rejects invalid values', () => {
     invalid(null, 'config')
     invalid('x', 'config')

@@ -1,37 +1,33 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import type {
-  AppearanceConfig,
-  ConnectionConfig,
-  Environment,
-  SavedConnection
+import {
+  WORKSPACE_COLOR_STYLES,
+  WORKSPACE_TINT_MAX,
+  WORKSPACE_TINT_MIN,
+  WORKSPACE_TINT_STEP,
+  type Environment,
+  type SavedConnection
 } from '@shared/types/connection'
+import { Button } from '@renderer/components/ui/Button'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { Switch } from '@renderer/components/ui/Switch'
 import { TextField } from '@renderer/components/ui/TextField'
+import { tintStrengthsFor } from '../environment/tint'
+import { useIsDarkTheme } from '../environment/useIsDarkTheme'
+import { WorkspaceColorPreview } from '../environment/WorkspaceColorPreview'
+import { isDraftDirty, useAppearanceDraft } from './appearance-draft'
 import { ColorPicker } from './ColorPicker'
 import { useErrorText } from './error-text'
-import { useConnectionsStore } from './store'
-import { WarningBarPreview } from './WarningBarPreview'
+import { WarningBarColorPicker } from './WarningBarColorPicker'
+import { useWarningBarSample, WarningBarPreview } from './WarningBarPreview'
 
 const ENVIRONMENTS: readonly Environment[] = ['production', 'test', 'development', 'none']
-const SAVE_DELAY_MS = 400
-
-async function persistAppearance(
-  config: ConnectionConfig,
-  appearance: AppearanceConfig
-): Promise<void> {
-  const saved = await window.api.connections.save({
-    config: { ...config, appearance },
-    secrets: {}
-  })
-  useConnectionsStore.getState().upsertSaved(saved)
-}
 
 /**
- * "Safety and appearance" (§13), edited inline in the connection manager. Every change is
- * saved shortly after it is made (text fields are debounced); pending changes are flushed
- * when the section unmounts. Render with `key={connection id}`.
+ * "Safety and appearance" (§13), edited inline in the connection manager on a draft
+ * (useAppearanceDraft): nothing is saved, and the workspace does not change, until Save.
+ * The previews show the draft live. The manager asks to save or discard unsaved changes
+ * before leaving the connection. Render with `key={connection id}`.
  */
 export function SafetyAppearance({
   connection
@@ -40,58 +36,39 @@ export function SafetyAppearance({
 }): React.JSX.Element {
   const { t } = useTranslation('connections')
   const errorText = useErrorText()
-  const colorLabelId = useId()
-  const [appearance, setAppearance] = useState<AppearanceConfig>(connection.config.appearance)
-  const [error, setError] = useState<string | null>(null)
-
-  // Config the next save applies the appearance to; pending (unsaved) appearance.
-  const configRef = useRef<ConnectionConfig>(connection.config)
-  const pendingRef = useRef<AppearanceConfig | null>(null)
-  const [version, setVersion] = useState(0)
+  const id = useId()
+  const isDark = useIsDarkTheme()
+  const draftState = useAppearanceDraft()
+  const { load, update, discard, save } = draftState
 
   useEffect(() => {
-    configRef.current = connection.config
-  }, [connection.config])
+    load(connection)
+  }, [connection, load])
 
-  // Debounced save: every change bumps `version` and restarts the timer.
-  useEffect(() => {
-    if (version === 0) return
-    const handle = setTimeout(() => {
-      const next = pendingRef.current
-      pendingRef.current = null
-      if (!next) return
-      persistAppearance(configRef.current, next).then(
-        () => setError(null),
-        (err: unknown) => setError(errorText(err))
-      )
-    }, SAVE_DELAY_MS)
-    return () => clearTimeout(handle)
-  }, [version, errorText])
+  const ownDraft = draftState.connectionId === connection.config.id && draftState.draft !== null
+  const appearance = ownDraft && draftState.draft ? draftState.draft : connection.config.appearance
+  const dirty = ownDraft && isDraftDirty(draftState)
+  const { saving } = draftState
+  const error = ownDraft && draftState.error ? errorText(draftState.error) : null
 
-  // Flush a pending change when the section goes away (other connection selected, closed).
-  useEffect(() => {
-    const config = configRef
-    const pending = pendingRef
-    return () => {
-      if (pending.current) void persistAppearance(config.current, pending.current).catch(() => {})
-    }
-  }, [])
+  const { style, strength } = appearance.workspaceColor
+  const hasColor = appearance.color !== null
+  const isTint = style === 'tint' && hasColor
+  const applied = appearance.color
+    ? Math.round(tintStrengthsFor(appearance.color, strength)[isDark ? 'dark' : 'light'] * 100)
+    : strength
+  const limited = isTint && applied < strength
+  const strengthText = t('safety.strengthValue', { value: strength / 100 })
 
-  const update = (patch: Partial<AppearanceConfig>): void => {
-    const next = { ...appearance, ...patch }
-    pendingRef.current = next
-    setAppearance(next)
-    setVersion((v) => v + 1)
-  }
-  const updateBar = (patch: Partial<AppearanceConfig['warningBar']>): void =>
-    update({ warningBar: { ...appearance.warningBar, ...patch } })
+  const sample = useWarningBarSample(connection.config, appearance)
+  const bar = appearance.warningBar
 
   return (
     <section
-      aria-labelledby={`${colorLabelId}-title`}
+      aria-labelledby={`${id}-title`}
       className="flex flex-col gap-4 rounded-lg border border-border p-4"
     >
-      <h3 id={`${colorLabelId}-title`} className="font-semibold">
+      <h3 id={`${id}-title`} className="font-semibold">
         {t('safety.title')}
       </h3>
 
@@ -108,51 +85,111 @@ export function SafetyAppearance({
             }))}
           />
         </div>
-        <span id={colorLabelId} className="text-fg-muted">
+        <span id={`${id}-color`} className="text-fg-muted">
           {t('safety.color')}
         </span>
         <ColorPicker
-          labelId={colorLabelId}
+          labelId={`${id}-color`}
           value={appearance.color}
           onChange={(color) => update({ color })}
         />
+        <span id={`${id}-workspace`} className="self-start pt-1 text-fg-muted">
+          {t('safety.workspace')}
+        </span>
+        <div className="flex flex-col items-start gap-1">
+          <SegmentedControl
+            ariaLabel={t('safety.workspace')}
+            value={hasColor ? style : 'none'}
+            onChange={(next) => update({ workspaceColor: { style: next } })}
+            disabled={!hasColor}
+            options={WORKSPACE_COLOR_STYLES.map((option) => ({
+              value: option,
+              label: t(`safety.workspaceStyles.${option}`)
+            }))}
+          />
+          <span className="text-ui-sm break-words text-fg-muted">
+            {hasColor ? t('safety.workspaceHint') : t('safety.workspaceNeedsColor')}
+          </span>
+        </div>
+        {isTint && (
+          <>
+            <span id={`${id}-strength`} className="text-fg-muted">
+              {t('safety.strength')}
+            </span>
+            <div className="flex max-w-md items-center gap-3">
+              <input
+                type="range"
+                aria-labelledby={`${id}-strength`}
+                aria-valuetext={strengthText}
+                min={WORKSPACE_TINT_MIN}
+                max={WORKSPACE_TINT_MAX}
+                step={WORKSPACE_TINT_STEP}
+                value={strength}
+                onChange={(event) =>
+                  update({ workspaceColor: { strength: Number(event.target.value) } })
+                }
+                className="h-4 min-w-0 flex-1 accent-accent"
+              />
+              <span className="w-10 shrink-0 text-right text-ui-sm text-fg tabular-nums">
+                {strengthText}
+              </span>
+            </div>
+          </>
+        )}
       </div>
-
-      <Switch
-        checked={appearance.tintWorkspace}
-        onCheckedChange={(tintWorkspace) => update({ tintWorkspace })}
-        label={t('safety.tint')}
-        disabled={appearance.color === null}
-        description={appearance.color === null ? t('safety.tintNeedsColor') : undefined}
-      />
 
       <div className="flex flex-col gap-3 rounded-md border border-border p-3">
         <Switch
-          checked={appearance.warningBar.enabled}
-          onCheckedChange={(enabled) => updateBar({ enabled })}
+          checked={bar.enabled}
+          onCheckedChange={(enabled) => update({ warningBar: { enabled } })}
           label={t('safety.warningBar')}
         />
-        {appearance.warningBar.enabled && (
+        {bar.enabled && (
           <>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(8rem,1fr)_2fr]">
               <TextField
                 label={t('safety.barTitle')}
-                value={appearance.warningBar.title}
-                onChange={(event) => updateBar({ title: event.target.value })}
+                value={bar.title}
+                onChange={(event) => update({ warningBar: { title: event.target.value } })}
                 placeholder={t('safety.barTitlePlaceholder')}
               />
               <TextField
                 label={t('safety.barMessage')}
-                value={appearance.warningBar.message}
-                onChange={(event) => updateBar({ message: event.target.value })}
+                value={bar.message}
+                onChange={(event) => update({ warningBar: { message: event.target.value } })}
                 placeholder={t('safety.barMessagePlaceholder')}
               />
             </div>
             <p className="text-ui-sm break-words text-fg-muted">
               {t('safety.variables')} <code className="font-mono">{t('safety.variableList')}</code>
             </p>
+            <div className="flex flex-col gap-2">
+              <span id={`${id}-bar-color`} className="text-fg-muted">
+                {t('safety.barColor')}
+              </span>
+              <WarningBarColorPicker
+                labelId={`${id}-bar-color`}
+                appearance={appearance}
+                onChange={(warningBarColor) => update({ warningBarColor })}
+              />
+            </div>
             <WarningBarPreview config={connection.config} appearance={appearance} />
           </>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-fg-muted">{t('safety.preview')}</span>
+        <WorkspaceColorPreview
+          style={hasColor ? style : 'none'}
+          strength={strength}
+          color={appearance.color}
+          warningBar={bar.enabled ? sample : null}
+        />
+        {limited && (
+          <p role="status" className="text-ui-sm text-fg-muted">
+            {t('safety.limited', { value: applied / 100 })}
+          </p>
         )}
       </div>
 
@@ -167,11 +204,29 @@ export function SafetyAppearance({
         onCheckedChange={(typedConfirmation) => update({ typedConfirmation })}
         label={t('safety.typedConfirmation')}
       />
-      {error && (
-        <p role="alert" className="break-words text-danger">
-          {error}
-        </p>
-      )}
+
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        <div aria-live="polite" className="mr-auto min-w-0 break-words">
+          {error ? (
+            <span role="alert" className="text-danger">
+              {error}
+            </span>
+          ) : (
+            dirty && (
+              <span className="inline-flex items-center gap-1.5 text-ui-sm text-fg-muted">
+                <span aria-hidden="true" className="size-1.5 rounded-full bg-warning" />
+                {t('safety.unsaved')}
+              </span>
+            )
+          )}
+        </div>
+        <Button variant="ghost" onClick={discard} disabled={!dirty || saving}>
+          {t('safety.discard')}
+        </Button>
+        <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving}>
+          {saving ? t('safety.saving') : t('safety.save')}
+        </Button>
+      </div>
     </section>
   )
 }

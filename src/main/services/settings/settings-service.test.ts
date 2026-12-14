@@ -48,6 +48,12 @@ describe('sanitizeSettings', () => {
     })
   })
 
+  it('ignores the workspaceColor field of older files (now per connection)', () => {
+    expect(
+      sanitizeSettings({ theme: 'dark', workspaceColor: { style: 'tint', strength: 24 } })
+    ).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' })
+  })
+
   it('accepts every supported value', () => {
     for (const language of ['system', 'en', 'it']) {
       expect(sanitizeSettings({ language }).language).toBe(language)

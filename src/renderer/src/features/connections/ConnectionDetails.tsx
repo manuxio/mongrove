@@ -66,7 +66,9 @@ export function ConnectionDetails({
         {rows.map((row) => (
           <div key={row.label} className="contents">
             <dt className="text-fg-muted">{row.label}</dt>
-            <dd className={`min-w-0 break-all ${row.mono ? 'font-mono' : ''}`}>{row.value}</dd>
+            <dd className={`min-w-0 break-all select-text ${row.mono ? 'font-mono' : ''}`}>
+              {row.value}
+            </dd>
           </div>
         ))}
       </dl>

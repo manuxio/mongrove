@@ -137,3 +137,6 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
 - 2026-12-15 — first version: Settings window (Appearance, Queries and results,
   Connections, About), accent colour presets, interface text size, query defaults,
   reconnect tab restore.
+- 2026-12-15 — a global "Connection colour in the workspace" setting was tried and moved
+  to each connection (see `features/connections-and-querying.md`); a `workspaceColor` field
+  left in `settings.json` is ignored.

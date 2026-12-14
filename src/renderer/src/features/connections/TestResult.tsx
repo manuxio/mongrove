@@ -38,7 +38,7 @@ export function TestResult({ state }: { state: TestState }): React.JSX.Element {
   }
 
   return (
-    <div role="status" aria-live="polite" className="min-w-0 flex-1 break-words">
+    <div role="status" aria-live="polite" className="min-w-0 flex-1 break-words select-text">
       {content}
     </div>
   )
