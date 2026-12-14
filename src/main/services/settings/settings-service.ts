@@ -1,0 +1,78 @@
+import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
+import { JsonStore } from '../../storage/json-store'
+import { sanitizeSettings, sanitizeSettingsPatch, settingsEqual } from './settings-validation'
+
+export const SETTINGS_FILE = 'settings.json'
+
+export type SettingsListener = (settings: Settings) => void
+
+/**
+ * Owns the user settings, persisted in `<dir>/settings.json`.
+ *
+ * Call `load()` once at startup before reading. Values are always validated: whatever is on
+ * disk or arrives in a patch, `get()` returns a complete, valid `Settings` object.
+ */
+export class SettingsService {
+  private readonly store: JsonStore
+  private current: Settings = { ...DEFAULT_SETTINGS }
+  private readonly listeners = new Set<SettingsListener>()
+  /** Serialises `set` calls so concurrent patches never overwrite each other. */
+  private queue: Promise<unknown> = Promise.resolve()
+
+  constructor(dir: string) {
+    this.store = new JsonStore(dir)
+  }
+
+  /** Reads the file from disk (missing or corrupted file → defaults). */
+  async load(): Promise<Settings> {
+    this.current = sanitizeSettings(await this.store.read(SETTINGS_FILE, {}))
+    return this.get()
+  }
+
+  get(): Settings {
+    return { ...this.current }
+  }
+
+  /**
+   * Merges the valid fields of `patch` into the current settings, persists them and notifies
+   * listeners if something changed. Invalid fields are ignored. Returns the resulting settings.
+   * Throws `TypeError` if `patch` is not a plain object.
+   */
+  set(patch: unknown): Promise<Settings> {
+    const valid = sanitizeSettingsPatch(patch)
+    if (valid === null) {
+      return Promise.reject(new TypeError('Settings patch must be a plain object'))
+    }
+    const result = this.queue.catch(() => undefined).then(() => this.apply(valid))
+    this.queue = result
+    return result
+  }
+
+  private async apply(valid: Partial<Settings>): Promise<Settings> {
+    const next = sanitizeSettings({ ...this.current, ...valid })
+    if (settingsEqual(next, this.current)) return this.get()
+    await this.store.write(SETTINGS_FILE, next)
+    this.current = next
+    this.emit()
+    return this.get()
+  }
+
+  /** Registers a change listener; returns a function that removes it. */
+  onChange(listener: SettingsListener): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private emit(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(this.get())
+      } catch (error) {
+        // A failing listener must not break the others or the caller.
+        console.error('[settings] change listener failed', error)
+      }
+    }
+  }
+}

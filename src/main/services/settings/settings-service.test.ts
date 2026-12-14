@@ -1,0 +1,170 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SETTINGS_FILE, SettingsService } from './settings-service'
+import { sanitizeSettings, sanitizeSettingsPatch } from './settings-validation'
+
+let dir: string
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'mongrove-settings-'))
+})
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true })
+})
+
+async function readSettingsFile(): Promise<unknown> {
+  return JSON.parse(await readFile(join(dir, SETTINGS_FILE), 'utf8')) as unknown
+}
+
+describe('sanitizeSettings', () => {
+  it('returns defaults for non-objects', () => {
+    for (const raw of [undefined, null, 42, 'x', [], [1]]) {
+      expect(sanitizeSettings(raw)).toEqual(DEFAULT_SETTINGS)
+    }
+  })
+
+  it('keeps valid fields and replaces invalid ones with defaults', () => {
+    expect(sanitizeSettings({ language: 'it', theme: 'purple', extra: 1 })).toEqual({
+      language: 'it',
+      theme: DEFAULT_SETTINGS.theme
+    })
+    expect(sanitizeSettings({ language: 'xx', theme: 'dark' })).toEqual({
+      language: DEFAULT_SETTINGS.language,
+      theme: 'dark'
+    })
+  })
+
+  it('accepts every supported value', () => {
+    for (const language of ['system', 'en', 'it']) {
+      expect(sanitizeSettings({ language }).language).toBe(language)
+    }
+    for (const theme of ['system', 'light', 'dark']) {
+      expect(sanitizeSettings({ theme }).theme).toBe(theme)
+    }
+  })
+})
+
+describe('sanitizeSettingsPatch', () => {
+  it('rejects non-plain objects', () => {
+    for (const raw of [undefined, null, 1, 'x', [], new Date(), new Map()]) {
+      expect(sanitizeSettingsPatch(raw)).toBeNull()
+    }
+  })
+
+  it('keeps only valid known fields', () => {
+    expect(sanitizeSettingsPatch({ theme: 'light', language: 42, foo: 'bar' })).toEqual({
+      theme: 'light'
+    })
+    expect(sanitizeSettingsPatch({})).toEqual({})
+  })
+
+  it('accepts null-prototype objects but not objects with a custom prototype', () => {
+    const bare = Object.assign(Object.create(null) as object, { theme: 'dark' })
+    expect(sanitizeSettingsPatch(bare)).toEqual({ theme: 'dark' })
+    const inherited = Object.create({ theme: 'dark' }) as object
+    expect(sanitizeSettingsPatch(inherited)).toBeNull()
+  })
+})
+
+describe('SettingsService', () => {
+  it('starts with defaults when there is no file', async () => {
+    const service = new SettingsService(dir)
+    expect(await service.load()).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('loads and sanitises the file on disk', async () => {
+    await writeFile(
+      join(dir, SETTINGS_FILE),
+      JSON.stringify({ language: 'it', theme: 'neon', old: true })
+    )
+    const service = new SettingsService(dir)
+    expect(await service.load()).toEqual({ language: 'it', theme: DEFAULT_SETTINGS.theme })
+  })
+
+  it('falls back to defaults for a corrupted file', async () => {
+    await writeFile(join(dir, SETTINGS_FILE), '{{{')
+    const service = new SettingsService(dir)
+    expect(await service.load()).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('merges, persists and returns the patch result', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    expect(await service.set({ theme: 'dark' })).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' })
+    expect(await service.set({ language: 'it' })).toEqual({ language: 'it', theme: 'dark' })
+    expect(await readSettingsFile()).toEqual({ language: 'it', theme: 'dark' })
+
+    const reloaded = new SettingsService(dir)
+    expect(await reloaded.load()).toEqual({ language: 'it', theme: 'dark' })
+  })
+
+  it('ignores invalid fields in a patch', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    await service.set({ theme: 'light' })
+    expect(await service.set({ theme: 'nope', language: 'en' })).toEqual({
+      language: 'en',
+      theme: 'light'
+    })
+  })
+
+  it('throws on non-object patches', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    await expect(service.set(null)).rejects.toBeInstanceOf(TypeError)
+    await expect(service.set(['theme'])).rejects.toBeInstanceOf(TypeError)
+  })
+
+  it('notifies listeners only on real changes', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    const listener = vi.fn()
+    const unsubscribe = service.onChange(listener)
+
+    await service.set({ theme: 'dark' })
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(listener).toHaveBeenLastCalledWith({ ...DEFAULT_SETTINGS, theme: 'dark' })
+
+    await service.set({ theme: 'dark' }) // no change
+    await service.set({ foo: 1 }) // nothing valid
+    expect(listener).toHaveBeenCalledTimes(1)
+
+    unsubscribe()
+    await service.set({ theme: 'light' })
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('a throwing listener does not break other listeners', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const good = vi.fn()
+    service.onChange(() => {
+      throw new Error('boom')
+    })
+    service.onChange(good)
+    await expect(service.set({ theme: 'dark' })).resolves.toMatchObject({ theme: 'dark' })
+    expect(good).toHaveBeenCalledTimes(1)
+    error.mockRestore()
+  })
+
+  it('applies concurrent patches without losing any', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    await Promise.all([service.set({ theme: 'dark' }), service.set({ language: 'it' })])
+    expect(service.get()).toEqual({ language: 'it', theme: 'dark' })
+    expect(await readSettingsFile()).toEqual({ language: 'it', theme: 'dark' })
+  })
+
+  it('returns copies, so callers cannot mutate the state', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    const settings = service.get()
+    settings.theme = 'dark'
+    expect(service.get().theme).toBe(DEFAULT_SETTINGS.theme)
+  })
+})

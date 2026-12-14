@@ -52,24 +52,29 @@
 src/
   main/
     index.ts                 # window bootstrap, security
+    i18n/                    # main-process i18n and app menu
     ipc/                     # one file per domain, registers the handlers
     services/
       connections/           # ConnectionManager, SSH tunnel, TLS
       query/                 # find, explain, CRUD
+      documents/             # paste parser, paste job, document CRUD helpers
       aggregation/
       shell/
       import-export/         # json, ndjson, csv, bson
       gridfs/
       history/
       mcp/                   # MCP server (see features/mcp-server.md)
+      settings/              # app settings (language, theme, …)
     storage/                 # JSON persistence + safeStorage
   preload/
     index.ts                 # contextBridge
   shared/
     types/                   # types shared by main and renderer (DTOs, IPC contract)
+      settings.ts            # settings types
     ipc-contract.ts          # channel names + signatures
     bson-serialize.ts        # BSON ↔ EJSON serialisation for IPC
     locales/
+      languages.ts           # supported languages
       en/*.json              # English texts (base language), one file per area
       it/*.json              # Italian translations
   renderer/
@@ -81,11 +86,13 @@ src/
         tabs/
         query/
         results/             # tree view, table view, document editor
+        documents/           # PasteDialog, copy
         aggregation/
         shell/
         import-export/
         gridfs/
         history/
+        settings/
       components/ui/         # base components (shadcn)
       lib/
 docs/mockups/                # UI mockups (PNG)

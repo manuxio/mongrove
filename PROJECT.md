@@ -37,7 +37,7 @@ The UI mockups are in [`docs/mockups/`](docs/mockups/).
       - **GridFS Buckets (N)** → each bucket (detected from `<bucket>.files` / `<bucket>.chunks` pairs)
       - **System (N)** → `system.*` collections
 - Expandable nodes use **+ / −** indicators (not arrows), both in the tree and in the results tree view.
-- Nodes load lazily; refresh with F5 or the context menu.
+- Nodes load lazily; refresh with F5 (when the focus is in the tree, it refreshes the selected node) or the context menu.
 - Context menu: open collection, open SmartShell here, open aggregation editor, export, import, refresh, (copy name).
 - Double-click on a collection → opens a query tab.
 
@@ -52,6 +52,8 @@ The UI mockups are in [`docs/mockups/`](docs/mockups/).
 
 ### Toolbar
 - **Run** (also Ctrl+Enter / F5) with a drop-down menu (e.g. "Run count").
+  F5 acts on the focused area: with the focus in the side tree it refreshes the selected node (§2);
+  elsewhere in a query or aggregation tab it runs. Ctrl+Enter always runs.
 - **Load query** / **Save query**: queries saved in a local library, per collection or global.
 - **Query history** (see §7).
 - **Set default query**: query pre-filled when the collection is opened.

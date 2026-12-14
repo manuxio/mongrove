@@ -1,0 +1,47 @@
+{
+  "app": {
+    "about": "About {appName}",
+    "services": "Services",
+    "hide": "Hide {appName}",
+    "hideOthers": "Hide Others",
+    "showAll": "Show All",
+    "quit": "Quit {appName}"
+  },
+  "file": {
+    "label": "File",
+    "closeWindow": "Close Window",
+    "quit": "Quit {appName}"
+  },
+  "edit": {
+    "label": "Edit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "pasteAndMatchStyle": "Paste and Match Style",
+    "delete": "Delete",
+    "selectAll": "Select All"
+  },
+  "view": {
+    "label": "View",
+    "reload": "Reload",
+    "forceReload": "Force Reload",
+    "toggleDevTools": "Toggle Developer Tools",
+    "resetZoom": "Actual Size",
+    "zoomIn": "Zoom In",
+    "zoomOut": "Zoom Out",
+    "toggleFullScreen": "Toggle Full Screen"
+  },
+  "window": {
+    "label": "Window",
+    "minimize": "Minimize",
+    "zoom": "Zoom",
+    "close": "Close",
+    "bringAllToFront": "Bring All to Front"
+  },
+  "help": {
+    "label": "Help",
+    "about": "About {appName}"
+  }
+}

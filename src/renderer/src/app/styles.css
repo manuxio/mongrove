@@ -1,0 +1,136 @@
+@import 'tailwindcss';
+
+/* Dark mode is driven by the `dark` class on <html> (see app/theme.ts). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Semantic colour tokens. Components use only these (bg-surface, text-fg-muted,
+ * border-border, …), never raw palette colours, so that the theme and the
+ * workspace tint (PROJECT.md §13) can change them in one place.
+ * `inline` makes the utilities reference the runtime variables below.
+ */
+@theme inline {
+  --color-surface: var(--mg-surface);
+  --color-surface-muted: var(--mg-surface-muted);
+  --color-panel: var(--mg-panel);
+  --color-chrome: var(--mg-chrome);
+  --color-hover: var(--mg-hover);
+  --color-border: var(--mg-border);
+  --color-border-strong: var(--mg-border-strong);
+  --color-fg: var(--mg-fg);
+  --color-fg-muted: var(--mg-fg-muted);
+  --color-accent: var(--mg-accent);
+  --color-accent-hover: var(--mg-accent-hover);
+  --color-accent-fg: var(--mg-accent-fg);
+  --color-accent-subtle: var(--mg-accent-subtle);
+  --color-accent-text: var(--mg-accent-text);
+  --color-danger: var(--mg-danger);
+  --color-warning: var(--mg-warning);
+  --color-success: var(--mg-success);
+  --color-focus: var(--mg-focus);
+}
+
+@theme {
+  /* Interface text size: 13 px by default (Settings mockup). */
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-ui-sm: 0.75rem;
+  --text-ui-sm--line-height: 1rem;
+}
+
+/*
+ * Light theme. Foreground colours are checked for >= 4.5:1 contrast against
+ * surface, surface-muted, panel and chrome.
+ */
+:root {
+  /*
+   * Workspace tint hook (§13). Set --tint to the active connection's colour and
+   * --tint-strength to a percentage (e.g. 18%) to tint the top bar, sidebar and
+   * status bar. Default: no tint.
+   */
+  --tint: transparent;
+  --tint-strength: 0%;
+
+  --mg-surface: #ffffff;
+  --mg-surface-muted: #f6f7f8;
+  --mg-panel: #fafbfb;
+  --mg-hover: #eef0f2;
+  --mg-border: #e3e6e9;
+  --mg-border-strong: #c9ced4;
+  --mg-fg: #1b1f23; /* 16.6:1 on surface */
+  --mg-fg-muted: #57606a; /* 6.4:1 on surface, 5.6:1 on hover */
+  --mg-accent: #1a7350; /* 5.8:1 with accent-fg */
+  --mg-accent-hover: #155f42;
+  --mg-accent-fg: #ffffff;
+  --mg-accent-subtle: #e1f3ea;
+  --mg-accent-text: #146043; /* 6.5:1 on accent-subtle */
+  --mg-danger: #b42318; /* 6.6:1 on surface */
+  --mg-warning: #8a5000; /* 6.5:1 on surface */
+  --mg-success: #1a7346; /* 5.9:1 on surface */
+  --mg-focus: #2f8f68;
+
+  color-scheme: light;
+}
+
+/* Dark theme. */
+.dark {
+  --mg-surface: #111417;
+  --mg-surface-muted: #171b1f;
+  --mg-panel: #14181b;
+  --mg-hover: #20262b;
+  --mg-border: #272d33;
+  --mg-border-strong: #39414a;
+  --mg-fg: #e6e9ec; /* 15.2:1 on surface */
+  --mg-fg-muted: #9aa4ae; /* 7.3:1 on surface, 6.0:1 on hover */
+  --mg-accent: #34c38f; /* 7.3:1 with accent-fg */
+  --mg-accent-hover: #4ed1a0;
+  --mg-accent-fg: #062519;
+  --mg-accent-subtle: #17392c;
+  --mg-accent-text: #6fdcb2; /* 7.6:1 on accent-subtle */
+  --mg-danger: #f2877e; /* 7.5:1 on surface */
+  --mg-warning: #f0b45b; /* 10.0:1 on surface */
+  --mg-success: #4cc38a; /* 8.4:1 on surface */
+  --mg-focus: #4ed1a0;
+
+  color-scheme: dark;
+}
+
+/*
+ * Derived tokens, declared for both themes so they resolve against the theme
+ * that applies to the element. Set --tint / --tint-strength on <html>.
+ */
+:root,
+.dark {
+  --mg-chrome: color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel));
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background-color: var(--color-surface);
+    color: var(--color-fg);
+    font-size: var(--text-ui);
+    line-height: var(--text-ui--line-height);
+    font-family:
+      'Inter',
+      'Segoe UI',
+      system-ui,
+      -apple-system,
+      'Helvetica Neue',
+      Arial,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
+}

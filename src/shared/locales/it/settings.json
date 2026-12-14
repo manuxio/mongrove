@@ -1,0 +1,18 @@
+{
+  "title": "Impostazioni",
+  "language": {
+    "label": "Lingua",
+    "description": "Le modifiche vengono applicate subito.",
+    "system": "Lingua di sistema",
+    "names": {
+      "en": "English",
+      "it": "Italiano"
+    }
+  },
+  "theme": {
+    "label": "Tema",
+    "system": "Sistema",
+    "light": "Chiaro",
+    "dark": "Scuro"
+  }
+}
