@@ -1,0 +1,95 @@
+{
+  "tabs": {
+    "label": "Result views",
+    "result": "Result",
+    "queryCode": "Query code",
+    "explain": "Explain"
+  },
+  "took": "Took {ms, number} ms",
+  "toolbar": {
+    "label": "Result toolbar",
+    "refresh": "Refresh",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "lastNeedsCount": "Last page (needs the document count)",
+    "pageSize": "Page size",
+    "range": "Documents {from, number} to {to, number}",
+    "rangeOf": "Documents {from, number} to {to, number} of {total, number}",
+    "rangeEmpty": "No documents",
+    "counting": "counting…",
+    "stopCount": "Stop counting",
+    "count": "Count",
+    "countTooltip": "Count the matching documents",
+    "countFailed": "Count failed",
+    "viewLabel": "View",
+    "tree": "Tree",
+    "table": "Table",
+    "readOnly": "Read-only",
+    "editable": "Editing allowed",
+    "readOnlyTooltip": "This tab is read-only: documents cannot be changed here.",
+    "editableTooltip": "Documents can be changed in this tab."
+  },
+  "tree": {
+    "label": "Documents",
+    "key": "Key",
+    "value": "Value",
+    "type": "Type",
+    "expand": "Expand",
+    "collapse": "Collapse"
+  },
+  "table": {
+    "label": "Documents table",
+    "resize": "Resize column {column}",
+    "expand": "Show the content",
+    "collapse": "Hide the content"
+  },
+  "summary": {
+    "fields": "{count, plural, one {'{' # field '}'} other {'{' # fields '}'}}",
+    "elements": "{count, plural, one {[ # element ]} other {[ # elements ]}}"
+  },
+  "copy": {
+    "menuLabel": "Copy",
+    "value": "Copy value",
+    "document": "Copy document",
+    "key": "Copy key"
+  },
+  "states": {
+    "idleTitle": "Run the query to see the documents",
+    "idleMessage": "Press Run or Ctrl+Enter. Leave Query empty to read every document.",
+    "runningTitle": "Running query…",
+    "runningElapsed": "{seconds, number, ::.0} s elapsed",
+    "stopQuery": "Stop query",
+    "errorTitle": "The query failed",
+    "noResultsTitle": "No documents match",
+    "noResultsMessage": "The query ran in {ms, number} ms and returned nothing. Check the field names: they are case-sensitive, so for example customerId and customerID are different fields.",
+    "noResultsPage": "This page is empty. Go back to the first page.",
+    "stoppedTitle": "Query stopped",
+    "stoppedMessage": "Run it again to see the documents."
+  },
+  "code": {
+    "label": "Query code in MongoDB Shell syntax",
+    "copy": "Copy code"
+  },
+  "explain": {
+    "run": "Run explain",
+    "rerun": "Run again",
+    "idleTitle": "See how MongoDB runs the query",
+    "idleMessage": "Explain shows the plan chosen by the server, the index used and how many documents were examined.",
+    "running": "Running explain…",
+    "errorTitle": "Explain failed",
+    "stale": "The query changed since this explain ran.",
+    "summary": "Summary",
+    "plan": "Plan",
+    "indexUsed": "Index used",
+    "collscan": "Collection scan: no index is used, so every document is read.",
+    "keysExamined": "Keys examined",
+    "docsExamined": "Documents examined",
+    "returned": "Documents returned",
+    "time": "Execution time",
+    "timeValue": "{ms, number} ms",
+    "raw": "Raw output",
+    "rawLabel": "explain(\"executionStats\")"
+  }
+}

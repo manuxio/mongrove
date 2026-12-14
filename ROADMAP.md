@@ -11,23 +11,23 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [x] electron-builder configured (Windows as first target)
 
 ## Phase 1 — Exploring and querying
-- [ ] Connection manager (direct, replica set, URI, auth)
-- [ ] TLS (CA, client certificate, "invalid" options)
-- [ ] SSH tunnel (password and private key)
-- [ ] Saved connections with encrypted credentials
-- [ ] Connection management (list, groups, duplicate, delete)
-- [ ] Environment and colour per connection, workspace tint and warning bar (per window, from the active tab)
-- [ ] Open read-only and unlock per tab
-- [ ] Read preference (per connection, overridable per tab) and query timeout, Stop button
-- [ ] Tree: databases, Collections (N), GridFS Buckets (N), System (N), Indexes (N)
-- [ ] Tree search (Ctrl+F) and aA button
-- [ ] Multiple tabs + breadcrumb
+- [x] Connection manager (direct, replica set, URI, auth)
+- [x] TLS (CA, client certificate, "invalid" options)
+- [x] SSH tunnel (password and private key)
+- [x] Saved connections with encrypted credentials
+- [x] Connection management (list, groups, duplicate, delete)
+- [x] Environment and colour per connection, workspace tint and warning bar (per window, from the active tab)
+- [x] Open read-only and unlock per tab
+- [x] Read preference (per connection, overridable per tab) and query timeout, Stop button
+- [x] Tree: databases, Collections (N), GridFS Buckets (N), System (N), Indexes (N)
+- [x] Tree search (Ctrl+F) and aA button
+- [x] Multiple tabs + breadcrumb
 - [ ] Single instance, several windows, tabs draggable between windows
 - [ ] Session restore
-- [ ] Query / Projection / Sort / Skip / Limit fields with shell syntax
-- [ ] Results: tree view and table view, pagination, counter
-- [ ] Query Code tab (shell) with Copy code
-- [ ] Explain tab
+- [x] Query / Projection / Sort / Skip / Limit fields with shell syntax
+- [x] Results: tree view and table view, pagination, counter
+- [x] Query Code tab (shell) with Copy code
+- [x] Explain tab
 
 ## Phase 2 — Editing and productivity
 - [ ] Read-only / edit mode (lock)

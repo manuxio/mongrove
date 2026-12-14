@@ -54,6 +54,32 @@ const api: MongroveApi = {
     get: () => invoke(IPC.settings.get),
     set: (patch) => invoke(IPC.settings.set, patch),
     onChanged: (callback) => subscribe(IPC_EVENTS.settings.changed, callback)
+  },
+  dialog: {
+    openFile: (request) => invoke(IPC.dialog.openFile, request)
+  },
+  connections: {
+    list: () => invoke(IPC.connections.list),
+    save: (request) => invoke(IPC.connections.save, request),
+    delete: (connectionId) => invoke(IPC.connections.delete, { connectionId }),
+    duplicate: (connectionId) => invoke(IPC.connections.duplicate, { connectionId }),
+    test: (request) => invoke(IPC.connections.test, request),
+    connect: (connectionId) => invoke(IPC.connections.connect, { connectionId }),
+    disconnect: (connectionId) => invoke(IPC.connections.disconnect, { connectionId }),
+    statuses: () => invoke(IPC.connections.statuses),
+    onChanged: (callback) => subscribe(IPC_EVENTS.connections.changed, callback),
+    onStatus: (callback) => subscribe(IPC_EVENTS.connections.status, callback)
+  },
+  explorer: {
+    listDatabases: (connectionId) => invoke(IPC.explorer.listDatabases, { connectionId }),
+    databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),
+    listIndexes: (ref) => invoke(IPC.explorer.listIndexes, ref)
+  },
+  query: {
+    find: (request) => invoke(IPC.query.find, request),
+    count: (request) => invoke(IPC.query.count, request),
+    explain: (request) => invoke(IPC.query.explain, request),
+    cancel: (operationId) => invoke(IPC.query.cancel, { operationId })
   }
 }
 

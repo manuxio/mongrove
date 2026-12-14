@@ -3,7 +3,8 @@
   "topBar": {
     "toolbarLabel": "Main toolbar",
     "switchToLight": "Switch to light theme",
-    "switchToDark": "Switch to dark theme"
+    "switchToDark": "Switch to dark theme",
+    "connect": "Connect"
   },
   "sidebar": {
     "title": "Open connections",
@@ -12,18 +13,10 @@
     "searchLabel": "Search open connections",
     "searchPlaceholder": "Search open connections",
     "searchShortcut": "Ctrl F",
-    "treeLabel": "Connections tree",
-    "emptyTitle": "No open connections",
-    "emptyMessage": "Connect to a server to browse its databases and collections here.",
     "resize": "Resize the sidebar"
   },
   "main": {
     "label": "Tab area"
-  },
-  "tabs": {
-    "stripLabel": "Open tabs",
-    "emptyTitle": "No tabs open",
-    "emptyMessage": "Double-click a collection in the tree to open it."
   },
   "statusBar": {
     "label": "Status bar",

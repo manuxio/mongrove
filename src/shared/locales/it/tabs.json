@@ -1,0 +1,16 @@
+{
+  "stripLabel": "Schede aperte",
+  "emptyTitle": "Nessuna scheda aperta",
+  "emptyMessage": "Fai doppio clic su una collezione nell'albero per aprirla.",
+  "tooltip": "{connection} › {database} › {collection}",
+  "close": "Chiudi la scheda {title}",
+  "closeShortcut": "Chiudi (Ctrl+W, clic centrale)",
+  "keyboardHint": "Le frecce cambiano scheda, Ctrl+Maiusc+Sinistra/Destra sposta la scheda, Canc la chiude.",
+  "allTabs": "Tutte le schede",
+  "allTabsCount": "{count, plural, one {Tutte le schede (# aperta)} other {Tutte le schede (# aperte)}}",
+  "readOnly": "Sola lettura",
+  "breadcrumb": {
+    "label": "Posizione",
+    "address": "({address})"
+  }
+}

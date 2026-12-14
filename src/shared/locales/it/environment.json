@@ -1,0 +1,16 @@
+{
+  "warningBar": {
+    "label": "Avviso sull'ambiente",
+    "unlock": "Sblocca la modifica in questa scheda",
+    "lock": "Blocca la modifica"
+  },
+  "mode": {
+    "readOnly": "sola lettura",
+    "unlocked": "modifica sbloccata"
+  },
+  "confirmUnlock": {
+    "title": "Sbloccare la modifica?",
+    "message": "{connection} è una connessione di produzione. Le modifiche fatte in questa scheda verranno scritte lì.",
+    "confirm": "Sblocca la modifica"
+  }
+}

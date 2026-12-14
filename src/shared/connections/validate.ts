@@ -1,0 +1,262 @@
+/**
+ * Strict validation of connection data arriving from untrusted sources (IPC, files on disk).
+ * Returns fresh objects that contain only the known fields.
+ */
+import {
+  CONNECTION_COLORS,
+  READ_PREFERENCE_MODES,
+  type AuthConfig,
+  type AuthMechanism,
+  type ConnectionConfig,
+  type ConnectionKind,
+  type ConnectionSecretsPatch,
+  type Environment,
+  type HostPort,
+  type SecretName,
+  type SshAuthMethod,
+  type SshConfig,
+  type TlsConfig
+} from '../types/connection'
+import { uriHasPassword, describeUri } from './uri'
+
+/** Thrown by the validators; `path` names the offending field. */
+export class ConnectionValidationError extends Error {
+  override readonly name = 'ConnectionValidationError'
+
+  constructor(
+    readonly path: string,
+    reason: string
+  ) {
+    super(`${path}: ${reason}`)
+  }
+}
+
+const KINDS: readonly ConnectionKind[] = ['direct', 'replicaSet', 'uri']
+const MECHANISMS: readonly AuthMechanism[] = ['none', 'DEFAULT', 'SCRAM-SHA-256', 'SCRAM-SHA-1']
+const ENVIRONMENTS: readonly Environment[] = ['production', 'test', 'development', 'none']
+const SSH_AUTH: readonly SshAuthMethod[] = ['password', 'privateKey']
+export const SECRET_NAMES: readonly SecretName[] = [
+  'password',
+  'tlsKeyPassphrase',
+  'sshPassword',
+  'sshPassphrase'
+]
+
+const MAX_NAME = 200
+const MAX_TEXT = 4000
+const MAX_PATH = 4096
+const MAX_SECRET = 16384
+const MAX_HOSTS = 100
+const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
+const HOST_PATTERN = /^[^\s/,?#@[\]]+$/
+
+type Obj = Record<string, unknown>
+
+function fail(path: string, reason: string): never {
+  throw new ConnectionValidationError(path, reason)
+}
+
+function object(value: unknown, path: string): Obj {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    fail(path, 'must be an object')
+  }
+  return value as Obj
+}
+
+function bool(value: unknown, path: string): boolean {
+  if (typeof value !== 'boolean') fail(path, 'must be a boolean')
+  return value
+}
+
+function str(value: unknown, path: string, max: number, required = false): string {
+  if (typeof value !== 'string') fail(path, 'must be a string')
+  if (value.length > max) fail(path, 'is too long')
+  if (required && value.trim() === '') fail(path, 'must not be empty')
+  return value
+}
+
+/** Optional non-empty string: undefined/null/'' → undefined. */
+function optStr(value: unknown, path: string, max: number): string | undefined {
+  if (value === undefined || value === null) return undefined
+  const s = str(value, path, max)
+  return s.trim() === '' ? undefined : s
+}
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], path: string): T {
+  if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) {
+    fail(path, `must be one of ${allowed.join(', ')}`)
+  }
+  return value as T
+}
+
+function port(value: unknown, path: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 65535) {
+    fail(path, 'must be an integer between 1 and 65535')
+  }
+  return value
+}
+
+function isoDate(value: unknown, path: string): string {
+  const s = str(value, path, 64, true)
+  if (Number.isNaN(Date.parse(s))) fail(path, 'must be an ISO 8601 date')
+  return s
+}
+
+function hostName(value: unknown, path: string): string {
+  const host = str(value, path, 255, true).trim()
+  if (!HOST_PATTERN.test(host) && !/^[0-9A-Fa-f:.]+$/.test(host)) fail(path, 'is not a host name')
+  return host
+}
+
+function hosts(value: unknown, path: string): HostPort[] {
+  if (!Array.isArray(value)) fail(path, 'must be an array')
+  if (value.length > MAX_HOSTS) fail(path, 'has too many hosts')
+  return value.map((item, i) => {
+    const o = object(item, `${path}[${i}]`)
+    return {
+      host: hostName(o['host'], `${path}[${i}].host`),
+      port: port(o['port'], `${path}[${i}].port`)
+    }
+  })
+}
+
+function auth(value: unknown): AuthConfig {
+  const o = object(value, 'auth')
+  const mechanism = oneOf(o['mechanism'], MECHANISMS, 'auth.mechanism')
+  const result: AuthConfig = { mechanism }
+  const username = optStr(o['username'], 'auth.username', MAX_NAME * 5)
+  const authSource = optStr(o['authSource'], 'auth.authSource', MAX_NAME)
+  if (mechanism !== 'none' && username === undefined) fail('auth.username', 'is required')
+  if (username !== undefined) result.username = username
+  if (authSource !== undefined) result.authSource = authSource.trim()
+  return result
+}
+
+function tls(value: unknown): TlsConfig {
+  const o = object(value, 'tls')
+  const result: TlsConfig = {
+    enabled: bool(o['enabled'], 'tls.enabled'),
+    allowInvalidCertificates: bool(o['allowInvalidCertificates'], 'tls.allowInvalidCertificates'),
+    allowInvalidHostnames: bool(o['allowInvalidHostnames'], 'tls.allowInvalidHostnames')
+  }
+  const caFile = optStr(o['caFile'], 'tls.caFile', MAX_PATH)
+  const certificateFile = optStr(o['certificateFile'], 'tls.certificateFile', MAX_PATH)
+  const keyFile = optStr(o['keyFile'], 'tls.keyFile', MAX_PATH)
+  if (caFile !== undefined) result.caFile = caFile
+  if (certificateFile !== undefined) result.certificateFile = certificateFile
+  if (keyFile !== undefined) {
+    if (certificateFile === undefined) fail('tls.keyFile', 'requires tls.certificateFile')
+    result.keyFile = keyFile
+  }
+  return result
+}
+
+function ssh(value: unknown): SshConfig {
+  const o = object(value, 'ssh')
+  const enabled = bool(o['enabled'], 'ssh.enabled')
+  const result: SshConfig = {
+    enabled,
+    host: str(o['host'], 'ssh.host', 255).trim(),
+    port: port(o['port'], 'ssh.port'),
+    username: str(o['username'], 'ssh.username', MAX_NAME),
+    auth: oneOf(o['auth'], SSH_AUTH, 'ssh.auth')
+  }
+  const keyFile = optStr(o['privateKeyFile'], 'ssh.privateKeyFile', MAX_PATH)
+  if (keyFile !== undefined) result.privateKeyFile = keyFile
+  if (enabled) {
+    hostName(result.host, 'ssh.host')
+    if (result.username.trim() === '') fail('ssh.username', 'is required')
+    if (result.auth === 'privateKey' && keyFile === undefined) {
+      fail('ssh.privateKeyFile', 'is required')
+    }
+  }
+  return result
+}
+
+function appearance(value: unknown): ConnectionConfig['appearance'] {
+  const o = object(value, 'appearance')
+  const bar = object(o['warningBar'], 'appearance.warningBar')
+  const color = o['color']
+  if (color !== null && !(CONNECTION_COLORS as readonly unknown[]).includes(color)) {
+    fail('appearance.color', 'must be one of the palette colours or null')
+  }
+  return {
+    environment: oneOf(o['environment'], ENVIRONMENTS, 'appearance.environment'),
+    color: color as string | null,
+    tintWorkspace: bool(o['tintWorkspace'], 'appearance.tintWorkspace'),
+    warningBar: {
+      enabled: bool(bar['enabled'], 'appearance.warningBar.enabled'),
+      title: str(bar['title'], 'appearance.warningBar.title', MAX_NAME),
+      message: str(bar['message'], 'appearance.warningBar.message', MAX_TEXT)
+    },
+    readOnlyByDefault: bool(o['readOnlyByDefault'], 'appearance.readOnlyByDefault'),
+    typedConfirmation: bool(o['typedConfirmation'], 'appearance.typedConfirmation')
+  }
+}
+
+/** Validates a full `ConnectionConfig`; throws `ConnectionValidationError` if invalid. */
+export function validateConnectionConfig(raw: unknown): ConnectionConfig {
+  const o = object(raw, 'config')
+  const id = str(o['id'], 'id', 128, true)
+  if (!ID_PATTERN.test(id)) fail('id', 'has invalid characters')
+  const kind = oneOf(o['kind'], KINDS, 'kind')
+  const hostList = hosts(o['hosts'] ?? [], 'hosts')
+  const config: ConnectionConfig = {
+    id,
+    name: str(o['name'], 'name', MAX_NAME, true).trim(),
+    kind,
+    hosts: hostList,
+    auth: auth(o['auth']),
+    tls: tls(o['tls']),
+    ssh: ssh(o['ssh']),
+    readPreference: oneOf(o['readPreference'], READ_PREFERENCE_MODES, 'readPreference'),
+    appearance: appearance(o['appearance']),
+    createdAt: isoDate(o['createdAt'], 'createdAt')
+  }
+
+  const group = optStr(o['group'], 'group', MAX_NAME)
+  if (group !== undefined) config.group = group.trim()
+  const replicaSetName = optStr(o['replicaSetName'], 'replicaSetName', MAX_NAME)
+  if (replicaSetName !== undefined) config.replicaSetName = replicaSetName.trim()
+  const uri = optStr(o['uri'], 'uri', MAX_TEXT)
+  if (uri !== undefined) config.uri = uri.trim()
+  if (o['maxTimeMS'] !== undefined && o['maxTimeMS'] !== null) {
+    const ms = o['maxTimeMS']
+    if (typeof ms !== 'number' || !Number.isInteger(ms) || ms < 0 || ms > 2_147_483_647) {
+      fail('maxTimeMS', 'must be a non-negative integer')
+    }
+    config.maxTimeMS = ms
+  }
+  if (o['lastConnectedAt'] !== undefined && o['lastConnectedAt'] !== null) {
+    config.lastConnectedAt = isoDate(o['lastConnectedAt'], 'lastConnectedAt')
+  }
+
+  if (kind === 'direct' && hostList.length !== 1) fail('hosts', 'must contain exactly one host')
+  if (kind === 'replicaSet') {
+    if (hostList.length < 1) fail('hosts', 'must contain at least one host')
+    if (config.replicaSetName === undefined) fail('replicaSetName', 'is required')
+  }
+  if (kind === 'uri') {
+    if (config.uri === undefined) fail('uri', 'is required')
+    if (!describeUri(config.uri)) fail('uri', 'is not a valid connection string')
+    if (uriHasPassword(config.uri)) fail('uri', 'must not contain a password')
+  }
+  return config
+}
+
+/** Validates a secrets patch: each known key may be a string (set) or null (delete). */
+export function validateSecretsPatch(raw: unknown): ConnectionSecretsPatch {
+  if (raw === undefined || raw === null) return {}
+  const o = object(raw, 'secrets')
+  const patch: ConnectionSecretsPatch = {}
+  for (const name of SECRET_NAMES) {
+    const value = o[name]
+    if (value === undefined) continue
+    if (value === null) patch[name] = null
+    else patch[name] = str(value, `secrets.${name}`, MAX_SECRET)
+  }
+  for (const key of Object.keys(o)) {
+    if (!(SECRET_NAMES as readonly string[]).includes(key)) fail(`secrets.${key}`, 'is unknown')
+  }
+  return patch
+}

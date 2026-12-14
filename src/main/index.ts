@@ -42,7 +42,7 @@ function createWindow(): BrowserWindow {
 
 void app.whenReady().then(async () => {
   const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-  const { settingsService } = await setupMainProcess({
+  const { settingsService, connections } = await setupMainProcess({
     userDataDir: app.getPath('userData'),
     rendererDir: join(__dirname, '../renderer'),
     devServerUrl: !app.isPackaged ? devServerUrl : undefined
@@ -55,6 +55,15 @@ void app.whenReady().then(async () => {
   applyAppMenu()
   settingsService.onChange((settings) => {
     void changeMainLanguage(languageOf(settings))
+  })
+
+  // Close MongoDB clients and SSH tunnels before quitting.
+  let quitting = false
+  app.on('before-quit', (event) => {
+    if (quitting) return
+    quitting = true
+    event.preventDefault()
+    void connections.manager.closeAll().finally(() => app.quit())
   })
 
   createWindow()

@@ -1,0 +1,41 @@
+{
+  "tab": {
+    "label": "Query su {collection}"
+  },
+  "toolbar": {
+    "label": "Barra della query",
+    "run": "Esegui",
+    "runShortcut": "Ctrl ↵",
+    "runTooltip": "Esegui la query (Ctrl+Invio o F5)",
+    "runInvalid": "Correggi i campi evidenziati per eseguire la query",
+    "runMenu": "Altri modi di esecuzione",
+    "runCount": "Esegui conteggio",
+    "stop": "Interrompi",
+    "stopTooltip": "Interrompi l'operazione in corso",
+    "readPreference": "Read preference",
+    "readPreferenceDefault": "Predefinita ({mode})",
+    "timeout": "Timeout (ms)",
+    "timeoutPlaceholder": "Predefinito",
+    "timeoutDefault": "Predefinito: {ms, number} ms",
+    "timeoutNone": "Predefinito: nessun timeout",
+    "timeoutInvalid": "Inserisci un numero intero di millisecondi (0 = nessun timeout)."
+  },
+  "fields": {
+    "label": "Campi della query",
+    "query": "Query",
+    "projection": "Proiezione",
+    "sort": "Ordinamento",
+    "skip": "Salta",
+    "limit": "Limite",
+    "limitPlaceholder": "Nessun limite",
+    "invalidSyntax": "La sintassi shell non è valida.",
+    "position": "riga {line}, colonna {column}",
+    "errorWithPosition": "{message} ({position})",
+    "invalidNumber": "Inserisci un numero intero, 0 o maggiore."
+  },
+  "count": {
+    "result": "{count, plural, =0 {Nessun documento corrisponde alla query.} one {# documento corrisponde alla query.} other {# documenti corrispondono alla query.}}",
+    "running": "Conteggio dei documenti…",
+    "failed": "Il conteggio non è riuscito."
+  }
+}

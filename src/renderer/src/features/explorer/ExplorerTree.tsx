@@ -1,18 +1,315 @@
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { ContextMenu } from 'radix-ui'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent
+} from 'react'
 import { useTranslation } from 'react-i18next'
+import { useShallow } from 'zustand/react/shallow'
+import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { DatabaseIcon } from '../../components/ui/icons'
+import { useConnectionsStore, useOpenConnections } from '../connections/store'
+import { useTabsStore } from '../tabs/store'
+import { useExplorerStore } from './store'
+import { buildTree, flattenTree, type TreeNode, type TreeRow } from './tree-model'
+import { TREE_SIZES, TreeRowView } from './TreeRowView'
 
-/** Tree of open connections. Placeholder until the connection phase. */
+type NodeRow = Extract<TreeRow, { type: 'node' }>
+
+const isNodeRow = (row: TreeRow | undefined): row is NodeRow => row?.type === 'node'
+
+function openCollection(node: TreeNode): void {
+  if (node.kind === 'collection') useTabsStore.getState().openQueryTab(node.ref)
+}
+
+/**
+ * Side tree of open connections (PROJECT.md §2): lazy loading, + / − expanders, keyboard
+ * navigation, F5 refresh when focused, context menu, search filter, virtualised rows.
+ */
 export function ExplorerTree(): React.JSX.Element {
-  const { t } = useTranslation('layout')
+  const { t } = useTranslation('explorer')
+  const openConnections = useOpenConnections()
+  const statuses = useConnectionsStore((s) => s.statuses)
+  const openManager = useConnectionsStore((s) => s.openManager)
+  const { databases, contents, indexes, loads, expanded, filter, selectedId, textSize } =
+    useExplorerStore(
+      useShallow((s) => ({
+        databases: s.databases,
+        contents: s.contents,
+        indexes: s.indexes,
+        loads: s.loads,
+        expanded: s.expanded,
+        filter: s.filter,
+        selectedId: s.selectedId,
+        textSize: s.textSize
+      }))
+    )
+  const { select, setExpanded, load, refresh } = useExplorerStore(
+    useShallow((s) => ({
+      select: s.select,
+      setExpanded: s.setExpanded,
+      load: s.load,
+      refresh: s.refresh
+    }))
+  )
+
+  const connectionsById = useMemo(
+    () => new Map(openConnections.map((c) => [c.config.id, c])),
+    [openConnections]
+  )
+  const roots = useMemo(
+    () =>
+      buildTree(
+        openConnections.map((c) => ({
+          connectionId: c.config.id,
+          name: c.config.name,
+          connected: statuses[c.config.id]?.state === 'connected'
+        })),
+        { databases, contents, indexes }
+      ),
+    [openConnections, statuses, databases, contents, indexes]
+  )
+  const { rows, pending } = useMemo(
+    () => flattenTree(roots, { expanded, loads, filter }),
+    [roots, expanded, loads, filter]
+  )
+
+  // Lazy loading: fetch what expanded nodes need.
+  const pendingKey = pending.join('\n')
+  useEffect(() => {
+    for (const key of pending) void load(key)
+    // `pendingKey` stands for `pending`, which is a new array on every flatten.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey, load])
+
+  // Stable DOM ids for aria-activedescendant (node ids may contain any character).
+  const baseId = useId()
+  const domIds = useRef(new Map<string, string>())
+  const domIdOf = useCallback(
+    (id: string): string => {
+      let domId = domIds.current.get(id)
+      if (!domId) {
+        domId = `${baseId}-${domIds.current.size}`
+        domIds.current.set(id, domId)
+      }
+      return domId
+    },
+    [baseId]
+  )
+
+  const size = TREE_SIZES[textSize] ?? TREE_SIZES[1]
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => size.height,
+    overscan: 12
+  })
+  useEffect(() => virtualizer.measure(), [size.height, virtualizer])
+
+  const selectedIndex = rows.findIndex((r) => isNodeRow(r) && r.node.id === selectedId)
+  const selectedRow = rows[selectedIndex]
+  const selectedNode = isNodeRow(selectedRow) ? selectedRow.node : null
+
+  const selectIndex = (index: number): void => {
+    const row = rows[index]
+    if (!isNodeRow(row)) return
+    select(row.node.id)
+    virtualizer.scrollToIndex(index, { align: 'auto' })
+  }
+
+  /** Next node row from `from` in direction `step` (status rows are skipped). */
+  const findNodeRow = (from: number, step: 1 | -1): number => {
+    for (let i = from + step; i >= 0 && i < rows.length; i += step) {
+      if (isNodeRow(rows[i])) return i
+    }
+    return -1
+  }
+
+  const onToggle = useCallback(
+    (id: string, expand: boolean) => setExpanded(id, expand),
+    [setExpanded]
+  )
+  const onRetry = useCallback((key: string) => void load(key), [load])
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
+    const row = isNodeRow(selectedRow) ? selectedRow : null
+    let handled = true
+    switch (e.key) {
+      case 'ArrowDown': {
+        const next = row ? findNodeRow(selectedIndex, 1) : findNodeRow(-1, 1)
+        if (next !== -1) selectIndex(next)
+        break
+      }
+      case 'ArrowUp': {
+        const next = row ? findNodeRow(selectedIndex, -1) : findNodeRow(rows.length, -1)
+        if (next !== -1) selectIndex(next)
+        break
+      }
+      case 'Home':
+        selectIndex(findNodeRow(-1, 1))
+        break
+      case 'End':
+        selectIndex(findNodeRow(rows.length, -1))
+        break
+      case 'ArrowRight':
+        if (row?.expandable && !row.expanded) setExpanded(row.node.id, true)
+        else if (row?.expanded) {
+          const child = rows[selectedIndex + 1]
+          if (isNodeRow(child) && child.parentId === row.node.id) selectIndex(selectedIndex + 1)
+        }
+        break
+      case 'ArrowLeft':
+        if (row?.expanded && expanded[row.node.id]) setExpanded(row.node.id, false)
+        else if (row?.parentId) {
+          const parent = rows.findIndex((r) => isNodeRow(r) && r.node.id === row.parentId)
+          if (parent !== -1) selectIndex(parent)
+        }
+        break
+      case 'Enter':
+        if (row?.node.kind === 'collection') openCollection(row.node)
+        else if (row?.expandable) setExpanded(row.node.id, !row.expanded)
+        break
+      case 'F5':
+        // F5 refreshes the selected node only while the focus is in the tree (§2, §4).
+        if (row) refresh(row.node)
+        break
+      default:
+        handled = false
+    }
+    if (handled) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+  }
+
+  // Context menu: on the row under the pointer, or on the selected row (keyboard).
+  const [menuNode, setMenuNode] = useState<TreeNode | null>(null)
+  const onContextMenu = (e: MouseEvent<HTMLDivElement>): void => {
+    const id = (e.target as Element).closest<HTMLElement>('[data-node-id]')?.dataset['nodeId']
+    const row = id ? rows.find((r) => isNodeRow(r) && r.node.id === id) : selectedRow
+    if (!isNodeRow(row) || row.node.kind === 'history') {
+      e.preventDefault()
+      setMenuNode(null)
+      return
+    }
+    select(row.node.id)
+    setMenuNode(row.node)
+  }
+
+  if (openConnections.length === 0) {
+    return (
+      <EmptyState icon={<DatabaseIcon />} title={t('emptyTitle')} message={t('emptyMessage')}>
+        <Button variant="primary" size="sm" onClick={openManager}>
+          {t('connect')}
+        </Button>
+      </EmptyState>
+    )
+  }
 
   return (
-    <div role="group" aria-label={t('sidebar.treeLabel')} className="h-full">
-      <EmptyState
-        icon={<DatabaseIcon />}
-        title={t('sidebar.emptyTitle')}
-        message={t('sidebar.emptyMessage')}
-      />
-    </div>
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>
+        <div
+          ref={scrollRef}
+          role="tree"
+          tabIndex={0}
+          aria-label={t('treeLabel')}
+          aria-activedescendant={selectedNode ? domIdOf(selectedNode.id) : undefined}
+          onKeyDown={onKeyDown}
+          onContextMenu={onContextMenu}
+          className={`h-full overflow-auto pb-2 focus-visible:outline-offset-[-2px] ${size.text}`}
+        >
+          {rows.length === 0 && filter.trim() !== '' && (
+            <p role="status" className="px-4 py-2 break-words text-fg-muted">
+              {t('noMatches', { filter: filter.trim() })}
+            </p>
+          )}
+          <div className="relative w-max min-w-full" style={{ height: virtualizer.getTotalSize() }}>
+            {virtualizer.getVirtualItems().map((item) => {
+              const row = rows[item.index]
+              if (!row) return null
+              const node = isNodeRow(row) ? row.node : null
+              const connectionId = node?.kind === 'connection' ? node.connectionId : undefined
+              return (
+                <div
+                  key={row.type === 'node' ? row.node.id : row.id}
+                  role="none"
+                  className="absolute top-0 left-0 w-max min-w-full"
+                  style={{ height: size.height, transform: `translateY(${item.start}px)` }}
+                >
+                  <TreeRowView
+                    row={row}
+                    domId={node ? domIdOf(node.id) : ''}
+                    selected={node !== null && node.id === selectedId}
+                    connection={connectionId ? connectionsById.get(connectionId) : undefined}
+                    connectionState={connectionId ? statuses[connectionId]?.state : undefined}
+                    onToggle={onToggle}
+                    onSelect={select}
+                    onActivate={openCollection}
+                    onRetry={onRetry}
+                  />
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        {menuNode && <TreeContextMenu node={menuNode} onRefresh={refresh} />}
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
+  )
+}
+
+const ITEM =
+  'flex cursor-default items-center rounded px-2 py-1.5 outline-none data-[highlighted]:bg-hover data-[disabled]:opacity-50'
+
+function TreeContextMenu({
+  node,
+  onRefresh
+}: {
+  node: TreeNode
+  onRefresh: (node: TreeNode) => void
+}): React.JSX.Element {
+  const { t } = useTranslation('explorer')
+  return (
+    <ContextMenu.Content className="z-50 min-w-48 rounded-md border border-border bg-panel p-1 text-fg shadow-lg">
+      {node.kind === 'collection' && (
+        <ContextMenu.Item className={`${ITEM} font-semibold`} onSelect={() => openCollection(node)}>
+          {t('menu.open')}
+        </ContextMenu.Item>
+      )}
+      <ContextMenu.Item className={ITEM} onSelect={() => onRefresh(node)}>
+        {t('menu.refresh')}
+      </ContextMenu.Item>
+      {node.name !== '' && (
+        <ContextMenu.Item
+          className={ITEM}
+          onSelect={() => void navigator.clipboard.writeText(node.name).catch(() => undefined)}
+        >
+          {t('menu.copyName')}
+        </ContextMenu.Item>
+      )}
+      {node.kind === 'connection' && (
+        <>
+          <ContextMenu.Separator className="my-1 h-px bg-border" />
+          <ContextMenu.Item
+            className={ITEM}
+            onSelect={() => void useConnectionsStore.getState().disconnect(node.connectionId)}
+          >
+            {t('menu.disconnect')}
+          </ContextMenu.Item>
+        </>
+      )}
+    </ContextMenu.Content>
   )
 }

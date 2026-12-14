@@ -1,0 +1,10 @@
+{
+  "dialog": {
+    "close": "Chiudi"
+  },
+  "confirm": {
+    "cancel": "Annulla",
+    "typeToConfirm": "Digita {text} per confermare",
+    "failed": "L'operazione non è riuscita. Riprova."
+  }
+}

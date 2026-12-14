@@ -1,0 +1,233 @@
+{
+  "environment": {
+    "short": {
+      "production": "PROD",
+      "test": "TEST",
+      "development": "DEV"
+    },
+    "long": {
+      "production": "Produzione",
+      "test": "Test",
+      "development": "Sviluppo",
+      "none": "Nessuno"
+    }
+  },
+  "tag": {
+    "direct": "diretta",
+    "replicaSet": "replica set: {name}",
+    "replicaSetUnnamed": "replica set",
+    "srv": "SRV"
+  },
+  "status": {
+    "connected": "Connessa",
+    "connecting": "Connessione in corso…"
+  },
+  "errors": {
+    "unknown": "Si è verificato un errore. Riprova."
+  },
+  "manager": {
+    "title": "Connessioni",
+    "close": "Chiudi la gestione connessioni",
+    "pasteUri": "Incolla URI",
+    "newConnection": "+ Nuova connessione",
+    "search": "Cerca connessioni",
+    "listLabel": "Connessioni salvate",
+    "ungrouped": "Senza gruppo",
+    "groupHeading": "{name} · {count, number}",
+    "empty": "Nessuna connessione salvata.",
+    "noMatches": "Nessuna connessione corrisponde alla ricerca.",
+    "hint": "Fai doppio clic su una connessione per connetterti.",
+    "emptyTitle": "Nessuna connessione selezionata",
+    "emptyMessage": "Crea una connessione o incolla una stringa di connessione per iniziare."
+  },
+  "details": {
+    "host": "Host",
+    "members": "Membri",
+    "uri": "URI",
+    "replicaSet": "Replica set",
+    "readPreference": "Read preference",
+    "authentication": "Autenticazione",
+    "noAuth": "Nessuna",
+    "authWithUser": "{mechanism} · utente {user}",
+    "tlsSsh": "TLS / SSH",
+    "tlsOn": "TLS attivo",
+    "tlsOff": "TLS disattivato",
+    "sshVia": "tunnel SSH tramite {host}",
+    "noSsh": "nessun tunnel SSH",
+    "joined": "{a} · {b}",
+    "group": "Gruppo",
+    "lastConnected": "Ultima connessione",
+    "never": "Mai"
+  },
+  "actions": {
+    "delete": "Elimina…",
+    "duplicate": "Duplica",
+    "edit": "Modifica",
+    "connect": "Connetti",
+    "connecting": "Connessione in corso…",
+    "disconnect": "Disconnetti"
+  },
+  "delete": {
+    "title": "Elimina connessione",
+    "message": "Eliminare la connessione «{name}»? Verranno rimosse anche le password salvate. L'operazione non può essere annullata.",
+    "messageProduction": "«{name}» è una connessione di produzione. Eliminandola verranno rimosse anche le password salvate. L'operazione non può essere annullata.",
+    "confirm": "Elimina connessione"
+  },
+  "safety": {
+    "title": "Sicurezza e aspetto",
+    "environment": "Ambiente",
+    "color": "Colore della connessione",
+    "colorOption": "Colore {index}",
+    "noColor": "Nessun colore",
+    "tint": "Colora tutta l'area di lavoro con questo colore",
+    "tintNeedsColor": "Scegli prima un colore.",
+    "warningBar": "Mostra una barra di avviso sopra l'area di lavoro",
+    "barTitle": "Titolo",
+    "barTitlePlaceholder": "PRODUZIONE",
+    "barMessage": "Messaggio",
+    "barMessagePlaceholder": "'{connection}' · '{mode}'",
+    "variables": "Variabili:",
+    "variableList": "'{connection} {host} {database} {user} {mode}'",
+    "previewLabel": "Anteprima della barra di avviso",
+    "sampleDatabase": "mydb",
+    "readOnly": "Apri in sola lettura per impostazione predefinita",
+    "readOnlyHint": "La modifica può essere sbloccata in ogni scheda.",
+    "typedConfirmation": "Digita il nome della collezione per confermare eliminazioni e drop"
+  },
+  "warningBar": {
+    "mode": {
+      "readOnly": "sola lettura",
+      "editing": "modifica sbloccata"
+    }
+  },
+  "pasteUri": {
+    "title": "Incolla una stringa di connessione",
+    "label": "Stringa di connessione",
+    "placeholder": "mongodb://host:27017 oppure mongodb+srv://cluster.example.net",
+    "hint": "Un'eventuale password nella stringa viene spostata nel portachiavi di sistema e non viene salvata nella connessione.",
+    "invalid": "Questa non è una stringa di connessione valida.",
+    "continue": "Continua"
+  },
+  "dialog": {
+    "newTitle": "Nuova connessione",
+    "editTitle": "Modifica connessione",
+    "tabsLabel": "Impostazioni della connessione",
+    "tabHasErrors": "(contiene errori)",
+    "errorMark": "•",
+    "test": "Prova connessione",
+    "cancel": "Annulla",
+    "save": "Salva",
+    "saveAndConnect": "Salva e connetti"
+  },
+  "tabs": {
+    "general": "Generale",
+    "auth": "Autenticazione",
+    "tls": "TLS",
+    "ssh": "Tunnel SSH",
+    "advanced": "Avanzate"
+  },
+  "kind": {
+    "direct": "Diretta",
+    "replicaSet": "Replica set",
+    "uri": "URI"
+  },
+  "general": {
+    "name": "Nome",
+    "kind": "Tipo di connessione",
+    "host": "Host",
+    "port": "Porta",
+    "members": "Membri del replica set",
+    "memberHost": "Host del membro {index, number}",
+    "removeMember": "Rimuovi il membro {index, number}",
+    "addMember": "Aggiungi membro",
+    "replicaSetName": "Nome del replica set",
+    "uri": "Stringa di connessione",
+    "uriHint": "mongodb:// oppure mongodb+srv://. Un'eventuale password nella stringa viene spostata nel portachiavi di sistema.",
+    "group": "Gruppo",
+    "groupHint": "Facoltativo. Le connessioni dello stesso gruppo vengono elencate insieme."
+  },
+  "auth": {
+    "mechanism": "Metodo di autenticazione",
+    "mechanisms": {
+      "none": "Nessuna",
+      "DEFAULT": "Predefinito (negoziato)",
+      "SCRAM-SHA-256": "SCRAM-SHA-256",
+      "SCRAM-SHA-1": "SCRAM-SHA-1"
+    },
+    "username": "Nome utente",
+    "password": "Password",
+    "authSource": "Database di autenticazione",
+    "authSourceHint": "Lascia vuoto per usare «{default}»."
+  },
+  "secret": {
+    "storedPlaceholder": "•••• salvata",
+    "willBeCleared": "Verrà rimossa al salvataggio",
+    "clear": "Cancella",
+    "undoClear": "Annulla",
+    "clearedHint": "Il valore salvato verrà rimosso quando salvi."
+  },
+  "file": {
+    "browse": "Sfoglia…"
+  },
+  "tls": {
+    "enabled": "Usa TLS",
+    "caFile": "File CA",
+    "certificateFile": "Certificato client",
+    "keyFile": "File della chiave client",
+    "keyPassphrase": "Passphrase della chiave",
+    "allowInvalidCertificates": "Consenti certificati non validi",
+    "allowInvalidHostnames": "Consenti nomi host non validi",
+    "insecureHint": "Sconsigliato: l'identità del server non viene verificata completamente."
+  },
+  "ssh": {
+    "enabled": "Connetti tramite un tunnel SSH",
+    "host": "Host SSH",
+    "username": "Nome utente SSH",
+    "authMethod": "Metodo di autenticazione",
+    "methods": {
+      "password": "Password",
+      "privateKey": "Chiave privata"
+    },
+    "privateKeyFile": "File della chiave privata",
+    "passphrase": "Passphrase",
+    "password": "Password SSH",
+    "note": "Password e passphrase sono cifrate con il portachiavi di sistema. La porta locale del tunnel viene scelta automaticamente."
+  },
+  "advanced": {
+    "readPreference": "Read preference",
+    "maxTimeMS": "Timeout predefinito delle query (ms)",
+    "maxTimeMSHint": "Lascia vuoto o 0 per usare il valore predefinito delle Impostazioni."
+  },
+  "readPreference": {
+    "primary": "primary",
+    "primaryPreferred": "primaryPreferred",
+    "secondary": "secondary",
+    "secondaryPreferred": "secondaryPreferred",
+    "nearest": "nearest"
+  },
+  "validation": {
+    "nameRequired": "Inserisci un nome.",
+    "hostRequired": "Inserisci un host.",
+    "hostInvalid": "L'host non può contenere spazi.",
+    "portInvalid": "Inserisci una porta tra 1 e 65535.",
+    "membersRequired": "Aggiungi almeno un membro.",
+    "replicaSetRequired": "Inserisci il nome del replica set.",
+    "uriRequired": "Inserisci una stringa di connessione.",
+    "uriScheme": "La stringa di connessione deve iniziare con mongodb:// o mongodb+srv://.",
+    "uriInvalid": "Questa stringa di connessione non è valida.",
+    "usernameRequired": "Inserisci un nome utente.",
+    "keyFileRequired": "Scegli un file di chiave privata.",
+    "timeoutInvalid": "Inserisci un numero intero di millisecondi (0 o più)."
+  },
+  "test": {
+    "running": "Prova in corso…",
+    "ok": "Connesso · {topology} · {ms, number} ms",
+    "replicaSet": "replica set {name}",
+    "topology": {
+      "standalone": "standalone",
+      "replicaSet": "replica set",
+      "sharded": "cluster sharded",
+      "unknown": "topologia sconosciuta"
+    }
+  }
+}

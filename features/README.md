@@ -53,3 +53,4 @@ Maintainers update `status` and `since` when they merge and release.
 |---|---|---|
 | [Paste documents](paste-documents.md) | accepted | documents |
 | [MCP server](mcp-server.md) | accepted | mcp |
+| [Connections, explorer tree and collection queries](connections-and-querying.md) | implemented | connections |

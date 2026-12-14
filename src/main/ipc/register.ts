@@ -1,7 +1,15 @@
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { AppInfo } from '@shared/types/settings'
+import type { FileKind } from '@shared/ipc-contract'
+import type { ConnectionServices } from '../services/connections'
+import type { ExplorerService } from '../services/explorer/explorer-service'
+import type { QueryService } from '../services/query/query-service'
 import type { SettingsService } from '../services/settings/settings-service'
 import { registerAppIpc } from './app'
+import { registerConnectionsIpc } from './connections'
+import { registerDialogIpc } from './dialog'
+import { registerExplorerIpc } from './explorer'
+import { registerQueryIpc } from './query'
 import type { Broadcaster, IpcRegistrar } from './handler'
 import { registerSettingsIpc } from './settings'
 
@@ -10,6 +18,11 @@ export interface IpcDependencies {
   broadcast: Broadcaster
   getAppInfo: () => AppInfo
   settingsService: SettingsService
+  /** Optional so domain tests can register only what they exercise. */
+  connections?: ConnectionServices
+  showOpenDialog?: (kind: FileKind) => Promise<string | null>
+  explorerService?: ExplorerService
+  queryService?: QueryService
 }
 
 /**
@@ -25,5 +38,15 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
       deps.broadcast(IPC_EVENTS.settings.changed, settings)
     )
   ]
+  if (deps.showOpenDialog) {
+    registerDialogIpc(deps.registrar, { showOpenDialog: deps.showOpenDialog })
+  }
+  if (deps.connections) {
+    unsubscribers.push(
+      registerConnectionsIpc(deps.registrar, { ...deps.connections, broadcast: deps.broadcast })
+    )
+  }
+  if (deps.explorerService) registerExplorerIpc(deps.registrar, deps.explorerService)
+  if (deps.queryService) registerQueryIpc(deps.registrar, deps.queryService)
   return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
 }
