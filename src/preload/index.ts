@@ -75,6 +75,16 @@ const api: MongroveApi = {
     databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),
     listIndexes: (ref) => invoke(IPC.explorer.listIndexes, ref)
   },
+  windows: {
+    current: () => invoke(IPC.windows.current),
+    open: (request) => invoke(IPC.windows.open, request),
+    tabMoved: (request) => invoke(IPC.windows.tabMoved, request),
+    onTabRemoved: (callback) => subscribe(IPC_EVENTS.tabs.removed, callback)
+  },
+  session: {
+    load: () => invoke(IPC.session.load),
+    save: (session) => invoke(IPC.session.save, session)
+  },
   query: {
     find: (request) => invoke(IPC.query.find, request),
     count: (request) => invoke(IPC.query.count, request),

@@ -36,6 +36,12 @@ import type {
   FindRequest,
   FindResponse
 } from './types/query'
+import type {
+  OpenWindowRequest,
+  TabMovedRequest,
+  TabRemovedEvent,
+  WindowSession
+} from './types/session'
 import type { AppInfo, Settings } from './types/settings'
 
 export interface SaveConnectionRequest {
@@ -91,6 +97,19 @@ export const IPC = {
     databaseContents: 'explorer:databaseContents',
     listIndexes: 'explorer:listIndexes'
   },
+  windows: {
+    /** This window's id (BrowserWindow id). */
+    current: 'windows:current',
+    open: 'windows:open',
+    /** A window received a dragged tab: main tells the source window to drop it. */
+    tabMoved: 'windows:tabMoved'
+  },
+  session: {
+    /** This window's session to restore (null for a fresh window). */
+    load: 'session:load',
+    /** Saves this window's session (called continuously, debounced by the renderer). */
+    save: 'session:save'
+  },
   query: {
     find: 'query:find',
     count: 'query:count',
@@ -109,6 +128,10 @@ export const IPC_EVENTS = {
     changed: 'connections:changed',
     /** A live connection changed state. */
     status: 'connections:status'
+  },
+  tabs: {
+    /** The tab was moved to another window: remove it here without closing its state. */
+    removed: 'tabs:removed'
   }
 } as const
 
@@ -136,6 +159,12 @@ export interface InvokeContract {
   [IPC.explorer.databaseContents]: { request: DatabaseRef; response: DatabaseContents }
   [IPC.explorer.listIndexes]: { request: CollectionRef; response: IndexInfo[] }
 
+  [IPC.windows.current]: { request: void; response: { windowId: number } }
+  [IPC.windows.open]: { request: OpenWindowRequest; response: void }
+  [IPC.windows.tabMoved]: { request: TabMovedRequest; response: void }
+  [IPC.session.load]: { request: void; response: WindowSession | null }
+  [IPC.session.save]: { request: WindowSession; response: void }
+
   [IPC.query.find]: { request: FindRequest; response: FindResponse }
   [IPC.query.count]: { request: CountRequest; response: CountResponse }
   [IPC.query.explain]: { request: ExplainRequest; response: ExplainResponse }
@@ -148,6 +177,7 @@ export interface EventContract {
   [IPC_EVENTS.settings.changed]: Settings
   [IPC_EVENTS.connections.changed]: SavedConnection[]
   [IPC_EVENTS.connections.status]: ConnectionStatus
+  [IPC_EVENTS.tabs.removed]: TabRemovedEvent
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -189,6 +219,16 @@ export interface MongroveApi {
     listDatabases(connectionId: string): Promise<DatabaseInfo[]>
     databaseContents(ref: DatabaseRef): Promise<DatabaseContents>
     listIndexes(ref: CollectionRef): Promise<IndexInfo[]>
+  }
+  windows: {
+    current(): Promise<{ windowId: number }>
+    open(request: OpenWindowRequest): Promise<void>
+    tabMoved(request: TabMovedRequest): Promise<void>
+    onTabRemoved(callback: (event: TabRemovedEvent) => void): Unsubscribe
+  }
+  session: {
+    load(): Promise<WindowSession | null>
+    save(session: WindowSession): Promise<void>
   }
   query: {
     find(request: FindRequest): Promise<FindResponse>
