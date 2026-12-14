@@ -1,51 +1,53 @@
 # Mongrove
 
-Client desktop open source per MongoDB (Windows, macOS, Linux).
+Open-source desktop client for MongoDB (Windows, macOS, Linux).
 
-Il nome: Mongo + mangrove (mangrovia), un albero dalle radici intrecciate, come la vista ad albero dei dati, e verde come MongoDB.
+The name: Mongo + mangrove, a tree with tangled roots, like the tree view of your data, and green like MongoDB.
 
-Stato: **progettazione**: specifica, roadmap e bozze grafiche sono pronte, il codice non è ancora stato scritto.
+Status: **design phase**. The specification, roadmap and UI mockups are ready; the code has not been written yet.
 
-![Query su una collection, vista ad albero](docs/mockups/01-query-tree.png)
+![Querying a collection, tree view](docs/mockups/01-query-tree.png)
 
-## Cosa farà
+## What it will do
 
-- Connessioni dirette e replica set, con autenticazione, TLS e tunnel SSH
-- Albero di connessioni, database, collection, indici e bucket GridFS
-- Query con vista ad albero e a tabella, modifica dei documenti con i tipi BSON esatti
-- Aggregation editor a fasi con anteprima, SmartShell basata su mongosh
-- Cronologia delle query sempre a portata di mano
-- Copia e incolla di documenti da qualsiasi origine
-- Import/export JSON, CSV e BSON, GridFS con riproduzione audio
-- Utenti e ruoli, stato del server e operazioni in corso
-- Protezione degli ambienti di produzione: colore per connessione, barra di avviso, sola lettura
-- Server MCP integrato per assistenti AI, con permessi per connessione e database e conferma delle scritture
-- Interfaccia multilingua (inglese e italiano per iniziare)
+- Direct and replica set connections, with authentication, TLS and SSH tunnels
+- Tree of connections, databases, collections, indexes and GridFS buckets
+- Queries with tree and table views, document editing that keeps exact BSON types
+- Stage-by-stage aggregation editor with previews, and SmartShell, built on mongosh
+- Query history always within reach
+- Copy and paste documents from anywhere
+- JSON, CSV and BSON import/export; GridFS browsing with audio playback
+- Users and roles, server status and running operations
+- Protection for production environments: per-connection colour, warning bar, read-only mode
+- Built-in MCP server for AI assistants, with per-connection and per-database permissions and confirmation of every write
+- Multilingual interface (English and Italian to start)
 
-## Bozze grafiche
+## Mockups
 
 | | |
 |---|---|
-| ![Query, vista a tabella](docs/mockups/02-query-table-light.png) | ![Aggregation editor](docs/mockups/03-aggregation.png) |
-| ![SmartShell](docs/mockups/07-smartshell.png) | ![Connessione di produzione](docs/mockups/15-production-connection.png) |
-| ![Stato del server](docs/mockups/06-server-status.png) | ![Utenti e ruoli](docs/mockups/05-users-roles.png) |
-| ![Impostazioni MCP](docs/mockups/17-mcp-settings.png) | ![Conferma MCP](docs/mockups/18-mcp-confirm.png) |
+| ![Query, table view](docs/mockups/02-query-table-light.png) | ![Aggregation editor](docs/mockups/03-aggregation.png) |
+| ![SmartShell](docs/mockups/07-smartshell.png) | ![Production connection](docs/mockups/15-production-connection.png) |
+| ![Server status](docs/mockups/06-server-status.png) | ![Users and roles](docs/mockups/05-users-roles.png) |
+| ![MCP settings](docs/mockups/17-mcp-settings.png) | ![MCP write confirmation](docs/mockups/18-mcp-confirm.png) |
 
-Tutte le schermate: [docs/mockups/](docs/mockups/).
+All screens: [docs/mockups/](docs/mockups/).
 
-## Documenti
+## Documents
 
-- [PROJECT.md](PROJECT.md): funzioni
-- [ARCHITECTURE.md](ARCHITECTURE.md): stack e struttura
-- [ROADMAP.md](ROADMAP.md): fasi di sviluppo
-- [features/](features/README.md): una specifica per ogni funzione aggiunta
-- [CONTRIBUTING.md](CONTRIBUTING.md): come contribuire
-- [CLAUDE.md](CLAUDE.md): istruzioni per gli agenti AI
+- [PROJECT.md](PROJECT.md): features
+- [ARCHITECTURE.md](ARCHITECTURE.md): stack and structure
+- [ROADMAP.md](ROADMAP.md): development phases
+- [features/](features/README.md): one specification per added feature
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute
+- [CLAUDE.md](CLAUDE.md): instructions for AI coding agents
 
-## Requisiti
+PROJECT.md, ARCHITECTURE.md, ROADMAP.md and CLAUDE.md are currently written in Italian.
 
-- Node.js 20 o superiore
+## Requirements
 
-## Licenza
+- Node.js 20 or later
+
+## Licence
 
 [Apache License 2.0](LICENSE)
