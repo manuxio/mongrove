@@ -36,6 +36,7 @@ import wizard. Pasting them should just work, whatever form the text is in.
   - the clipboard text, editable, with errors underlined;
   - the list of documents found, valid ones and ones with errors;
   - how to treat existing `_id` values;
+  - the *Numeric types* option;
   - a button that pastes only the valid documents.
 
 ## Behaviour details
@@ -75,6 +76,17 @@ import wizard. Pasting them should just work, whatever form the text is in.
 
 Documents without `_id` always get a new one.
 
+### Paste: numeric types
+Option *Numeric types*:
+
+1. *Keep as in the text* (default): an internal Mongrove copy keeps its exact BSON types;
+   for plain text, integers become Int32 when they fit, otherwise Int64, and decimals become
+   Double. `NumberLong()`, `NumberInt()`, `NumberDecimal()` and Extended JSON wrappers
+   (`{"$numberLong": …}`, …) are always respected.
+2. *Convert integers to Int32*: a value that does not fit in Int32 is an error for that
+   document.
+3. *Convert integers to Int64*.
+
 ### Paste: writing
 - Batches of 1,000 with `bulkWrite` / `insertMany` and `ordered: false`; progress, cancel,
   final summary (inserted, replaced, skipped, failed with reasons).
@@ -89,7 +101,9 @@ Documents without `_id` always get a new one.
 ## Data and compatibility
 
 - Shell-syntax and Extended JSON parsing with `ejson-shell-parser` and `bson`.
-- With *Keep exact types* off, integers become Int32 when they fit, otherwise Int64.
+- With *Numeric types* set to *Keep as in the text*, plain-text integers become Int32 when
+  they fit, otherwise Int64; decimals become Double; explicit type wrappers are respected
+  (see *Paste: numeric types*).
 
 ## Implementation notes
 
@@ -113,3 +127,4 @@ Documents without `_id` always get a new one.
 ## Changelog
 
 - 2026-12-14 — first version (@mongrove-maintainers)
+- 2026-12-14 — *Numeric types* option described, aligned with PROJECT.md §23 (@mongrove-maintainers)
