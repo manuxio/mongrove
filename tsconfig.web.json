@@ -11,5 +11,5 @@
     }
   },
   "include": ["src/renderer/src/**/*", "src/shared/**/*", "src/preload/*.d.ts"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+  "exclude": ["src/shared/**/*.test.ts"]
 }

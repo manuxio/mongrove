@@ -1,0 +1,228 @@
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access --
+   these tests build deliberately invalid, loosely typed configurations. */
+import { describe, expect, it } from 'vitest'
+import type { ConnectionConfig } from '../types/connection'
+import { newConnectionConfig } from './defaults'
+import {
+  ConnectionValidationError,
+  validateConnectionConfig,
+  validateSecretsPatch
+} from './validate'
+
+function valid(): ConnectionConfig {
+  return { ...newConnectionConfig('abc-123', new Date('2026-01-01T00:00:00Z')), name: 'Local' }
+}
+
+/** A deep copy with `mutate` applied, typed loosely to build invalid input. */
+function variant(mutate: (c: Record<string, any>) => void): unknown {
+  const copy = structuredClone(valid()) as unknown as Record<string, any>
+  mutate(copy)
+  return copy
+}
+
+function invalid(input: unknown, path: string): void {
+  try {
+    validateConnectionConfig(input)
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConnectionValidationError)
+    expect((error as ConnectionValidationError).path).toBe(path)
+    return
+  }
+  throw new Error(`expected ${path} to be rejected`)
+}
+
+describe('validateConnectionConfig', () => {
+  it('accepts the defaults with a name', () => {
+    expect(validateConnectionConfig(valid())).toEqual(valid())
+  })
+
+  it('drops unknown fields and trims the name', () => {
+    const result = validateConnectionConfig(
+      variant((c) => {
+        c['extra'] = 1
+        c['name'] = '  Local  '
+        c['auth']['password'] = 'leak'
+      })
+    )
+    expect(result).toEqual(valid())
+    expect(JSON.stringify(result)).not.toContain('leak')
+  })
+
+  it('accepts a complete configuration', () => {
+    const input = variant((c) => {
+      c['kind'] = 'replicaSet'
+      c['replicaSetName'] = 'rs0'
+      c['hosts'] = [
+        { host: 'a.example', port: 27017 },
+        { host: '::1', port: 27018 }
+      ]
+      c['group'] = 'Team'
+      c['auth'] = { mechanism: 'SCRAM-SHA-256', username: 'bob', authSource: 'admin' }
+      c['tls'] = {
+        enabled: true,
+        caFile: '/ca.pem',
+        certificateFile: '/c.pem',
+        keyFile: '/k.pem',
+        allowInvalidCertificates: true,
+        allowInvalidHostnames: false
+      }
+      c['ssh'] = {
+        enabled: true,
+        host: 'bastion',
+        port: 2222,
+        username: 'me',
+        auth: 'privateKey',
+        privateKeyFile: '/id'
+      }
+      c['maxTimeMS'] = 5000
+      c['appearance']['color'] = '#c0392b'
+      c['appearance']['environment'] = 'production'
+      c['lastConnectedAt'] = '2026-02-01T00:00:00.000Z'
+    })
+    expect(validateConnectionConfig(input)).toEqual(input)
+  })
+
+  it('rejects invalid values', () => {
+    invalid(null, 'config')
+    invalid('x', 'config')
+    invalid(
+      variant((c) => (c['id'] = '')),
+      'id'
+    )
+    invalid(
+      variant((c) => (c['id'] = '../x')),
+      'id'
+    )
+    invalid(
+      variant((c) => (c['name'] = '   ')),
+      'name'
+    )
+    invalid(
+      variant((c) => (c['kind'] = 'cluster')),
+      'kind'
+    )
+    invalid(
+      variant((c) => (c['hosts'] = [])),
+      'hosts'
+    )
+    invalid(
+      variant((c) => (c['hosts'] = [{ host: 'a', port: 0 }])),
+      'hosts[0].port'
+    )
+    invalid(
+      variant((c) => (c['hosts'] = [{ host: 'a', port: 65536 }])),
+      'hosts[0].port'
+    )
+    invalid(
+      variant((c) => (c['hosts'] = [{ host: 'a', port: 1.5 }])),
+      'hosts[0].port'
+    )
+    invalid(
+      variant((c) => (c['hosts'] = [{ host: 'a b', port: 1 }])),
+      'hosts[0].host'
+    )
+    invalid(
+      variant((c) => (c['hosts'] = [{ host: 'a/b', port: 1 }])),
+      'hosts[0].host'
+    )
+    invalid(
+      variant((c) => (c['kind'] = 'replicaSet')),
+      'replicaSetName'
+    )
+    invalid(
+      variant((c) => (c['kind'] = 'uri')),
+      'uri'
+    )
+    invalid(
+      variant((c) => {
+        c['kind'] = 'uri'
+        c['uri'] = 'mongodb://u:p@h'
+      }),
+      'uri'
+    )
+    invalid(
+      variant((c) => {
+        c['kind'] = 'uri'
+        c['uri'] = 'http://h'
+      }),
+      'uri'
+    )
+    invalid(
+      variant((c) => (c['auth'] = { mechanism: 'PLAIN' })),
+      'auth.mechanism'
+    )
+    invalid(
+      variant((c) => (c['auth'] = { mechanism: 'DEFAULT' })),
+      'auth.username'
+    )
+    invalid(
+      variant((c) => (c['tls']['enabled'] = 'yes')),
+      'tls.enabled'
+    )
+    invalid(
+      variant((c) => (c['tls']['keyFile'] = '/k')),
+      'tls.keyFile'
+    )
+    invalid(
+      variant((c) => (c['ssh']['port'] = 0)),
+      'ssh.port'
+    )
+    invalid(
+      variant((c) => (c['ssh']['enabled'] = true)),
+      'ssh.host'
+    )
+    invalid(
+      variant(
+        (c) => (c['ssh'] = { enabled: true, host: 'h', port: 22, username: '', auth: 'password' })
+      ),
+      'ssh.username'
+    )
+    invalid(
+      variant(
+        (c) =>
+          (c['ssh'] = { enabled: true, host: 'h', port: 22, username: 'u', auth: 'privateKey' })
+      ),
+      'ssh.privateKeyFile'
+    )
+    invalid(
+      variant((c) => (c['readPreference'] = 'any')),
+      'readPreference'
+    )
+    invalid(
+      variant((c) => (c['maxTimeMS'] = -1)),
+      'maxTimeMS'
+    )
+    invalid(
+      variant((c) => (c['appearance']['color'] = '#123456')),
+      'appearance.color'
+    )
+    invalid(
+      variant((c) => (c['appearance']['environment'] = 'prod')),
+      'appearance.environment'
+    )
+    invalid(
+      variant((c) => (c['appearance']['warningBar']['title'] = 1)),
+      'appearance.warningBar.title'
+    )
+    invalid(
+      variant((c) => (c['createdAt'] = 'yesterday')),
+      'createdAt'
+    )
+  })
+})
+
+describe('validateSecretsPatch', () => {
+  it('accepts strings and nulls for known names', () => {
+    expect(validateSecretsPatch({ password: 'p', sshPassword: null })).toEqual({
+      password: 'p',
+      sshPassword: null
+    })
+    expect(validateSecretsPatch(undefined)).toEqual({})
+  })
+
+  it('rejects unknown names and non-strings', () => {
+    expect(() => validateSecretsPatch({ token: 'x' })).toThrow(ConnectionValidationError)
+    expect(() => validateSecretsPatch({ password: 1 })).toThrow(ConnectionValidationError)
+    expect(() => validateSecretsPatch([])).toThrow(ConnectionValidationError)
+  })
+})

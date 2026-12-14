@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
+import { WarningBar } from '../../features/environment/WarningBar'
 import type { ThemeState } from '../theme'
+import { ConnectButton } from './ConnectButton'
 import { MainArea } from './MainArea'
 import { Sidebar } from './Sidebar'
 import { Splitter } from './Splitter'
@@ -11,7 +13,10 @@ interface AppShellProps {
   theme: ThemeState
 }
 
-/** Window layout: top bar, resizable sidebar + tab area, status bar. */
+/**
+ * Window layout: top bar, environment warning bar (full width, mockup 15), resizable
+ * sidebar + tab area, status bar.
+ */
 export function AppShell({ theme }: AppShellProps): React.JSX.Element {
   const { t } = useTranslation('layout')
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
@@ -21,7 +26,9 @@ export function AppShell({ theme }: AppShellProps): React.JSX.Element {
       <TopBar
         isDark={theme.isDark}
         onToggleTheme={() => theme.setTheme(theme.isDark ? 'light' : 'dark')}
+        toolbar={<ConnectButton />}
       />
+      <WarningBar />
       <div className="flex min-h-0 flex-1">
         <Sidebar width={sidebarWidth} />
         <Splitter

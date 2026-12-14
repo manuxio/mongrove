@@ -1,0 +1,16 @@
+{
+  "stripLabel": "Open tabs",
+  "emptyTitle": "No tabs open",
+  "emptyMessage": "Double-click a collection in the tree to open it.",
+  "tooltip": "{connection} › {database} › {collection}",
+  "close": "Close tab {title}",
+  "closeShortcut": "Close (Ctrl+W, middle-click)",
+  "keyboardHint": "Arrow keys switch tabs, Ctrl+Shift+Left/Right moves the tab, Delete closes it.",
+  "allTabs": "All tabs",
+  "allTabsCount": "{count, plural, one {All tabs (# open)} other {All tabs (# open)}}",
+  "readOnly": "Read-only",
+  "breadcrumb": {
+    "label": "Location",
+    "address": "({address})"
+  }
+}

@@ -1,0 +1,343 @@
+import { Binary, Decimal128, Double, Int32, Long, ObjectId, UUID, type Document } from 'mongodb'
+import { EJSON } from 'bson'
+import { fromIpc, toIpc } from '@shared/bson-serialize'
+import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
+import type { FindRequest, QueryText } from '@shared/types/query'
+import { IPC_ERROR_CODES } from '@shared/types/ipc'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { summarizeExplain } from './explain-summary'
+import { QueryService } from './query-service'
+import {
+  startTestServer,
+  TEST_CONNECTION_ID,
+  testConnectionConfig,
+  type TestServer
+} from './test-support'
+
+let env: TestServer
+let service: QueryService
+let nextId = 0
+
+const DB = 'qdb'
+const emptyQuery: QueryText = { filter: '', projection: '', sort: '', skip: 0, limit: 0 }
+
+function request(
+  overrides: Omit<Partial<FindRequest>, 'query'> & { query?: Partial<QueryText> } = {}
+): FindRequest {
+  const { query, ...rest } = overrides
+  return {
+    connectionId: TEST_CONNECTION_ID,
+    database: DB,
+    collection: 'items',
+    operationId: `op-${++nextId}`,
+    page: 0,
+    pageSize: 10,
+    ...rest,
+    query: { ...emptyQuery, sort: '{ i: 1 }', ...query }
+  }
+}
+
+function values(documents: ReturnType<typeof toIpc>): number[] {
+  return fromIpc<Array<{ i: Int32 }>>(documents).map((doc) => doc.i.value)
+}
+
+async function waitFor(condition: () => Promise<boolean>, timeoutMs = 5000): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await condition()) return
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  throw new Error('condition not met in time')
+}
+
+async function serverOpsWithComment(comment: string): Promise<Document[]> {
+  return env.client
+    .db('admin')
+    .aggregate([{ $currentOp: { localOps: true } }, { $match: { 'command.comment': comment } }])
+    .toArray()
+}
+
+beforeAll(async () => {
+  env = await startTestServer()
+  service = new QueryService(env.provider)
+  const items = Array.from({ length: 25 }, (_, i) => ({ i: new Int32(i), even: i % 2 === 0 }))
+  await env.client.db(DB).collection('items').insertMany(items)
+  await env.client.db(DB).collection('indexed').insertMany(items)
+  await env.client.db(DB).collection('indexed').createIndex({ i: 1 })
+})
+
+afterAll(async () => {
+  await env?.stop()
+})
+
+describe('QueryService.find', () => {
+  it('pages through the results and reports hasMore', async () => {
+    const first = await service.find(request())
+    expect(values(first.documents)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+    expect(first).toMatchObject({ firstIndex: 0, hasMore: true })
+    expect(first.durationMs).toBeGreaterThanOrEqual(0)
+
+    const last = await service.find(request({ page: 2 }))
+    expect(values(last.documents)).toEqual([20, 21, 22, 23, 24])
+    expect(last).toMatchObject({ firstIndex: 20, hasMore: false })
+
+    const exact = await service.find(request({ pageSize: 25 }))
+    expect(exact.hasMore).toBe(false)
+  })
+
+  it('pages within the user skip/limit', async () => {
+    const query = { skip: 3, limit: 12 }
+    const page0 = await service.find(request({ pageSize: 5, query }))
+    expect(values(page0.documents)).toEqual([3, 4, 5, 6, 7])
+    expect(page0).toMatchObject({ firstIndex: 3, hasMore: true })
+    const page2 = await service.find(request({ pageSize: 5, page: 2, query }))
+    expect(values(page2.documents)).toEqual([13, 14])
+    expect(page2.hasMore).toBe(false)
+    const page3 = await service.find(request({ pageSize: 5, page: 3, query }))
+    expect(fromIpc(page3.documents)).toEqual([])
+    expect(page3.hasMore).toBe(false)
+    const fullPage = await service.find(request({ pageSize: 6, page: 1, query }))
+    expect(values(fullPage.documents)).toEqual([9, 10, 11, 12, 13, 14])
+    expect(fullPage.hasMore).toBe(false)
+  })
+
+  it('applies filter, projection and sort in shell syntax', async () => {
+    const result = await service.find(
+      request({
+        query: {
+          filter: "{ even: true, i: { $gte: NumberInt('10') } }",
+          projection: '{ _id: 0, i: 1 }',
+          sort: '{ i: -1 }'
+        }
+      })
+    )
+    const docs = fromIpc<Document[]>(result.documents)
+    expect(docs.map((doc) => Object.keys(doc))).toEqual(docs.map(() => ['i']))
+    expect(values(result.documents)).toEqual([24, 22, 20, 18, 16, 14, 12, 10])
+  })
+
+  it('preserves BSON types end to end', async () => {
+    const original = {
+      _id: new ObjectId(),
+      int: new Int32(42),
+      long: Long.fromString('9007199254740993'),
+      double: new Double(5),
+      fraction: new Double(0.5),
+      decimal: Decimal128.fromString('1.10'),
+      date: new Date('2024-03-01T10:00:00.123Z'),
+      binary: new Binary(Buffer.from([1, 2, 3]), 0x80),
+      uuid: new UUID('0e1c4b6a-3c9f-4d2e-8f1a-2b3c4d5e6f70'),
+      nested: { list: [new Int32(1), new Double(1), Long.fromNumber(1)] }
+    }
+    await env.client.db(DB).collection('types').insertOne(original)
+    const result = await service.find(
+      request({
+        collection: 'types',
+        query: { filter: `{ _id: ObjectId("${original._id.toHexString()}") }`, sort: '' }
+      })
+    )
+    expect(result.documents).toEqual(toIpc([original]))
+    const decoded = fromIpc<Document[]>(result.documents)[0]!
+    expect(EJSON.serialize(decoded, { relaxed: false })).toEqual(toIpc(original))
+  })
+
+  it('rejects invalid query text with the parser code', async () => {
+    await expect(service.find(request({ query: { filter: '{ a: ' } }))).rejects.toMatchObject({
+      code: QUERY_ERROR_CODES.syntax
+    })
+    await expect(
+      service.find(request({ query: { projection: '{ a: process.exit() }' } }))
+    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.unsupportedExpression })
+  })
+
+  it('maps server errors with the server message', async () => {
+    await expect(
+      service.find(request({ query: { filter: '{ $bogus: 1 }' } }))
+    ).rejects.toMatchObject({
+      code: QUERY_ERROR_CODES.server,
+      message: expect.stringContaining('$bogus') as unknown
+    })
+  })
+
+  it('propagates not-connected errors', async () => {
+    await expect(service.find(request({ connectionId: 'nope' }))).rejects.toMatchObject({
+      code: 'errors:connection.notConnected'
+    })
+  })
+})
+
+describe('QueryService.count', () => {
+  it('honours the user skip and limit', async () => {
+    const base = { connectionId: TEST_CONNECTION_ID, database: DB, collection: 'items' }
+    const count = (query: Partial<QueryText>): Promise<number> =>
+      service
+        .count({ ...base, operationId: `c-${++nextId}`, query: { ...emptyQuery, ...query } })
+        .then((r) => r.count)
+    expect(await count({})).toBe(25)
+    expect(await count({ filter: '{ i: { $gte: 10 } }' })).toBe(15)
+    expect(await count({ filter: '{ i: { $gte: 10 } }', skip: 5 })).toBe(10)
+    expect(await count({ filter: '{ i: { $gte: 10 } }', limit: 3 })).toBe(3)
+    expect(await count({ skip: 30 })).toBe(0)
+  })
+})
+
+describe('QueryService.explain', () => {
+  const explain = (collection: string) =>
+    service.explain({
+      connectionId: TEST_CONNECTION_ID,
+      database: DB,
+      collection,
+      operationId: `e-${++nextId}`,
+      query: { ...emptyQuery, filter: '{ i: { $gte: 20 } }' }
+    })
+
+  it('summarises a collection scan', async () => {
+    const { summary, raw } = await explain('items')
+    expect(summary.isCollectionScan).toBe(true)
+    expect(summary.stages).toContain('COLLSCAN')
+    expect(summary.indexName).toBeUndefined()
+    expect(summary).toMatchObject({ docsExamined: 25, keysExamined: 0, docsReturned: 5 })
+    expect(fromIpc<Document>(raw).queryPlanner).toBeDefined()
+  })
+
+  it('summarises an index scan', async () => {
+    const { summary } = await explain('indexed')
+    expect(summary.isCollectionScan).toBe(false)
+    expect(summary.stages).toContain('IXSCAN')
+    expect(summary.indexName).toBe('i_1')
+    expect(summary).toMatchObject({ docsExamined: 5, keysExamined: 5, docsReturned: 5 })
+  })
+})
+
+describe('summarizeExplain', () => {
+  it('handles classic, SBE and sharded plan shapes', () => {
+    const stats = {
+      nReturned: 1,
+      totalKeysExamined: 2,
+      totalDocsExamined: 3,
+      executionTimeMillis: 4
+    }
+    const classic = {
+      queryPlanner: {
+        winningPlan: {
+          stage: 'LIMIT',
+          inputStage: { stage: 'FETCH', inputStage: { stage: 'IXSCAN', indexName: 'a_1' } }
+        }
+      },
+      executionStats: stats
+    }
+    expect(summarizeExplain(classic)).toEqual({
+      stages: ['LIMIT', 'FETCH', 'IXSCAN'],
+      indexName: 'a_1',
+      isCollectionScan: false,
+      docsExamined: 3,
+      keysExamined: 2,
+      docsReturned: 1,
+      executionTimeMs: 4
+    })
+    const sbe = {
+      queryPlanner: {
+        winningPlan: {
+          queryPlan: {
+            stage: 'OR',
+            inputStages: [{ stage: 'COLLSCAN' }, { stage: 'IXSCAN', indexName: 'b_1' }]
+          },
+          slotBasedPlan: { stages: '...' }
+        }
+      },
+      executionStats: { ...stats, nReturned: Long.fromNumber(7) }
+    }
+    expect(summarizeExplain(sbe)).toMatchObject({
+      stages: ['OR', 'COLLSCAN', 'IXSCAN'],
+      indexName: 'b_1',
+      isCollectionScan: true,
+      docsReturned: 7
+    })
+    const sharded = {
+      queryPlanner: {
+        winningPlan: { stage: 'SINGLE_SHARD', shards: [{ winningPlan: { stage: 'IDHACK' } }] }
+      },
+      executionStats: stats
+    }
+    expect(summarizeExplain(sharded)).toMatchObject({
+      stages: ['SINGLE_SHARD', 'IDHACK'],
+      indexName: '_id_'
+    })
+    expect(summarizeExplain({})).toMatchObject({
+      stages: [],
+      isCollectionScan: false,
+      docsExamined: 0
+    })
+  })
+})
+
+describe('QueryService timeouts and cancellation', () => {
+  const slowFilter = "{ $where: 'sleep(100) || true' }"
+
+  it('maps MaxTimeMSExpired to errors:query.timeout', async () => {
+    await expect(
+      service.find(request({ maxTimeMS: 50, query: { filter: slowFilter } }))
+    ).rejects.toMatchObject({
+      code: QUERY_ERROR_CODES.timeout,
+      message: expect.any(String) as unknown
+    })
+  })
+
+  it('uses the connection maxTimeMS when the tab sets none, and 0 disables it', async () => {
+    env.provider.config = testConnectionConfig({ maxTimeMS: 50 })
+    try {
+      await expect(service.find(request({ query: { filter: slowFilter } }))).rejects.toMatchObject({
+        code: QUERY_ERROR_CODES.timeout
+      })
+      const ok = await service.find(
+        request({
+          maxTimeMS: 0,
+          pageSize: 1,
+          query: { filter: "{ $where: 'sleep(30) || true' }", limit: 1 }
+        })
+      )
+      expect(values(ok.documents)).toEqual([0])
+    } finally {
+      env.provider.config = testConnectionConfig()
+    }
+  })
+
+  it('uses the Settings default when neither tab nor connection set a timeout', async () => {
+    const withDefault = new QueryService(env.provider, { defaultMaxTimeMS: () => 50 })
+    await expect(
+      withDefault.find(request({ query: { filter: slowFilter } }))
+    ).rejects.toMatchObject({
+      code: QUERY_ERROR_CODES.timeout
+    })
+  })
+
+  it('cancels a running query on the client and on the server', async () => {
+    const req = request({ query: { filter: slowFilter } })
+    const comment = `mongrove:${req.operationId}`
+    const running = service.find(req)
+    const settled = running.catch((error: unknown) => error)
+    await waitFor(async () => (await serverOpsWithComment(comment)).length > 0)
+    expect(service.runningOperations()).toContain(req.operationId)
+
+    const started = Date.now()
+    await service.cancel(req.operationId)
+    expect(await settled).toMatchObject({ code: QUERY_ERROR_CODES.cancelled })
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(service.runningOperations()).not.toContain(req.operationId)
+    await waitFor(async () => (await serverOpsWithComment(comment)).length === 0)
+  })
+
+  it('ignores cancel of unknown or finished operations', async () => {
+    await expect(service.cancel('never-started')).resolves.toBeUndefined()
+    const req = request()
+    await service.find(req)
+    await expect(service.cancel(req.operationId)).resolves.toBeUndefined()
+  })
+
+  it('rejects a duplicate operationId while the first is running', async () => {
+    const req = request({ query: { filter: "{ $where: 'sleep(20) || true' }" }, pageSize: 5 })
+    const first = service.find(req)
+    await expect(service.find(req)).rejects.toMatchObject({ code: IPC_ERROR_CODES.invalidRequest })
+    await first
+  })
+})

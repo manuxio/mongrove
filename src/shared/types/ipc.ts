@@ -5,11 +5,11 @@
  */
 export const IPC_ERROR_CODES = {
   /** The request payload failed validation in main. */
-  invalidRequest: 'errors.ipc.invalidRequest',
+  invalidRequest: 'errors:ipc.invalidRequest',
   /** The sender is not one of Mongrove's own windows. */
-  forbidden: 'errors.ipc.forbidden',
+  forbidden: 'errors:ipc.forbidden',
   /** Unexpected failure; details are logged in main, never sent to the renderer. */
-  internal: 'errors.ipc.internal'
+  internal: 'errors:ipc.internal'
 } as const
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[keyof typeof IPC_ERROR_CODES] | (string & {})

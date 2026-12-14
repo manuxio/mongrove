@@ -1,0 +1,41 @@
+{
+  "tab": {
+    "label": "Query on {collection}"
+  },
+  "toolbar": {
+    "label": "Query toolbar",
+    "run": "Run",
+    "runShortcut": "Ctrl ↵",
+    "runTooltip": "Run the query (Ctrl+Enter or F5)",
+    "runInvalid": "Fix the highlighted fields to run the query",
+    "runMenu": "More ways to run",
+    "runCount": "Run count",
+    "stop": "Stop",
+    "stopTooltip": "Stop the running operation",
+    "readPreference": "Read preference",
+    "readPreferenceDefault": "Default ({mode})",
+    "timeout": "Timeout (ms)",
+    "timeoutPlaceholder": "Default",
+    "timeoutDefault": "Default: {ms, number} ms",
+    "timeoutNone": "Default: no timeout",
+    "timeoutInvalid": "Enter a whole number of milliseconds (0 = no timeout)."
+  },
+  "fields": {
+    "label": "Query fields",
+    "query": "Query",
+    "projection": "Projection",
+    "sort": "Sort",
+    "skip": "Skip",
+    "limit": "Limit",
+    "limitPlaceholder": "No limit",
+    "invalidSyntax": "This is not valid shell syntax.",
+    "position": "line {line}, column {column}",
+    "errorWithPosition": "{message} ({position})",
+    "invalidNumber": "Enter a whole number, 0 or more."
+  },
+  "count": {
+    "result": "{count, plural, =0 {No documents match the query.} one {# document matches the query.} other {# documents match the query.}}",
+    "running": "Counting documents…",
+    "failed": "The count failed."
+  }
+}

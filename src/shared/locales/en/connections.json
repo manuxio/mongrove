@@ -1,0 +1,233 @@
+{
+  "environment": {
+    "short": {
+      "production": "PROD",
+      "test": "TEST",
+      "development": "DEV"
+    },
+    "long": {
+      "production": "Production",
+      "test": "Test",
+      "development": "Development",
+      "none": "None"
+    }
+  },
+  "tag": {
+    "direct": "direct",
+    "replicaSet": "replica set: {name}",
+    "replicaSetUnnamed": "replica set",
+    "srv": "SRV"
+  },
+  "status": {
+    "connected": "Connected",
+    "connecting": "Connecting…"
+  },
+  "errors": {
+    "unknown": "Something went wrong. Please try again."
+  },
+  "manager": {
+    "title": "Connections",
+    "close": "Close the connection manager",
+    "pasteUri": "Paste URI",
+    "newConnection": "+ New connection",
+    "search": "Search connections",
+    "listLabel": "Saved connections",
+    "ungrouped": "No group",
+    "groupHeading": "{name} · {count, number}",
+    "empty": "No saved connections yet.",
+    "noMatches": "No connections match your search.",
+    "hint": "Double-click a connection to connect.",
+    "emptyTitle": "No connection selected",
+    "emptyMessage": "Create a connection or paste a connection string to get started."
+  },
+  "details": {
+    "host": "Host",
+    "members": "Members",
+    "uri": "URI",
+    "replicaSet": "Replica set",
+    "readPreference": "Read preference",
+    "authentication": "Authentication",
+    "noAuth": "None",
+    "authWithUser": "{mechanism} · user {user}",
+    "tlsSsh": "TLS / SSH",
+    "tlsOn": "TLS on",
+    "tlsOff": "TLS off",
+    "sshVia": "SSH tunnel via {host}",
+    "noSsh": "no SSH tunnel",
+    "joined": "{a} · {b}",
+    "group": "Group",
+    "lastConnected": "Last connected",
+    "never": "Never"
+  },
+  "actions": {
+    "delete": "Delete…",
+    "duplicate": "Duplicate",
+    "edit": "Edit",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "disconnect": "Disconnect"
+  },
+  "delete": {
+    "title": "Delete connection",
+    "message": "Delete the connection “{name}”? Its saved passwords are removed too. This cannot be undone.",
+    "messageProduction": "“{name}” is a production connection. Deleting it also removes its saved passwords. This cannot be undone.",
+    "confirm": "Delete connection"
+  },
+  "safety": {
+    "title": "Safety and appearance",
+    "environment": "Environment",
+    "color": "Connection colour",
+    "colorOption": "Colour {index}",
+    "noColor": "No colour",
+    "tint": "Tint the whole workspace with this colour",
+    "tintNeedsColor": "Choose a colour first.",
+    "warningBar": "Show a warning bar above the workspace",
+    "barTitle": "Title",
+    "barTitlePlaceholder": "PRODUCTION",
+    "barMessage": "Message",
+    "barMessagePlaceholder": "'{connection}' · '{mode}'",
+    "variables": "Variables:",
+    "variableList": "'{connection} {host} {database} {user} {mode}'",
+    "previewLabel": "Warning bar preview",
+    "sampleDatabase": "mydb",
+    "readOnly": "Open read-only by default",
+    "readOnlyHint": "Editing can be unlocked per tab.",
+    "typedConfirmation": "Type the collection name to confirm deletes and drops"
+  },
+  "warningBar": {
+    "mode": {
+      "readOnly": "read-only",
+      "editing": "editing unlocked"
+    }
+  },
+  "pasteUri": {
+    "title": "Paste a connection string",
+    "label": "Connection string",
+    "placeholder": "mongodb://host:27017 or mongodb+srv://cluster.example.net",
+    "hint": "A password in the string is moved to your system keychain and is not stored in the connection.",
+    "invalid": "This is not a valid connection string.",
+    "continue": "Continue"
+  },
+  "dialog": {
+    "newTitle": "New connection",
+    "editTitle": "Edit connection",
+    "tabsLabel": "Connection settings",
+    "tabHasErrors": "(contains errors)",
+    "errorMark": "•",
+    "test": "Test connection",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saveAndConnect": "Save and connect"
+  },
+  "tabs": {
+    "general": "General",
+    "auth": "Authentication",
+    "tls": "TLS",
+    "ssh": "SSH tunnel",
+    "advanced": "Advanced"
+  },
+  "kind": {
+    "direct": "Direct",
+    "replicaSet": "Replica set",
+    "uri": "URI"
+  },
+  "general": {
+    "name": "Name",
+    "kind": "Connection type",
+    "host": "Host",
+    "port": "Port",
+    "members": "Replica set members",
+    "memberHost": "Member {index, number} host",
+    "removeMember": "Remove member {index, number}",
+    "addMember": "Add member",
+    "replicaSetName": "Replica set name",
+    "uri": "Connection string",
+    "uriHint": "mongodb:// or mongodb+srv://. A password in the string is moved to your system keychain.",
+    "group": "Group",
+    "groupHint": "Optional. Connections with the same group are listed together."
+  },
+  "auth": {
+    "mechanism": "Authentication method",
+    "mechanisms": {
+      "none": "None",
+      "DEFAULT": "Default (negotiated)",
+      "SCRAM-SHA-256": "SCRAM-SHA-256",
+      "SCRAM-SHA-1": "SCRAM-SHA-1"
+    },
+    "username": "Username",
+    "password": "Password",
+    "authSource": "Authentication database",
+    "authSourceHint": "Leave empty to use “{default}”."
+  },
+  "secret": {
+    "storedPlaceholder": "•••• stored",
+    "willBeCleared": "Will be removed on save",
+    "clear": "Clear",
+    "undoClear": "Undo",
+    "clearedHint": "The stored value will be removed when you save."
+  },
+  "file": {
+    "browse": "Browse…"
+  },
+  "tls": {
+    "enabled": "Use TLS",
+    "caFile": "CA file",
+    "certificateFile": "Client certificate",
+    "keyFile": "Client key file",
+    "keyPassphrase": "Key passphrase",
+    "allowInvalidCertificates": "Allow invalid certificates",
+    "allowInvalidHostnames": "Allow invalid hostnames",
+    "insecureHint": "Not recommended: the server's identity is not fully verified."
+  },
+  "ssh": {
+    "enabled": "Connect through an SSH tunnel",
+    "host": "SSH host",
+    "username": "SSH username",
+    "authMethod": "Authentication method",
+    "methods": {
+      "password": "Password",
+      "privateKey": "Private key"
+    },
+    "privateKeyFile": "Private key file",
+    "passphrase": "Passphrase",
+    "password": "SSH password",
+    "note": "Passwords and passphrases are encrypted with your system keychain. The local tunnel port is picked automatically."
+  },
+  "advanced": {
+    "readPreference": "Read preference",
+    "maxTimeMS": "Default query timeout (ms)",
+    "maxTimeMSHint": "Leave empty or 0 to use the default from Settings."
+  },
+  "readPreference": {
+    "primary": "primary",
+    "primaryPreferred": "primaryPreferred",
+    "secondary": "secondary",
+    "secondaryPreferred": "secondaryPreferred",
+    "nearest": "nearest"
+  },
+  "validation": {
+    "nameRequired": "Enter a name.",
+    "hostRequired": "Enter a host.",
+    "hostInvalid": "The host cannot contain spaces.",
+    "portInvalid": "Enter a port between 1 and 65535.",
+    "membersRequired": "Add at least one member.",
+    "replicaSetRequired": "Enter the replica set name.",
+    "uriRequired": "Enter a connection string.",
+    "uriScheme": "The connection string must start with mongodb:// or mongodb+srv://.",
+    "uriInvalid": "This connection string is not valid.",
+    "usernameRequired": "Enter a username.",
+    "keyFileRequired": "Choose a private key file.",
+    "timeoutInvalid": "Enter a whole number of milliseconds (0 or more)."
+  },
+  "test": {
+    "running": "Testing…",
+    "ok": "Connected · {topology} · {ms, number} ms",
+    "replicaSet": "replica set {name}",
+    "topology": {
+      "standalone": "standalone",
+      "replicaSet": "replica set",
+      "sharded": "sharded cluster",
+      "unknown": "unknown topology"
+    }
+  }
+}

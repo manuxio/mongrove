@@ -1,0 +1,278 @@
+/**
+ * Per-tab query state and its pure reducers (PROJECT.md §4, §16). The Zustand store in
+ * `store.ts` keeps one `QueryTabState` per tab id; this module has no React or IPC code, so
+ * it is unit-tested directly.
+ *
+ * Every operation (find, count, explain) carries the id chosen when it started. A response
+ * whose id is not the current one belongs to a superseded call and is ignored.
+ */
+import type { ReadPreferenceMode } from '@shared/types/connection'
+import type { ExplainSummary, QueryText } from '@shared/types/query'
+
+export type ViewMode = 'tree' | 'table'
+export type ResultTab = 'result' | 'code' | 'explain'
+export type OperationKind = 'find' | 'count' | 'explain'
+export type OperationStatus = 'idle' | 'running' | 'done' | 'error' | 'cancelled'
+
+export const PAGE_SIZES = [10, 20, 50, 100, 200, 500, 1000] as const
+export const DEFAULT_PAGE_SIZE = 50
+
+/** The editable fields, as typed (skip and limit too, so partial input is kept). */
+export interface QueryFields {
+  filter: string
+  projection: string
+  sort: string
+  skip: string
+  limit: string
+}
+
+export const EMPTY_FIELDS: QueryFields = {
+  filter: '',
+  projection: '',
+  sort: '',
+  skip: '',
+  limit: ''
+}
+
+/** Error shown to the user: an i18n code and, for server errors, the server message. */
+export interface OperationError {
+  code: string
+  message: string
+}
+
+export interface FindResult {
+  /** Decoded documents (BSON classes preserved). */
+  documents: unknown[]
+  firstIndex: number
+  hasMore: boolean
+  durationMs: number
+  query: QueryText
+  page: number
+  pageSize: number
+}
+
+export interface FindRequestInfo {
+  query: QueryText
+  page: number
+  pageSize: number
+}
+
+export interface OperationState {
+  status: OperationStatus
+  operationId: string | null
+  error: OperationError | null
+}
+
+export interface FindState extends OperationState {
+  /** What the running (or last) request asked for. */
+  request: FindRequestInfo | null
+  /** Last successful result; kept while a new page loads or after a stop. */
+  result: FindResult | null
+}
+
+export interface CountState extends OperationState {
+  /** Query the count belongs to (counted or being counted). */
+  query: QueryText | null
+  value: number | null
+  durationMs: number | null
+}
+
+export interface ExplainResult {
+  summary: ExplainSummary
+  /** Decoded raw explain output. */
+  raw: unknown
+}
+
+export interface ExplainState extends OperationState {
+  query: QueryText | null
+  result: ExplainResult | null
+}
+
+export interface TreeUiState {
+  expanded: ReadonlySet<string>
+  selectedId: string | null
+}
+
+export interface QueryTabState {
+  fields: QueryFields
+  /** null = use the connection's read preference. */
+  readPreference: ReadPreferenceMode | null
+  /** Timeout in ms as typed; empty = connection default. */
+  timeoutMs: string
+  pageSize: number
+  viewMode: ViewMode
+  resultTab: ResultTab
+  find: FindState
+  count: CountState
+  explain: ExplainState
+  tree: TreeUiState
+}
+
+const IDLE: OperationState = { status: 'idle', operationId: null, error: null }
+
+export function createQueryTabState(): QueryTabState {
+  return {
+    fields: EMPTY_FIELDS,
+    readPreference: null,
+    timeoutMs: '',
+    pageSize: DEFAULT_PAGE_SIZE,
+    viewMode: 'tree',
+    resultTab: 'result',
+    find: { ...IDLE, request: null, result: null },
+    count: { ...IDLE, query: null, value: null, durationMs: null },
+    explain: { ...IDLE, query: null, result: null },
+    tree: { expanded: new Set(), selectedId: null }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Field parsing
+
+/**
+ * Parses a skip/limit field: empty → 0, otherwise a non-negative safe integer. Returns null
+ * when the text is not valid.
+ */
+export function parseCountField(text: string): number | null {
+  const trimmed = text.trim()
+  if (trimmed === '') return 0
+  if (!/^\d+$/.test(trimmed)) return null
+  const value = Number(trimmed)
+  return Number.isSafeInteger(value) ? value : null
+}
+
+/** Parses the timeout field: empty → undefined (connection default), else ms ≥ 0, or null. */
+export function parseTimeoutField(text: string): number | undefined | null {
+  if (text.trim() === '') return undefined
+  return parseCountField(text)
+}
+
+/** The query to send, or null when skip/limit are not valid numbers. */
+export function toQueryText(fields: QueryFields): QueryText | null {
+  const skip = parseCountField(fields.skip)
+  const limit = parseCountField(fields.limit)
+  if (skip === null || limit === null) return null
+  return { filter: fields.filter, projection: fields.projection, sort: fields.sort, skip, limit }
+}
+
+export function sameQuery(a: QueryText | null, b: QueryText | null): boolean {
+  if (a === null || b === null) return a === b
+  return (
+    a.filter === b.filter &&
+    a.projection === b.projection &&
+    a.sort === b.sort &&
+    a.skip === b.skip &&
+    a.limit === b.limit
+  )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reducers. Each returns the same object when nothing changes (superseded responses).
+
+export function startFind(
+  state: QueryTabState,
+  operationId: string,
+  request: FindRequestInfo
+): QueryTabState {
+  return {
+    ...state,
+    find: { ...state.find, status: 'running', operationId, error: null, request }
+  }
+}
+
+export function completeFind(
+  state: QueryTabState,
+  operationId: string,
+  result: FindResult
+): QueryTabState {
+  if (state.find.operationId !== operationId || state.find.status !== 'running') return state
+  const newQuery = !sameQuery(state.find.result?.query ?? null, result.query)
+  return {
+    ...state,
+    find: { ...state.find, status: 'done', error: null, result },
+    // A new query or page starts collapsed (a lone document is expanded); a refresh keeps
+    // the expanded nodes.
+    tree:
+      newQuery || result.page !== state.find.result?.page
+        ? { expanded: result.documents.length === 1 ? new Set(['0']) : new Set(), selectedId: null }
+        : state.tree
+  }
+}
+
+export function startCount(
+  state: QueryTabState,
+  operationId: string,
+  query: QueryText
+): QueryTabState {
+  return {
+    ...state,
+    count: { status: 'running', operationId, error: null, query, value: null, durationMs: null }
+  }
+}
+
+export function completeCount(
+  state: QueryTabState,
+  operationId: string,
+  value: number,
+  durationMs: number
+): QueryTabState {
+  if (state.count.operationId !== operationId || state.count.status !== 'running') return state
+  return { ...state, count: { ...state.count, status: 'done', value, durationMs } }
+}
+
+export function startExplain(
+  state: QueryTabState,
+  operationId: string,
+  query: QueryText
+): QueryTabState {
+  return {
+    ...state,
+    explain: { status: 'running', operationId, error: null, query, result: null }
+  }
+}
+
+export function completeExplain(
+  state: QueryTabState,
+  operationId: string,
+  result: ExplainResult
+): QueryTabState {
+  if (state.explain.operationId !== operationId || state.explain.status !== 'running') return state
+  return { ...state, explain: { ...state.explain, status: 'done', result } }
+}
+
+export function failOperation(
+  state: QueryTabState,
+  kind: OperationKind,
+  operationId: string,
+  error: OperationError
+): QueryTabState {
+  const current = state[kind]
+  if (current.operationId !== operationId || current.status !== 'running') return state
+  return { ...state, [kind]: { ...current, status: 'error', error } }
+}
+
+/** Marks a running operation as stopped by the user (its late response is then ignored). */
+export function cancelOperation(
+  state: QueryTabState,
+  kind: OperationKind,
+  operationId: string
+): QueryTabState {
+  const current = state[kind]
+  if (current.operationId !== operationId || current.status !== 'running') return state
+  return { ...state, [kind]: { ...current, status: 'cancelled', error: null } }
+}
+
+/** Ids of the operations currently running in the tab. */
+export function runningOperations(state: QueryTabState): { kind: OperationKind; id: string }[] {
+  const kinds: OperationKind[] = ['find', 'count', 'explain']
+  return kinds.flatMap((kind) => {
+    const op = state[kind]
+    return op.status === 'running' && op.operationId ? [{ kind, id: op.operationId }] : []
+  })
+}
+
+/** Total number of documents of the shown query, when a matching count is known. */
+export function knownTotal(state: QueryTabState): number | null {
+  const query = state.find.result?.query ?? null
+  if (state.count.status !== 'done' || state.count.value === null) return null
+  return sameQuery(state.count.query, query) ? state.count.value : null
+}

@@ -1,0 +1,95 @@
+{
+  "tabs": {
+    "label": "Viste del risultato",
+    "result": "Risultato",
+    "queryCode": "Codice della query",
+    "explain": "Explain"
+  },
+  "took": "Durata: {ms, number} ms",
+  "toolbar": {
+    "label": "Barra del risultato",
+    "refresh": "Aggiorna",
+    "first": "Prima pagina",
+    "previous": "Pagina precedente",
+    "next": "Pagina successiva",
+    "last": "Ultima pagina",
+    "lastNeedsCount": "Ultima pagina (richiede il conteggio dei documenti)",
+    "pageSize": "Documenti per pagina",
+    "range": "Documenti da {from, number} a {to, number}",
+    "rangeOf": "Documenti da {from, number} a {to, number} di {total, number}",
+    "rangeEmpty": "Nessun documento",
+    "counting": "conteggio…",
+    "stopCount": "Interrompi il conteggio",
+    "count": "Conta",
+    "countTooltip": "Conta i documenti corrispondenti",
+    "countFailed": "Conteggio non riuscito",
+    "viewLabel": "Vista",
+    "tree": "Albero",
+    "table": "Tabella",
+    "readOnly": "Sola lettura",
+    "editable": "Modifica consentita",
+    "readOnlyTooltip": "Questa scheda è in sola lettura: qui i documenti non si possono modificare.",
+    "editableTooltip": "In questa scheda i documenti si possono modificare."
+  },
+  "tree": {
+    "label": "Documenti",
+    "key": "Chiave",
+    "value": "Valore",
+    "type": "Tipo",
+    "expand": "Espandi",
+    "collapse": "Comprimi"
+  },
+  "table": {
+    "label": "Tabella dei documenti",
+    "resize": "Ridimensiona la colonna {column}",
+    "expand": "Mostra il contenuto",
+    "collapse": "Nascondi il contenuto"
+  },
+  "summary": {
+    "fields": "{count, plural, one {'{' # campo '}'} other {'{' # campi '}'}}",
+    "elements": "{count, plural, one {[ # elemento ]} other {[ # elementi ]}}"
+  },
+  "copy": {
+    "menuLabel": "Copia",
+    "value": "Copia il valore",
+    "document": "Copia il documento",
+    "key": "Copia la chiave"
+  },
+  "states": {
+    "idleTitle": "Esegui la query per vedere i documenti",
+    "idleMessage": "Premi Esegui o Ctrl+Invio. Lascia vuoto il campo Query per leggere tutti i documenti.",
+    "runningTitle": "Query in esecuzione…",
+    "runningElapsed": "{seconds, number, ::.0} s trascorsi",
+    "stopQuery": "Interrompi la query",
+    "errorTitle": "La query non è riuscita",
+    "noResultsTitle": "Nessun documento corrisponde",
+    "noResultsMessage": "La query è durata {ms, number} ms e non ha restituito nulla. Controlla i nomi dei campi: distinguono maiuscole e minuscole, quindi ad esempio customerId e customerID sono campi diversi.",
+    "noResultsPage": "Questa pagina è vuota. Torna alla prima pagina.",
+    "stoppedTitle": "Query interrotta",
+    "stoppedMessage": "Eseguila di nuovo per vedere i documenti."
+  },
+  "code": {
+    "label": "Codice della query in sintassi MongoDB Shell",
+    "copy": "Copia il codice"
+  },
+  "explain": {
+    "run": "Esegui explain",
+    "rerun": "Esegui di nuovo",
+    "idleTitle": "Scopri come MongoDB esegue la query",
+    "idleMessage": "Explain mostra il piano scelto dal server, l'indice usato e quanti documenti sono stati esaminati.",
+    "running": "Explain in esecuzione…",
+    "errorTitle": "Explain non riuscito",
+    "stale": "La query è cambiata dopo l'esecuzione di questo explain.",
+    "summary": "Riepilogo",
+    "plan": "Piano",
+    "indexUsed": "Indice usato",
+    "collscan": "Scansione della collezione: nessun indice usato, quindi vengono letti tutti i documenti.",
+    "keysExamined": "Chiavi esaminate",
+    "docsExamined": "Documenti esaminati",
+    "returned": "Documenti restituiti",
+    "time": "Tempo di esecuzione",
+    "timeValue": "{ms, number} ms",
+    "raw": "Output completo",
+    "rawLabel": "explain(\"executionStats\")"
+  }
+}

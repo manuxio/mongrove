@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ExplorerSearch } from '../../features/explorer/ExplorerSearch'
 import { ExplorerTree } from '../../features/explorer/ExplorerTree'
+import { useExplorerStore } from '../../features/explorer/store'
 
 interface SidebarProps {
   width: number
@@ -9,6 +10,7 @@ interface SidebarProps {
 /** Left panel: "Open connections" header, search field and the tree. */
 export function Sidebar({ width }: SidebarProps): React.JSX.Element {
   const { t } = useTranslation('layout')
+  const cycleTextSize = useExplorerStore((s) => s.cycleTextSize)
 
   return (
     <aside
@@ -27,6 +29,7 @@ export function Sidebar({ width }: SidebarProps): React.JSX.Element {
           type="button"
           aria-label={t('sidebar.textSize')}
           title={t('sidebar.textSize')}
+          onClick={cycleTextSize}
           className="shrink-0 rounded-md px-1.5 py-0.5 font-semibold text-fg hover:bg-hover"
         >
           {t('sidebar.textSizeButton')}
@@ -35,7 +38,7 @@ export function Sidebar({ width }: SidebarProps): React.JSX.Element {
       <div className="px-3 py-2">
         <ExplorerSearch />
       </div>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1">
         <ExplorerTree />
       </div>
     </aside>

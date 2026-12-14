@@ -25,12 +25,5 @@
     "unknownError": "Si è verificato un errore.",
     "noResults": "Nessun risultato"
   },
-  "documentCount": "{count, plural, =0 {Nessun documento} one {# documento} other {# documenti}}",
-  "errors": {
-    "ipc": {
-      "invalidRequest": "La richiesta non è valida.",
-      "forbidden": "Questa richiesta non è consentita.",
-      "internal": "Qualcosa è andato storto. Riprova."
-    }
-  }
+  "documentCount": "{count, plural, =0 {Nessun documento} one {# documento} other {# documenti}}"
 }

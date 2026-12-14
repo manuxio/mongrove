@@ -1,0 +1,16 @@
+{
+  "warningBar": {
+    "label": "Environment warning",
+    "unlock": "Unlock editing in this tab",
+    "lock": "Lock editing"
+  },
+  "mode": {
+    "readOnly": "read-only",
+    "unlocked": "editing unlocked"
+  },
+  "confirmUnlock": {
+    "title": "Unlock editing?",
+    "message": "{connection} is a production connection. Changes made in this tab will be written to it.",
+    "confirm": "Unlock editing"
+  }
+}

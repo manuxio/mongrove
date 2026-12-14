@@ -1,0 +1,62 @@
+import { Tabs } from 'radix-ui'
+import { useTranslation } from 'react-i18next'
+import { ExplainView } from './ExplainView'
+import { QueryCodeView } from './QueryCodeView'
+import { ResultView } from './ResultView'
+import type { ResultTab } from './state'
+import type { QueryController } from './use-query-controller'
+
+const TAB_TRIGGER =
+  'rounded-md px-3 py-1 text-fg-muted hover:text-fg data-[state=active]:bg-hover data-[state=active]:font-medium data-[state=active]:text-fg'
+
+function isResultTab(value: string): value is ResultTab {
+  return value === 'result' || value === 'code' || value === 'explain'
+}
+
+interface ResultPanelProps {
+  controller: QueryController
+  readOnly: boolean
+}
+
+/** Result / Query code / Explain, with "Took N ms" (§4, mockups 01 and 02). */
+export function ResultPanel({ controller, readOnly }: ResultPanelProps): React.JSX.Element {
+  const { t } = useTranslation('results')
+  const { state, update } = controller
+  const took = state.find.result?.durationMs
+
+  return (
+    <Tabs.Root
+      value={state.resultTab}
+      onValueChange={(value) => {
+        if (isResultTab(value)) update((s) => ({ ...s, resultTab: value }))
+      }}
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-surface"
+    >
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-1.5">
+        <Tabs.List aria-label={t('tabs.label')} className="flex items-center gap-1">
+          <Tabs.Trigger value="result" className={TAB_TRIGGER}>
+            {t('tabs.result')}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="code" className={TAB_TRIGGER}>
+            {t('tabs.queryCode')}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="explain" className={TAB_TRIGGER}>
+            {t('tabs.explain')}
+          </Tabs.Trigger>
+        </Tabs.List>
+        {took !== undefined && (
+          <span className="ml-auto text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
+        )}
+      </div>
+      <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
+        <ResultView controller={controller} readOnly={readOnly} />
+      </Tabs.Content>
+      <Tabs.Content value="code" className="min-h-0 flex-1 focus-visible:outline-none">
+        <QueryCodeView target={controller.target} fields={state.fields} />
+      </Tabs.Content>
+      <Tabs.Content value="explain" className="min-h-0 flex-1 focus-visible:outline-none">
+        <ExplainView controller={controller} />
+      </Tabs.Content>
+    </Tabs.Root>
+  )
+}

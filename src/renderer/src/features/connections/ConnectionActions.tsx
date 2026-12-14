@@ -1,0 +1,100 @@
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { SavedConnection } from '@shared/types/connection'
+import { Button } from '@renderer/components/ui/Button'
+import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
+import { useErrorText } from './error-text'
+import { useConnectionsStore } from './store'
+
+export interface ConnectionActionsProps {
+  connection: SavedConnection
+  connecting: boolean
+  /** Translated error of the last connection attempt. */
+  error: string | null
+  onConnect: () => void
+  onEdit: () => void
+  onDuplicated: (copy: SavedConnection) => void
+  onDeleted: () => void
+}
+
+/** Bottom bar of the manager's detail pane: Delete…, Duplicate, Edit, Connect/Disconnect. */
+export function ConnectionActions({
+  connection,
+  connecting,
+  error,
+  onConnect,
+  onEdit,
+  onDuplicated,
+  onDeleted
+}: ConnectionActionsProps): React.JSX.Element {
+  const { t } = useTranslation('connections')
+  const errorText = useErrorText()
+  const { config } = connection
+  const status = useConnectionsStore((state) => state.statuses[config.id])
+  const upsertSaved = useConnectionsStore((state) => state.upsertSaved)
+  const removeSaved = useConnectionsStore((state) => state.removeSaved)
+  const disconnect = useConnectionsStore((state) => state.disconnect)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const isOpen = status?.state === 'connected' || status?.state === 'connecting'
+  const production = config.appearance.environment === 'production'
+
+  const duplicate = async (): Promise<void> => {
+    setBusy(true)
+    setActionError(null)
+    try {
+      const copy = await window.api.connections.duplicate(config.id)
+      upsertSaved(copy)
+      onDuplicated(copy)
+    } catch (err) {
+      setActionError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const shownError = actionError ?? error
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-border px-6 py-3">
+      <Button variant="ghost" className="text-danger" onClick={() => setDeleteOpen(true)}>
+        {t('actions.delete')}
+      </Button>
+      <div role="status" aria-live="polite" className="min-w-0 flex-1 break-words text-danger">
+        {shownError}
+      </div>
+      <Button onClick={() => void duplicate()} disabled={busy}>
+        {t('actions.duplicate')}
+      </Button>
+      <Button onClick={onEdit}>{t('actions.edit')}</Button>
+      {isOpen && !connecting ? (
+        <Button onClick={() => void disconnect(config.id)}>{t('actions.disconnect')}</Button>
+      ) : (
+        <Button variant="primary" onClick={onConnect} disabled={connecting}>
+          {connecting ? t('actions.connecting') : t('actions.connect')}
+        </Button>
+      )}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t('delete.title')}
+        message={
+          production
+            ? t('delete.messageProduction', { name: config.name })
+            : t('delete.message', { name: config.name })
+        }
+        confirmLabel={t('delete.confirm')}
+        danger
+        typedConfirmation={production ? config.name : undefined}
+        onConfirm={async () => {
+          if (isOpen) await disconnect(config.id)
+          await window.api.connections.delete(config.id)
+          removeSaved(config.id)
+          onDeleted()
+        }}
+      />
+    </div>
+  )
+}

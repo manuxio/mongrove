@@ -1,0 +1,44 @@
+{
+  "treeLabel": "Connections tree",
+  "emptyTitle": "No open connections",
+  "emptyMessage": "Connect to a server to browse its databases and collections here.",
+  "connect": "Connect…",
+  "noMatches": "No loaded item matches “{filter}”.",
+  "expand": "Expand",
+  "collapse": "Collapse",
+  "state": {
+    "connected": "Connected",
+    "connecting": "Connecting…",
+    "error": "Connection error",
+    "disconnected": "Disconnected"
+  },
+  "groups": {
+    "collections": "Collections",
+    "gridfs": "GridFS buckets",
+    "system": "System"
+  },
+  "count": "{count, plural, one {# item} other {# items}}",
+  "collectionType": {
+    "view": "view",
+    "timeseries": "time series"
+  },
+  "indexes": "Indexes",
+  "history": "Collection history",
+  "historyLater": "The query history arrives in a later version.",
+  "index": {
+    "unique": "unique",
+    "sparse": "sparse",
+    "ttl": "TTL {seconds, number}s",
+    "partial": "partial",
+    "hidden": "hidden"
+  },
+  "loading": "Loading…",
+  "loadError": "Could not load: {error}",
+  "retry": "Retry",
+  "menu": {
+    "open": "Open collection",
+    "refresh": "Refresh",
+    "copyName": "Copy name",
+    "disconnect": "Disconnect"
+  }
+}

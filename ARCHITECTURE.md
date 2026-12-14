@@ -7,7 +7,7 @@
 | Application shell | Electron (latest stable) |
 | Build / dev | electron-vite (Vite for main, preload, renderer) |
 | Language | Strict TypeScript everywhere |
-| UI | React + Tailwind CSS + Radix UI / shadcn components |
+| UI | React + Tailwind CSS + Radix UI (`radix-ui`) components |
 | UI state | Zustand |
 | Editor | Monaco Editor (`@monaco-editor/react`) |
 | Tables / trees | TanStack Table + TanStack Virtual |
@@ -55,8 +55,10 @@ src/
     i18n/                    # main-process i18n and app menu
     ipc/                     # one file per domain, registers the handlers
     services/
-      connections/           # ConnectionManager, SSH tunnel, TLS
-      query/                 # find, explain, CRUD
+      connections/           # ConnectionManager, connection store, client options, SSH tunnel
+      secrets/               # SecretStore (safeStorage-encrypted secrets.json)
+      explorer/              # databases, collections, GridFS buckets, indexes
+      query/                 # find, count, explain, cancel
       documents/             # paste parser, paste job, document CRUD helpers
       aggregation/
       shell/
@@ -73,6 +75,8 @@ src/
       settings.ts            # settings types
     ipc-contract.ts          # channel names + signatures
     bson-serialize.ts        # BSON ↔ EJSON serialisation for IPC
+    connections/             # pure helpers: defaults, labels, URI parsing, validation, colours
+    query/                   # shell-syntax parser and formatter, Query Code, pagination
     locales/
       languages.ts           # supported languages
       en/*.json              # English texts (base language), one file per area
@@ -84,6 +88,7 @@ src/
         connections/
         explorer/            # side tree
         tabs/
+        environment/         # workspace tint, warning bar
         query/
         results/             # tree view, table view, document editor
         documents/           # PasteDialog, copy
@@ -93,7 +98,7 @@ src/
         gridfs/
         history/
         settings/
-      components/ui/         # base components (shadcn)
+      components/ui/         # base components (Radix UI + Tailwind)
       lib/
 docs/mockups/                # UI mockups (PNG)
 docs/reference/              # private reference material (local only, excluded from git)

@@ -97,6 +97,10 @@ export default defineConfig(
     extends: [reactHooks.configs.flat.recommended],
     languageOptions: {
       globals: { ...globals.browser }
+    },
+    rules: {
+      // Mongrove does not use the React Compiler; TanStack hooks are fine as they are.
+      'react-hooks/incompatible-library': 'off'
     }
   },
 

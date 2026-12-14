@@ -1,0 +1,44 @@
+{
+  "treeLabel": "Albero delle connessioni",
+  "emptyTitle": "Nessuna connessione aperta",
+  "emptyMessage": "Connettiti a un server per sfogliare qui i suoi database e le sue collezioni.",
+  "connect": "Connetti…",
+  "noMatches": "Nessun elemento caricato corrisponde a “{filter}”.",
+  "expand": "Espandi",
+  "collapse": "Comprimi",
+  "state": {
+    "connected": "Connesso",
+    "connecting": "Connessione in corso…",
+    "error": "Errore di connessione",
+    "disconnected": "Disconnesso"
+  },
+  "groups": {
+    "collections": "Collezioni",
+    "gridfs": "Bucket GridFS",
+    "system": "Sistema"
+  },
+  "count": "{count, plural, one {# elemento} other {# elementi}}",
+  "collectionType": {
+    "view": "vista",
+    "timeseries": "serie temporale"
+  },
+  "indexes": "Indici",
+  "history": "Cronologia della collezione",
+  "historyLater": "La cronologia delle query arriverà in una versione successiva.",
+  "index": {
+    "unique": "univoco",
+    "sparse": "sparse",
+    "ttl": "TTL {seconds, number} s",
+    "partial": "parziale",
+    "hidden": "nascosto"
+  },
+  "loading": "Caricamento…",
+  "loadError": "Impossibile caricare: {error}",
+  "retry": "Riprova",
+  "menu": {
+    "open": "Apri collezione",
+    "refresh": "Aggiorna",
+    "copyName": "Copia nome",
+    "disconnect": "Disconnetti"
+  }
+}

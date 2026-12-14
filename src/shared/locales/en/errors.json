@@ -1,0 +1,54 @@
+{
+  "connection": {
+    "authFailed": "Authentication failed. Check the user name, password and authentication database.",
+    "timeout": "The server did not answer in time.",
+    "hostNotFound": "The host name could not be resolved.",
+    "refused": "The connection was refused. Check the host and port, and that the server is running.",
+    "tls": "The TLS/SSL connection failed. Check the certificates and the TLS options.",
+    "tlsFileUnreadable": "A certificate or key file could not be read.",
+    "invalidOptions": "The connection options are not valid.",
+    "invalidUri": "The connection string is not valid.",
+    "noHost": "No host is configured for this connection.",
+    "notConnected": "This connection is not open.",
+    "notFound": "This connection no longer exists.",
+    "unknown": "The connection failed."
+  },
+  "ssh": {
+    "authFailed": "SSH authentication failed. Check the user name, password or private key.",
+    "unreachable": "The SSH server could not be reached.",
+    "keyUnreadable": "The SSH private key could not be read.",
+    "badPassphrase": "The SSH private key passphrase is missing or wrong.",
+    "timeout": "The SSH server did not answer in time.",
+    "forwardFailed": "The SSH server could not reach the MongoDB host.",
+    "closed": "The SSH connection was closed.",
+    "srvNotSupported": "mongodb+srv connection strings cannot be used through an SSH tunnel.",
+    "unknown": "The SSH tunnel failed."
+  },
+  "secrets": {
+    "unavailable": "Passwords cannot be saved because the system's secure storage is unavailable."
+  },
+  "uri": {
+    "invalidScheme": "The connection string must start with mongodb:// or mongodb+srv://.",
+    "noHost": "The connection string has no host.",
+    "invalidHost": "The connection string contains an invalid host.",
+    "invalidPort": "The connection string contains an invalid port.",
+    "srvHost": "A mongodb+srv connection string must have exactly one host name and no port.",
+    "invalidEncoding": "The connection string contains invalid percent-encoding.",
+    "invalidOption": "The connection string contains an invalid option value.",
+    "unsupportedAuthMechanism": "The authentication mechanism in the connection string is not supported."
+  },
+  "ipc": {
+    "invalidRequest": "The request was not valid.",
+    "forbidden": "This request is not allowed.",
+    "internal": "Something went wrong. Please try again."
+  },
+  "query": {
+    "syntax": "The text is not valid shell syntax.",
+    "unsupportedExpression": "This expression is not allowed here: only values and BSON helpers such as ObjectId() can be used.",
+    "notAnObject": "This field must be a document, for example '{ field: value }'.",
+    "invalidValue": "This value is not valid.",
+    "cancelled": "The operation was stopped.",
+    "timeout": "The operation took longer than the time limit.",
+    "server": "The server returned an error."
+  }
+}

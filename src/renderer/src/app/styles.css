@@ -44,12 +44,13 @@
  */
 :root {
   /*
-   * Workspace tint hook (§13). Set --tint to the active connection's colour and
-   * --tint-strength to a percentage (e.g. 18%) to tint the top bar, sidebar and
-   * status bar. Default: no tint.
+   * Workspace tint hook (§13). features/environment sets --tint to the active
+   * connection's colour and --tint-strength-light / --tint-strength-dark to the
+   * per-theme percentages that keep text contrast >= 4.5:1 (see
+   * features/environment/tint.ts). Default: no tint.
    */
   --tint: transparent;
-  --tint-strength: 0%;
+  --tint-strength: var(--tint-strength-light, 0%);
 
   --mg-surface: #ffffff;
   --mg-surface-muted: #f6f7f8;
@@ -91,6 +92,7 @@
   --mg-warning: #f0b45b; /* 10.0:1 on surface */
   --mg-success: #4cc38a; /* 8.4:1 on surface */
   --mg-focus: #4ed1a0;
+  --tint-strength: var(--tint-strength-dark, 0%);
 
   color-scheme: dark;
 }

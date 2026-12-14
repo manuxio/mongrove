@@ -1,0 +1,173 @@
+import { useCallback, useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
+import { EmptyState } from '@renderer/components/ui/EmptyState'
+import { IconButton } from '@renderer/components/ui/IconButton'
+import { CloseIcon, SearchIcon, SpinnerIcon } from '../results/icons'
+import { TableView } from '../results/TableView'
+import { documentRoots } from '../results/tree-model'
+import { TreeView, type TreeViewState } from '../results/TreeView'
+import { ErrorState, RunningState } from './OperationStates'
+import { ResultToolbar } from './ResultToolbar'
+import { sameQuery, type CountState } from './state'
+import { useOperationErrorText, type QueryController } from './use-query-controller'
+
+interface ResultViewProps {
+  controller: QueryController
+  readOnly: boolean
+}
+
+/** The "Result" tab: toolbar, then the documents or the state of the query (mockup 14). */
+export function ResultView({ controller, readOnly }: ResultViewProps): React.JSX.Element {
+  const { t } = useTranslation('results')
+  const { state, update } = controller
+  const { find, count } = state
+  const result = find.result
+
+  const roots = useMemo(
+    () => (result ? documentRoots(result.documents, result.page * result.pageSize + 1) : []),
+    [result]
+  )
+  const onTreeStateChange = useCallback(
+    (tree: TreeViewState) => update((s) => ({ ...s, tree })),
+    [update]
+  )
+
+  // "Run count" on a query other than the shown one: its outcome is shown in a banner.
+  const otherCount =
+    result &&
+    count.status !== 'idle' &&
+    count.status !== 'cancelled' &&
+    !sameQuery(count.query, result.query)
+      ? count
+      : null
+
+  // A new query (not another page of the shown one) replaces the view with the running state.
+  const runningNewQuery =
+    find.status === 'running' && !sameQuery(find.request?.query ?? null, result?.query ?? null)
+
+  let body: React.ReactNode
+  if (runningNewQuery || (find.status === 'running' && !result)) {
+    body = <RunningState title={t('states.runningTitle')} onStop={controller.stop} />
+  } else if (find.status === 'error' && find.error) {
+    body = <ErrorState error={find.error} />
+  } else if (!result) {
+    body =
+      find.status === 'cancelled' ? (
+        <EmptyState title={t('states.stoppedTitle')} message={t('states.stoppedMessage')} />
+      ) : (
+        <IdleState count={count} />
+      )
+  } else if (result.documents.length === 0) {
+    body =
+      result.page > 0 ? (
+        <EmptyState icon={<SearchIcon />} title={t('states.noResultsTitle')}>
+          <button
+            type="button"
+            onClick={() => controller.goToPage(0)}
+            className="rounded px-2 py-1 text-accent-text hover:bg-hover"
+          >
+            {t('states.noResultsPage')}
+          </button>
+        </EmptyState>
+      ) : (
+        <EmptyState
+          icon={<SearchIcon className="text-accent" />}
+          title={t('states.noResultsTitle')}
+          message={t('states.noResultsMessage', { ms: result.durationMs })}
+        />
+      )
+  } else {
+    body = (
+      <div
+        className={`h-full min-h-0 ${find.status === 'running' ? 'opacity-60' : ''}`}
+        aria-busy={find.status === 'running'}
+      >
+        {state.viewMode === 'tree' ? (
+          <TreeView
+            roots={roots}
+            ariaLabel={t('tree.label')}
+            state={state.tree}
+            onStateChange={onTreeStateChange}
+          />
+        ) : (
+          <TableView documents={result.documents} ariaLabel={t('table.label')} />
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <ResultToolbar
+        state={state}
+        readOnly={readOnly}
+        onRefresh={controller.refresh}
+        onGoToPage={controller.goToPage}
+        onPageSizeChange={controller.setPageSize}
+        onCount={controller.countShown}
+        onStopCount={controller.stopCount}
+        onViewModeChange={(viewMode) => update((s) => ({ ...s, viewMode }))}
+      />
+      {otherCount && <CountBanner count={otherCount} onDismiss={controller.stopCount} />}
+      <div className="min-h-0 flex-1">{body}</div>
+    </div>
+  )
+}
+
+/** Before the first run; shows the result of "Run count" when there is one. */
+function IdleState({ count }: { count: CountState }): React.JSX.Element {
+  const { t } = useTranslation('results')
+  const { t: tq } = useTranslation('query')
+  if (count.status === 'running') {
+    return (
+      <div role="status" className="h-full">
+        <EmptyState icon={<SpinnerIcon className="text-accent" />} title={tq('count.running')} />
+      </div>
+    )
+  }
+  if (count.status === 'done' && count.value !== null) {
+    return (
+      <EmptyState
+        title={tq('count.result', { count: count.value })}
+        message={t('states.idleMessage')}
+      />
+    )
+  }
+  if (count.status === 'error' && count.error) {
+    return <ErrorState title={tq('count.failed')} error={count.error} />
+  }
+  return <EmptyState title={t('states.idleTitle')} message={t('states.idleMessage')} />
+}
+
+/** Outcome of "Run count" on a query other than the shown one. */
+function CountBanner({
+  count,
+  onDismiss
+}: {
+  count: CountState
+  onDismiss: () => void
+}): React.JSX.Element {
+  const { t } = useTranslation('query')
+  const { t: tr } = useTranslation('results')
+  const errorText = useOperationErrorText()
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-2 border-b border-border bg-surface-muted px-3 py-1.5"
+    >
+      {count.status === 'running' && <SpinnerIcon className="size-3.5 text-accent" />}
+      <span className={count.status === 'error' ? 'text-danger' : 'text-fg'}>
+        {count.status === 'running'
+          ? t('count.running')
+          : count.status === 'error' && count.error
+            ? `${t('count.failed')} ${errorText(count.error).detail ?? errorText(count.error).title}`
+            : t('count.result', { count: count.value ?? 0 })}
+      </span>
+      {count.status === 'running' && (
+        <IconButton label={tr('toolbar.stopCount')} onClick={onDismiss} className="size-6">
+          <CloseIcon className="size-3" />
+        </IconButton>
+      )}
+    </div>
+  )
+}

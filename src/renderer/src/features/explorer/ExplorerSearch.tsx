@@ -2,13 +2,16 @@ import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Kbd } from '../../components/ui/Kbd'
 import { SearchIcon } from '../../components/ui/icons'
+import { useExplorerStore } from './store'
 
 /**
- * Search field across open connections (PROJECT.md §2). Placeholder: Ctrl+F
- * focuses it; filtering arrives with the tree.
+ * Search field across open connections (PROJECT.md §2): filters the loaded tree nodes by
+ * name. Ctrl+F focuses it, Escape clears it.
  */
 export function ExplorerSearch(): React.JSX.Element {
   const { t } = useTranslation('layout')
+  const filter = useExplorerStore((s) => s.filter)
+  const setFilter = useExplorerStore((s) => s.setFilter)
   const inputRef = useRef<HTMLInputElement>(null)
   const hintId = useId()
 
@@ -30,6 +33,14 @@ export function ExplorerSearch(): React.JSX.Element {
       <input
         ref={inputRef}
         type="search"
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && filter !== '') {
+            e.preventDefault()
+            setFilter('')
+          }
+        }}
         aria-label={t('sidebar.searchLabel')}
         aria-describedby={hintId}
         placeholder={t('sidebar.searchPlaceholder')}
