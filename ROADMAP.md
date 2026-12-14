@@ -1,93 +1,93 @@
 # Roadmap
 
-Ogni fase si chiude con un'app avviabile e provata su un MongoDB reale.
+Each phase ends with an app that starts and has been tried against a real MongoDB.
 
-## Fase 0 — Setup
+## Phase 0 — Setup
 - [ ] Scaffold electron-vite + React + TypeScript + Tailwind
-- [ ] Lint (ESLint + Prettier), Vitest, struttura cartelle come in ARCHITECTURE.md
-- [ ] Contratto IPC tipizzato e serializzazione EJSON
-- [ ] Tema chiaro/scuro, layout base (sidebar + area tab)
-- [ ] i18n: i18next nel renderer e nel main, file en + it, selettore lingua, controllo chiavi mancanti in CI
-- [ ] electron-builder configurato (Windows come primo target)
+- [ ] Lint (ESLint + Prettier), Vitest, folder structure as in ARCHITECTURE.md
+- [ ] Typed IPC contract and EJSON serialisation
+- [ ] Light/dark theme, base layout (sidebar + tab area)
+- [ ] i18n: i18next in renderer and main, en + it files, language selector, missing-key check in CI
+- [ ] electron-builder configured (Windows as first target)
 
-## Fase 1 — Esplorazione e query
-- [ ] Gestore connessioni (diretta, replica set, URI, auth)
-- [ ] TLS (CA, certificato client, opzioni invalid)
-- [ ] SSH tunnel (password e chiave privata)
-- [ ] Salvataggio connessioni con credenziali cifrate
-- [ ] Gestione connessioni (elenco, gruppi, duplica, elimina)
-- [ ] Ambiente e colore per connessione, tinta dello spazio di lavoro, barra di avviso
-- [ ] Apertura in sola lettura e sblocco per tab
-- [ ] Read preference e timeout delle query, pulsante Stop
-- [ ] Albero: database, Collections (N), GridFS Buckets (N), System (N), Indexes (N)
-- [ ] Ricerca nell'albero (Ctrl+F) e pulsante aA
-- [ ] Tab multiple + breadcrumb
-- [ ] Istanza singola, più finestre, tab trascinabili tra finestre
-- [ ] Ripristino della sessione
-- [ ] Campi Query / Projection / Sort / Skip / Limit con sintassi shell
-- [ ] Risultati: vista albero e vista tabella, paginazione, contatore
-- [ ] Tab Query Code (shell) con Copy code
-- [ ] Tab Explain
+## Phase 1 — Exploring and querying
+- [ ] Connection manager (direct, replica set, URI, auth)
+- [ ] TLS (CA, client certificate, "invalid" options)
+- [ ] SSH tunnel (password and private key)
+- [ ] Saved connections with encrypted credentials
+- [ ] Connection management (list, groups, duplicate, delete)
+- [ ] Environment and colour per connection, workspace tint, warning bar
+- [ ] Open read-only and unlock per tab
+- [ ] Read preference and query timeout, Stop button
+- [ ] Tree: databases, Collections (N), GridFS Buckets (N), System (N), Indexes (N)
+- [ ] Tree search (Ctrl+F) and aA button
+- [ ] Multiple tabs + breadcrumb
+- [ ] Single instance, several windows, tabs draggable between windows
+- [ ] Session restore
+- [ ] Query / Projection / Sort / Skip / Limit fields with shell syntax
+- [ ] Results: tree view and table view, pagination, counter
+- [ ] Query Code tab (shell) with Copy code
+- [ ] Explain tab
 
-## Fase 2 — Modifica e produttività
-- [ ] Modalità sola lettura / modifica (lucchetto)
-- [ ] Aggiungi, modifica (JSON), modifica inline con tipo BSON, elimina documenti
-- [ ] Conferma / annulla modifiche in sospeso
-- [ ] Copia documenti (testo + copia interna con tipi BSON esatti)
-- [ ] Parser di incolla tollerante (array, documenti separati da spazi/virgole, shell, EJSON) con test
-- [ ] Anteprima di incolla con gestione _id e inserimento a blocchi
-- [ ] Incolla tramite trascinamento di file .json/.txt
+## Phase 2 — Editing and productivity
+- [ ] Read-only / edit mode (lock)
+- [ ] Add, edit (JSON), inline edit with BSON type, delete documents
+- [ ] Commit / discard pending changes
+- [ ] Copy documents (text + internal copy with exact BSON types)
+- [ ] Tolerant paste parser (arrays, documents separated by spaces/commas, shell, EJSON) with tests
+- [ ] Paste preview with `_id` handling and batched inserts
+- [ ] Paste by dropping .json/.txt files
 - [ ] Load / Save query, Set default query
-- [ ] Registro cronologia (query, pipeline, shell, errori) condiviso tra finestre
-- [ ] Cronologia: pannello laterale fisso (Ctrl+H), pulsanti nelle toolbar, nodo Collection history
-- [ ] Cronologia nel campo Query (menu ultime query, Alt+↑/↓) e in SmartShell (↑/↓, Ctrl+R)
-- [ ] Cronologia: ambiti collection/database/connessione/tutto, filtri, riapri su altra connessione, note, export
-- [ ] Indici: elenco con utilizzo, crea, elimina, nascondi
-- [ ] Crea / rinomina / elimina database e collection, viste, validazione
-- [ ] Modifiche in blocco con anteprima e conferma digitata
-- [ ] Autocompletamento dei nomi dei campi
+- [ ] History log (queries, pipelines, shell, errors) shared between windows
+- [ ] History: docked side panel (Ctrl+H), toolbar buttons, Collection history node
+- [ ] History in the Query field (recent-queries menu, Alt+↑/↓) and in SmartShell (↑/↓, Ctrl+R)
+- [ ] History: collection/database/connection/all scopes, filters, reopen on another connection, notes, export
+- [ ] Indexes: list with usage, create, drop, hide
+- [ ] Create / rename / drop databases and collections, views, validation
+- [ ] Bulk changes with preview and typed confirmation
+- [ ] Field name autocompletion
 
-## Fase 3 — Aggregation editor
-- [ ] Lista fasi con checkbox, add/rename/delete/riordina
-- [ ] Editor per fase con modelli per operatore
-- [ ] Anteprima input/output per fase
+## Phase 3 — Aggregation editor
+- [ ] Stage list with checkboxes, add/rename/delete/reorder
+- [ ] Per-stage editor with operator templates
+- [ ] Per-stage input/output preview
 - [ ] Load/Save pipeline, Copy/Paste, history
-- [ ] Query Code ed Explain della pipeline
-- [ ] "Open query in… → Aggregation editor" dalla tab query
+- [ ] Query Code and Explain for the pipeline
+- [ ] "Open query in… → Aggregation editor" from the query tab
 
-## Fase 4 — SmartShell
-- [ ] Integrazione runtime mongosh per tab
-- [ ] Autocompletamento in Monaco
-- [ ] Esecuzione tutto / selezione / riga, output testuale + viste albero/tabella
+## Phase 4 — SmartShell
+- [ ] mongosh runtime integration per tab
+- [ ] Autocompletion in Monaco
+- [ ] Run all / selection / line, text output + tree/table views
 - [ ] "Open query in… → SmartShell"
 
-## Fase 5 — Import/Export e GridFS
-- [ ] Export JSON / NDJSON / CSV / BSON (collection, più collection, database)
-- [ ] Import JSON / NDJSON / CSV / BSON con modalità insert/upsert/drop
-- [ ] Job con progresso e annullamento
-- [ ] Tab GridFS: elenco, ricerca, download, anteprima e riproduzione audio
+## Phase 5 — Import/Export and GridFS
+- [ ] Export JSON / NDJSON / CSV / BSON (collection, several collections, database)
+- [ ] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
+- [ ] Jobs with progress and cancel
+- [ ] GridFS tab: list, search, download, preview and audio playback
 
-## Fase 5b — Utenti e stato del server
-- [ ] Tab Users and roles: elenco, filtro, dettaglio utente
-- [ ] Crea / modifica / elimina utente, concedi e revoca ruoli
+## Phase 5b — Users and server status
+- [ ] Users and roles tab: list, filter, user detail
+- [ ] Create / edit / drop users, grant and revoke roles
 - [ ] Custom roles
-- [ ] Tab Server status: intestazione, indicatori, aggiornamento automatico
-- [ ] Grafico operazioni/s, membri del replica set
-- [ ] Operazioni in corso con filtro e Kill
-- [ ] Profiler e vista delle query lente
-- [ ] Import connessioni da Studio 3T
-- [ ] Import/export connessioni (elenco di URI, file JSON senza segreti)
+- [ ] Server status tab: header, indicators, auto-refresh
+- [ ] Operations/s chart, replica set members
+- [ ] Current operations with filter and Kill
+- [ ] Profiler and slow query view
+- [ ] Import connections from Studio 3T
+- [ ] Import/export connections (list of URIs, JSON file without secrets)
 
-## Fase 5c — Server MCP
-- [ ] Server MCP nel main (Streamable HTTP su 127.0.0.1 con token) e launcher stdio
-- [ ] Pagina impostazioni MCP: attivazione, configurazioni pronte per i client, limiti
-- [ ] Accesso per connessione (nascosta / lettura / lettura e scrittura) con regole per la produzione
-- [ ] Database esposti per connessione: tutti / selezione (admin, local, config esclusi di default)
-- [ ] Tool di lettura, tool di scrittura con conferma, risorsa schema
-- [ ] Approvazione dei nuovi client, pausa, attività nella cronologia
-- [ ] Test: matrice permessi, limiti, nessun segreto nei risultati
+## Phase 5c — MCP server
+- [ ] MCP server in main (Streamable HTTP on 127.0.0.1 with token) and stdio launcher
+- [ ] MCP settings page: on/off, ready-made client configurations, limits
+- [ ] Access per connection (hidden / read / read and write) with production rules
+- [ ] Exposed databases per connection: all / selection (admin, local, config excluded by default)
+- [ ] Read tools, write tools with confirmation, schema resource
+- [ ] New-client approval, pause, activity in the history
+- [ ] Tests: permission matrix, limits, no secrets in results
 
-## Fase 6 — Rifinitura e distribuzione
-- [ ] Impostazioni (dimensione pagina predefinita, limite history, tema, font)
-- [ ] Installer Windows, macOS, Linux
-- [ ] Icona (una mangrovia stilizzata, senza usare la foglia di MongoDB per evitare problemi di marchio)
+## Phase 6 — Polish and distribution
+- [ ] Settings (default page size, history limit, theme, fonts)
+- [ ] Installers for Windows, macOS, Linux
+- [ ] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues)

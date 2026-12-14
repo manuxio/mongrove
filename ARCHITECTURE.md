@@ -1,114 +1,120 @@
-# Architettura
+# Architecture
 
 ## Stack
 
-| Area | Scelta |
+| Area | Choice |
 |---|---|
-| Shell applicativa | Electron (ultima stabile) |
-| Build / dev | electron-vite (Vite per main, preload, renderer) |
-| Linguaggio | TypeScript strict ovunque |
-| UI | React + Tailwind CSS + componenti Radix UI / shadcn |
-| Stato UI | Zustand |
+| Application shell | Electron (latest stable) |
+| Build / dev | electron-vite (Vite for main, preload, renderer) |
+| Language | Strict TypeScript everywhere |
+| UI | React + Tailwind CSS + Radix UI / shadcn components |
+| UI state | Zustand |
 | Editor | Monaco Editor (`@monaco-editor/react`) |
-| Tabelle / alberi | TanStack Table + TanStack Virtual |
-| Database | driver ufficiale `mongodb` (Node) |
-| Parsing sintassi shell | `ejson-shell-parser` (mongodb-js) |
+| Tables / trees | TanStack Table + TanStack Virtual |
+| Database | official `mongodb` driver (Node) |
+| Shell syntax parsing | `ejson-shell-parser` (mongodb-js) |
 | BSON / EJSON | `bson` |
 | SSH tunnel | `ssh2` |
 | Shell | `@mongosh/browser-runtime-electron`, `@mongosh/autocomplete` |
 | CSV | `csv-parse` / `csv-stringify` (streaming) |
-| i18n | i18next + react-i18next (renderer) e i18next nel main; messaggi in formato ICU (`i18next-icu`) per plurali e variabili; `Intl` per date e numeri |
-| Persistenza locale | file JSON in `app.getPath('userData')`; segreti via `safeStorage` |
-| MCP | `@modelcontextprotocol/sdk` (TypeScript) nel processo main: Streamable HTTP su 127.0.0.1 + launcher stdio |
-| Packaging | electron-builder (NSIS per Windows, dmg per macOS, AppImage/deb per Linux) |
-| Test | Vitest (unit), Playwright for Electron (e2e), `mongodb-memory-server` |
+| i18n | i18next + react-i18next (renderer) and i18next in main; ICU message format (`i18next-icu`) for plurals and variables; `Intl` for dates and numbers |
+| Local persistence | JSON files in `app.getPath('userData')`; secrets via `safeStorage` |
+| MCP | `@modelcontextprotocol/sdk` (TypeScript) in the main process: Streamable HTTP on 127.0.0.1 + stdio launcher |
+| Packaging | electron-builder (NSIS for Windows, dmg for macOS, AppImage/deb for Linux) |
+| Tests | Vitest (unit), Playwright for Electron (e2e), `mongodb-memory-server` |
 
-## Processi
+## Processes
 
 ```
 ┌──────────────────────────── Renderer (React) ────────────────────────────┐
-│ UI, tab, editor, viste dei risultati. NESSUN accesso a Node né al DB.    │
+│ UI, tabs, editors, result views. NO access to Node or to the database.   │
 └───────────────▲──────────────────────────────────────────────────────────┘
-                │ window.api.*  (contextBridge, tipizzato)
+                │ window.api.*  (contextBridge, typed)
 ┌───────────────┴──────────── Preload ─────────────────────────────────────┐
-│ Espone un'API minima e tipizzata. contextIsolation: true, sandbox: true. │
+│ Exposes a minimal, typed API. contextIsolation: true, sandbox: true.     │
 └───────────────▲──────────────────────────────────────────────────────────┘
-                │ ipcRenderer.invoke / eventi
+                │ ipcRenderer.invoke / events
 ┌───────────────┴──────────── Main (Node) ─────────────────────────────────┐
-│ ConnectionManager  → MongoClient + tunnel SSH per connessione            │
-│ QueryService       → find, count, explain, CRUD documenti                │
-│ AggregationService → aggregate, anteprima per fase                       │
-│ ShellService       → runtime mongosh per tab SmartShell                │
-│ ImportExportService→ job in streaming con progresso e annullamento       │
-│ GridFSService      → elenco, download, stream audio                      │
-│ McpService         → server MCP: tool, permessi, limiti, audit           │
-│ Storage            → connessioni, query salvate, cronologia, impostazioni│
+│ ConnectionManager  → MongoClient + SSH tunnel per connection             │
+│ QueryService       → find, count, explain, document CRUD                 │
+│ AggregationService → aggregate, per-stage preview                        │
+│ ShellService       → mongosh runtime per SmartShell tab                  │
+│ ImportExportService→ streaming jobs with progress and cancel             │
+│ GridFSService      → listing, download, audio streaming                  │
+│ McpService         → MCP server: tools, permissions, limits, audit       │
+│ Storage            → connections, saved queries, history, settings       │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
 
-## Struttura cartelle (prevista)
+## Folder structure (planned)
 
 ```
 src/
   main/
-    index.ts                 # bootstrap finestra, sicurezza
-    ipc/                     # un file per dominio, registra gli handler
+    index.ts                 # window bootstrap, security
+    ipc/                     # one file per domain, registers the handlers
     services/
-      connections/           # ConnectionManager, ssh tunnel, tls
+      connections/           # ConnectionManager, SSH tunnel, TLS
       query/                 # find, explain, CRUD
       aggregation/
       shell/
       import-export/         # json, ndjson, csv, bson
       gridfs/
       history/
-      mcp/                   # server MCP (vedi features/mcp-server.md)
-    storage/                 # persistenza JSON + safeStorage
+      mcp/                   # MCP server (see features/mcp-server.md)
+    storage/                 # JSON persistence + safeStorage
   preload/
     index.ts                 # contextBridge
   shared/
-    types/                   # tipi condivisi main/renderer (DTO, IPC contract)
-    ipc-contract.ts          # nomi canali + firme
-    bson-serialize.ts        # serializzazione BSON ↔ EJSON per l'IPC
-  locales/
-    en/*.json                # testi in inglese (lingua di base), un file per area
-    it/*.json                # traduzioni italiane
+    types/                   # types shared by main and renderer (DTOs, IPC contract)
+    ipc-contract.ts          # channel names + signatures
+    bson-serialize.ts        # BSON ↔ EJSON serialisation for IPC
+    locales/
+      en/*.json              # English texts (base language), one file per area
+      it/*.json              # Italian translations
   renderer/
     src/
-      app/                   # layout, tema, scorciatoie
+      app/                   # layout, theme, shortcuts
       features/
         connections/
-        explorer/            # albero laterale
+        explorer/            # side tree
         tabs/
         query/
-        results/             # vista albero, tabella, editor documento
+        results/             # tree view, table view, document editor
         aggregation/
         shell/
         import-export/
         gridfs/
         history/
-      components/ui/         # componenti di base (shadcn)
+      components/ui/         # base components (shadcn)
       lib/
-docs/reference/              # materiale privato di riferimento (solo locale, escluso da git)
+docs/mockups/                # UI mockups (PNG)
+docs/reference/              # private reference material (local only, excluded from git)
 ```
 
-## Decisioni chiave
+## Key decisions
 
-1. **Tutto l'accesso al DB nel main process.** Il renderer chiede, il main esegue. Più sicuro e
-   permette di riusare tunnel e pool di connessioni tra le tab.
-2. **BSON attraverso l'IPC come EJSON canonical.** Il structured clone di Electron perde i tipi
-   BSON: si serializza sempre in EJSON canonical (`bson` → `EJSON.serialize`) e si ricostruisce dall'altro lato.
-   I tipi non vanno mai persi (Long, Decimal128, Date, Binary/UUID…).
-3. **Sintassi shell nei campi di query.** L'input dell'utente viene interpretato con
-   `ejson-shell-parser` in modalità sicura (niente esecuzione di codice arbitrario). Il codice
-   generato nel tab "Query Code" usa lo stesso formattatore.
-4. **Paginazione con skip/limit** sulla query dell'utente; conteggio totale con `countDocuments`
-   lanciato separatamente e annullabile (su collection grandi può essere lento).
-5. **Operazioni lunghe come job**: ID job, eventi di progresso via IPC, annullamento con
-   `AbortSignal` / chiusura cursori.
-6. **SSH**: `ssh2` apre un server locale su porta effimera (127.0.0.1) che inoltra al target;
-   il MongoClient si collega a quella porta. Per i replica set via SSH si usa
-   `directConnection` sul membro scelto oppure un tunnel per membro.
-7. **Sicurezza Electron**: `contextIsolation`, `sandbox`, `nodeIntegration: false`, CSP restrittiva,
-   nessun `remote`, validazione degli argomenti IPC nel main.
-8. **i18n**: le chiavi sono per area (`query.run`, `paste.idHandling.skip`); i file `src/shared/locales/<lingua>/<area>.json` sono usati sia dal main sia dal renderer. Un test confronta ogni lingua con l'inglese e segnala chiavi mancanti o in più; un controllo di lint vieta testi letterali nei componenti JSX.
-9. **MCP nel processo main**: i tool MCP chiamano gli stessi servizi usati dall'interfaccia (nessun secondo accesso al database), passano dagli stessi controlli di permesso e finiscono nella stessa cronologia. Le richieste di conferma arrivano all'utente via IPC nella finestra attiva.
+1. **All database access in the main process.** The renderer asks, main executes. Safer, and
+   lets tabs share SSH tunnels and connection pools.
+2. **BSON over IPC as canonical EJSON.** Electron's structured clone loses BSON types:
+   values are always serialised as canonical EJSON (`bson` → `EJSON.serialize`) and rebuilt on
+   the other side. Types are never lost (Long, Decimal128, Date, Binary/UUID…).
+3. **Shell syntax in query fields.** User input is parsed with `ejson-shell-parser` in safe
+   mode (no arbitrary code execution). The code shown in the "Query Code" tab uses the same
+   formatter.
+4. **Pagination with skip/limit** on the user's query; the total count runs separately with
+   `countDocuments` and can be cancelled (it can be slow on large collections).
+5. **Long operations as jobs**: job ID, progress events over IPC, cancellation with
+   `AbortSignal` / closing cursors.
+6. **SSH**: `ssh2` opens a local server on an ephemeral port (127.0.0.1) that forwards to the
+   target; the MongoClient connects to that port. For replica sets over SSH, use
+   `directConnection` to the chosen member, or one tunnel per member.
+7. **Electron security**: `contextIsolation`, `sandbox`, `nodeIntegration: false`, strict CSP,
+   no `remote`, IPC arguments validated in main.
+8. **i18n**: keys are grouped by area (`query.run`, `paste.idHandling.skip`); the files
+   `src/shared/locales/<language>/<area>.json` are used by both main and renderer. A test
+   compares every language with English and reports missing or extra keys; a lint rule
+   forbids literal text in JSX components.
+9. **MCP in the main process**: MCP tools call the same services as the UI (no second path to
+   the database), go through the same permission checks and end up in the same history.
+   Confirmation requests reach the user over IPC in the active window.

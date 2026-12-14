@@ -1,50 +1,60 @@
 # CLAUDE.md
 
-Istruzioni per gli agenti che lavorano su questo repository.
+Instructions for agents working on this repository.
 
-## Cos'è
-Client desktop MongoDB in Electron, con le funzioni descritte in `PROJECT.md` e in `features/`.
-Prima di iniziare un lavoro leggi:
-- `PROJECT.md` — cosa deve fare l'app (fonte di verità sulle funzioni)
-- `ARCHITECTURE.md` — stack, processi, struttura cartelle, decisioni
-- `ROADMAP.md` — fasi e stato; spunta le voci completate
-- `docs/mockups/` — bozze grafiche dell'interfaccia (immagini PNG)
-- `docs/reference/` (se presente) — materiale privato di riferimento, **solo in locale ed escluso da git**: non copiarne nomi, IP, dati o riferimenti a prodotti di terzi in codice, test, documentazione o mockup.
-- `features/` — una specifica per ogni funzione aggiunta dopo PROJECT.md (vedi `features/README.md`)
-- `CONTRIBUTING.md` — regole per le pull request (progetto open source)
+## What this is
+An Electron desktop client for MongoDB, with the features described in `PROJECT.md` and in `features/`.
+Before starting any work, read:
+- `PROJECT.md` — what the app must do (source of truth for features)
+- `ARCHITECTURE.md` — stack, processes, folder structure, decisions
+- `ROADMAP.md` — phases and status; tick items when done
+- `docs/mockups/` — UI mockups (PNG images)
+- `docs/reference/` (if present) — private reference material, **local only and excluded from git**: never copy names, IPs, data or references to third-party products from it into code, tests, documentation or mockups.
+- `features/` — one specification per feature added after PROJECT.md (see `features/README.md`)
+- `CONTRIBUTING.md` — pull request rules (open-source project)
 
-## Comandi
+## Commands
 ```bash
 npm install
-npm run dev          # avvio in sviluppo
+npm run dev          # start in development
 npm run typecheck
 npm run lint
-npm test             # Vitest (usa mongodb-memory-server)
-npm run build        # build di produzione
-npm run dist:win     # installer Windows (anche dist:mac, dist:linux)
+npm test             # Vitest (uses mongodb-memory-server)
+npm run build        # production build
+npm run dist:win     # Windows installer (also dist:mac, dist:linux)
 ```
-(Da aggiornare se cambiano gli script in `package.json`.)
+(Update these if the scripts in `package.json` change.)
 
-## Regole
-- **TypeScript strict**, niente `any` se non motivato con un commento.
-- **Nessun accesso a Node o al database dal renderer.** Tutto passa dal preload (`window.api`)
-  e da handler IPC nel main, definiti in `src/shared/ipc-contract.ts`.
-- **Tipi BSON**: attraverso l'IPC sempre EJSON canonical. Mai convertire ObjectId, Long,
-  Decimal128, Date, Binary in stringhe o numeri JS "per comodità".
-- **Input di query** interpretato con `ejson-shell-parser`; mai `eval` o `new Function`
-  su input dell'utente (l'esecuzione di codice è solo nella SmartShell, via runtime mongosh).
-- **Operazioni distruttive** (delete, drop, import con drop, `$out`/`$merge`) solo dopo conferma esplicita nell'interfaccia.
-- **Segreti** (password, passphrase, chiavi) solo tramite `safeStorage`; mai nei log, mai in chiaro su disco.
-- Operazioni lunghe: streaming, progresso, annullabili. L'interfaccia non deve mai bloccarsi.
-- Sicurezza Electron: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, CSP.
-- **i18n**: nessun testo visibile all'utente scritto nel codice (componenti, menu, dialoghi, `aria-label`, errori di Mongrove). Ogni testo è una chiave in `src/shared/locales/en/*.json` con la traduzione in `it/`; plurali e variabili con il formato ICU; date e numeri con `Intl`. Aggiungendo una chiave aggiungi sempre anche la traduzione italiana.
-- Commenti nel codice in inglese; la documentazione di progetto può essere in italiano.
-- Componenti React piccoli, organizzati per funzione in `src/renderer/src/features/`.
-- Ogni servizio del main ha test unitari su `mongodb-memory-server`.
+## Rules
+- **Language: every Markdown document (`*.md`) is ALWAYS written in English**, including
+  feature files, changelogs and pull request texts. Code comments are in English too. Only
+  the translation files under `src/shared/locales/<language>/` contain other languages.
+- **Strict TypeScript**, no `any` unless justified in a comment.
+- **No Node or database access from the renderer.** Everything goes through the preload
+  (`window.api`) and IPC handlers in main, defined in `src/shared/ipc-contract.ts`.
+- **BSON types**: always canonical EJSON over IPC. Never convert ObjectId, Long,
+  Decimal128, Date, Binary to JS strings or numbers "for convenience".
+- **Query input** parsed with `ejson-shell-parser`; never `eval` or `new Function`
+  on user input (code execution happens only in SmartShell, through the mongosh runtime).
+- **Destructive operations** (delete, drop, import with drop, `$out`/`$merge`) only after explicit confirmation in the UI.
+- **Secrets** (passwords, passphrases, keys) only through `safeStorage`; never in logs, never in plain text on disk.
+- Long operations: streaming, progress, cancellable. The interface must never freeze.
+- Electron security: `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, CSP.
+- **i18n**: no user-visible text written in code (components, menus, dialogs, `aria-label`s,
+  Mongrove's errors). Every text is a key in `src/shared/locales/en/*.json` with its
+  translation in `it/`; plurals and variables in ICU format; dates and numbers with `Intl`.
+  When you add a key, always add the Italian translation too.
+- Small React components, organised by feature in `src/renderer/src/features/`.
+- Every main-process service has unit tests against `mongodb-memory-server`.
 
-## Come lavorare
-0. **Ogni funzione nuova o modificata ha il suo file in `features/`**, creato da `features/_TEMPLATE.md` e aggiornato nella stessa modifica del codice (sezione Changelog). Aggiungi le funzioni nuove all'indice di `features/README.md`. Se il file della funzione esiste già, l'implementazione deve rispettarlo.
-1. Prendi la prossima voce non spuntata in `ROADMAP.md` (o quella richiesta).
-2. Implementa, aggiungi test, esegui `typecheck`, `lint`, `test`. Titoli di commit e PR in formato Conventional Commits (`feat(area): …`, `fix(area): …`).
-3. Spunta la voce in `ROADMAP.md`. Se cambi una decisione architetturale, aggiorna `ARCHITECTURE.md`.
-4. Se una funzione non è chiara, segui `PROJECT.md`, `features/` e le bozze grafiche; se manca, chiedi invece di inventare.
+## How to work
+0. **Every new or changed feature has its file in `features/`**, created from
+   `features/_TEMPLATE.md` and updated in the same change as the code (Changelog section).
+   Add new features to the index in `features/README.md`. If the feature file already
+   exists, the implementation must follow it.
+1. Take the next unticked item in `ROADMAP.md` (or the one requested).
+2. Implement, add tests, run `typecheck`, `lint`, `test`. Commit and PR titles in
+   Conventional Commits format (`feat(area): …`, `fix(area): …`).
+3. Tick the item in `ROADMAP.md`. If you change an architectural decision, update `ARCHITECTURE.md`.
+4. If a feature is unclear, follow `PROJECT.md`, `features/` and the mockups; if something is
+   missing, ask instead of inventing.

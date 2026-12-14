@@ -29,6 +29,12 @@ changes code under `src/` without touching `features/`.
 
 Bug fixes that restore documented behaviour do not need a feature file.
 
+## Language
+
+All Markdown documents (`*.md`), feature files, issues, pull requests, commit messages and
+code comments are written in **English**, so everyone can read them. Other languages live
+only in the translation files under `src/shared/locales/`.
+
 ## Translations
 
 Mongrove is translated into several languages. English (`src/shared/locales/en/`) is the
@@ -81,6 +87,17 @@ Tests start an in-memory MongoDB (`mongodb-memory-server`); no local server is n
 - Keep the rules in `CLAUDE.md` / `ARCHITECTURE.md`: no database access from the renderer,
   BSON types preserved end to end, no `eval` on user input, confirmations for destructive
   actions, secrets only through `safeStorage`.
+
+## Labels
+
+Issues and pull requests are labelled by **type** (`bug`, `feature`, `proposal`,
+`documentation`, `translation`, `security`, `performance`, `question`), **status**
+(`needs-triage`, `accepted`, `in-progress`, `blocked`, `good first issue`, `help wanted`,
+`duplicate`, `wontfix`), **area** (`area: query`, `area: mcp`, …, the same names as the
+`area` field of feature files) and, when it matters, **platform** (`platform: windows`,
+`platform: macos`, `platform: linux`). The full list, with colours and descriptions, is in
+[`scripts/setup-labels.ps1`](scripts/setup-labels.ps1); maintainers run it to create or
+update the labels.
 
 ## Review and merge
 
