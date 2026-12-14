@@ -1,6 +1,12 @@
-import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
+import { DEFAULT_SETTINGS, type Settings, type SettingsPatch } from '@shared/types/settings'
 import { JsonStore } from '../../storage/json-store'
-import { sanitizeSettings, sanitizeSettingsPatch, settingsEqual } from './settings-validation'
+import {
+  cloneSettings,
+  mergeSettings,
+  sanitizeSettings,
+  sanitizeSettingsPatch,
+  settingsEqual
+} from './settings-validation'
 
 export const SETTINGS_FILE = 'settings.json'
 
@@ -14,7 +20,7 @@ export type SettingsListener = (settings: Settings) => void
  */
 export class SettingsService {
   private readonly store: JsonStore
-  private current: Settings = { ...DEFAULT_SETTINGS }
+  private current: Settings = cloneSettings(DEFAULT_SETTINGS)
   private readonly listeners = new Set<SettingsListener>()
   /** Serialises `set` calls so concurrent patches never overwrite each other. */
   private queue: Promise<unknown> = Promise.resolve()
@@ -30,12 +36,13 @@ export class SettingsService {
   }
 
   get(): Settings {
-    return { ...this.current }
+    return cloneSettings(this.current)
   }
 
   /**
-   * Merges the valid fields of `patch` into the current settings, persists them and notifies
-   * listeners if something changed. Invalid fields are ignored. Returns the resulting settings.
+   * Merges the valid fields of `patch` into the current settings (nested groups such as
+   * `query` field by field), persists them and notifies listeners if something changed.
+   * Invalid fields are ignored. Returns the resulting settings.
    * Throws `TypeError` if `patch` is not a plain object.
    */
   set(patch: unknown): Promise<Settings> {
@@ -48,8 +55,8 @@ export class SettingsService {
     return result
   }
 
-  private async apply(valid: Partial<Settings>): Promise<Settings> {
-    const next = sanitizeSettings({ ...this.current, ...valid })
+  private async apply(valid: SettingsPatch): Promise<Settings> {
+    const next = mergeSettings(this.current, valid)
     if (settingsEqual(next, this.current)) return this.get()
     await this.store.write(SETTINGS_FILE, next)
     this.current = next

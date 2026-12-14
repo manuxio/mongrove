@@ -1,13 +1,51 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Settings, ThemeSetting } from '@shared/types/settings'
+import {
+  DEFAULT_SETTINGS,
+  type AccentId,
+  type Settings,
+  type SettingsPatch,
+  type ThemeSetting,
+  type UiScale
+} from '@shared/types/settings'
+import { accentCss } from './accents'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
+type AppearanceSettings = Pick<Settings, 'theme' | 'accent' | 'uiScale'>
+
 /** The subset of the preload settings API the theme needs. */
 interface SettingsApi {
-  get(): Promise<Pick<Settings, 'theme'>>
-  set(patch: Partial<Settings>): Promise<unknown>
-  onChanged(cb: (settings: Pick<Settings, 'theme'>) => void): () => void
+  get(): Promise<AppearanceSettings>
+  set(patch: SettingsPatch): Promise<unknown>
+  onChanged(cb: (settings: AppearanceSettings) => void): () => void
+}
+
+const ACCENT_STYLE_ID = 'mg-accent'
+
+/**
+ * Applies an accent preset: overrides the accent tokens of styles.css (both themes) with a
+ * <style> element in <head>, so switching theme or preset needs no other work.
+ */
+export function applyAccent(id: AccentId): void {
+  let style = document.getElementById(ACCENT_STYLE_ID)
+  if (!style) {
+    style = document.createElement('style')
+    style.id = ACCENT_STYLE_ID
+    document.head.appendChild(style)
+  }
+  style.textContent = accentCss(id)
+}
+
+/** Root font size per interface text size: 12, 13 (default) and 14 px for `text-ui`. */
+export const UI_SCALE_ROOT_FONT_SIZE: Record<UiScale, string> = {
+  small: `${(12 / 13) * 100}%`,
+  default: '100%',
+  large: `${(14 / 13) * 100}%`
+}
+
+/** Applies the interface text size: every rem-based size and spacing follows it. */
+export function applyUiScale(scale: UiScale): void {
+  document.documentElement.style.setProperty('--mg-root-font-size', UI_SCALE_ROOT_FONT_SIZE[scale])
 }
 
 /**
@@ -64,16 +102,27 @@ export interface ThemeState {
 }
 
 /**
- * Keeps <html> in sync with the theme stored in settings: reads it at start-up
- * and follows changes made anywhere (Settings dialog, other windows).
+ * Keeps <html> in sync with the appearance stored in settings (theme, accent colour,
+ * interface text size): reads it at start-up and follows changes made anywhere (Settings
+ * window, other windows), live.
  */
 export function useThemeSync(): ThemeState {
   const [setting, setSetting] = useState<ThemeSetting>('system')
   const [isDark, setIsDark] = useState(false)
+  const [accent, setAccent] = useState<AccentId>(DEFAULT_SETTINGS.accent)
+  const [uiScale, setUiScale] = useState<UiScale>(DEFAULT_SETTINGS.uiScale)
 
   useEffect(() => {
     applyTheme(setting, setIsDark)
   }, [setting])
+
+  useEffect(() => {
+    applyAccent(accent)
+  }, [accent])
+
+  useEffect(() => {
+    applyUiScale(uiScale)
+  }, [uiScale])
 
   useEffect(() => {
     const api = getSettingsApi()
@@ -82,12 +131,19 @@ export function useThemeSync(): ThemeState {
     api
       .get()
       .then((s) => {
-        if (active) setSetting(s.theme)
+        if (!active) return
+        setSetting(s.theme)
+        setAccent(s.accent)
+        setUiScale(s.uiScale)
       })
       .catch(() => {
         // Keep the 'system' default if settings cannot be read.
       })
-    const unsubscribe = api.onChanged((s) => setSetting(s.theme))
+    const unsubscribe = api.onChanged((s) => {
+      setSetting(s.theme)
+      setAccent(s.accent)
+      setUiScale(s.uiScale)
+    })
     return () => {
       active = false
       unsubscribe()

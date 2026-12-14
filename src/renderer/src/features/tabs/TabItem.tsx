@@ -1,10 +1,12 @@
 import { memo, type MouseEvent } from 'react'
+import { ContextMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { CloseIcon } from '../../app/icons'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useSavedConnection } from '../connections/store'
 import { tabElementId, tabPanelId } from './ids'
 import { useTabsStore } from './store'
+import { beginTabDrag, endTabDrag, moveTabToNewWindow } from './transfer'
 import type { Tab } from './types'
 
 interface TabItemProps {
@@ -12,7 +14,14 @@ interface TabItemProps {
   active: boolean
 }
 
-/** One tab: env label, collection name, close button; top border in the connection colour. */
+const ITEM_CLASS =
+  'flex cursor-default select-none items-center rounded px-2 py-1.5 text-fg outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover'
+
+/**
+ * One tab: env label, collection name, close button; top border in the connection colour.
+ * Draggable (reorder, move to another window or out to a new one); right-click or
+ * Shift+F10 opens its menu (move to a new window, close).
+ */
 export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): React.JSX.Element {
   const { t } = useTranslation('tabs')
   const connection = useSavedConnection(tab.connectionId)
@@ -24,6 +33,7 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
   })
 
   const close = (): void => useTabsStore.getState().closeTab(tab.id)
+  const canMove = useTabsStore((s) => s.tabs.length > 1)
 
   const onMouseDown = (e: MouseEvent): void => {
     // Middle button: no auto-scroll, the tab closes on aux-click.
@@ -31,38 +41,64 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
   }
 
   return (
-    <div
-      id={tabElementId(tab.id)}
-      role="tab"
-      aria-selected={active}
-      aria-controls={active ? tabPanelId(tab.id) : undefined}
-      tabIndex={active ? 0 : -1}
-      title={tooltip}
-      data-tab-id={tab.id}
-      onMouseDown={onMouseDown}
-      onAuxClick={(e) => {
-        if (e.button === 1) close()
-      }}
-      style={{ borderTopColor: appearance?.color ?? 'transparent' }}
-      className={`flex h-9 max-w-64 shrink-0 cursor-default items-center gap-1.5 rounded-t-md border-x border-t-2 pr-1 pl-3 select-none ${
-        active
-          ? '-mb-px border-x-border bg-surface font-medium text-fg'
-          : 'border-x-transparent text-fg-muted hover:bg-hover hover:text-fg'
-      }`}
-    >
-      {appearance && <EnvironmentBadge environment={appearance.environment} />}
-      <span className="truncate">{tab.collection}</span>
-      <button
-        type="button"
-        tabIndex={-1}
-        data-tab-close
-        aria-label={t('close', { title: tab.collection })}
-        title={t('closeShortcut')}
-        onClick={close}
-        className="inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-hover hover:text-fg"
-      >
-        <CloseIcon />
-      </button>
-    </div>
+    <ContextMenu.Root>
+      <ContextMenu.Trigger asChild>
+        <div
+          id={tabElementId(tab.id)}
+          draggable
+          onDragStart={(e) => {
+            if (!beginTabDrag(tab.id, e.dataTransfer)) e.preventDefault()
+          }}
+          onDragEnd={(e) => endTabDrag(tab.id, e)}
+          role="tab"
+          aria-selected={active}
+          aria-controls={active ? tabPanelId(tab.id) : undefined}
+          tabIndex={active ? 0 : -1}
+          title={tooltip}
+          data-tab-id={tab.id}
+          onMouseDown={onMouseDown}
+          onAuxClick={(e) => {
+            if (e.button === 1) close()
+          }}
+          style={{ borderTopColor: appearance?.color ?? 'transparent' }}
+          className={`flex h-9 max-w-64 shrink-0 cursor-default items-center gap-1.5 rounded-t-md border-x border-t-2 pr-1 pl-3 select-none ${
+            active
+              ? '-mb-px border-x-border bg-surface font-medium text-fg'
+              : 'border-x-transparent text-fg-muted hover:bg-hover hover:text-fg'
+          }`}
+        >
+          {appearance && <EnvironmentBadge environment={appearance.environment} />}
+          <span className="truncate">{tab.collection}</span>
+          <button
+            type="button"
+            tabIndex={-1}
+            data-tab-close
+            aria-label={t('close', { title: tab.collection })}
+            title={t('closeShortcut')}
+            onClick={close}
+            className="inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-hover hover:text-fg"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+      </ContextMenu.Trigger>
+      <ContextMenu.Portal>
+        <ContextMenu.Content
+          aria-label={t('menu.label', { title: tab.collection })}
+          className="z-50 min-w-44 rounded-md border border-border bg-surface p-1 shadow-lg"
+        >
+          <ContextMenu.Item
+            className={ITEM_CLASS}
+            disabled={!canMove}
+            onSelect={() => void moveTabToNewWindow(tab.id)}
+          >
+            {t('menu.moveToNewWindow')}
+          </ContextMenu.Item>
+          <ContextMenu.Item className={ITEM_CLASS} onSelect={close}>
+            {t('menu.close')}
+          </ContextMenu.Item>
+        </ContextMenu.Content>
+      </ContextMenu.Portal>
+    </ContextMenu.Root>
   )
 })

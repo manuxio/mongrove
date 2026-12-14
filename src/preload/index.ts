@@ -48,7 +48,8 @@ function subscribe<E extends EventChannel>(
 
 const api: MongroveApi = {
   app: {
-    getInfo: () => invoke(IPC.app.getInfo)
+    getInfo: () => invoke(IPC.app.getInfo),
+    onOpenSettings: (callback) => subscribe(IPC_EVENTS.app.openSettings, () => callback())
   },
   settings: {
     get: () => invoke(IPC.settings.get),
@@ -74,6 +75,19 @@ const api: MongroveApi = {
     listDatabases: (connectionId) => invoke(IPC.explorer.listDatabases, { connectionId }),
     databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),
     listIndexes: (ref) => invoke(IPC.explorer.listIndexes, ref)
+  },
+  windows: {
+    current: () => invoke(IPC.windows.current),
+    open: (request) => invoke(IPC.windows.open, request),
+    tabMoved: (request) => invoke(IPC.windows.tabMoved, request),
+    onTabRemoved: (callback) => subscribe(IPC_EVENTS.tabs.removed, callback)
+  },
+  session: {
+    load: () => invoke(IPC.session.load),
+    save: (session) => invoke(IPC.session.save, session),
+    recentTabs: (connectionId) => invoke(IPC.session.recentTabs, { connectionId }),
+    addRecentTabs: (request) => invoke(IPC.session.addRecentTabs, request),
+    clearRecentTabs: (connectionId) => invoke(IPC.session.clearRecentTabs, { connectionId })
   },
   query: {
     find: (request) => invoke(IPC.query.find, request),

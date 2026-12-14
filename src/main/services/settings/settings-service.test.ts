@@ -1,7 +1,15 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import {
+  ACCENT_IDS,
+  DEFAULT_QUERY_SETTINGS,
+  DEFAULT_SETTINGS,
+  PAGE_SIZES,
+  QUERY_TIMEOUTS_MS,
+  RESTORE_TABS_MODES,
+  UI_SCALES
+} from '@shared/types/settings'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTINGS_FILE, SettingsService } from './settings-service'
 import { sanitizeSettings, sanitizeSettingsPatch } from './settings-validation'
@@ -29,10 +37,12 @@ describe('sanitizeSettings', () => {
 
   it('keeps valid fields and replaces invalid ones with defaults', () => {
     expect(sanitizeSettings({ language: 'it', theme: 'purple', extra: 1 })).toEqual({
+      ...DEFAULT_SETTINGS,
       language: 'it',
       theme: DEFAULT_SETTINGS.theme
     })
     expect(sanitizeSettings({ language: 'xx', theme: 'dark' })).toEqual({
+      ...DEFAULT_SETTINGS,
       language: DEFAULT_SETTINGS.language,
       theme: 'dark'
     })
@@ -48,7 +58,68 @@ describe('sanitizeSettings', () => {
   })
 })
 
+describe('sanitizeSettings: newer fields', () => {
+  it('accepts every accent, text size and query value', () => {
+    for (const accent of ACCENT_IDS) expect(sanitizeSettings({ accent }).accent).toBe(accent)
+    for (const uiScale of UI_SCALES) expect(sanitizeSettings({ uiScale }).uiScale).toBe(uiScale)
+    for (const pageSize of PAGE_SIZES) {
+      expect(sanitizeSettings({ query: { pageSize } }).query.pageSize).toBe(pageSize)
+    }
+    for (const ms of QUERY_TIMEOUTS_MS) {
+      expect(sanitizeSettings({ query: { defaultTimeoutMs: ms } }).query.defaultTimeoutMs).toBe(ms)
+    }
+    for (const mode of RESTORE_TABS_MODES) {
+      expect(sanitizeSettings({ reconnect: { restoreTabs: mode } }).reconnect.restoreTabs).toBe(
+        mode
+      )
+    }
+  })
+
+  it('replaces each invalid nested field with its own default', () => {
+    expect(
+      sanitizeSettings({
+        accent: 'chartreuse',
+        uiScale: 'huge',
+        query: {
+          defaultView: 'json',
+          pageSize: 25,
+          defaultTimeoutMs: 1234,
+          countInBackground: false
+        },
+        reconnect: { restoreTabs: 'sometimes' }
+      })
+    ).toEqual({
+      ...DEFAULT_SETTINGS,
+      query: { ...DEFAULT_QUERY_SETTINGS, countInBackground: false }
+    })
+    expect(sanitizeSettings({ query: 'table', reconnect: [1] })).toEqual(DEFAULT_SETTINGS)
+    expect(sanitizeSettings({ query: { pageSize: '50' } }).query.pageSize).toBe(50)
+    expect(sanitizeSettings({ query: { defaultTimeoutMs: -1 } }).query.defaultTimeoutMs).toBe(
+      DEFAULT_QUERY_SETTINGS.defaultTimeoutMs
+    )
+  })
+
+  it('does not share nested objects with DEFAULT_SETTINGS', () => {
+    const settings = sanitizeSettings({})
+    expect(settings.query).not.toBe(DEFAULT_SETTINGS.query)
+    expect(settings.reconnect).not.toBe(DEFAULT_SETTINGS.reconnect)
+  })
+})
+
 describe('sanitizeSettingsPatch', () => {
+  it('keeps valid nested fields only and drops empty groups', () => {
+    expect(
+      sanitizeSettingsPatch({
+        accent: 'blue',
+        query: { pageSize: 100, defaultView: 'grid', extra: 1 },
+        reconnect: { restoreTabs: 'x' }
+      })
+    ).toEqual({ accent: 'blue', query: { pageSize: 100 } })
+    expect(sanitizeSettingsPatch({ query: null, reconnect: { restoreTabs: 'never' } })).toEqual({
+      reconnect: { restoreTabs: 'never' }
+    })
+  })
+
   it('rejects non-plain objects', () => {
     for (const raw of [undefined, null, 1, 'x', [], new Date(), new Map()]) {
       expect(sanitizeSettingsPatch(raw)).toBeNull()
@@ -71,6 +142,40 @@ describe('sanitizeSettingsPatch', () => {
 })
 
 describe('SettingsService', () => {
+  it('loads a file written before the newer fields existed', async () => {
+    await writeFile(join(dir, SETTINGS_FILE), JSON.stringify({ language: 'it', theme: 'dark' }))
+    const service = new SettingsService(dir)
+    expect(await service.load()).toEqual({ ...DEFAULT_SETTINGS, language: 'it', theme: 'dark' })
+  })
+
+  it('merges nested groups field by field', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    await service.set({ query: { pageSize: 200 } })
+    await service.set({ query: { countInBackground: false, defaultView: 'oops' } })
+    await service.set({ reconnect: { restoreTabs: 'always' }, accent: 'pink', uiScale: 'large' })
+    const expected = {
+      ...DEFAULT_SETTINGS,
+      accent: 'pink',
+      uiScale: 'large',
+      query: { ...DEFAULT_QUERY_SETTINGS, pageSize: 200, countInBackground: false },
+      reconnect: { restoreTabs: 'always' }
+    }
+    expect(service.get()).toEqual(expected)
+    expect(await readSettingsFile()).toEqual(expected)
+  })
+
+  it('does not notify when a nested patch changes nothing', async () => {
+    const service = new SettingsService(dir)
+    await service.load()
+    const listener = vi.fn()
+    service.onChange(listener)
+    await service.set({ query: { pageSize: DEFAULT_QUERY_SETTINGS.pageSize } })
+    expect(listener).not.toHaveBeenCalled()
+    await service.set({ query: { pageSize: 10 } })
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
   it('starts with defaults when there is no file', async () => {
     const service = new SettingsService(dir)
     expect(await service.load()).toEqual(DEFAULT_SETTINGS)
@@ -82,7 +187,11 @@ describe('SettingsService', () => {
       JSON.stringify({ language: 'it', theme: 'neon', old: true })
     )
     const service = new SettingsService(dir)
-    expect(await service.load()).toEqual({ language: 'it', theme: DEFAULT_SETTINGS.theme })
+    expect(await service.load()).toEqual({
+      ...DEFAULT_SETTINGS,
+      language: 'it',
+      theme: DEFAULT_SETTINGS.theme
+    })
   })
 
   it('falls back to defaults for a corrupted file', async () => {
@@ -95,11 +204,12 @@ describe('SettingsService', () => {
     const service = new SettingsService(dir)
     await service.load()
     expect(await service.set({ theme: 'dark' })).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' })
-    expect(await service.set({ language: 'it' })).toEqual({ language: 'it', theme: 'dark' })
-    expect(await readSettingsFile()).toEqual({ language: 'it', theme: 'dark' })
+    const expected = { ...DEFAULT_SETTINGS, language: 'it', theme: 'dark' }
+    expect(await service.set({ language: 'it' })).toEqual(expected)
+    expect(await readSettingsFile()).toEqual(expected)
 
     const reloaded = new SettingsService(dir)
-    expect(await reloaded.load()).toEqual({ language: 'it', theme: 'dark' })
+    expect(await reloaded.load()).toEqual(expected)
   })
 
   it('ignores invalid fields in a patch', async () => {
@@ -107,6 +217,7 @@ describe('SettingsService', () => {
     await service.load()
     await service.set({ theme: 'light' })
     expect(await service.set({ theme: 'nope', language: 'en' })).toEqual({
+      ...DEFAULT_SETTINGS,
       language: 'en',
       theme: 'light'
     })
@@ -156,8 +267,9 @@ describe('SettingsService', () => {
     const service = new SettingsService(dir)
     await service.load()
     await Promise.all([service.set({ theme: 'dark' }), service.set({ language: 'it' })])
-    expect(service.get()).toEqual({ language: 'it', theme: 'dark' })
-    expect(await readSettingsFile()).toEqual({ language: 'it', theme: 'dark' })
+    const expected = { ...DEFAULT_SETTINGS, language: 'it', theme: 'dark' }
+    expect(service.get()).toEqual(expected)
+    expect(await readSettingsFile()).toEqual(expected)
   })
 
   it('returns copies, so callers cannot mutate the state', async () => {
@@ -165,6 +277,8 @@ describe('SettingsService', () => {
     await service.load()
     const settings = service.get()
     settings.theme = 'dark'
-    expect(service.get().theme).toBe(DEFAULT_SETTINGS.theme)
+    settings.query.pageSize = 1000
+    settings.reconnect.restoreTabs = 'never'
+    expect(service.get()).toEqual(DEFAULT_SETTINGS)
   })
 })

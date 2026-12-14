@@ -54,6 +54,7 @@ src/
     index.ts                 # window bootstrap, security
     i18n/                    # main-process i18n and app menu
     ipc/                     # one file per domain, registers the handlers
+    windows/                 # WindowManager, single instance, window placement
     services/
       connections/           # ConnectionManager, connection store, client options, SSH tunnel
       secrets/               # SecretStore (safeStorage-encrypted secrets.json)
@@ -67,6 +68,7 @@ src/
       history/
       mcp/                   # MCP server (see features/mcp-server.md)
       settings/              # app settings (language, theme, …)
+      session/               # session.json: windows, tabs, recent tabs per connection
     storage/                 # JSON persistence + safeStorage
   preload/
     index.ts                 # contextBridge
@@ -97,7 +99,8 @@ src/
         import-export/
         gridfs/
         history/
-        settings/
+        session/             # session restore, recent tabs on reconnect
+        settings/            # Settings window
       components/ui/         # base components (Radix UI + Tailwind)
       lib/
 docs/mockups/                # UI mockups (PNG)

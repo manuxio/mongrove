@@ -5,10 +5,12 @@
     "hide": "Hide {appName}",
     "hideOthers": "Hide Others",
     "showAll": "Show All",
-    "quit": "Quit {appName}"
+    "quit": "Quit {appName}",
+    "settings": "Settings…"
   },
   "file": {
     "label": "File",
+    "newWindow": "New Window",
     "closeWindow": "Close Window",
     "quit": "Quit {appName}"
   },

@@ -14,7 +14,8 @@ export interface ConnectionsState {
   /** Idempotent: loads the list and statuses and subscribes to main's events. */
   init: () => Promise<void>
   /** Never rejects: a failure is recorded as an `error` status (see `statuses[id].error`). */
-  connect: (id: string) => Promise<void>
+  /** Opens a connection. Listeners of `onConnectedHere` are told unless `silent`. */
+  connect: (id: string, options?: ConnectOptions) => Promise<void>
   disconnect: (id: string) => Promise<void>
   /** Applies a saved connection returned by main (save/duplicate) before the event arrives. */
   upsertSaved: (connection: SavedConnection) => void
@@ -22,6 +23,25 @@ export interface ConnectionsState {
   managerOpen: boolean
   openManager: () => void
   closeManager: () => void
+}
+
+export interface ConnectOptions {
+  /** Session restore: do not notify `onConnectedHere` listeners (no "restore tabs?" offer). */
+  silent?: boolean
+}
+
+type ConnectedListener = (connectionId: string) => void
+const connectedListeners = new Set<ConnectedListener>()
+
+/**
+ * Called when a connection opened by THIS window's `connect` (not a status event from
+ * another window) becomes connected. Returns the function that removes the listener.
+ */
+export function onConnectedHere(listener: ConnectedListener): () => void {
+  connectedListeners.add(listener)
+  return () => {
+    connectedListeners.delete(listener)
+  }
 }
 
 function isOpenState(status: ConnectionStatus | undefined): boolean {
@@ -83,13 +103,16 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
     return initPromise
   },
 
-  connect: async (id) => {
+  connect: async (id, options) => {
     const current = get().statuses[id]
     if (isOpenState(current)) return
     set((state) => withStatus(state, { connectionId: id, state: 'connecting' }))
     try {
       const status = await window.api.connections.connect(id)
       set((state) => withStatus(state, status))
+      if (status.state === 'connected' && !options?.silent) {
+        connectedListeners.forEach((listener) => listener(id))
+      }
     } catch (error) {
       set((state) => withStatus(state, errorStatus(id, error)))
     }

@@ -1,9 +1,18 @@
 {
   "title": "Settings",
+  "open": "Settings",
+  "nav": {
+    "label": "Settings sections",
+    "appearance": "Appearance",
+    "queries": "Queries and results",
+    "connections": "Connections",
+    "about": "About Mongrove"
+  },
   "language": {
     "label": "Language",
-    "description": "Changes apply immediately.",
+    "hint": "Applies right away, no restart",
     "system": "System language",
+    "systemWith": "System ({language})",
     "names": {
       "en": "English",
       "it": "Italiano"
@@ -14,5 +23,68 @@
     "system": "System",
     "light": "Light",
     "dark": "Dark"
+  },
+  "accent": {
+    "label": "Accent colour",
+    "hint": "Buttons, selection and focus",
+    "names": {
+      "green": "Green",
+      "teal": "Teal",
+      "blue": "Blue",
+      "indigo": "Indigo",
+      "purple": "Purple",
+      "pink": "Pink",
+      "orange": "Orange",
+      "amber": "Amber"
+    }
+  },
+  "uiScale": {
+    "label": "Interface text size",
+    "option": "{size, number} px",
+    "default": "{size, number} px (default)"
+  },
+  "query": {
+    "defaultView": {
+      "label": "Default results view",
+      "hint": "For new query tabs",
+      "tree": "Tree",
+      "table": "Table"
+    },
+    "pageSize": {
+      "label": "Documents per page",
+      "option": "{count, number}"
+    },
+    "timeout": {
+      "label": "Query timeout",
+      "hint": "Sent as maxTimeMS",
+      "none": "No timeout",
+      "seconds": "{count, plural, one {# second} other {# seconds}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}"
+    },
+    "count": {
+      "label": "Count all matching documents",
+      "hint": "Can be slow on large collections",
+      "switch": "In the background"
+    }
+  },
+  "reconnect": {
+    "restoreTabs": {
+      "label": "When reconnecting, reopen the last tabs",
+      "hint": "Tabs of a disconnected connection are remembered and offered again when you reconnect.",
+      "ask": "Ask",
+      "always": "Always",
+      "never": "Never"
+    }
+  },
+  "about": {
+    "version": "Version",
+    "platform": "Platform",
+    "loading": "Loading…",
+    "unavailable": "Not available",
+    "platforms": {
+      "win32": "Windows",
+      "darwin": "macOS",
+      "linux": "Linux"
+    }
   }
 }

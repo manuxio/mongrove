@@ -7,6 +7,7 @@ import {
   completeFind,
   createQueryTabState,
   failOperation,
+  fromQueryTabSnapshot,
   knownTotal,
   parseCountField,
   parseTimeoutField,
@@ -15,6 +16,7 @@ import {
   startCount,
   startExplain,
   startFind,
+  toQueryTabSnapshot,
   toQueryText,
   type FindResult
 } from './state'
@@ -167,5 +169,55 @@ describe('count and explain reducers', () => {
     expect(state.explain.status).toBe('done')
     expect(state.explain.query).toEqual(query)
     expect(runningOperations(state)).toEqual([])
+  })
+})
+
+describe('query tab snapshots', () => {
+  it('keeps only what the user typed or chose', () => {
+    const state = {
+      ...createQueryTabState(),
+      fields: { filter: '{a: 1}', projection: '', sort: '{b: -1}', skip: '5', limit: '' },
+      readPreference: 'secondary' as const,
+      timeoutMs: '1000',
+      pageSize: 100,
+      viewMode: 'table' as const,
+      resultTab: 'code' as const
+    }
+    const snapshot = JSON.parse(JSON.stringify(toQueryTabSnapshot(state))) as unknown
+    expect(Object.keys(snapshot as object).sort()).toEqual([
+      'fields',
+      'pageSize',
+      'readPreference',
+      'resultTab',
+      'timeoutMs',
+      'viewMode'
+    ])
+    const restored = fromQueryTabSnapshot(snapshot)
+    expect(restored.fields).toEqual(state.fields)
+    expect(restored.readPreference).toBe('secondary')
+    expect(restored.pageSize).toBe(100)
+    expect(restored.viewMode).toBe('table')
+    expect(restored.resultTab).toBe('code')
+    expect(restored.find.status).toBe('idle')
+    expect(restored.find.result).toBeNull()
+  })
+
+  it('falls back to defaults for invalid values', () => {
+    const defaults = createQueryTabState()
+    const restored = fromQueryTabSnapshot({
+      fields: { filter: 7, sort: '{x: 1}' },
+      readPreference: 'everywhere',
+      timeoutMs: null,
+      pageSize: 13,
+      viewMode: 'grid',
+      resultTab: 1
+    })
+    expect(restored.fields).toEqual({ ...defaults.fields, sort: '{x: 1}' })
+    expect(restored.readPreference).toBeNull()
+    expect(restored.timeoutMs).toBe('')
+    expect(restored.pageSize).toBe(defaults.pageSize)
+    expect(restored.viewMode).toBe(defaults.viewMode)
+    expect(restored.resultTab).toBe(defaults.resultTab)
+    expect(fromQueryTabSnapshot('garbage').fields).toEqual(defaults.fields)
   })
 })

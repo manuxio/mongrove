@@ -63,7 +63,13 @@ fills those gaps so the behaviour is documented in one place.
   TLS through a tunnel the certificate is still checked against the real host name.
 - **Saving an open connection** does not reconnect it; the new settings apply on the next
   connect.
-- **Disconnecting** closes the connection's tabs; a connection in error keeps them.
+- **Disconnecting** closes the connection's tabs; a connection in error keeps them. The
+  closed tabs (with their query fields, not their results) are remembered for that
+  connection, shared by all windows and kept across restarts (at most 50 per connection).
+  When the user connects again, the window they connect from offers to restore them
+  (*Restore* / *Not now*, with *Don't ask again*), or restores them silently or never,
+  according to Settings › Connections › *When reconnecting, reopen the last tabs*.
+  Deleting a connection forgets its tabs.
 - **Timeout**: the tab's value, else the connection's default, else none (a Settings default
   arrives with the Settings page). A tab value of 0 means no timeout.
 - **Pagination**: each page is read with skip/limit on top of the user's skip/limit; one extra
@@ -123,3 +129,4 @@ packaged renderer with Playwright.
 ## Changelog
 
 - 2026-12-14 — first version (@mongrove-maintainers)
+- 2026-12-15 — tabs of a disconnected connection are remembered and offered again on reconnect (@mongrove-maintainers)

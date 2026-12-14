@@ -4,32 +4,24 @@ import { tabElementId } from './ids'
 import { TabItem } from './TabItem'
 import { TabListMenu } from './TabListMenu'
 import { useTabsStore } from './store'
-
-/** Pointer movement (px) before a press on a tab becomes a drag. */
-const DRAG_THRESHOLD = 4
-
-interface DragState {
-  id: string
-  pointerId: number
-  startX: number
-  dragging: boolean
-}
+import { useTabDrop } from './useTabDrop'
 
 function focusTab(id: string): void {
   requestAnimationFrame(() => document.getElementById(tabElementId(id))?.focus())
 }
 
 /**
- * Tab strip (§3): click or arrow keys to switch, × / middle-click / Delete to close, drag
- * (or Ctrl+Shift+Left/Right) to reorder, and a list of every tab on the right.
+ * Tab strip (§3, §22): click or arrow keys to switch, × / middle-click / Delete to close, drag
+ * (or Ctrl+Shift+Left/Right) to reorder, drag to or from another window (or out of the
+ * window, or the tab's context menu) to move a tab, and a list of every tab on the right.
  */
 export function TabStrip(): React.JSX.Element {
   const { t } = useTranslation('tabs')
   const tabs = useTabsStore((s) => s.tabs)
   const activeTabId = useTabsStore((s) => s.activeTabId)
   const listRef = useRef<HTMLDivElement>(null)
-  const drag = useRef<DragState | null>(null)
   const hintId = useId()
+  const drop = useTabDrop(listRef)
 
   useEffect(() => {
     if (!activeTabId) return
@@ -43,35 +35,7 @@ export function TabStrip(): React.JSX.Element {
     const target = e.target as Element
     if (target.closest('[data-tab-close]')) return
     const id = target.closest<HTMLElement>('[data-tab-id]')?.dataset['tabId']
-    if (!id) return
-    useTabsStore.getState().activateTab(id)
-    drag.current = { id, pointerId: e.pointerId, startX: e.clientX, dragging: false }
-    e.currentTarget.setPointerCapture(e.pointerId)
-  }
-
-  const onPointerMove = (e: PointerEvent<HTMLDivElement>): void => {
-    const state = drag.current
-    if (!state || state.pointerId !== e.pointerId) return
-    if (!state.dragging && Math.abs(e.clientX - state.startX) < DRAG_THRESHOLD) return
-    state.dragging = true
-    const elements = [...(listRef.current?.querySelectorAll<HTMLElement>('[data-tab-id]') ?? [])]
-    const from = elements.findIndex((el) => el.dataset['tabId'] === state.id)
-    if (from === -1) return
-    // New index = number of other tabs whose centre is left of the pointer.
-    const to = elements.filter((el, i) => {
-      if (i === from) return false
-      const rect = el.getBoundingClientRect()
-      return rect.left + rect.width / 2 < e.clientX
-    }).length
-    if (to !== from) useTabsStore.getState().moveTab(from, to)
-  }
-
-  const endDrag = (e: PointerEvent<HTMLDivElement>): void => {
-    if (drag.current?.pointerId !== e.pointerId) return
-    drag.current = null
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId)
-    }
+    if (id) useTabsStore.getState().activateTab(id)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
@@ -109,7 +73,12 @@ export function TabStrip(): React.JSX.Element {
   }
 
   return (
-    <div className="flex h-10 shrink-0 items-end border-b border-border bg-chrome">
+    <div
+      onDragOver={drop.onDragOver}
+      onDragLeave={drop.onDragLeave}
+      onDrop={drop.onDrop}
+      className="flex h-10 shrink-0 items-end border-b border-border bg-chrome"
+    >
       <span id={hintId} className="sr-only">
         {t('keyboardHint')}
       </span>
@@ -119,15 +88,20 @@ export function TabStrip(): React.JSX.Element {
         aria-label={t('stripLabel')}
         aria-describedby={hintId}
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
         onKeyDown={onKeyDown}
-        className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]"
+        className="relative flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]"
       >
         {tabs.map((tab) => (
           <TabItem key={tab.id} tab={tab} active={tab.id === activeTabId} />
         ))}
+        {drop.indicatorX !== null && (
+          <span
+            aria-hidden="true"
+            data-drop-indicator
+            style={{ left: drop.indicatorX - 1 }}
+            className="pointer-events-none absolute top-1 bottom-0 w-0.5 rounded bg-accent"
+          />
+        )}
       </div>
       {tabs.length > 0 && <TabListMenu />}
     </div>

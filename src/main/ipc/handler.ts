@@ -12,6 +12,11 @@ import { isTrustedSenderUrl, type SenderTrust } from './sender'
 /** The subset of Electron's `IpcMainInvokeEvent` the handlers rely on. */
 export interface InvokeEventLike {
   senderFrame: { url: string } | null
+  /**
+   * The sending webContents (its id identifies the window). Always present in Electron;
+   * optional so tests of window-agnostic channels can omit it.
+   */
+  sender?: { id: number }
 }
 
 /** Turns the untrusted IPC argument into a typed request, or throws an `IpcRequestError`. */

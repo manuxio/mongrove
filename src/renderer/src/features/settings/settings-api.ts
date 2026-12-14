@@ -1,10 +1,10 @@
-import type { AppInfo, Settings } from '@shared/types/settings'
+import type { AppInfo, Settings, SettingsPatch } from '@shared/types/settings'
 
 /** The part of the preload API (`window.api`) used by settings and i18n. */
 export interface SettingsBridge {
   settings: {
     get(): Promise<Settings>
-    set(patch: Partial<Settings>): Promise<Settings>
+    set(patch: SettingsPatch): Promise<Settings>
     onChanged(callback: (settings: Settings) => void): () => void
   }
   app: {

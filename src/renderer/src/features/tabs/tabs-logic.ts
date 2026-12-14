@@ -81,3 +81,24 @@ export function disconnectedConnections(
   }
   return ids
 }
+
+/**
+ * Inserts `added` at `index` (clamped; default: the end) and activates `activeTabId` when it
+ * is one of the tabs, else the first inserted tab. Tabs already present (same id) are not
+ * duplicated.
+ */
+export function insertTabs(
+  state: TabsSnapshot,
+  added: Tab[],
+  index: number = state.tabs.length,
+  activeTabId?: string | null
+): TabsSnapshot {
+  const present = new Set(state.tabs.map((t) => t.id))
+  const fresh = added.filter((t) => !present.has(t.id))
+  if (fresh.length === 0) return state
+  const at = Math.min(state.tabs.length, Math.max(0, index))
+  const tabs = [...state.tabs.slice(0, at), ...fresh, ...state.tabs.slice(at)]
+  const active =
+    activeTabId && tabs.some((t) => t.id === activeTabId) ? activeTabId : (fresh[0]?.id ?? null)
+  return { tabs, activeTabId: active }
+}

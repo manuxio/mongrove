@@ -2,9 +2,15 @@ import { app, Menu } from 'electron'
 import type { i18n } from 'i18next'
 import { createI18n } from '@shared/i18n/create-i18n'
 import type { LanguageCode } from '@shared/locales/languages'
-import { buildMenuTemplate, type MenuTranslate } from './menu-template'
+import { buildMenuTemplate, type MenuActions, type MenuTranslate } from './menu-template'
 
 let instance: i18n | undefined
+let menuActions: MenuActions = {}
+
+/** Sets the callbacks of the app's own menu items (call before `applyAppMenu`). */
+export function setMenuActions(actions: MenuActions): void {
+  menuActions = actions
+}
 
 function current(): i18n {
   if (!instance) throw new Error('initMainI18n() must be called before using i18n in main')
@@ -35,7 +41,8 @@ export function buildAppMenu(t: MenuTranslate): Menu {
     buildMenuTemplate(t, {
       platform: process.platform,
       appName: mainT('common:appName'),
-      devItems: !app.isPackaged
+      devItems: !app.isPackaged,
+      actions: menuActions
     })
   )
 }

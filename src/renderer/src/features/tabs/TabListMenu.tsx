@@ -4,6 +4,7 @@ import { ChevronDownIcon } from '../../app/icons'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useConnectionsStore } from '../connections/store'
 import { useTabsStore } from './store'
+import { moveTabToNewWindow } from './transfer'
 
 /** Drop-down list of every open tab, on the right of the strip (§3). */
 export function TabListMenu(): React.JSX.Element {
@@ -67,6 +68,16 @@ export function TabListMenu(): React.JSX.Element {
               )
             })}
           </DropdownMenu.RadioGroup>
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+          <DropdownMenu.Item
+            disabled={!activeTabId || tabs.length < 2}
+            onSelect={() => {
+              if (activeTabId) void moveTabToNewWindow(activeTabId)
+            }}
+            className="flex cursor-default items-center rounded px-2 py-1.5 outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover"
+          >
+            {t('moveActiveToNewWindow')}
+          </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

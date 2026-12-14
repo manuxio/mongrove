@@ -11,7 +11,9 @@ import { registerDialogIpc } from './dialog'
 import { registerExplorerIpc } from './explorer'
 import { registerQueryIpc } from './query'
 import type { Broadcaster, IpcRegistrar } from './handler'
+import { registerSessionIpc, type SessionStore } from './session'
 import { registerSettingsIpc } from './settings'
+import { registerWindowsIpc, type WindowRegistry } from './windows'
 
 export interface IpcDependencies {
   registrar: IpcRegistrar
@@ -23,6 +25,8 @@ export interface IpcDependencies {
   showOpenDialog?: (kind: FileKind) => Promise<string | null>
   explorerService?: ExplorerService
   queryService?: QueryService
+  windows?: WindowRegistry
+  sessions?: SessionStore
 }
 
 /**
@@ -48,5 +52,11 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   }
   if (deps.explorerService) registerExplorerIpc(deps.registrar, deps.explorerService)
   if (deps.queryService) registerQueryIpc(deps.registrar, deps.queryService)
+  if (deps.windows) {
+    registerWindowsIpc(deps.registrar, deps.windows)
+    if (deps.sessions) {
+      registerSessionIpc(deps.registrar, { windows: deps.windows, sessions: deps.sessions })
+    }
+  }
   return () => unsubscribers.forEach((unsubscribe) => unsubscribe())
 }

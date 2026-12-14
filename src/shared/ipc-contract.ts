@@ -36,7 +36,16 @@ import type {
   FindRequest,
   FindResponse
 } from './types/query'
-import type { AppInfo, Settings } from './types/settings'
+import type {
+  AddRecentTabsRequest,
+  OpenWindowRequest,
+  RecentConnectionTabs,
+  RecentTabsRequest,
+  TabMovedRequest,
+  TabRemovedEvent,
+  WindowSession
+} from './types/session'
+import type { AppInfo, Settings, SettingsPatch } from './types/settings'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -91,6 +100,24 @@ export const IPC = {
     databaseContents: 'explorer:databaseContents',
     listIndexes: 'explorer:listIndexes'
   },
+  windows: {
+    /** This window's id (BrowserWindow id). */
+    current: 'windows:current',
+    open: 'windows:open',
+    /** A window received a dragged tab: main tells the source window to drop it. */
+    tabMoved: 'windows:tabMoved'
+  },
+  session: {
+    /** This window's session to restore (null for a fresh window). */
+    load: 'session:load',
+    /** Saves this window's session (called continuously, debounced by the renderer). */
+    save: 'session:save',
+    /** Tabs of a disconnected connection, shared by all windows (peek, not removed). */
+    recentTabs: 'session:recentTabs',
+    /** Merges tabs of a connection being disconnected into its recent tabs. */
+    addRecentTabs: 'session:addRecentTabs',
+    clearRecentTabs: 'session:clearRecentTabs'
+  },
   query: {
     find: 'query:find',
     count: 'query:count',
@@ -109,6 +136,14 @@ export const IPC_EVENTS = {
     changed: 'connections:changed',
     /** A live connection changed state. */
     status: 'connections:status'
+  },
+  app: {
+    /** The app menu asks the focused window to open Settings. */
+    openSettings: 'app:openSettings'
+  },
+  tabs: {
+    /** The tab was moved to another window: remove it here without closing its state. */
+    removed: 'tabs:removed'
   }
 } as const
 
@@ -116,7 +151,7 @@ export interface InvokeContract {
   [IPC.app.getInfo]: { request: void; response: AppInfo }
   [IPC.settings.get]: { request: void; response: Settings }
   /** Merges the patch into the current settings; returns the merged, validated result. */
-  [IPC.settings.set]: { request: Partial<Settings>; response: Settings }
+  [IPC.settings.set]: { request: SettingsPatch; response: Settings }
 
   /** Native open-file dialog; returns the chosen path or null. */
   [IPC.dialog.openFile]: { request: OpenFileRequest; response: string | null }
@@ -136,6 +171,19 @@ export interface InvokeContract {
   [IPC.explorer.databaseContents]: { request: DatabaseRef; response: DatabaseContents }
   [IPC.explorer.listIndexes]: { request: CollectionRef; response: IndexInfo[] }
 
+  [IPC.windows.current]: { request: void; response: { windowId: number } }
+  [IPC.windows.open]: { request: OpenWindowRequest; response: void }
+  [IPC.windows.tabMoved]: { request: TabMovedRequest; response: void }
+  [IPC.session.load]: { request: void; response: WindowSession | null }
+  [IPC.session.save]: { request: WindowSession; response: void }
+  [IPC.session.recentTabs]: { request: RecentTabsRequest; response: RecentConnectionTabs | null }
+  /**
+   * Appends the tabs not already present (same tab id), keeps the newest 50, sets `closedAt`
+   * to now and the active tab to the given one (the previous one if null).
+   */
+  [IPC.session.addRecentTabs]: { request: AddRecentTabsRequest; response: void }
+  [IPC.session.clearRecentTabs]: { request: RecentTabsRequest; response: void }
+
   [IPC.query.find]: { request: FindRequest; response: FindResponse }
   [IPC.query.count]: { request: CountRequest; response: CountResponse }
   [IPC.query.explain]: { request: ExplainRequest; response: ExplainResponse }
@@ -148,6 +196,8 @@ export interface EventContract {
   [IPC_EVENTS.settings.changed]: Settings
   [IPC_EVENTS.connections.changed]: SavedConnection[]
   [IPC_EVENTS.connections.status]: ConnectionStatus
+  [IPC_EVENTS.tabs.removed]: TabRemovedEvent
+  [IPC_EVENTS.app.openSettings]: null
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -164,10 +214,11 @@ export type Unsubscribe = () => void
 export interface MongroveApi {
   app: {
     getInfo(): Promise<AppInfo>
+    onOpenSettings(callback: () => void): Unsubscribe
   }
   settings: {
     get(): Promise<Settings>
-    set(patch: Partial<Settings>): Promise<Settings>
+    set(patch: SettingsPatch): Promise<Settings>
     onChanged(callback: (settings: Settings) => void): Unsubscribe
   }
   dialog: {
@@ -189,6 +240,19 @@ export interface MongroveApi {
     listDatabases(connectionId: string): Promise<DatabaseInfo[]>
     databaseContents(ref: DatabaseRef): Promise<DatabaseContents>
     listIndexes(ref: CollectionRef): Promise<IndexInfo[]>
+  }
+  windows: {
+    current(): Promise<{ windowId: number }>
+    open(request: OpenWindowRequest): Promise<void>
+    tabMoved(request: TabMovedRequest): Promise<void>
+    onTabRemoved(callback: (event: TabRemovedEvent) => void): Unsubscribe
+  }
+  session: {
+    load(): Promise<WindowSession | null>
+    save(session: WindowSession): Promise<void>
+    recentTabs(connectionId: string): Promise<RecentConnectionTabs | null>
+    addRecentTabs(request: AddRecentTabsRequest): Promise<void>
+    clearRecentTabs(connectionId: string): Promise<void>
   }
   query: {
     find(request: FindRequest): Promise<FindResponse>
