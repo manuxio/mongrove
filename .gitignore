@@ -1,0 +1,13 @@
+node_modules/
+out/
+dist/
+release/
+*.log
+.env
+.env.*
+.DS_Store
+Thumbs.db
+coverage/
+
+# Screenshot privati di riferimento (contengono dati reali): restano solo in locale
+docs/reference/

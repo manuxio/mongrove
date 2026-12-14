@@ -1,0 +1,55 @@
+# Feature specs
+
+Every user-visible feature of Mongrove is described by one Markdown file in this folder.
+A feature file is the contract between the person proposing a feature, the reviewers and
+the code: if it is not described here, it is not part of Mongrove.
+
+`PROJECT.md` describes the original scope of the project. Everything added after that
+lives here, one file per feature.
+
+## How to propose a feature
+
+1. **Optional but recommended:** open a *Feature request* issue first to check that the idea
+   fits the project before you write code.
+2. Copy [`_TEMPLATE.md`](_TEMPLATE.md) to `features/<feature-slug>.md`.
+   - The slug is short, lowercase, words separated by `-`, e.g. `paste-documents.md`,
+     `index-usage-stats.md`. No numbers: they collide when several PRs are open.
+3. Fill it in. Keep it about **behaviour** (what the user sees and can do), with only a short
+   section on implementation.
+4. Open **one pull request** that contains:
+   - the code (the patch) **and**
+   - the feature file, with `status: implemented`.
+
+   A PR may also contain only the feature file, with `status: proposed`, to discuss a
+   design before writing code (an "RFC" PR).
+5. Add a line for your feature to the index below.
+
+A PR whose title starts with `feat` (see *Conventional Commits* in `CONTRIBUTING.md`) and
+that changes code under `src/` must add or update at least one file in `features/`.
+The CI check `feature-doc` enforces this.
+
+## Changing an existing feature
+
+Edit its file in the same PR as the code change and describe the change in the
+**Changelog** section at the bottom of the file. Do not create a second file for the same
+feature.
+
+## Lifecycle
+
+| Status | Meaning |
+|---|---|
+| `proposed` | Described, under discussion, no code yet (or code not merged). |
+| `accepted` | Maintainers agree it belongs in Mongrove; anyone can implement it. |
+| `implemented` | Merged in `main`, not yet in a release. |
+| `released` | Shipped; `since` says in which version. |
+| `rejected` | Will not be done; the file says why, so the discussion is not repeated. |
+| `superseded` | Replaced by another feature (`superseded_by`). |
+
+Maintainers update `status` and `since` when they merge and release.
+
+## Index
+
+| Feature | Status | Area |
+|---|---|---|
+| [Paste documents](paste-documents.md) | accepted | documents |
+| [MCP server](mcp-server.md) | accepted | mcp |

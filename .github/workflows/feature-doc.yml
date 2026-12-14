@@ -1,0 +1,43 @@
+name: feature-doc
+
+# Pull requests that add a feature ("feat" title) and change code under src/
+# must add or update a file in features/.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  feature-doc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check for a feature file
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if ! printf '%s' "$PR_TITLE" | grep -Eq '^feat(\(|:|!)'; then
+            echo "Not a feature pull request: no feature file required."
+            exit 0
+          fi
+          changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
+          if ! printf '%s\n' "$changed" | grep -q '^src/'; then
+            echo "No code changes under src/: no feature file required."
+            exit 0
+          fi
+          docs=$(printf '%s\n' "$changed" | grep -E '^features/[^_][^/]*\.md$' | grep -v '^features/README.md$' || true)
+          if [ -z "$docs" ]; then
+            echo "::error::This feature pull request changes code but adds or updates no file in features/."
+            echo "Copy features/_TEMPLATE.md to features/<slug>.md and describe the feature (see CONTRIBUTING.md)."
+            exit 1
+          fi
+          echo "Feature files in this pull request:"
+          printf '%s\n' "$docs"

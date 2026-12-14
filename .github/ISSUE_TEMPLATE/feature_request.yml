@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest a new feature or a change to an existing one
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! If you already have a clear design, you can skip this issue and open a pull request
+        with a feature file in `features/` (see `features/README.md`).
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is hard or impossible today? A concrete example helps.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: What should Mongrove do? Where in the app would you find it?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or workarounds
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Would you like to implement it?
+      options:
+        - "Yes, I can open a pull request"
+        - "I can write the feature file, not the code"
+        - "No"
