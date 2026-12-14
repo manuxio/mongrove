@@ -11,6 +11,8 @@ export interface ConnectionActionsProps {
   connecting: boolean
   /** Translated error of the last connection attempt. */
   error: string | null
+  /** Runs an action that leaves the connection, asking about unsaved changes first. */
+  guard: (action: () => void) => void
   onConnect: () => void
   onEdit: () => void
   onDuplicated: (copy: SavedConnection) => void
@@ -22,6 +24,7 @@ export function ConnectionActions({
   connection,
   connecting,
   error,
+  guard,
   onConnect,
   onEdit,
   onDuplicated,
@@ -61,10 +64,14 @@ export function ConnectionActions({
       <Button variant="ghost" className="text-danger" onClick={() => setDeleteOpen(true)}>
         {t('actions.delete')}
       </Button>
-      <div role="status" aria-live="polite" className="min-w-0 flex-1 break-words text-danger">
+      <div
+        role="status"
+        aria-live="polite"
+        className="min-w-0 flex-1 break-words text-danger select-text"
+      >
         {shownError}
       </div>
-      <Button onClick={() => void duplicate()} disabled={busy}>
+      <Button onClick={() => guard(() => void duplicate())} disabled={busy}>
         {t('actions.duplicate')}
       </Button>
       <Button onClick={onEdit}>{t('actions.edit')}</Button>

@@ -3,19 +3,17 @@ import { IpcRequestError } from './errors'
 import { validateSettingsPatch } from './settings'
 
 describe('validateSettingsPatch (nested groups)', () => {
-  it('keeps the valid fields of query, reconnect and workspaceColor', () => {
+  it('keeps the valid fields of query and reconnect', () => {
     expect(
       validateSettingsPatch({
         uiScale: 'small',
         query: { defaultTimeoutMs: 0, pageSize: 7 },
-        reconnect: { restoreTabs: 'never' },
-        workspaceColor: { style: 'tint', strength: 50 }
+        reconnect: { restoreTabs: 'never' }
       })
     ).toEqual({
       uiScale: 'small',
       query: { defaultTimeoutMs: 0 },
-      reconnect: { restoreTabs: 'never' },
-      workspaceColor: { style: 'tint' }
+      reconnect: { restoreTabs: 'never' }
     })
   })
 

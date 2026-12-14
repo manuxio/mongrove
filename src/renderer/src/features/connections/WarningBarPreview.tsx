@@ -1,24 +1,27 @@
 import { useTranslation } from 'react-i18next'
-import { readableTextColor } from '@shared/connections/color'
+import { warningBarColors } from '@shared/connections/warning-bar-color'
 import { connectionHostSummary } from '@shared/connections/label'
 import { renderWarningText } from '@shared/connections/warning-text'
 import type { AppearanceConfig, ConnectionConfig } from '@shared/types/connection'
-
-/** Bar colour when the connection has no colour of its own (neutral grey). */
-export const FALLBACK_BAR_COLOR = '#57606a'
 
 export interface WarningBarPreviewProps {
   config: ConnectionConfig
   appearance: AppearanceConfig
 }
 
-/** Live preview of the warning bar (§13) with sample values for the variables. */
-export function WarningBarPreview({
-  config,
-  appearance
-}: WarningBarPreviewProps): React.JSX.Element {
+export interface WarningBarSample {
+  background: string
+  foreground: string
+  title: string
+  message: string
+}
+
+/** The bar's colours and texts with sample values for the variables. */
+export function useWarningBarSample(
+  config: ConnectionConfig,
+  appearance: AppearanceConfig
+): WarningBarSample {
   const { t } = useTranslation('connections')
-  const background = appearance.color ?? FALLBACK_BAR_COLOR
   const vars = {
     connection: config.name,
     host: connectionHostSummary(config),
@@ -28,14 +31,26 @@ export function WarningBarPreview({
       ? t('warningBar.mode.readOnly')
       : t('warningBar.mode.editing')
   }
-  const title = renderWarningText(appearance.warningBar.title, vars)
-  const message = renderWarningText(appearance.warningBar.message, vars)
+  return {
+    ...warningBarColors(appearance),
+    title: renderWarningText(appearance.warningBar.title, vars),
+    message: renderWarningText(appearance.warningBar.message, vars)
+  }
+}
+
+/** Live preview of the warning bar (§13) with sample values for the variables. */
+export function WarningBarPreview({
+  config,
+  appearance
+}: WarningBarPreviewProps): React.JSX.Element {
+  const { t } = useTranslation('connections')
+  const { background, foreground, title, message } = useWarningBarSample(config, appearance)
 
   return (
     <div
       aria-label={t('safety.previewLabel')}
       role="group"
-      style={{ backgroundColor: background, color: readableTextColor(background) }}
+      style={{ backgroundColor: background, color: foreground }}
       className="flex min-w-0 items-center gap-3 rounded-md px-3 py-2"
     >
       <svg

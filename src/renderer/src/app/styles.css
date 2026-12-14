@@ -47,13 +47,8 @@
  * surface, surface-muted, panel and chrome.
  */
 :root {
-  /*
-   * Workspace colour hooks (§13), see the end of this file. Default: nothing shown.
-   */
+  /* Workspace colour (§13), see below. Default: nothing shown. */
   --tint: transparent;
-  --tint-strength: 0%;
-  --mg-ws-line: 0px;
-  --mg-ws-frame: 0px;
 
   --mg-surface: #ffffff;
   --mg-surface-muted: #f6f7f8;
@@ -104,21 +99,30 @@
 }
 
 /*
- * Workspace colour (§13): how the active tab's connection colour shows in the workspace.
- * features/environment sets `data-workspace-color` (none is "no attribute") plus --tint (the
- * colour) and --tint-strength-light / --tint-strength-dark (tint only: the user's strength,
- * capped per theme so chrome text keeps >= 4.5:1, see features/environment/tint.ts) on
- * <html>; the Settings preview sets the same on its mock window. Everything is expressed as
- * inherited variables, so the nearest scope wins (the preview is not affected by the real
- * workspace around it).
+ * Workspace colour (§13): how the active tab's connection colour shows in the workspace,
+ * chosen per connection. features/environment sets `data-workspace-color` (none is "no
+ * attribute") plus --tint (the colour) and --tint-strength-light / --tint-strength-dark
+ * (tint only: the connection's strength, capped per theme so chrome text keeps >= 4.5:1,
+ * see features/environment/tint.ts) on <html>; the preview in the connection manager sets
+ * the same on its mock window. Everything is expressed as inherited variables, so the
+ * nearest scope wins (the preview is not affected by the real workspace around it).
  *   line   — 3 px line in the colour along the bottom of the top bar;
  *   border — 2 px frame in the colour around the main area (tab strip + tab content);
- *   tint   — the chrome background mixed with the colour.
+ *   tint   — soft gradients from the colour over the chrome: the top bar fades from the
+ *            left edge to the plain chrome at 68 % of its width, the sidebar fades
+ *            diagonally from its top, the status bar from its left end. --tint-strength is
+ *            the strongest point (top-left of the top bar); every other stop is weaker, so
+ *            the readability cap holds everywhere. Stops follow an ease-out curve and are
+ *            interpolated in oklab, so there are no hard edges.
  */
+:root,
 [data-workspace-color] {
   --tint-strength: 0%;
   --mg-ws-line: 0px;
   --mg-ws-frame: 0px;
+  --mg-ws-top-bar-bg: none;
+  --mg-ws-sidebar-bg: none;
+  --mg-ws-status-bar-bg: none;
 }
 
 [data-workspace-color='line'] {
@@ -131,6 +135,33 @@
 
 [data-workspace-color='tint'] {
   --tint-strength: var(--tint-strength-light, 0%);
+  --mg-ws-top-bar-bg: linear-gradient(
+    to right in oklab,
+    color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel)) 0%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.84), var(--mg-panel)) 12%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.6), var(--mg-panel)) 26%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.34), var(--mg-panel)) 41%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.14), var(--mg-panel)) 54%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.04), var(--mg-panel)) 62%,
+    var(--mg-panel) 68%
+  );
+  --mg-ws-sidebar-bg: linear-gradient(
+    170deg in oklab,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.72), var(--mg-panel)) 0%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.5), var(--mg-panel)) 14%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.28), var(--mg-panel)) 30%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.12), var(--mg-panel)) 45%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.03), var(--mg-panel)) 56%,
+    var(--mg-panel) 64%
+  );
+  --mg-ws-status-bar-bg: linear-gradient(
+    to right in oklab,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.6), var(--mg-panel)) 0%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.36), var(--mg-panel)) 10%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.14), var(--mg-panel)) 22%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.04), var(--mg-panel)) 30%,
+    var(--mg-panel) 36%
+  );
 }
 
 .dark[data-workspace-color='tint'],
@@ -138,20 +169,17 @@
   --tint-strength: var(--tint-strength-dark, 0%);
 }
 
-/*
- * Derived tokens, declared for both themes and for every workspace colour scope so they
- * resolve against the theme and the tint that apply to the element.
- */
+/* The chrome itself stays neutral; the tint is drawn by the gradients above. */
 :root,
-.dark,
-[data-workspace-color] {
-  --mg-chrome: color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel));
+.dark {
+  --mg-chrome: var(--mg-panel);
 }
 
 @layer components {
   /* Top bar: the line replaces its bottom border (drawn over it, no layout change). */
   [data-workspace-part='top-bar'] {
     position: relative;
+    background-image: var(--mg-ws-top-bar-bg);
   }
 
   [data-workspace-part='top-bar']::after {
@@ -162,6 +190,14 @@
     height: var(--mg-ws-line);
     background-color: var(--tint);
     pointer-events: none;
+  }
+
+  [data-workspace-part='sidebar'] {
+    background-image: var(--mg-ws-sidebar-bg);
+  }
+
+  [data-workspace-part='status-bar'] {
+    background-image: var(--mg-ws-status-bar-bg);
   }
 
   /* Main area: a real border, so it never covers the scrollbars of the content. */
@@ -197,6 +233,20 @@
       Arial,
       sans-serif;
     -webkit-font-smoothing: antialiased;
+    /*
+     * Like a native app, the chrome (tree, bars, tabs, buttons, labels, menus, titles) is
+     * not selectable. Content worth copying opts back in with `select-text`: result
+     * values, query code, explain summary, connection details, About; fields and error
+     * messages below.
+     */
+    user-select: none;
+  }
+
+  input,
+  textarea,
+  [contenteditable='true'],
+  [role='alert'] {
+    user-select: text;
   }
 
   :focus-visible {

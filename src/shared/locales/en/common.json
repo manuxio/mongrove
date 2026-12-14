@@ -25,5 +25,12 @@
     "unknownError": "Something went wrong.",
     "noResults": "No results"
   },
-  "documentCount": "{count, plural, =0 {No documents} one {# document} other {# documents}}"
+  "documentCount": "{count, plural, =0 {No documents} one {# document} other {# documents}}",
+  "errorBoundary": {
+    "appTitle": "Something went wrong",
+    "appMessage": "Mongrove ran into an unexpected problem. Reloading the window usually fixes it; your saved connections and settings are safe.",
+    "reload": "Reload window",
+    "panelTitle": "Something went wrong in this panel",
+    "details": "Details"
+  }
 }

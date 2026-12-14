@@ -43,22 +43,6 @@
     "option": "{size, number} px",
     "default": "{size, number} px (default)"
   },
-  "workspaceColor": {
-    "label": "Connection colour in the workspace",
-    "hint": "Shown for connections with “Show this colour in the workspace” turned on. The warning bar is set per connection.",
-    "styles": {
-      "none": "None",
-      "line": "Line",
-      "border": "Border",
-      "tint": "Tint"
-    },
-    "strength": "Tint strength",
-    "strengthValue": "{value, number, percent}",
-    "limited": "Limited to {value, number, percent} to keep text readable",
-    "preview": "Preview",
-    "previewColor": "Preview colour",
-    "colorOption": "Colour {index, number}"
-  },
   "query": {
     "defaultView": {
       "label": "Default results view",

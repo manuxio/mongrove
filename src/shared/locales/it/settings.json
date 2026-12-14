@@ -43,22 +43,6 @@
     "option": "{size, number} px",
     "default": "{size, number} px (predefinita)"
   },
-  "workspaceColor": {
-    "label": "Colore della connessione nell'area di lavoro",
-    "hint": "Visibile per le connessioni con “Mostra questo colore nell'area di lavoro” attivo. La barra di avviso si imposta per ogni connessione.",
-    "styles": {
-      "none": "Nessuno",
-      "line": "Linea",
-      "border": "Bordo",
-      "tint": "Tinta"
-    },
-    "strength": "Intensità della tinta",
-    "strengthValue": "{value, number, percent}",
-    "limited": "Limitata al {value, number, percent} per mantenere il testo leggibile",
-    "preview": "Anteprima",
-    "previewColor": "Colore dell'anteprima",
-    "colorOption": "Colore {index, number}"
-  },
   "query": {
     "defaultView": {
       "label": "Vista predefinita dei risultati",

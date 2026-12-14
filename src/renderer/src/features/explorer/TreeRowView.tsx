@@ -108,6 +108,11 @@ function NodeRow({
     }
   }
 
+  // A double-click toggles or opens the node: never let it start a text selection.
+  const onMouseDown = (e: MouseEvent): void => {
+    if (e.detail > 1) e.preventDefault()
+  }
+
   const onDoubleClick = (e: MouseEvent): void => {
     if ((e.target as Element).closest('[data-expander]')) return
     if (node.kind === 'collection') onActivate(node)
@@ -124,10 +129,11 @@ function NodeRow({
       aria-disabled={disabled || undefined}
       title={disabled ? t('historyLater') : undefined}
       data-node-id={node.id}
+      onMouseDown={onMouseDown}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       style={{ paddingLeft: PADDING + depth * INDENT }}
-      className={`flex h-full w-max min-w-full cursor-default items-center gap-1.5 pr-3 whitespace-nowrap ${
+      className={`flex h-full w-max min-w-full cursor-default items-center gap-1.5 pr-3 whitespace-nowrap select-none ${
         selected ? 'bg-accent-subtle text-accent-text' : 'hover:bg-hover'
       } ${disabled ? 'text-fg-muted' : ''}`}
     >

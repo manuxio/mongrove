@@ -134,7 +134,11 @@ export function TableView({ documents, ariaLabel }: TableViewProps): React.JSX.E
               ))}
             </div>
           </div>
-          <div role="rowgroup" style={{ height: virtualizer.getTotalSize() }} className="relative">
+          <div
+            role="rowgroup"
+            style={{ height: virtualizer.getTotalSize() }}
+            className="relative select-text"
+          >
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index]
               if (!row) return null

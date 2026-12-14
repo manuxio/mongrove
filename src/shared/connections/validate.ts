@@ -5,6 +5,9 @@
 import {
   CONNECTION_COLORS,
   READ_PREFERENCE_MODES,
+  WORKSPACE_COLOR_STYLES,
+  WORKSPACE_TINT_MAX,
+  WORKSPACE_TINT_MIN,
   type AuthConfig,
   type AuthMechanism,
   type ConnectionConfig,
@@ -15,9 +18,12 @@ import {
   type SecretName,
   type SshAuthMethod,
   type SshConfig,
-  type TlsConfig
+  type TlsConfig,
+  type WorkspaceColorConfig
 } from '../types/connection'
 import { uriHasPassword, describeUri } from './uri'
+import { isWorkspaceTintStrength, workspaceColorFromLegacy } from './appearance'
+import { isWarningBarColor } from './warning-bar-color'
 
 /** Thrown by the validators; `path` names the offending field. */
 export class ConnectionValidationError extends Error {
@@ -173,6 +179,30 @@ function ssh(value: unknown): SshConfig {
   return result
 }
 
+/**
+ * `appearance.workspaceColor`. Files written before it existed carry the `tintWorkspace`
+ * boolean instead: true becomes a tint at the default strength, false or missing none.
+ */
+function workspaceColor(o: Record<string, unknown>): WorkspaceColorConfig {
+  const raw = o['workspaceColor']
+  if (raw === undefined) {
+    if (o['tintWorkspace'] !== undefined) bool(o['tintWorkspace'], 'appearance.tintWorkspace')
+    return workspaceColorFromLegacy(o['tintWorkspace'])
+  }
+  const w = object(raw, 'appearance.workspaceColor')
+  const strength = w['strength']
+  if (!isWorkspaceTintStrength(strength)) {
+    fail(
+      'appearance.workspaceColor.strength',
+      `must be a whole number from ${WORKSPACE_TINT_MIN} to ${WORKSPACE_TINT_MAX}`
+    )
+  }
+  return {
+    style: oneOf(w['style'], WORKSPACE_COLOR_STYLES, 'appearance.workspaceColor.style'),
+    strength
+  }
+}
+
 function appearance(value: unknown): ConnectionConfig['appearance'] {
   const o = object(value, 'appearance')
   const bar = object(o['warningBar'], 'appearance.warningBar')
@@ -180,15 +210,21 @@ function appearance(value: unknown): ConnectionConfig['appearance'] {
   if (color !== null && !(CONNECTION_COLORS as readonly unknown[]).includes(color)) {
     fail('appearance.color', 'must be one of the palette colours or null')
   }
+  // Absent in files written before the bar had its own colour: same as the environment.
+  const barColor = o['warningBarColor'] === undefined ? 'environment' : o['warningBarColor']
+  if (!isWarningBarColor(barColor)) {
+    fail('appearance.warningBarColor', "must be 'environment', 'connection' or a palette colour")
+  }
   return {
     environment: oneOf(o['environment'], ENVIRONMENTS, 'appearance.environment'),
     color: color as string | null,
-    tintWorkspace: bool(o['tintWorkspace'], 'appearance.tintWorkspace'),
+    workspaceColor: workspaceColor(o),
     warningBar: {
       enabled: bool(bar['enabled'], 'appearance.warningBar.enabled'),
       title: str(bar['title'], 'appearance.warningBar.title', MAX_NAME),
       message: str(bar['message'], 'appearance.warningBar.message', MAX_TEXT)
     },
+    warningBarColor: barColor,
     readOnlyByDefault: bool(o['readOnlyByDefault'], 'appearance.readOnlyByDefault'),
     typedConfirmation: bool(o['typedConfirmation'], 'appearance.typedConfirmation')
   }

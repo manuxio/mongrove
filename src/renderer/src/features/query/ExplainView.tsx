@@ -95,7 +95,7 @@ function ExplainSummaryView({ summary }: { summary: ExplainSummary }): React.JSX
   const plan = summary.stages.join(' → ')
 
   return (
-    <section aria-label={t('explain.summary')} className="flex min-w-0 flex-col gap-2">
+    <section aria-label={t('explain.summary')} className="flex min-w-0 flex-col gap-2 select-text">
       {summary.isCollectionScan ? (
         <p className="flex items-center gap-2 text-warning">
           <AlertIcon className="shrink-0" />

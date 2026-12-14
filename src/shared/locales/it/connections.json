@@ -79,9 +79,17 @@
     "color": "Colore della connessione",
     "colorOption": "Colore {index}",
     "noColor": "Nessun colore",
-    "tint": "Mostra questo colore nell'area di lavoro",
-    "tintHint": "L'aspetto (linea, bordo o tinta) si sceglie in Impostazioni › Aspetto.",
-    "tintNeedsColor": "Scegli prima un colore.",
+    "workspace": "Nell'area di lavoro",
+    "workspaceHint": "Come appare il colore mentre è attiva una scheda di questa connessione.",
+    "workspaceNeedsColor": "Scegli prima un colore.",
+    "workspaceStyles": {
+      "none": "Nessuno",
+      "line": "Linea",
+      "border": "Bordo",
+      "tint": "Tinta"
+    },
+    "strength": "Intensità della tinta",
+    "strengthValue": "{value, number, percent}",
     "warningBar": "Mostra una barra di avviso sopra l'area di lavoro",
     "barTitle": "Titolo",
     "barTitlePlaceholder": "PRODUZIONE",
@@ -89,11 +97,20 @@
     "barMessagePlaceholder": "'{connection}' · '{mode}'",
     "variables": "Variabili:",
     "variableList": "'{connection} {host} {database} {user} {mode}'",
+    "barColor": "Colore della barra",
+    "barColorEnvironment": "Come l'ambiente",
+    "barColorConnection": "Come il colore della connessione",
     "previewLabel": "Anteprima della barra di avviso",
     "sampleDatabase": "mydb",
     "readOnly": "Apri in sola lettura per impostazione predefinita",
     "readOnlyHint": "La modifica può essere sbloccata in ogni scheda.",
-    "typedConfirmation": "Digita il nome della collezione per confermare eliminazioni e drop"
+    "typedConfirmation": "Digita il nome della collezione per confermare eliminazioni e drop",
+    "preview": "Anteprima",
+    "limited": "Limitata al {value, number, percent} per mantenere il testo leggibile",
+    "unsaved": "Modifiche non salvate",
+    "save": "Salva",
+    "saving": "Salvataggio…",
+    "discard": "Annulla modifiche"
   },
   "warningBar": {
     "mode": {
@@ -230,5 +247,12 @@
       "sharded": "cluster sharded",
       "unknown": "topologia sconosciuta"
     }
+  },
+  "unsaved": {
+    "title": "Salvare le modifiche?",
+    "message": "“{name}” ha modifiche non salvate a sicurezza e aspetto.",
+    "save": "Salva",
+    "discard": "Scarta",
+    "cancel": "Annulla"
   }
 }

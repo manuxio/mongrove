@@ -79,9 +79,17 @@
     "color": "Connection colour",
     "colorOption": "Colour {index}",
     "noColor": "No colour",
-    "tint": "Show this colour in the workspace",
-    "tintHint": "How it looks (line, border or tint) is chosen in Settings › Appearance.",
-    "tintNeedsColor": "Choose a colour first.",
+    "workspace": "In the workspace",
+    "workspaceHint": "How the colour shows while a tab of this connection is active.",
+    "workspaceNeedsColor": "Choose a colour first.",
+    "workspaceStyles": {
+      "none": "None",
+      "line": "Line",
+      "border": "Border",
+      "tint": "Tint"
+    },
+    "strength": "Tint strength",
+    "strengthValue": "{value, number, percent}",
     "warningBar": "Show a warning bar above the workspace",
     "barTitle": "Title",
     "barTitlePlaceholder": "PRODUCTION",
@@ -89,11 +97,20 @@
     "barMessagePlaceholder": "'{connection}' · '{mode}'",
     "variables": "Variables:",
     "variableList": "'{connection} {host} {database} {user} {mode}'",
+    "barColor": "Bar colour",
+    "barColorEnvironment": "Same as environment",
+    "barColorConnection": "Same as connection colour",
     "previewLabel": "Warning bar preview",
     "sampleDatabase": "mydb",
     "readOnly": "Open read-only by default",
     "readOnlyHint": "Editing can be unlocked per tab.",
-    "typedConfirmation": "Type the collection name to confirm deletes and drops"
+    "typedConfirmation": "Type the collection name to confirm deletes and drops",
+    "preview": "Preview",
+    "limited": "Limited to {value, number, percent} to keep text readable",
+    "unsaved": "Unsaved changes",
+    "save": "Save",
+    "saving": "Saving…",
+    "discard": "Discard changes"
   },
   "warningBar": {
     "mode": {
@@ -230,5 +247,12 @@
       "sharded": "sharded cluster",
       "unknown": "unknown topology"
     }
+  },
+  "unsaved": {
+    "title": "Save changes?",
+    "message": "“{name}” has unsaved safety and appearance changes.",
+    "save": "Save",
+    "discard": "Discard",
+    "cancel": "Cancel"
   }
 }

@@ -1,20 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { readableTextColor } from '@shared/connections/color'
+import { warningBarColors } from '@shared/connections/warning-bar-color'
 import { connectionHostSummary } from '@shared/connections/label'
 import { renderWarningText } from '@shared/connections/warning-text'
-import { CONNECTION_COLORS } from '@shared/types/connection'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { LockIcon, UnlockIcon, WarningIcon } from '../../app/icons'
 import { useTabsStore } from '../tabs/store'
 import { useActiveConnectionAppearance } from './useActiveConnectionAppearance'
 
-/** Used when a connection with the warning bar on has no colour. */
-const FALLBACK_COLOR = CONNECTION_COLORS[0]
-
 /**
- * Solid bar in the connection's colour (§13), shown when the active tab's connection has
- * the warning bar on. Its button locks / unlocks editing in the active tab; unlocking a
+ * Solid bar in the colour chosen for it (environment, connection or palette colour, §13),
+ * shown when the active tab's connection has the warning bar on. Its button locks / unlocks editing in the active tab; unlocking a
  * production connection asks for confirmation.
  */
 export function WarningBar(): React.JSX.Element | null {
@@ -26,8 +22,7 @@ export function WarningBar(): React.JSX.Element | null {
   if (!active?.appearance.warningBar.enabled) return null
   const { tab, connection, appearance } = active
   const { config } = connection
-  const background = appearance.color ?? FALLBACK_COLOR
-  const foreground = readableTextColor(background)
+  const { background, foreground } = warningBarColors(appearance)
   const message = renderWarningText(appearance.warningBar.message, {
     connection: config.name,
     host: connectionHostSummary(config),

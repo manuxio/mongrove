@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { useShallow } from 'zustand/react/shallow'
 import type { ConnectionStatus, SavedConnection } from '@shared/types/connection'
+import { normalizeSavedConnection } from '@shared/connections/appearance'
 import { IPC_ERROR_CODES, isIpcError } from '@shared/types/ipc'
 
 export interface ConnectionsState {
@@ -85,7 +86,7 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
     initPromise ??= (async () => {
       const api = window.api.connections
       // Subscribe first so that no event is lost while the initial load is in flight.
-      api.onChanged((saved) => set({ saved, loaded: true }))
+      api.onChanged((saved) => set({ saved: saved.map(normalizeSavedConnection), loaded: true }))
       api.onStatus((status) => set((state) => withStatus(state, status)))
       const [saved, statuses] = await Promise.all([api.list(), api.statuses()])
       set((state) => {
@@ -94,7 +95,7 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
           // Events received during the load are newer: keep them.
           if (!state.statuses[status.connectionId]) next = withStatus(next, status)
         }
-        return { saved, loaded: true, ...next }
+        return { saved: saved.map(normalizeSavedConnection), loaded: true, ...next }
       })
     })().catch((error: unknown) => {
       initPromise = null
@@ -126,7 +127,8 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
     }
   },
 
-  upsertSaved: (connection) => {
+  upsertSaved: (received) => {
+    const connection = normalizeSavedConnection(received)
     set((state) => {
       const index = state.saved.findIndex((c) => c.config.id === connection.config.id)
       if (index === -1) return { saved: [...state.saved, connection] }

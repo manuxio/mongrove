@@ -1,6 +1,4 @@
 import { useEffect } from 'react'
-import { DEFAULT_WORKSPACE_COLOR_SETTINGS } from '@shared/types/settings'
-import { useSettingsStore } from '../settings/settings-store'
 import { workspaceColorVars } from './tint'
 import { useActiveConnectionAppearance } from './useActiveConnectionAppearance'
 
@@ -8,22 +6,16 @@ import { useActiveConnectionAppearance } from './useActiveConnectionAppearance'
 export const WORKSPACE_COLOR_ATTRIBUTE = 'data-workspace-color'
 
 /**
- * Shows the active tab's connection colour in the workspace (§13) when that connection has
- * "show this colour in the workspace" on, in the style chosen in Settings › Appearance
- * (line, border or tint). Sets `data-workspace-color` and the `--tint*` variables on <html>;
- * removes them otherwise.
+ * Shows the active tab's connection colour in the workspace (§13) in that connection's
+ * style (line, border or tint); switching to a tab of another connection switches style.
+ * Sets `data-workspace-color` and the `--tint*` variables on <html>; removes them when the
+ * connection has no colour or the style is none.
  */
 export function useWorkspaceColor(): void {
-  const active = useActiveConnectionAppearance()
-  const color = active?.appearance.tintWorkspace ? active.appearance.color : null
-  const setting = useSettingsStore(
-    (state) => state.settings?.workspaceColor ?? DEFAULT_WORKSPACE_COLOR_SETTINGS
-  )
-  const { style, strength } = setting
-
-  useEffect(() => {
-    useSettingsStore.getState().ensureLoaded()
-  }, [])
+  const appearance = useActiveConnectionAppearance()?.appearance
+  const color = appearance?.color ?? null
+  const style = appearance?.workspaceColor.style ?? 'none'
+  const strength = appearance?.workspaceColor.strength ?? 0
 
   useEffect(() => {
     if (!color || style === 'none') return

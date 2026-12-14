@@ -5,12 +5,10 @@ import {
   ACCENT_IDS,
   DEFAULT_QUERY_SETTINGS,
   DEFAULT_SETTINGS,
-  DEFAULT_WORKSPACE_COLOR_SETTINGS,
   PAGE_SIZES,
   QUERY_TIMEOUTS_MS,
   RESTORE_TABS_MODES,
-  UI_SCALES,
-  WORKSPACE_COLOR_STYLES
+  UI_SCALES
 } from '@shared/types/settings'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTINGS_FILE, SettingsService } from './settings-service'
@@ -48,6 +46,12 @@ describe('sanitizeSettings', () => {
       language: DEFAULT_SETTINGS.language,
       theme: 'dark'
     })
+  })
+
+  it('ignores the workspaceColor field of older files (now per connection)', () => {
+    expect(
+      sanitizeSettings({ theme: 'dark', workspaceColor: { style: 'tint', strength: 24 } })
+    ).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' })
   })
 
   it('accepts every supported value', () => {
@@ -105,40 +109,6 @@ describe('sanitizeSettings: newer fields', () => {
     const settings = sanitizeSettings({})
     expect(settings.query).not.toBe(DEFAULT_SETTINGS.query)
     expect(settings.reconnect).not.toBe(DEFAULT_SETTINGS.reconnect)
-    expect(settings.workspaceColor).not.toBe(DEFAULT_SETTINGS.workspaceColor)
-  })
-})
-
-describe('sanitizeSettings: workspaceColor', () => {
-  it('defaults to a line at 12%', () => {
-    expect(DEFAULT_SETTINGS.workspaceColor).toEqual({ style: 'line', strength: 12 })
-    expect(sanitizeSettings({}).workspaceColor).toEqual(DEFAULT_WORKSPACE_COLOR_SETTINGS)
-  })
-
-  it('accepts every style and whole strengths from 0 to 40', () => {
-    for (const style of WORKSPACE_COLOR_STYLES) {
-      expect(sanitizeSettings({ workspaceColor: { style } }).workspaceColor.style).toBe(style)
-    }
-    for (const strength of [0, 1, 24, 40]) {
-      expect(sanitizeSettings({ workspaceColor: { strength } }).workspaceColor.strength).toBe(
-        strength
-      )
-    }
-  })
-
-  it('replaces each invalid field with its own default', () => {
-    for (const strength of [-2, 41, 12.5, '12', null, Number.NaN]) {
-      expect(
-        sanitizeSettings({ workspaceColor: { style: 'tint', strength } }).workspaceColor
-      ).toEqual({ style: 'tint', strength: DEFAULT_WORKSPACE_COLOR_SETTINGS.strength })
-    }
-    expect(sanitizeSettings({ workspaceColor: { style: 'glow', strength: 20 } })).toEqual({
-      ...DEFAULT_SETTINGS,
-      workspaceColor: { style: DEFAULT_WORKSPACE_COLOR_SETTINGS.style, strength: 20 }
-    })
-    expect(sanitizeSettings({ workspaceColor: 'tint' }).workspaceColor).toEqual(
-      DEFAULT_WORKSPACE_COLOR_SETTINGS
-    )
   })
 })
 
@@ -154,10 +124,6 @@ describe('sanitizeSettingsPatch', () => {
     expect(sanitizeSettingsPatch({ query: null, reconnect: { restoreTabs: 'never' } })).toEqual({
       reconnect: { restoreTabs: 'never' }
     })
-    expect(
-      sanitizeSettingsPatch({ workspaceColor: { style: 'border', strength: 99, extra: true } })
-    ).toEqual({ workspaceColor: { style: 'border' } })
-    expect(sanitizeSettingsPatch({ workspaceColor: { strength: 'x' } })).toEqual({})
   })
 
   it('rejects non-plain objects', () => {
@@ -203,17 +169,6 @@ describe('SettingsService', () => {
     }
     expect(service.get()).toEqual(expected)
     expect(await readSettingsFile()).toEqual(expected)
-  })
-
-  it('merges workspaceColor field by field', async () => {
-    const service = new SettingsService(dir)
-    await service.load()
-    await service.set({ workspaceColor: { style: 'tint' } })
-    await service.set({ workspaceColor: { strength: 24 } })
-    expect(service.get().workspaceColor).toEqual({ style: 'tint', strength: 24 })
-    expect(await readSettingsFile()).toMatchObject({
-      workspaceColor: { style: 'tint', strength: 24 }
-    })
   })
 
   it('does not notify when a nested patch changes nothing', async () => {

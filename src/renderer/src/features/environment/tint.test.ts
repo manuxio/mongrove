@@ -2,8 +2,7 @@
 // Reads the real stylesheet so the test fails if the theme colours drift.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CONNECTION_COLORS } from '@shared/types/connection'
-import { WORKSPACE_TINT_MAX } from '@shared/types/settings'
+import { CONNECTION_COLORS, WORKSPACE_TINT_MAX } from '@shared/types/connection'
 import {
   CHROME_THEMES,
   MIN_CONTRAST,
@@ -56,15 +55,38 @@ describe('tint maths', () => {
 })
 
 describe('workspace colour styles', () => {
+  const rule = (selector: string): string =>
+    new RegExp(`\n${selector.replace(/[[\].]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
+
   it('are defined in styles.css: 3 px line, 2 px frame, tint per theme', () => {
-    const rule = (selector: string): string =>
-      new RegExp(`${selector.replace(/[[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
     expect(rule("[data-workspace-color='line']")).toMatch(/--mg-ws-line:\s*3px/)
     expect(rule("[data-workspace-color='border']")).toMatch(/--mg-ws-frame:\s*2px/)
-    expect(rule("[data-workspace-color='tint']")).toMatch(/var\(--tint-strength-light/)
+    expect(rule("[data-workspace-color='tint']")).toMatch(
+      /--tint-strength: var\(--tint-strength-light/
+    )
     expect(css).toMatch(
       /\.dark \[data-workspace-color='tint'\] \{\s*--tint-strength: var\(--tint-strength-dark/
     )
+  })
+
+  it('draws the tint as gradients that never exceed the capped strength', () => {
+    const tint = rule("[data-workspace-color='tint']")
+    for (const part of ['top-bar', 'sidebar', 'status-bar']) {
+      expect(tint).toMatch(new RegExp(`--mg-ws-${part}-bg: linear-gradient\\(`))
+      // Each gradient ends on the plain chrome.
+      const gradient = new RegExp(`--mg-ws-${part}-bg: (linear-gradient\\([^;]*\\));`).exec(tint)
+      expect(gradient?.[1]).toMatch(/var\(--mg-panel\) \d+%\s*\)$/)
+    }
+    // Every stop mixes at most --tint-strength: scale factors are below 1, and the only
+    // unscaled stop is the top-left of the top bar.
+    const factors = [...tint.matchAll(/var\(--tint-strength\) \* ([\d.]+)\)/g)].map((m) =>
+      Number(m[1])
+    )
+    expect(factors.length).toBeGreaterThan(10)
+    for (const factor of factors) expect(factor).toBeLessThan(1)
+    expect(tint.match(/var\(--tint\) var\(--tint-strength\),/g)).toHaveLength(1)
+    // The chrome itself stays neutral.
+    expect(css).toMatch(/--mg-chrome: var\(--mg-panel\);/)
   })
 
   it('sets no tint strength for the line and border styles', () => {

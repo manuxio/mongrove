@@ -65,12 +65,48 @@ export interface WarningBarConfig {
   message: string
 }
 
+/**
+ * Background of the warning bar: `'environment'` (the environment's colour,
+ * ENVIRONMENT_BAR_COLORS), `'connection'` (the connection's own colour, the environment's
+ * when it has none) or one of CONNECTION_COLORS. A plain string because palette colours are
+ * hex values; validated by `isWarningBarColor`.
+ */
+export type WarningBarColor = string
+
+/**
+ * How the connection's colour shows in the workspace while one of its tabs is active (§13):
+ * - `none`: not shown;
+ * - `line`: a line along the bottom of the top bar;
+ * - `border`: a frame around the main area (tab strip and tab content);
+ * - `tint`: a soft gradient of the colour over the chrome (top bar, sidebar, status bar).
+ */
+export const WORKSPACE_COLOR_STYLES = ['none', 'line', 'border', 'tint'] as const
+export type WorkspaceColorStyle = (typeof WORKSPACE_COLOR_STYLES)[number]
+
+/** Tint strength range in percent (whole numbers; the slider moves in steps of 2). */
+export const WORKSPACE_TINT_MIN = 0
+export const WORKSPACE_TINT_MAX = 40
+export const WORKSPACE_TINT_STEP = 2
+export const DEFAULT_WORKSPACE_TINT = 12
+
+export interface WorkspaceColorConfig {
+  style: WorkspaceColorStyle
+  /**
+   * Tint only: percentage of the colour at the strongest point of the gradient, 0–40.
+   * Lowered per colour and theme when chrome text would drop below 4.5:1 contrast.
+   */
+  strength: number
+}
+
 export interface AppearanceConfig {
   environment: Environment
   /** One of CONNECTION_COLORS, or null for no colour. */
   color: string | null
-  tintWorkspace: boolean
+  /** Replaces the `tintWorkspace` boolean of older files (migrated on load). */
+  workspaceColor: WorkspaceColorConfig
   warningBar: WarningBarConfig
+  /** Missing in files written before it existed: read as 'environment'. */
+  warningBarColor: WarningBarColor
   readOnlyByDefault: boolean
   /** Type the collection/database name to confirm deletes and drops. */
   typedConfirmation: boolean

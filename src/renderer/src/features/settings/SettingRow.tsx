@@ -12,26 +12,17 @@ interface SettingRowProps {
   label: string
   /** Already translated; shown under the label in a muted colour. */
   hint?: string
-  /** Aligns label and control at the top (for tall controls) instead of centring them. */
-  alignTop?: boolean
   children: (a11y: RowA11y) => ReactNode
 }
 
 /** One setting: label and hint on the left, control on the right (wraps on narrow widths). */
-export function SettingRow({
-  label,
-  hint,
-  alignTop = false,
-  children
-}: SettingRowProps): React.JSX.Element {
+export function SettingRow({ label, hint, children }: SettingRowProps): React.JSX.Element {
   const id = useId()
   const labelId = `${id}-label`
   const hintId = hint ? `${id}-hint` : undefined
   return (
-    <div
-      className={`grid grid-cols-1 gap-x-6 gap-y-2 py-2 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] ${alignTop ? 'items-start' : 'items-center'}`}
-    >
-      <div className={`flex min-w-0 flex-col ${alignTop ? 'sm:pt-1.5' : ''}`}>
+    <div className="grid grid-cols-1 items-center gap-x-6 gap-y-2 py-2 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col">
         <span id={labelId} className="break-words text-fg">
           {label}
         </span>

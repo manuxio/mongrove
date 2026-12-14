@@ -1,14 +1,25 @@
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { WorkspaceColorStyle } from '@shared/types/settings'
+import type { WorkspaceColorStyle } from '@shared/types/connection'
 import { LogoIcon } from '../../components/ui/icons'
 import { workspaceColorVars } from '../environment/tint'
 
+export interface PreviewWarningBar {
+  background: string
+  foreground: string
+  /** Already rendered (variables replaced). */
+  title: string
+  message: string
+}
+
 interface WorkspaceColorPreviewProps {
   style: WorkspaceColorStyle
-  /** Tint strength in percent (the setting's value, before the readability cap). */
+  /** Tint strength in percent (the connection's value, before the readability cap). */
   strength: number
-  color: string
+  /** The connection colour; null shows the plain workspace. */
+  color: string | null
+  /** The warning bar under the top bar, when the connection shows one. */
+  warningBar?: PreviewWarningBar | null
 }
 
 /** A placeholder line standing for text, in a text colour of the theme. */
@@ -17,18 +28,20 @@ function TextBar({ className }: { className: string }): React.JSX.Element {
 }
 
 /**
- * A small mock of the window (top bar, sidebar, tab strip with an active tab, content,
- * status bar) drawn with the real chrome tokens and the same `data-workspace-color` /
- * `--tint*` scope as the workspace, so it shows exactly what the chosen style looks like in
- * the current theme. Decorative: the settings next to it carry the information.
+ * A small mock of the window (top bar, warning bar, sidebar, tab strip with an active tab,
+ * content, status bar) drawn with the real chrome tokens, the same `data-workspace-color` /
+ * `--tint*` scope and the same `data-workspace-part` markers as the workspace, so it shows
+ * exactly what the connection will look like in the current theme. Decorative: the
+ * controls next to it carry the information.
  */
 export function WorkspaceColorPreview({
   style,
   strength,
-  color
+  color,
+  warningBar
 }: WorkspaceColorPreviewProps): React.JSX.Element {
   const { t } = useTranslation('layout')
-  const shown = style !== 'none'
+  const shown = style !== 'none' && color !== null
   const vars = (shown ? workspaceColorVars(color, style, strength) : {}) as CSSProperties
 
   return (
@@ -49,8 +62,22 @@ export function WorkspaceColorPreview({
           <span className="size-2 rounded-full border border-fg-muted" />
         </span>
       </div>
+      {warningBar && (
+        <div
+          style={{ backgroundColor: warningBar.background, color: warningBar.foreground }}
+          className="flex h-4 shrink-0 items-center gap-1.5 overflow-hidden px-2.5 text-[0.5rem] leading-none whitespace-nowrap"
+        >
+          {warningBar.title && (
+            <span className="font-bold tracking-wider uppercase">{warningBar.title}</span>
+          )}
+          <span className="truncate">{warningBar.message}</span>
+        </div>
+      )}
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-[28%] shrink-0 flex-col gap-1.5 border-r border-border bg-chrome px-2 py-2">
+        <div
+          data-workspace-part="sidebar"
+          className="flex w-[28%] shrink-0 flex-col gap-1.5 border-r border-border bg-chrome px-2 py-2"
+        >
           <span className="truncate text-[0.5rem] leading-none font-semibold tracking-wider text-fg-muted uppercase">
             {t('sidebar.title')}
           </span>
@@ -62,7 +89,7 @@ export function WorkspaceColorPreview({
         <div data-workspace-part="main" className="flex min-w-0 flex-1 flex-col bg-surface">
           <div className="flex h-6 shrink-0 items-end gap-0.5 border-b border-border bg-chrome px-1.5">
             <span
-              style={{ borderTopColor: color }}
+              style={{ borderTopColor: color ?? 'transparent' }}
               className="-mb-px flex h-5 w-20 items-center rounded-t border-x border-t-2 border-x-border bg-surface px-2"
             >
               <TextBar className="w-full bg-fg" />
@@ -79,7 +106,10 @@ export function WorkspaceColorPreview({
           </div>
         </div>
       </div>
-      <div className="flex h-4 shrink-0 items-center justify-between border-t border-border bg-chrome px-2 text-[0.5rem] leading-none text-fg-muted">
+      <div
+        data-workspace-part="status-bar"
+        className="flex h-4 shrink-0 items-center justify-between border-t border-border bg-chrome px-2 text-[0.5rem] leading-none text-fg-muted"
+      >
         <span>{t('statusBar.ready')}</span>
         <TextBar className="w-10 bg-fg-muted" />
       </div>

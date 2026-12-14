@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '../../components/ui/Dialog'
+import { ErrorBoundary } from '../../components/ui/ErrorBoundary'
 import { AboutSection } from './AboutSection'
 import { AppearanceSection } from './AppearanceSection'
 import { ConnectionsSection } from './ConnectionsSection'
@@ -58,24 +59,26 @@ export function SettingsDialog(): React.JSX.Element {
           ))}
         </Tabs.List>
         <div className="min-w-0 flex-1">
-          {settings === undefined ? (
-            <p className="text-fg-muted">{t('about.loading')}</p>
-          ) : (
-            <>
-              <Tabs.Content value="appearance">
-                <AppearanceSection settings={settings} update={update} />
-              </Tabs.Content>
-              <Tabs.Content value="queries">
-                <QueriesSection settings={settings} update={update} />
-              </Tabs.Content>
-              <Tabs.Content value="connections">
-                <ConnectionsSection settings={settings} update={update} />
-              </Tabs.Content>
-              <Tabs.Content value="about">
-                <AboutSection />
-              </Tabs.Content>
-            </>
-          )}
+          <ErrorBoundary resetKey={section}>
+            {settings === undefined ? (
+              <p className="text-fg-muted">{t('about.loading')}</p>
+            ) : (
+              <>
+                <Tabs.Content value="appearance">
+                  <AppearanceSection settings={settings} update={update} />
+                </Tabs.Content>
+                <Tabs.Content value="queries">
+                  <QueriesSection settings={settings} update={update} />
+                </Tabs.Content>
+                <Tabs.Content value="connections">
+                  <ConnectionsSection settings={settings} update={update} />
+                </Tabs.Content>
+                <Tabs.Content value="about">
+                  <AboutSection />
+                </Tabs.Content>
+              </>
+            )}
+          </ErrorBoundary>
         </div>
       </Tabs.Root>
     </Dialog>

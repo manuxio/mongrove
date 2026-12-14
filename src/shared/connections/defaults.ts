@@ -16,8 +16,9 @@ export function defaultConnectionFields(): Omit<ConnectionConfig, 'id' | 'name' 
     appearance: {
       environment: 'none',
       color: null,
-      tintWorkspace: false,
+      workspaceColor: { style: 'none', strength: 12 },
       warningBar: { enabled: false, title: '', message: '' },
+      warningBarColor: 'environment',
       readOnlyByDefault: false,
       typedConfirmation: false
     }

@@ -11,6 +11,8 @@ import { Button } from '@renderer/components/ui/Button'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { IconButton } from '@renderer/components/ui/IconButton'
 import { DatabaseIcon } from '@renderer/components/ui/icons'
+import { ErrorBoundary } from '@renderer/components/ui/ErrorBoundary'
+import { isDraftDirty, useAppearanceDraft } from './appearance-draft'
 import { ConnectionActions } from './ConnectionActions'
 import { ConnectionDetails } from './ConnectionDetails'
 import { ConnectionDialog, type ConnectionDialogTarget } from './ConnectionDialog'
@@ -19,6 +21,7 @@ import { useErrorText } from './error-text'
 import { PasteUriDialog } from './PasteUriDialog'
 import { SafetyAppearance } from './SafetyAppearance'
 import { useConnectionsStore, useSavedConnection } from './store'
+import { UnsavedChangesDialog } from './UnsavedChangesDialog'
 
 /**
  * Connection manager (mockup 12). Mounted once by the layout; visible while
@@ -39,6 +42,8 @@ export function ConnectionManager(): React.JSX.Element {
   const [pasteOpen, setPasteOpen] = useState(false)
   const [connectingId, setConnectingId] = useState<string | null>(null)
   const [connectError, setConnectError] = useState<{ id: string; text: string } | null>(null)
+  // Action waiting for Save / Discard / Cancel because the panel has unsaved changes.
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null)
 
   useEffect(() => {
     void init()
@@ -50,6 +55,38 @@ export function ConnectionManager(): React.JSX.Element {
       ? chosenId
       : (saved[0]?.config.id ?? null)
   const selected = useSavedConnection(selectedId)
+
+  /** Runs `action` now, or after Save / Discard when the panel has unsaved changes. */
+  const guard = (action: () => void): void => {
+    if (isDraftDirty(useAppearanceDraft.getState())) setPendingAction(() => action)
+    else action()
+  }
+
+  const runPending = (): void => {
+    const action = pendingAction
+    setPendingAction(null)
+    action?.()
+  }
+
+  // Ctrl/Cmd+S saves the Safety and appearance draft while the manager is open (it is
+  // modal, so the focus is in it, or on the page body after a nested dialog closed).
+  useEffect(() => {
+    if (!open) return
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 's') {
+        return
+      }
+      event.preventDefault()
+      if (isDraftDirty(useAppearanceDraft.getState())) void useAppearanceDraft.getState().save()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [open])
+
+  const openEdit = (id: string): void => {
+    const connection = useConnectionsStore.getState().saved.find((c) => c.config.id === id)
+    if (connection) setDialogTarget({ mode: 'edit', connection })
+  }
 
   const connect = async (id: string): Promise<void> => {
     setConnectingId(id)
@@ -79,7 +116,7 @@ export function ConnectionManager(): React.JSX.Element {
     <>
       <RadixDialog.Root
         open={open}
-        onOpenChange={(next) => (next ? openManager() : closeManager())}
+        onOpenChange={(next) => (next ? openManager() : guard(closeManager))}
       >
         <RadixDialog.Portal>
           <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
@@ -91,10 +128,14 @@ export function ConnectionManager(): React.JSX.Element {
               <RadixDialog.Title className="mr-auto text-lg font-semibold">
                 {t('manager.title')}
               </RadixDialog.Title>
-              <Button onClick={() => setPasteOpen(true)}>{t('manager.pasteUri')}</Button>
+              <Button onClick={() => guard(() => setPasteOpen(true))}>
+                {t('manager.pasteUri')}
+              </Button>
               <Button
                 variant="primary"
-                onClick={() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date()))}
+                onClick={() =>
+                  guard(() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date())))
+                }
               >
                 {t('manager.newConnection')}
               </Button>
@@ -123,8 +164,10 @@ export function ConnectionManager(): React.JSX.Element {
                   search={search}
                   onSearchChange={setSearch}
                   selectedId={selectedId}
-                  onSelect={setChosenId}
-                  onConnect={(id) => void connect(id)}
+                  onSelect={(id) => {
+                    if (id !== selectedId) guard(() => setChosenId(id))
+                  }}
+                  onConnect={(id) => guard(() => void connect(id))}
                 />
                 <p className="border-t border-border px-4 py-2.5 text-ui-sm break-words text-fg-muted">
                   {t('manager.hint')}
@@ -132,46 +175,64 @@ export function ConnectionManager(): React.JSX.Element {
               </div>
 
               <div className="flex min-w-0 flex-1 flex-col">
-                {selected ? (
-                  <>
-                    <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
-                      <div className="flex flex-col gap-5">
-                        <ConnectionDetails connection={selected} />
-                        <SafetyAppearance key={selected.config.id} connection={selected} />
+                <ErrorBoundary resetKey={selectedId}>
+                  {selected ? (
+                    <>
+                      <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
+                        <div className="flex flex-col gap-5">
+                          <ConnectionDetails connection={selected} />
+                          <SafetyAppearance key={selected.config.id} connection={selected} />
+                        </div>
                       </div>
-                    </div>
-                    <ConnectionActions
-                      connection={selected}
-                      connecting={connectingId === selected.config.id}
-                      error={connectError?.id === selected.config.id ? connectError.text : null}
-                      onConnect={() => void connect(selected.config.id)}
-                      onEdit={() => setDialogTarget({ mode: 'edit', connection: selected })}
-                      onDuplicated={(copy) => setChosenId(copy.config.id)}
-                      onDeleted={() => setChosenId(null)}
-                    />
-                  </>
-                ) : (
-                  <EmptyState
-                    icon={<DatabaseIcon />}
-                    title={t('manager.emptyTitle')}
-                    message={t('manager.emptyMessage')}
-                  >
-                    <Button
-                      variant="primary"
-                      onClick={() =>
-                        openCreate(newConnectionConfig(crypto.randomUUID(), new Date()))
-                      }
+                      <ConnectionActions
+                        connection={selected}
+                        connecting={connectingId === selected.config.id}
+                        error={connectError?.id === selected.config.id ? connectError.text : null}
+                        guard={guard}
+                        onConnect={() => guard(() => void connect(selected.config.id))}
+                        onEdit={() => guard(() => openEdit(selected.config.id))}
+                        onDuplicated={(copy) => setChosenId(copy.config.id)}
+                        onDeleted={() => setChosenId(null)}
+                      />
+                    </>
+                  ) : (
+                    <EmptyState
+                      icon={<DatabaseIcon />}
+                      title={t('manager.emptyTitle')}
+                      message={t('manager.emptyMessage')}
                     >
-                      {t('manager.newConnection')}
-                    </Button>
-                  </EmptyState>
-                )}
+                      <Button
+                        variant="primary"
+                        onClick={() =>
+                          openCreate(newConnectionConfig(crypto.randomUUID(), new Date()))
+                        }
+                      >
+                        {t('manager.newConnection')}
+                      </Button>
+                    </EmptyState>
+                  )}
+                </ErrorBoundary>
               </div>
             </div>
           </RadixDialog.Content>
         </RadixDialog.Portal>
       </RadixDialog.Root>
 
+      <UnsavedChangesDialog
+        open={pendingAction !== null}
+        name={selected?.config.name ?? ''}
+        onSave={async () => {
+          const ok = await useAppearanceDraft.getState().save()
+          if (ok) runPending()
+          else setPendingAction(null)
+          return ok
+        }}
+        onDiscard={() => {
+          useAppearanceDraft.getState().discard()
+          runPending()
+        }}
+        onCancel={() => setPendingAction(null)}
+      />
       <ConnectionDialog
         target={dialogTarget}
         onClose={() => setDialogTarget(null)}

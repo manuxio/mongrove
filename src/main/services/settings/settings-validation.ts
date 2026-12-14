@@ -7,9 +7,6 @@ import {
   RESTORE_TABS_MODES,
   RESULTS_VIEWS,
   UI_SCALES,
-  WORKSPACE_COLOR_STYLES,
-  WORKSPACE_TINT_MAX,
-  WORKSPACE_TINT_MIN,
   type AccentId,
   type LanguageSetting,
   type QuerySettings,
@@ -17,8 +14,7 @@ import {
   type Settings,
   type SettingsPatch,
   type ThemeSetting,
-  type UiScale,
-  type WorkspaceColorSettings
+  type UiScale
 } from '@shared/types/settings'
 
 const LANGUAGES: readonly string[] = ['system', ...SUPPORTED_LANGUAGES]
@@ -59,18 +55,8 @@ const reconnectValidators: Validators<ReconnectSettings> = {
   restoreTabs: oneOf(RESTORE_TABS_MODES)
 }
 
-const workspaceColorValidators: Validators<WorkspaceColorSettings> = {
-  style: oneOf(WORKSPACE_COLOR_STYLES),
-  strength: (value): value is number =>
-    Number.isInteger(value) &&
-    (value as number) >= WORKSPACE_TINT_MIN &&
-    (value as number) <= WORKSPACE_TINT_MAX
-}
-
-type GroupName = 'query' | 'reconnect' | 'workspaceColor'
-
 /** Per-field validators of the flat (non-nested) settings. */
-const flatValidators: Validators<Omit<Settings, GroupName>> = {
+const flatValidators: Validators<Omit<Settings, 'query' | 'reconnect'>> = {
   language: isLanguageSetting,
   theme: isThemeSetting,
   accent: isAccentId,
@@ -83,8 +69,7 @@ const FLAT_KEYS = Object.keys(flatValidators) as FlatKey[]
 /** Nested groups: merged field by field, each field validated on its own. */
 const groups = {
   query: queryValidators,
-  reconnect: reconnectValidators,
-  workspaceColor: workspaceColorValidators
+  reconnect: reconnectValidators
 } as const
 type GroupKey = keyof typeof groups
 const GROUP_KEYS = Object.keys(groups) as GroupKey[]
@@ -115,10 +100,6 @@ export function sanitizeSettings(raw: unknown): Settings {
     reconnect: {
       ...DEFAULT_SETTINGS.reconnect,
       ...pickValid(source['reconnect'], reconnectValidators)
-    },
-    workspaceColor: {
-      ...DEFAULT_SETTINGS.workspaceColor,
-      ...pickValid(source['workspaceColor'], workspaceColorValidators)
     }
   }
   for (const key of FLAT_KEYS) {
@@ -150,10 +131,6 @@ export function sanitizeSettingsPatch(raw: unknown): SettingsPatch | null {
     const reconnect = pickValid(raw['reconnect'], reconnectValidators)
     if (Object.keys(reconnect).length > 0) patch.reconnect = reconnect
   }
-  if (Object.hasOwn(raw, 'workspaceColor')) {
-    const workspaceColor = pickValid(raw['workspaceColor'], workspaceColorValidators)
-    if (Object.keys(workspaceColor).length > 0) patch.workspaceColor = workspaceColor
-  }
   return patch
 }
 
@@ -163,8 +140,7 @@ export function mergeSettings(current: Settings, patch: SettingsPatch): Settings
     ...current,
     ...patch,
     query: { ...current.query, ...patch.query },
-    reconnect: { ...current.reconnect, ...patch.reconnect },
-    workspaceColor: { ...current.workspaceColor, ...patch.workspaceColor }
+    reconnect: { ...current.reconnect, ...patch.reconnect }
   })
 }
 
@@ -181,12 +157,7 @@ export function settingsEqual(a: Settings, b: Settings): boolean {
 
 /** Deep copy (settings only hold primitives and one level of nested groups). */
 export function cloneSettings(settings: Settings): Settings {
-  return {
-    ...settings,
-    query: { ...settings.query },
-    reconnect: { ...settings.reconnect },
-    workspaceColor: { ...settings.workspaceColor }
-  }
+  return { ...settings, query: { ...settings.query }, reconnect: { ...settings.reconnect } }
 }
 
 function assign<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {

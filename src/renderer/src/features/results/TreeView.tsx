@@ -176,14 +176,14 @@ export function TreeView({
                       <span className="inline-block w-[1em] shrink-0" aria-hidden="true" />
                     )}
                     <span
-                      className={`truncate font-mono ${
+                      className={`truncate font-mono select-text ${
                         row.isRoot ? 'text-fg' : row.isIndex ? 'text-fg-muted' : 'text-accent-text'
                       }`}
                     >
                       {row.key}
                     </span>
                   </div>
-                  <div className="flex min-w-0 pr-2">
+                  <div className="flex min-w-0 pr-2 select-text">
                     <ValueText value={row.value} type={row.type} format="shell" summary={summary} />
                   </div>
                   <div className="truncate text-fg-muted">{typeName(row.type)}</div>

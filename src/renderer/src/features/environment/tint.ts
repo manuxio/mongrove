@@ -1,11 +1,13 @@
 /**
- * Workspace colour (PROJECT.md §13). With the `tint` style the chrome background is
+ * Workspace colour (PROJECT.md §13). With the `tint` style the chrome gets soft gradients
+ * from the connection colour whose strongest point is
  * `color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel))` (see
- * app/styles.css). This module reproduces that mix to cap the user's strength so that every
- * text colour used on the chrome stays at >= 4.5:1 in both themes, and builds the CSS
- * variables shared by the real workspace and the Settings preview.
+ * app/styles.css; every other stop mixes less colour). This module reproduces that mix to
+ * cap the connection's strength so that every text colour used on the chrome stays at
+ * >= 4.5:1 in both themes, and builds the CSS variables shared by the real workspace and
+ * the preview in the connection manager.
  */
-import type { WorkspaceColorStyle } from '@shared/types/settings'
+import type { WorkspaceColorStyle } from '@shared/types/connection'
 
 /** Minimum contrast for normal text (WCAG 2.x AA). */
 export const MIN_CONTRAST = 4.5
