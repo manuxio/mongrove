@@ -1,3 +1,4 @@
+import { useSettingsStore } from '../settings/settings-store'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
@@ -111,7 +112,9 @@ export function useQueryController(tab: QueryTab): QueryController {
     if (current.resultTab === 'code') {
       updateQueryTab(tabId, (s) => ({ ...s, resultTab: 'result' }))
     }
-    void runFind(tabId, target, query, 0, current.pageSize, { countAfter: true })
+    // Settings › "Count all matching documents in the background" (on by default).
+    const countAfter = useSettingsStore.getState().settings?.query.countInBackground ?? true
+    void runFind(tabId, target, query, 0, current.pageSize, { countAfter })
   }, [currentQuery, tabId, target])
 
   const runCountOnly = useCallback(() => {

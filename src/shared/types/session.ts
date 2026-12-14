@@ -28,6 +28,27 @@ export interface WindowSession {
   connectionIds: string[]
 }
 
+/**
+ * Tabs of a connection that was disconnected, offered again on reconnect. Shared by all
+ * windows and persisted with the session.
+ */
+export interface RecentConnectionTabs {
+  tabs: TabSnapshot[]
+  activeTabId: string | null
+  /** ISO date of when the connection's tabs were last closed. */
+  closedAt: string
+}
+
+export interface RecentTabsRequest {
+  connectionId: string
+}
+
+export interface AddRecentTabsRequest {
+  connectionId: string
+  tabs: TabSnapshot[]
+  activeTabId: string | null
+}
+
 export interface OpenWindowRequest {
   /** Tabs to open in the new window (e.g. a tab dragged out of a window). */
   tabs?: TabSnapshot[]

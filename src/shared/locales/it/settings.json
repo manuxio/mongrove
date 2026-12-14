@@ -1,9 +1,18 @@
 {
   "title": "Impostazioni",
+  "open": "Impostazioni",
+  "nav": {
+    "label": "Sezioni delle impostazioni",
+    "appearance": "Aspetto",
+    "queries": "Query e risultati",
+    "connections": "Connessioni",
+    "about": "Informazioni su Mongrove"
+  },
   "language": {
     "label": "Lingua",
-    "description": "Le modifiche vengono applicate subito.",
+    "hint": "Si applica subito, senza riavviare",
     "system": "Lingua di sistema",
+    "systemWith": "Sistema ({language})",
     "names": {
       "en": "English",
       "it": "Italiano"
@@ -14,5 +23,68 @@
     "system": "Sistema",
     "light": "Chiaro",
     "dark": "Scuro"
+  },
+  "accent": {
+    "label": "Colore principale",
+    "hint": "Pulsanti, selezione e focus",
+    "names": {
+      "green": "Verde",
+      "teal": "Verde acqua",
+      "blue": "Blu",
+      "indigo": "Indaco",
+      "purple": "Viola",
+      "pink": "Rosa",
+      "orange": "Arancione",
+      "amber": "Ambra"
+    }
+  },
+  "uiScale": {
+    "label": "Dimensione del testo dell'interfaccia",
+    "option": "{size, number} px",
+    "default": "{size, number} px (predefinita)"
+  },
+  "query": {
+    "defaultView": {
+      "label": "Vista predefinita dei risultati",
+      "hint": "Per le nuove schede di query",
+      "tree": "Albero",
+      "table": "Tabella"
+    },
+    "pageSize": {
+      "label": "Documenti per pagina",
+      "option": "{count, number}"
+    },
+    "timeout": {
+      "label": "Timeout delle query",
+      "hint": "Inviato come maxTimeMS",
+      "none": "Nessun timeout",
+      "seconds": "{count, plural, one {# secondo} other {# secondi}}",
+      "minutes": "{count, plural, one {# minuto} other {# minuti}}"
+    },
+    "count": {
+      "label": "Conta tutti i documenti corrispondenti",
+      "hint": "Può essere lento sulle collezioni grandi",
+      "switch": "In background"
+    }
+  },
+  "reconnect": {
+    "restoreTabs": {
+      "label": "Alla riconnessione, riapri le ultime schede",
+      "hint": "Le schede di una connessione chiusa vengono ricordate e riproposte quando ti riconnetti.",
+      "ask": "Chiedi",
+      "always": "Sempre",
+      "never": "Mai"
+    }
+  },
+  "about": {
+    "version": "Versione",
+    "platform": "Piattaforma",
+    "loading": "Caricamento…",
+    "unavailable": "Non disponibile",
+    "platforms": {
+      "win32": "Windows",
+      "darwin": "macOS",
+      "linux": "Linux"
+    }
   }
 }

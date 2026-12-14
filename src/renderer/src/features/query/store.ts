@@ -1,5 +1,14 @@
+import { useMemo } from 'react'
 import { create } from 'zustand'
-import { createQueryTabState, type QueryTabState } from './state'
+import type { JsonValue } from '@shared/bson-serialize'
+import { useSettingsStore } from '../settings/settings-store'
+import {
+  createQueryTabState,
+  fromQueryTabSnapshot,
+  toQueryTabSnapshot,
+  type QueryTabDefaults,
+  type QueryTabState
+} from './state'
 
 /**
  * Per-tab query state, keyed by tab id, so switching tabs keeps fields, results, page and
@@ -16,7 +25,7 @@ export const useQueryStore = create<QueryStore>()((set) => ({
   tabs: {},
   update: (tabId, reducer) =>
     set((store) => {
-      const current = store.tabs[tabId] ?? createQueryTabState()
+      const current = store.tabs[tabId] ?? createQueryTabState(tabDefaults())
       const next = reducer(current)
       if (next === current && store.tabs[tabId]) return store
       return { tabs: { ...store.tabs, [tabId]: next } }
@@ -29,16 +38,24 @@ export const useQueryStore = create<QueryStore>()((set) => ({
     })
 }))
 
-/** Shared state for tabs that have no entry yet (never mutated). */
-const DEFAULT_TAB_STATE: QueryTabState = createQueryTabState()
+/** New-tab defaults from Settings (page size, results view). */
+function tabDefaults(): QueryTabDefaults {
+  const query = useSettingsStore.getState().settings?.query
+  return query ? { pageSize: query.pageSize, viewMode: query.defaultView } : {}
+}
 
-/** The state of one tab. */
+/** The state of one tab (Settings defaults until the tab's state is first written). */
 export function useQueryTab(tabId: string): QueryTabState {
-  return useQueryStore((store) => store.tabs[tabId] ?? DEFAULT_TAB_STATE)
+  const entry = useQueryStore((store) => store.tabs[tabId])
+  const pageSize = useSettingsStore((store) => store.settings?.query.pageSize)
+  const viewMode = useSettingsStore((store) => store.settings?.query.defaultView)
+  // Shared, never mutated; rebuilt only when the defaults change.
+  const fallback = useMemo(() => createQueryTabState({ pageSize, viewMode }), [pageSize, viewMode])
+  return entry ?? fallback
 }
 
 export function getQueryTab(tabId: string): QueryTabState {
-  return useQueryStore.getState().tabs[tabId] ?? DEFAULT_TAB_STATE
+  return useQueryStore.getState().tabs[tabId] ?? createQueryTabState(tabDefaults())
 }
 
 export function updateQueryTab(
@@ -46,4 +63,16 @@ export function updateQueryTab(
   reducer: (state: QueryTabState) => QueryTabState
 ): void {
   useQueryStore.getState().update(tabId, reducer)
+}
+
+/** The tab's query state as plain JSON for a session or a dragged tab (no results). */
+export function toSnapshotState(tabId: string): JsonValue {
+  const snapshot = toQueryTabSnapshot(getQueryTab(tabId))
+  return { ...snapshot, fields: { ...snapshot.fields } }
+}
+
+/** Replaces the tab's query state with a (validated) snapshot. Nothing is run. */
+export function restoreFromSnapshot(tabId: string, state: unknown): void {
+  const restored = fromQueryTabSnapshot(state)
+  useQueryStore.setState((store) => ({ tabs: { ...store.tabs, [tabId]: restored } }))
 }

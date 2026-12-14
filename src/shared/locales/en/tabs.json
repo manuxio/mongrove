@@ -5,12 +5,25 @@
   "tooltip": "{connection} › {database} › {collection}",
   "close": "Close tab {title}",
   "closeShortcut": "Close (Ctrl+W, middle-click)",
-  "keyboardHint": "Arrow keys switch tabs, Ctrl+Shift+Left/Right moves the tab, Delete closes it.",
+  "keyboardHint": "Arrow keys switch tabs, Ctrl+Shift+Left/Right moves the tab, Delete closes it, Shift+F10 opens its menu (move to a new window).",
   "allTabs": "All tabs",
   "allTabsCount": "{count, plural, one {All tabs (# open)} other {All tabs (# open)}}",
   "readOnly": "Read-only",
   "breadcrumb": {
     "label": "Location",
     "address": "({address})"
+  },
+  "moveActiveToNewWindow": "Move current tab to new window",
+  "menu": {
+    "label": "Actions for tab {title}",
+    "moveToNewWindow": "Move to new window",
+    "close": "Close tab"
+  },
+  "restore": {
+    "title": "Restore tabs?",
+    "message": "Restore {count, plural, one {the tab that was} other {the # tabs that were}} open on {connection}?",
+    "restore": "Restore",
+    "notNow": "Not now",
+    "dontAskAgain": "Don't ask again"
   }
 }

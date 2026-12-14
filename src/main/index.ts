@@ -1,77 +1,89 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, shell } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { IPC_EVENTS } from '@shared/ipc-contract'
 import { resolveLanguageSetting } from '@shared/i18n/resolve'
-import { applyAppMenu, changeMainLanguage, initMainI18n } from './i18n'
+import { applyAppMenu, changeMainLanguage, initMainI18n, setMenuActions } from './i18n'
 import type { LanguageCode } from '@shared/locales/languages'
 import type { Settings } from '@shared/types/settings'
 import { setupMainProcess } from './ipc'
+import type { WindowManager } from './windows/window-manager'
 
-function createWindow(): BrowserWindow {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
-    show: false,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.cjs'),
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      webSecurity: true
+/** Starts Mongrove in the process that holds the single-instance lock. */
+function start(): void {
+  let windowManager: WindowManager | undefined
+
+  // Starting Mongrove again opens a new window here instead of a second process (§22).
+  // Before setup completes the first window is about to open anyway.
+  app.on('second-instance', () => {
+    const win = windowManager?.openWindow()
+    if (win) {
+      if (win.isMinimized()) win.restore()
+      win.focus()
     }
   })
 
-  win.once('ready-to-show', () => win.show())
-
-  // Links never open inside the app window.
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://')) void shell.openExternal(url)
-    return { action: 'deny' }
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
   })
-  win.webContents.on('will-navigate', (event) => event.preventDefault())
 
-  const devUrl = process.env['ELECTRON_RENDERER_URL']
-  if (!app.isPackaged && devUrl) {
-    void win.loadURL(devUrl)
-  } else {
-    void win.loadFile(join(__dirname, '../renderer/index.html'))
-  }
-  return win
+  void app.whenReady().then(async () => {
+    const devServerUrl = process.env['ELECTRON_RENDERER_URL']
+    const services = await setupMainProcess({
+      userDataDir: app.getPath('userData'),
+      rendererDir: join(__dirname, '../renderer'),
+      preloadPath: join(__dirname, '../preload/index.cjs'),
+      devServerUrl: !app.isPackaged ? devServerUrl : undefined
+    })
+    const { settingsService, connections, sessionService } = services
+    const windows = services.windowManager
+    windowManager = windows
+
+    // The same OS locale is reported to the renderer by app:getInfo.
+    const languageOf = (setting: Settings): LanguageCode =>
+      resolveLanguageSetting(setting.language, app.getSystemLocale())
+    initMainI18n(languageOf(settingsService.get()))
+    setMenuActions({
+      newWindow: () => windows.openWindow().focus(),
+      // Settings open in the focused window (or the first one).
+      openSettings: () => {
+        const target = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+        target?.webContents.send(IPC_EVENTS.app.openSettings, null)
+      }
+    })
+    applyAppMenu()
+    settingsService.onChange((settings) => {
+      void changeMainLanguage(languageOf(settings))
+    })
+
+    // Before quitting: keep every window in the session, write it, and close MongoDB clients
+    // and SSH tunnels.
+    let quitting = false
+    app.on('before-quit', (event) => {
+      if (quitting) return
+      quitting = true
+      windows.setQuitting()
+      event.preventDefault()
+      // Freeze and write the session first: closing the connections makes the windows drop
+      // their tabs, which must not reach the saved session.
+      sessionService.freeze()
+      void sessionService
+        .flush()
+        .catch(() => undefined)
+        .then(() => connections.manager.closeAll())
+        .finally(() => app.quit())
+    })
+
+    // Restores the saved windows, or opens a fresh one.
+    windows.openWindow()
+    app.on('activate', () => {
+      if (windows.count === 0) windows.openWindow()
+    })
+  })
 }
 
-void app.whenReady().then(async () => {
-  const devServerUrl = process.env['ELECTRON_RENDERER_URL']
-  const { settingsService, connections } = await setupMainProcess({
-    userDataDir: app.getPath('userData'),
-    rendererDir: join(__dirname, '../renderer'),
-    devServerUrl: !app.isPackaged ? devServerUrl : undefined
-  })
-
-  // The same OS locale is reported to the renderer by app:getInfo.
-  const languageOf = (setting: Settings): LanguageCode =>
-    resolveLanguageSetting(setting.language, app.getSystemLocale())
-  initMainI18n(languageOf(settingsService.get()))
-  applyAppMenu()
-  settingsService.onChange((settings) => {
-    void changeMainLanguage(languageOf(settings))
-  })
-
-  // Close MongoDB clients and SSH tunnels before quitting.
-  let quitting = false
-  app.on('before-quit', (event) => {
-    if (quitting) return
-    quitting = true
-    event.preventDefault()
-    void connections.manager.closeAll().finally(() => app.quit())
-  })
-
-  createWindow()
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
-  })
-})
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+// Kept in development too, so two dev instances do not fight over the same files.
+if (app.requestSingleInstanceLock()) {
+  start()
+} else {
+  app.quit()
+}

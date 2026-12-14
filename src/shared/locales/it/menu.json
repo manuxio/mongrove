@@ -5,10 +5,12 @@
     "hide": "Nascondi {appName}",
     "hideOthers": "Nascondi altre",
     "showAll": "Mostra tutte",
-    "quit": "Esci da {appName}"
+    "quit": "Esci da {appName}",
+    "settings": "Impostazioni…"
   },
   "file": {
     "label": "File",
+    "newWindow": "Nuova finestra",
     "closeWindow": "Chiudi finestra",
     "quit": "Esci da {appName}"
   },

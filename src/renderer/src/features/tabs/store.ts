@@ -1,11 +1,15 @@
 import { create } from 'zustand'
 import type { CollectionRef } from '@shared/types/explorer'
+import type { TabSnapshot } from '@shared/types/session'
 import { useConnectionsStore } from '../connections/store'
+import { restoreFromSnapshot, toSnapshotState } from '../query/store'
+import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
   addTab,
   closeTabById,
   cycleTabId,
   disconnectedConnections,
+  insertTabs,
   moveTabIndex,
   removeTabs,
   setTabReadOnly
@@ -29,9 +33,24 @@ export interface TabsState {
   cycleTabs: (step: number) => void
   moveTab: (fromIndex: number, toIndex: number) => void
   setReadOnly: (id: string, readOnly: boolean) => void
+  /**
+   * Adds tabs from snapshots (session restore, a tab dropped from another window): ids that
+   * collide get a new one, the query state is restored (nothing is run). Inserts at `index`
+   * (default: the end) and activates `activeTabId` (old id) or the first added tab. Returns
+   * the ids the tabs got, in order.
+   */
+  addSnapshots: (
+    snapshots: ValidSnapshot[],
+    options?: { index?: number; activeTabId?: string | null }
+  ) => string[]
+  /**
+   * Removes a tab that moved to another window: no confirmation, no user-close side
+   * effects (its state now lives in the other window).
+   */
+  removeMovedTab: (id: string) => void
 }
 
-function newTabId(): string {
+export function newTabId(): string {
   return `tab-${crypto.randomUUID()}`
 }
 
@@ -79,24 +98,75 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
 
   setReadOnly(id, readOnly) {
     set((state) => ({ tabs: setTabReadOnly(state.tabs, id, readOnly) }))
+  },
+
+  addSnapshots(snapshots, options = {}) {
+    const { snapshots: resolved, renamed } = resolveIdCollisions(
+      snapshots,
+      get().tabs.map((t) => t.id),
+      newTabId
+    )
+    if (resolved.length === 0) return []
+    for (const snapshot of resolved) restoreFromSnapshot(snapshot.tab.id, snapshot.state)
+    const active = options.activeTabId
+      ? (renamed.get(options.activeTabId) ?? options.activeTabId)
+      : null
+    set((state) =>
+      insertTabs(
+        state,
+        resolved.map((s) => s.tab),
+        options.index,
+        active
+      )
+    )
+    return resolved.map((s) => s.tab.id)
+  },
+
+  removeMovedTab(id) {
+    set((state) => closeTabById(state, id))
   }
 }))
+
+/** A tab and its query state as plain JSON, or null when the tab does not exist. */
+export function snapshotTab(id: string): TabSnapshot | null {
+  const tab = useTabsStore.getState().tabs.find((t) => t.id === id)
+  return tab ? { tab: tabToJson(tab), state: toSnapshotState(tab.id) } : null
+}
 
 /** The active tab, or null. */
 export function useActiveTab(): Tab | null {
   return useTabsStore((s) => s.tabs.find((t) => t.id === s.activeTabId) ?? null)
 }
 
+/** Called with a connection's tabs (as snapshots) right before they are closed. */
+export type ConnectionTabsClosing = (
+  connectionId: string,
+  tabs: TabSnapshot[],
+  activeTabId: string | null
+) => void
+
 /**
- * Closes the tabs of a connection when it goes from live to disconnected. Call once at
+ * Closes the tabs of a connection when it goes from live to disconnected. `onClosing`
+ * receives their snapshots first (to offer them again on reconnect). Call once at
  * start-up; returns the unsubscribe function.
  */
-export function startTabsConnectionSync(): () => void {
+export function startTabsConnectionSync(onClosing?: ConnectionTabsClosing): () => void {
   let previous = useConnectionsStore.getState().statuses
   return useConnectionsStore.subscribe((state) => {
     if (state.statuses === previous) return
     const closed = disconnectedConnections(previous, state.statuses)
     previous = state.statuses
-    for (const id of closed) useTabsStore.getState().closeConnectionTabs(id)
+    for (const id of closed) {
+      const tabs = useTabsStore.getState()
+      const own = tabs.tabs.filter((t) => t.connectionId === id)
+      if (own.length > 0 && onClosing) {
+        const snapshots = own
+          .map((t) => snapshotTab(t.id))
+          .filter((s): s is TabSnapshot => s !== null)
+        const active = own.some((t) => t.id === tabs.activeTabId) ? tabs.activeTabId : null
+        onClosing(id, snapshots, active)
+      }
+      tabs.closeConnectionTabs(id)
+    }
   })
 }

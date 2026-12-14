@@ -5,12 +5,25 @@
   "tooltip": "{connection} › {database} › {collection}",
   "close": "Chiudi la scheda {title}",
   "closeShortcut": "Chiudi (Ctrl+W, clic centrale)",
-  "keyboardHint": "Le frecce cambiano scheda, Ctrl+Maiusc+Sinistra/Destra sposta la scheda, Canc la chiude.",
+  "keyboardHint": "Le frecce cambiano scheda, Ctrl+Maiusc+Sinistra/Destra sposta la scheda, Canc la chiude, Maiusc+F10 apre il suo menu (sposta in una nuova finestra).",
   "allTabs": "Tutte le schede",
   "allTabsCount": "{count, plural, one {Tutte le schede (# aperta)} other {Tutte le schede (# aperte)}}",
   "readOnly": "Sola lettura",
   "breadcrumb": {
     "label": "Posizione",
     "address": "({address})"
+  },
+  "moveActiveToNewWindow": "Sposta la scheda corrente in una nuova finestra",
+  "menu": {
+    "label": "Azioni per la scheda {title}",
+    "moveToNewWindow": "Sposta in una nuova finestra",
+    "close": "Chiudi scheda"
+  },
+  "restore": {
+    "title": "Ripristinare le schede?",
+    "message": "Vuoi riaprire {count, plural, one {la scheda che era aperta} other {le # schede che erano aperte}} su {connection}?",
+    "restore": "Ripristina",
+    "notNow": "Non ora",
+    "dontAskAgain": "Non chiedere più"
   }
 }

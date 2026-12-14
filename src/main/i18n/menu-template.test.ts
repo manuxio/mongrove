@@ -86,4 +86,28 @@ describe('buildMenuTemplate', () => {
       expect(all.filter((label) => /^[a-z]+\.[a-zA-Z]+$/.test(label))).toEqual([])
     }
   })
+
+  it('adds File › New window with its shortcut when the action is set', () => {
+    const newWindow = (): void => undefined
+    for (const platform of ['darwin', 'win32'] as const) {
+      const template = buildMenuTemplate(translator('en'), {
+        ...base,
+        platform,
+        actions: { newWindow }
+      })
+      const file = submenu(template[platform === 'darwin' ? 1 : 0])
+      expect(file[0]).toEqual({
+        label: 'New Window',
+        accelerator: 'CmdOrCtrl+Shift+N',
+        click: newWindow
+      })
+      expect(file[1]).toMatchObject({ type: 'separator' })
+    }
+    const it = buildMenuTemplate(translator('it'), {
+      ...base,
+      platform: 'linux',
+      actions: { newWindow }
+    })
+    expect(submenu(it[0])[0]?.label).toBe('Nuova finestra')
+  })
 })

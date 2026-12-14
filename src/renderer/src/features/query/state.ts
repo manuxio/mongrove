@@ -6,7 +6,7 @@
  * Every operation (find, count, explain) carries the id chosen when it started. A response
  * whose id is not the current one belongs to a superseded call and is ignored.
  */
-import type { ReadPreferenceMode } from '@shared/types/connection'
+import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import type { ExplainSummary, QueryText } from '@shared/types/query'
 
 export type ViewMode = 'tree' | 'table'
@@ -110,13 +110,19 @@ export interface QueryTabState {
 
 const IDLE: OperationState = { status: 'idle', operationId: null, error: null }
 
-export function createQueryTabState(): QueryTabState {
+/** Defaults of a new tab, from Settings › Queries and results. */
+export interface QueryTabDefaults {
+  pageSize?: number
+  viewMode?: ViewMode
+}
+
+export function createQueryTabState(defaults: QueryTabDefaults = {}): QueryTabState {
   return {
     fields: EMPTY_FIELDS,
     readPreference: null,
     timeoutMs: '',
-    pageSize: DEFAULT_PAGE_SIZE,
-    viewMode: 'tree',
+    pageSize: defaults.pageSize ?? DEFAULT_PAGE_SIZE,
+    viewMode: defaults.viewMode ?? 'tree',
     resultTab: 'result',
     find: { ...IDLE, request: null, result: null },
     count: { ...IDLE, query: null, value: null, durationMs: null },
@@ -275,4 +281,74 @@ export function knownTotal(state: QueryTabState): number | null {
   const query = state.find.result?.query ?? null
   if (state.count.status !== 'done' || state.count.value === null) return null
   return sameQuery(state.count.query, query) ? state.count.value : null
+}
+
+// ---------------------------------------------------------------------------------------------
+// Snapshots (session restore, tabs dragged between windows — PROJECT.md §22)
+
+/**
+ * What a tab's query state looks like on disk and between windows: only what the user typed
+ * or chose. Never results, documents or anything secret.
+ */
+export interface QueryTabSnapshot {
+  fields: QueryFields
+  readPreference: ReadPreferenceMode | null
+  timeoutMs: string
+  pageSize: number
+  viewMode: ViewMode
+  resultTab: ResultTab
+}
+
+const VIEW_MODES: readonly ViewMode[] = ['tree', 'table']
+const RESULT_TABS: readonly ResultTab[] = ['result', 'code', 'explain']
+/** Upper bound for a restored text field (a snapshot comes from disk or another window). */
+const MAX_FIELD_LENGTH = 1_000_000
+
+export function toQueryTabSnapshot(state: QueryTabState): QueryTabSnapshot {
+  return {
+    fields: { ...state.fields },
+    readPreference: state.readPreference,
+    timeoutMs: state.timeoutMs,
+    pageSize: state.pageSize,
+    viewMode: state.viewMode,
+    resultTab: state.resultTab
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function textField(value: unknown): string {
+  return typeof value === 'string' && value.length <= MAX_FIELD_LENGTH ? value : ''
+}
+
+function oneOf<T extends string>(allowed: readonly T[], value: unknown, fallback: T): T {
+  return allowed.find((item) => item === value) ?? fallback
+}
+
+/**
+ * A fresh tab state with the snapshot's values applied. Invalid or unknown values fall back
+ * to the defaults one by one (a damaged snapshot still restores what it can).
+ */
+export function fromQueryTabSnapshot(value: unknown): QueryTabState {
+  const base = createQueryTabState()
+  if (!isRecord(value)) return base
+  const fields = isRecord(value['fields']) ? value['fields'] : {}
+  const pageSize = value['pageSize']
+  return {
+    ...base,
+    fields: {
+      filter: textField(fields['filter']),
+      projection: textField(fields['projection']),
+      sort: textField(fields['sort']),
+      skip: textField(fields['skip']),
+      limit: textField(fields['limit'])
+    },
+    readPreference: READ_PREFERENCE_MODES.find((mode) => mode === value['readPreference']) ?? null,
+    timeoutMs: textField(value['timeoutMs']),
+    pageSize: PAGE_SIZES.find((size) => size === pageSize) ?? DEFAULT_PAGE_SIZE,
+    viewMode: oneOf(VIEW_MODES, value['viewMode'], base.viewMode),
+    resultTab: oneOf(RESULT_TABS, value['resultTab'], base.resultTab)
+  }
 }

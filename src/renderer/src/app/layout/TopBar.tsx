@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton } from '../../components/ui/IconButton'
 import { LogoIcon, MoonIcon, SunIcon } from '../../components/ui/icons'
+import { useSettingsDialog } from '../../features/settings/dialog-store'
+import { SettingsIcon } from '../../features/settings/SettingsIcon'
 
 interface TopBarProps {
   isDark: boolean
@@ -11,7 +13,8 @@ interface TopBarProps {
 }
 
 export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.JSX.Element {
-  const { t } = useTranslation('layout')
+  const { t } = useTranslation(['layout', 'settings'])
+  const openSettings = useSettingsDialog((state) => state.open)
   const themeLabel = isDark ? t('topBar.switchToLight') : t('topBar.switchToDark')
 
   return (
@@ -29,6 +32,9 @@ export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.J
       </div>
       <IconButton label={themeLabel} onClick={onToggleTheme}>
         {isDark ? <SunIcon className="text-base" /> : <MoonIcon className="text-base" />}
+      </IconButton>
+      <IconButton label={t('settings:open')} onClick={() => openSettings()}>
+        <SettingsIcon className="text-base" />
       </IconButton>
     </header>
   )

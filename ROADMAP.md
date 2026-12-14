@@ -22,8 +22,9 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [x] Tree: databases, Collections (N), GridFS Buckets (N), System (N), Indexes (N)
 - [x] Tree search (Ctrl+F) and aA button
 - [x] Multiple tabs + breadcrumb
-- [ ] Single instance, several windows, tabs draggable between windows
-- [ ] Session restore
+- [x] Single instance, several windows, tabs draggable between windows
+- [x] Session restore
+- [x] Tabs of a disconnected connection remembered and offered again on reconnect
 - [x] Query / Projection / Sort / Skip / Limit fields with shell syntax
 - [x] Results: tree view and table view, pagination, counter
 - [x] Query Code tab (shell) with Copy code
@@ -93,7 +94,10 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [ ] Tests: permission matrix, limits, no secrets in results
 
 ## Phase 6 — Polish and distribution
-- [ ] Settings (default page size, history limit, theme, fonts)
+- [x] Settings window: language, theme, accent colour, text size, query defaults, reconnect behaviour
+- [ ] Settings still to add: history limit, fonts, density, copy format
 - [ ] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
 - [ ] Installers for Windows, macOS, Linux
+- [ ] Release workflow: tag → build on the three systems → GitHub Release
+- [ ] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
 - [ ] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues)

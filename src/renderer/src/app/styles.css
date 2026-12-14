@@ -31,7 +31,11 @@
 }
 
 @theme {
-  /* Interface text size: 13 px by default (Settings mockup). */
+  /*
+   * Interface text size: 13 px by default (Settings mockup). Every size and spacing is in
+   * rem, so Settings > Interface text size scales them all through the root font size
+   * (--mg-root-font-size, set by app/theme.ts: 12/13 and 14/13 of 100%).
+   */
   --text-ui: 0.8125rem;
   --text-ui--line-height: 1.25rem;
   --text-ui-sm: 0.75rem;
@@ -60,6 +64,10 @@
   --mg-border-strong: #c9ced4;
   --mg-fg: #1b1f23; /* 16.6:1 on surface */
   --mg-fg-muted: #57606a; /* 6.4:1 on surface, 5.6:1 on hover */
+  /*
+   * Accent tokens (accent, accent-hover, accent-fg, accent-subtle, accent-text, focus): these
+   * are the `green` preset; app/accents.ts overrides them with the preset chosen in Settings.
+   */
   --mg-accent: #1a7350; /* 5.8:1 with accent-fg */
   --mg-accent-hover: #155f42;
   --mg-accent-fg: #ffffff;
@@ -111,6 +119,10 @@
   body,
   #root {
     height: 100%;
+  }
+
+  html {
+    font-size: var(--mg-root-font-size, 100%);
   }
 
   body {
