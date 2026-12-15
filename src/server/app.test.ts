@@ -356,7 +356,10 @@ describe('groups', () => {
     expect(dave.socket.events(IPC_EVENTS.connections.status)).toEqual([
       { connectionId: 'c2', state: 'disconnected', reason: 'accessRevoked' }
     ])
-    expect(erin.socket.frames).toEqual([])
+    // Erin is unaffected. Only access and status events are checked: a connect saves
+    // lastConnectedAt asynchronously, so a late connections:changed frame may still arrive.
+    expect(erin.socket.events(IPC_EVENTS.access.changed)).toEqual([])
+    expect(erin.socket.events(IPC_EVENTS.connections.status)).toEqual([])
     expect(test.app.shared.usersOf('c2')).toEqual(['erin'])
 
     // Deleting the group revokes Erin, and drops its assignments.
