@@ -15,8 +15,9 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | `MONGROVE_PUBLIC_URL` | The URL users open, e.g. `https://mongrove.example.com` (default `http://localhost:<port>`). Used for Origin checks. |
 | `MONGROVE_PORT` | HTTP port (default `8080`). |
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`). Put it on a persistent volume. |
-| `MONGROVE_MOCK_USERS` | JSON list of test users: `[{"sub":"alice","name":"Alice","email":"alice@example.com"}]`. |
+| `MONGROVE_MOCK_USERS` | JSON list of test users: `[{"sub":"alice","name":"Alice","email":"alice@example.com","groups":["dba"]}]`. `groups` (optional) simulates the provider's groups claim. |
 | `MONGROVE_ADMINS` | Comma-separated `sub` values of the global admins. |
+| `MONGROVE_ADMIN_GROUPS` | Comma-separated group ids (lowercase letters, digits, `-`, `_`, `.`). Members of these groups — from the sign-in claim or added in **Administration › Groups** — are global admins too. Empty by default. |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
 | `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
 
@@ -52,6 +53,11 @@ Then open <http://localhost:8080>:
 3. In **Access**, give **bob** *Read* on `mongo-ro` and **carol** *Read & write* on
    `mongo-rw`.
 4. Sign in as bob or carol (in a private window) to see only their connections.
+
+The demo users also carry a simulated groups claim: **bob** is in `devs`, **carol** in
+`dba`, **dave** in no group. Groups seen at sign-in appear in **Administration › Groups**
+as "From sign-in"; create one (for example `devs`) and give it access in **Access** to
+reach every member at once. Add dave to a group there to give him its access too.
 
 ## Kubernetes
 
