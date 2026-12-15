@@ -1,19 +1,38 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Assignment, KnownUser } from '@shared/types/auth'
+import type { AdminGroup, Assignment, KnownUser } from '@shared/types/auth'
 import type { SavedConnection } from '@shared/types/connection'
 import {
   accessOf,
   cellToRequest,
   filterAccess,
+  groupSubject,
   indexAssignments,
+  inheritedAccess,
+  memberCount,
+  sortGroups,
   sortUsers,
+  userCell,
+  userSubject,
   withAssignment,
-  withoutUser
+  withLocalMembers,
+  withoutSubject
 } from './matrix'
-import { createAdminStore, savingKey, type AdminApi } from './store'
+import { createAdminStore, groupSavingKey, savingKey, type AdminApi } from './store'
 
 function user(sub: string, name: string, extra: Partial<KnownUser> = {}): KnownUser {
-  return { sub, name, isAdmin: false, lastSignInAt: null, ...extra }
+  return { sub, name, isAdmin: false, lastSignInAt: null, groups: [], ...extra }
+}
+
+function group(id: string, name: string, extra: Partial<AdminGroup> = {}): AdminGroup {
+  return {
+    id,
+    name,
+    managed: true,
+    isAdminGroup: false,
+    members: [],
+    signInMembers: [],
+    ...extra
+  }
 }
 
 function connection(id: string, name: string, host = 'localhost'): SavedConnection {
@@ -24,69 +43,153 @@ function connection(id: string, name: string, host = 'localhost'): SavedConnecti
 }
 
 const alice = user('alice-sub', 'Alice', { email: 'alice@example.test' })
-const bob = user('bob-sub', 'Bob')
+const bob = user('bob-sub', 'Bob', {
+  groups: [
+    { id: 'dba', sources: ['signIn'] },
+    { id: 'devs', sources: ['local'] }
+  ]
+})
 const root = user('root-sub', 'Zed Root', { isAdmin: true })
 const prod = connection('prod', 'Production', 'db1.internal')
 const dev = connection('dev', 'Development')
+const dba = group('dba', 'Database admins', { signInMembers: ['bob-sub'] })
+const devs = group('devs', 'Developers', { members: ['bob-sub'] })
+const seen = group('ops', 'ops', { managed: false, signInMembers: ['carol-sub'] })
+
+const ALICE = userSubject('alice-sub')
+const BOB = userSubject('bob-sub')
+const DBA = groupSubject('dba')
+const DEVS = groupSubject('devs')
 
 describe('matrix', () => {
   const assignments: Assignment[] = [
-    { sub: 'alice-sub', connectionId: 'prod', access: 'read' },
-    { sub: 'bob-sub', connectionId: 'dev', access: 'readwrite' }
+    { subject: ALICE, connectionId: 'prod', access: 'read' },
+    { subject: BOB, connectionId: 'dev', access: 'readwrite' },
+    { subject: DBA, connectionId: 'prod', access: 'readwrite' },
+    { subject: DEVS, connectionId: 'prod', access: 'read' },
+    { subject: DEVS, connectionId: 'dev', access: 'read' }
   ]
 
-  it('reads cells, with none for missing assignments', () => {
+  it('reads cells of users and groups, with none for missing assignments', () => {
     const index = indexAssignments(assignments)
-    expect(accessOf(index, 'alice-sub', 'prod')).toBe('read')
-    expect(accessOf(index, 'bob-sub', 'dev')).toBe('readwrite')
-    expect(accessOf(index, 'alice-sub', 'dev')).toBe('none')
+    expect(accessOf(index, ALICE, 'prod')).toBe('read')
+    expect(accessOf(index, BOB, 'dev')).toBe('readwrite')
+    expect(accessOf(index, ALICE, 'dev')).toBe('none')
+    expect(accessOf(index, DBA, 'prod')).toBe('readwrite')
+    // A group and a user with the same name never collide.
+    expect(accessOf(index, userSubject('dba'), 'prod')).toBe('none')
+  })
+
+  it('shows what groups add: the highest level wins, "via" names its groups', () => {
+    const index = indexAssignments(assignments)
+    expect(inheritedAccess(index, bob.groups, 'prod')).toEqual({
+      access: 'readwrite',
+      via: ['dba'],
+      groups: [
+        { id: 'dba', access: 'readwrite' },
+        { id: 'devs', access: 'read' }
+      ]
+    })
+    // Bob has no direct access to prod: the groups raise it to read & write (via dba).
+    expect(userCell(index, bob, 'prod')).toMatchObject({
+      direct: 'none',
+      effective: 'readwrite',
+      raisedByGroups: true
+    })
+    // On dev his direct read & write is higher than the group's read: no "via".
+    expect(userCell(index, bob, 'dev')).toMatchObject({
+      direct: 'readwrite',
+      effective: 'readwrite',
+      raisedByGroups: false
+    })
+    // Alice has no groups.
+    expect(userCell(index, alice, 'prod')).toMatchObject({
+      direct: 'read',
+      effective: 'read',
+      raisedByGroups: false
+    })
   })
 
   it('sets, changes and removes one assignment', () => {
-    const added = withAssignment(assignments, 'alice-sub', 'dev', 'readwrite')
-    expect(added).toHaveLength(3)
-    const changed = withAssignment(added, 'alice-sub', 'prod', 'readwrite')
-    expect(changed[0]).toEqual({ sub: 'alice-sub', connectionId: 'prod', access: 'readwrite' })
-    const removed = withAssignment(changed, 'alice-sub', 'prod', null)
-    expect(removed.some((a) => a.sub === 'alice-sub' && a.connectionId === 'prod')).toBe(false)
-    expect(withoutUser(removed, 'alice-sub')).toEqual([assignments[1]])
+    const added = withAssignment(assignments, ALICE, 'dev', 'readwrite')
+    expect(added).toHaveLength(6)
+    const changed = withAssignment(added, ALICE, 'prod', 'readwrite')
+    expect(changed[0]).toEqual({ subject: ALICE, connectionId: 'prod', access: 'readwrite' })
+    const removed = withAssignment(changed, ALICE, 'prod', null)
+    expect(
+      removed.some(
+        (a) =>
+          a.subject.kind === 'user' && a.subject.sub === 'alice-sub' && a.connectionId === 'prod'
+      )
+    ).toBe(false)
+    expect(withoutSubject(removed, ALICE)).toEqual(assignments.slice(1))
+    expect(withoutSubject(assignments, DEVS)).toHaveLength(3)
     expect(cellToRequest('none')).toBeNull()
     expect(cellToRequest('read')).toBe('read')
   })
 
-  it('search filters users, connections, or both', () => {
+  it('replaces a group’s local members in the users’ groups, keeping sign-in ones', () => {
+    const carol = user('carol-sub', 'Carol')
+    const next = withLocalMembers([bob, carol], 'dba', ['carol-sub', 'bob-sub'])
+    expect(next[0]?.groups).toEqual([
+      { id: 'dba', sources: ['local', 'signIn'] },
+      { id: 'devs', sources: ['local'] }
+    ])
+    expect(next[1]?.groups).toEqual([{ id: 'dba', sources: ['local'] }])
+    const back = withLocalMembers(next, 'dba', [])
+    expect(back[0]?.groups).toEqual(bob.groups)
+    expect(back[1]?.groups).toEqual([])
+    expect(memberCount(group('x', 'x', { members: ['a', 'b'], signInMembers: ['b', 'c'] }))).toBe(3)
+  })
+
+  it('search filters users, groups, connections, or several', () => {
     const users = [alice, bob, root]
+    const groups = [dba, devs, seen]
     const connections = [prod, dev]
-    expect(filterAccess(users, connections, '  ')).toEqual({
+    // Unmanaged groups never get a row: they cannot be assigned.
+    expect(filterAccess(users, groups, connections, '  ')).toEqual({
       users,
       rows: users,
+      groupRows: [dba, devs],
       columns: connections
     })
     // Only a user matches: that user, against every connection.
-    expect(filterAccess(users, connections, 'ALICE@')).toEqual({
+    expect(filterAccess(users, groups, connections, 'ALICE@')).toEqual({
       users: [alice],
       rows: [alice],
+      groupRows: [],
       columns: connections
     })
-    // Only a connection matches (by host): every user, against that connection.
-    expect(filterAccess(users, connections, 'db1')).toEqual({
-      users: [],
-      rows: users,
-      columns: [prod]
-    })
-    expect(filterAccess(users, connections, 'nothing')).toEqual({
+    // A group matches by name, and users by their groups.
+    expect(filterAccess(users, groups, connections, 'developers')).toEqual({
       users: [],
       rows: [],
+      groupRows: [devs],
+      columns: connections
+    })
+    expect(filterAccess(users, groups, connections, 'devs').rows).toEqual([bob])
+    // Only a connection matches (by host): every user and group, against that connection.
+    expect(filterAccess(users, groups, connections, 'db1')).toEqual({
+      users: [],
+      rows: users,
+      groupRows: [dba, devs],
+      columns: [prod]
+    })
+    expect(filterAccess(users, groups, connections, 'nothing')).toEqual({
+      users: [],
+      rows: [],
+      groupRows: [],
       columns: []
     })
   })
 
-  it('sorts admins first, then by name', () => {
+  it('sorts admins first, then by name; managed groups first, then by name', () => {
     expect(sortUsers([bob, root, alice], 'en').map((u) => u.sub)).toEqual([
       'root-sub',
       'alice-sub',
       'bob-sub'
     ])
+    expect(sortGroups([seen, devs, dba], 'en').map((g) => g.id)).toEqual(['dba', 'devs', 'ops'])
   })
 })
 
@@ -96,54 +199,66 @@ function rejectWith<T>(error: unknown): Promise<T> {
   return Promise.reject(error)
 }
 
+const forbidden = { name: 'MongroveIpcError', code: 'errors:auth.forbidden', message: 'x' }
+
 function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
   return {
     listUsers: () => Promise.resolve([alice, bob]),
     listAssignments: () =>
-      Promise.resolve([{ sub: 'alice-sub', connectionId: 'prod', access: 'read' }]),
+      Promise.resolve([{ subject: ALICE, connectionId: 'prod', access: 'read' }]),
+    listGroups: () => Promise.resolve([dba, devs]),
     addUser: (request) => Promise.resolve(user(request.sub, request.name ?? '')),
     removeUser: () => Promise.resolve(),
     setAssignment: () => Promise.resolve(),
+    saveGroup: (request) => Promise.resolve(group(request.id, request.name)),
+    deleteGroup: () => Promise.resolve(),
+    setGroupMembers: (request) =>
+      Promise.resolve(group(request.id, request.id, { members: [...request.members].sort() })),
     ...overrides
   }
 }
 
+/** A promise that settles when `finish` is called. */
+function deferred<T>(): { promise: Promise<T>; finish: (value: T) => void } {
+  let finish: (value: T) => void = () => undefined
+  const promise = new Promise<T>((resolve) => {
+    finish = resolve
+  })
+  return { promise, finish }
+}
+
 describe('admin store', () => {
-  it('loads users and assignments', async () => {
+  it('loads users, assignments and groups', async () => {
     const store = createAdminStore(() => fakeApi())
     await store.getState().load()
     expect(store.getState().status).toBe('ready')
     expect(store.getState().users).toEqual([alice, bob])
+    expect(store.getState().groups).toEqual([dba, devs])
   })
 
   it('records a load error', async () => {
-    const error = { name: 'MongroveIpcError', code: 'errors:auth.forbidden', message: 'x' }
-    const store = createAdminStore(() => fakeApi({ listUsers: () => rejectWith(error) }))
+    const store = createAdminStore(() => fakeApi({ listGroups: () => rejectWith(forbidden) }))
     await store.getState().load()
     expect(store.getState().status).toBe('error')
-    expect(store.getState().loadError).toBe(error)
+    expect(store.getState().loadError).toBe(forbidden)
   })
 
   it('changes a cell at once and keeps it when the server accepts', async () => {
-    let finish: () => void = () => undefined
-    const setAssignment = vi.fn(
-      () =>
-        new Promise<void>((resolve) => {
-          finish = resolve
-        })
-    )
+    const pending = deferred<undefined>()
+    const setAssignment = vi.fn(() => pending.promise)
     const store = createAdminStore(() => fakeApi({ setAssignment }))
     await store.getState().load()
-    const done = store.getState().setAccess('alice-sub', 'prod', 'readwrite')
+    const done = store.getState().setAccess(DEVS, 'prod', 'readwrite')
     // Optimistic: changed and marked as saving before the server answers.
     expect(store.getState().assignments).toEqual([
-      { sub: 'alice-sub', connectionId: 'prod', access: 'readwrite' }
+      { subject: ALICE, connectionId: 'prod', access: 'read' },
+      { subject: DEVS, connectionId: 'prod', access: 'readwrite' }
     ])
-    expect(store.getState().saving[savingKey('alice-sub', 'prod')]).toBe(true)
-    finish()
+    expect(store.getState().saving[savingKey(DEVS, 'prod')]).toBe(true)
+    pending.finish(undefined)
     await done
     expect(setAssignment).toHaveBeenCalledWith({
-      sub: 'alice-sub',
+      subject: DEVS,
       connectionId: 'prod',
       access: 'readwrite'
     })
@@ -152,20 +267,19 @@ describe('admin store', () => {
   })
 
   it('rolls the cell back and keeps the error when the server refuses', async () => {
-    const error = { name: 'MongroveIpcError', code: 'errors:auth.forbidden', message: 'x' }
-    const store = createAdminStore(() => fakeApi({ setAssignment: () => rejectWith(error) }))
+    const store = createAdminStore(() => fakeApi({ setAssignment: () => rejectWith(forbidden) }))
     await store.getState().load()
-    await store.getState().setAccess('alice-sub', 'prod', null)
+    await store.getState().setAccess(ALICE, 'prod', null)
     expect(store.getState().assignments).toEqual([
-      { sub: 'alice-sub', connectionId: 'prod', access: 'read' }
+      { subject: ALICE, connectionId: 'prod', access: 'read' }
     ])
-    await store.getState().setAccess('bob-sub', 'dev', 'read')
+    await store.getState().setAccess(DBA, 'dev', 'read')
     expect(store.getState().assignments).toHaveLength(1)
-    expect(store.getState().changeError).toBe(error)
+    expect(store.getState().changeError).toBe(forbidden)
     expect(store.getState().saving).toEqual({})
   })
 
-  it('adds and removes users (removing drops their assignments)', async () => {
+  it('adds and removes users (removing drops their assignments and memberships)', async () => {
     const store = createAdminStore(() => fakeApi())
     await store.getState().load()
     await store.getState().addUser({ sub: 'carol-sub', name: 'Carol' })
@@ -173,5 +287,103 @@ describe('admin store', () => {
     await store.getState().removeUser('alice-sub')
     expect(store.getState().users.map((u) => u.sub)).toEqual(['bob-sub', 'carol-sub'])
     expect(store.getState().assignments).toEqual([])
+    await store.getState().removeUser('bob-sub')
+    expect(store.getState().groups.find((g) => g.id === 'devs')?.members).toEqual([])
+  })
+})
+
+describe('admin store: groups', () => {
+  it('creates a group optimistically and keeps the server’s version', async () => {
+    const pending = deferred<AdminGroup>()
+    const store = createAdminStore(() => fakeApi({ saveGroup: () => pending.promise }))
+    await store.getState().load()
+    const done = store.getState().saveGroup({ id: 'ops', name: 'Ops', description: 'On call' })
+    expect(store.getState().groups.find((g) => g.id === 'ops')).toMatchObject({
+      name: 'Ops',
+      description: 'On call',
+      managed: true
+    })
+    expect(store.getState().saving[groupSavingKey('ops')]).toBe(true)
+    pending.finish(group('ops', 'Ops', { description: 'On call', isAdminGroup: true }))
+    await done
+    expect(store.getState().groups.find((g) => g.id === 'ops')?.isAdminGroup).toBe(true)
+    expect(store.getState().saving).toEqual({})
+  })
+
+  it('rolls a refused create or rename back and rethrows', async () => {
+    const store = createAdminStore(() => fakeApi({ saveGroup: () => rejectWith(forbidden) }))
+    await store.getState().load()
+    await expect(store.getState().saveGroup({ id: 'ops', name: 'Ops' })).rejects.toBe(forbidden)
+    expect(store.getState().groups.map((g) => g.id)).toEqual(['dba', 'devs'])
+    await expect(store.getState().saveGroup({ id: 'dba', name: 'Renamed' })).rejects.toBe(forbidden)
+    expect(store.getState().groups[0]).toEqual(dba)
+  })
+
+  it('sets members optimistically, updates the users’ groups, rolls back on refusal', async () => {
+    const pending = deferred<AdminGroup>()
+    const listUsers = vi.fn(() => Promise.resolve([alice, bob]))
+    const store = createAdminStore(() =>
+      fakeApi({ setGroupMembers: () => pending.promise, listUsers })
+    )
+    await store.getState().load()
+    const done = store.getState().setGroupMembers('devs', ['alice-sub', 'bob-sub'])
+    expect(store.getState().groups.find((g) => g.id === 'devs')?.members).toEqual([
+      'alice-sub',
+      'bob-sub'
+    ])
+    expect(store.getState().users[0]?.groups).toEqual([{ id: 'devs', sources: ['local'] }])
+    pending.finish(group('devs', 'Developers', { members: ['alice-sub', 'bob-sub'] }))
+    await done
+    // The users are reloaded: admin status may follow from an admin group.
+    expect(listUsers).toHaveBeenCalledTimes(2)
+
+    const refusing = createAdminStore(() =>
+      fakeApi({ setGroupMembers: () => rejectWith(forbidden) })
+    )
+    await refusing.getState().load()
+    await refusing.getState().setGroupMembers('devs', [])
+    expect(refusing.getState().groups.find((g) => g.id === 'devs')?.members).toEqual(['bob-sub'])
+    expect(refusing.getState().users[1]?.groups).toEqual(bob.groups)
+    expect(refusing.getState().changeError).toBe(forbidden)
+    expect(refusing.getState().saving).toEqual({})
+  })
+
+  it('deletes a group with its assignments; sign-in members keep it as unmanaged', async () => {
+    const store = createAdminStore(() =>
+      fakeApi({
+        listAssignments: () =>
+          Promise.resolve([
+            { subject: DBA, connectionId: 'prod', access: 'read' },
+            { subject: DEVS, connectionId: 'prod', access: 'read' }
+          ])
+      })
+    )
+    await store.getState().load()
+    await store.getState().deleteGroup('devs')
+    expect(store.getState().groups.map((g) => g.id)).toEqual(['dba'])
+    expect(store.getState().assignments).toEqual([
+      { subject: DBA, connectionId: 'prod', access: 'read' }
+    ])
+    await store.getState().deleteGroup('dba')
+    expect(store.getState().groups).toEqual([
+      { ...dba, name: 'dba', managed: false, members: [], signInMembers: ['bob-sub'] }
+    ])
+  })
+
+  it('restores a group whose deletion is refused', async () => {
+    const store = createAdminStore(() =>
+      fakeApi({
+        deleteGroup: () => rejectWith(forbidden),
+        listAssignments: () =>
+          Promise.resolve([{ subject: DEVS, connectionId: 'prod', access: 'read' }])
+      })
+    )
+    await store.getState().load()
+    await expect(store.getState().deleteGroup('devs')).rejects.toBe(forbidden)
+    expect(store.getState().groups).toEqual([dba, devs])
+    expect(store.getState().assignments).toEqual([
+      { subject: DEVS, connectionId: 'prod', access: 'read' }
+    ])
+    expect(store.getState().users[1]?.groups).toEqual(bob.groups)
   })
 })

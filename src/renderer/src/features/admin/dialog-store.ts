@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export const ADMIN_SECTIONS = ['access', 'connections'] as const
+export const ADMIN_SECTIONS = ['access', 'groups', 'connections'] as const
 export type AdminSection = (typeof ADMIN_SECTIONS)[number]
 
 interface AdminDialogState {

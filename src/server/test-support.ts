@@ -31,6 +31,7 @@ export function testConfig(dataDir: string, overrides: Partial<ServerConfig> = {
       { sub: 'carol', name: 'Carol' }
     ],
     admins: new Set(['alice']),
+    adminGroups: new Set<string>(),
     cookieSecure: false,
     trustProxy: false,
     staticDir: join(dataDir, 'web'),
@@ -110,18 +111,26 @@ export interface TestClient {
   call<T = unknown>(channel: string, request?: unknown): Promise<T>
 }
 
+/**
+ * Signs `user` in as the HTTP sign-in does: records the sign-in (with `user.groups` as the
+ * `groups` claim), builds the user from the access store, creates a session and attaches a
+ * fake socket that shares the session's user (as real sockets do).
+ */
 export async function signIn(app: ServerApp, user: CurrentUser): Promise<TestClient> {
   await app.access.recordSignIn(user)
-  const session = app.sessions.create(user)
-  const socket = new FakeSocket(app.hub.nextId(), session.id, user)
+  const session = app.sessions.create(app.userFor(user), user.groups ?? [])
+  const socket = new FakeSocket(app.hub.nextId(), session.id, session.user)
   app.hub.add(socket)
   const data = await app.users.get(user.sub)
   socket.windowId = data.attach(null)
-  const context = { user, sessionId: session.id, socketId: socket.id }
   const invoke = (channel: string, request?: unknown): Promise<IpcResult<unknown>> =>
-    app.registrar.invoke(channel, request, context)
+    app.registrar.invoke(channel, request, {
+      user: session.user,
+      sessionId: session.id,
+      socketId: socket.id
+    })
   return {
-    user,
+    user: session.user,
     sessionId: session.id,
     socket,
     invoke,

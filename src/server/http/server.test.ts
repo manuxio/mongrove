@@ -61,10 +61,12 @@ function send(
   })
 }
 
-async function signIn(sub: string): Promise<string> {
+async function signIn(sub: string, groups?: string): Promise<string> {
+  const form = new URLSearchParams({ sub })
+  if (groups !== undefined) form.set('groups', groups)
   const res = await send('POST', '/auth/login', {
     headers: { origin: ORIGIN, 'content-type': 'application/x-www-form-urlencoded' },
-    body: `sub=${encodeURIComponent(sub)}`
+    body: form.toString()
   })
   expect(res.status).toBe(303)
   const cookie = res.headers['set-cookie']?.[0] ?? ''
@@ -146,7 +148,16 @@ beforeAll(async () => {
     .insertMany([{ n: 1 }, { n: 2 }, { n: 3 }])
   await client.close()
 
-  test = await createTestApp({}, { policies: POLICIES })
+  test = await createTestApp(
+    {
+      mockUsers: [
+        { sub: 'alice', name: 'Alice', email: 'alice@example.com' },
+        { sub: 'bob', name: 'Bob' },
+        { sub: 'carol', name: 'Carol', groups: ['dba'] }
+      ]
+    },
+    { policies: POLICIES }
+  )
   const web = test.app.config.staticDir
   await mkdir(join(web, 'assets'), { recursive: true })
   await writeFile(join(web, 'index.html'), '<!doctype html><title>Mongrove</title>')
@@ -279,6 +290,36 @@ describe('WebSocket', () => {
     )
     expect(JSON.stringify([admin.frames, bob.frames, carol.frames])).not.toContain('never-sent')
     for (const client of [admin, bob, carol]) client.close()
+  })
+
+  it('mock sign-in: test users carry their configured groups, the free form takes groups', async () => {
+    const page = await send('GET', '/auth/login')
+    expect(page.body).toContain('name="groups"')
+    expect(page.body).toContain('dba')
+
+    // Carol is configured with the dba claim.
+    const carol = await openSocket(await signIn('carol'))
+    expect(await carol.call(IPC.app.getInfo)).toMatchObject({
+      user: { sub: 'carol', groups: ['dba'] }
+    })
+    carol.close()
+    // A free sign-in with groups (spaces and duplicates are fine).
+    const gina = await openSocket(await signIn('gina', ' devs, ops ,devs'))
+    expect(await gina.call(IPC.app.getInfo)).toMatchObject({
+      user: { sub: 'gina', groups: ['devs', 'ops'] }
+    })
+    gina.close()
+    expect(test.app.access.getUser('gina')?.groups).toEqual([
+      { id: 'devs', sources: ['signIn'] },
+      { id: 'ops', sources: ['signIn'] }
+    ])
+    // Invalid group ids are refused with the form again.
+    const refused = await send('POST', '/auth/login', {
+      headers: { origin: ORIGIN, 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'sub=gina&groups=Domain%20Users'
+    })
+    expect(refused.status).toBe(400)
+    expect(refused.body).toContain('value="Domain Users"')
   })
 
   it('ends the sockets of a signed-out session', async () => {

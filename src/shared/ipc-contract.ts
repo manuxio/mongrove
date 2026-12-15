@@ -48,8 +48,12 @@ import type {
 import type { AppInfo, Settings, SettingsPatch } from './types/settings'
 import type {
   AddUserRequest,
+  AdminGroup,
   Assignment,
+  DeleteGroupRequest,
   KnownUser,
+  SaveGroupRequest,
+  SetGroupMembersRequest,
   RemoveUserRequest,
   SetAssignmentRequest,
   UploadFileRequest,
@@ -134,6 +138,10 @@ export const IPC = {
     removeUser: 'admin:removeUser',
     listAssignments: 'admin:listAssignments',
     setAssignment: 'admin:setAssignment',
+    listGroups: 'admin:listGroups',
+    saveGroup: 'admin:saveGroup',
+    deleteGroup: 'admin:deleteGroup',
+    setGroupMembers: 'admin:setGroupMembers',
     /** Uploads a TLS/SSH file; the returned ref replaces a local path in the config. */
     uploadFile: 'admin:uploadFile'
   },
@@ -162,8 +170,9 @@ export const IPC_EVENTS = {
   },
   access: {
     /**
-     * Server mode: the current user's assignments changed. The renderer reloads the
-     * connection list; tabs of connections no longer listed lose access.
+     * Server mode: the current user's effective access changed (assignments, groups or
+     * admin status). The renderer reloads the user and the connection list; tabs of
+     * connections no longer listed lose access.
      */
     changed: 'access:changed'
   },
@@ -216,6 +225,12 @@ export interface InvokeContract {
   [IPC.admin.removeUser]: { request: RemoveUserRequest; response: void }
   [IPC.admin.listAssignments]: { request: void; response: Assignment[] }
   [IPC.admin.setAssignment]: { request: SetAssignmentRequest; response: void }
+  /** Managed groups plus the groups seen only in sign-in claims (`managed: false`). */
+  [IPC.admin.listGroups]: { request: void; response: AdminGroup[] }
+  [IPC.admin.saveGroup]: { request: SaveGroupRequest; response: AdminGroup }
+  /** Removes the group, its assignments and its local memberships. */
+  [IPC.admin.deleteGroup]: { request: DeleteGroupRequest; response: void }
+  [IPC.admin.setGroupMembers]: { request: SetGroupMembersRequest; response: AdminGroup }
   [IPC.admin.uploadFile]: { request: UploadFileRequest; response: UploadFileResponse }
 
   [IPC.query.find]: { request: FindRequest; response: FindResponse }
@@ -296,6 +311,10 @@ export interface MongroveApi {
     removeUser(sub: string): Promise<void>
     listAssignments(): Promise<Assignment[]>
     setAssignment(request: SetAssignmentRequest): Promise<void>
+    listGroups(): Promise<AdminGroup[]>
+    saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
+    deleteGroup(id: string): Promise<void>
+    setGroupMembers(request: SetGroupMembersRequest): Promise<AdminGroup>
     uploadFile(request: UploadFileRequest): Promise<UploadFileResponse>
     onAccessChanged(callback: () => void): Unsubscribe
   }

@@ -180,6 +180,11 @@ export interface ConnectionStatus {
   serverVersion?: string
   /** i18n error code (`errors:…`) or, for server errors, the server message. */
   error?: { code: string; message: string }
+  /**
+   * Server mode, with `state: 'disconnected'`: the connection was closed because the user
+   * lost access to it. Its tabs stay open and show the "no access" state.
+   */
+  reason?: 'accessRevoked'
 }
 
 /** Result of "Test connection". */

@@ -38,8 +38,10 @@ describe('loadConfig', () => {
         MONGROVE_SECRET_KEY: key,
         MONGROVE_AUTH: 'mock',
         MONGROVE_MOCK_USERS:
-          '[{"sub":"alice","name":"Alice","email":"a@example.com"},{"sub":"bob"}]',
+          '[{"sub":"alice","name":"Alice","email":"a@example.com"},' +
+          '{"sub":"bob","groups":["devs","dba","devs"]}]',
         MONGROVE_ADMINS: ' alice , ,carol',
+        MONGROVE_ADMIN_GROUPS: 'dba, ops.team',
         MONGROVE_TRUST_PROXY: 'true'
       },
       defaults
@@ -51,9 +53,10 @@ describe('loadConfig', () => {
     expect(config.dataDir).toBe('/var/lib/mongrove')
     expect(config.mockUsers).toEqual([
       { sub: 'alice', name: 'Alice', email: 'a@example.com' },
-      { sub: 'bob', name: 'bob' }
+      { sub: 'bob', name: 'bob', groups: ['dba', 'devs'] }
     ])
     expect([...config.admins]).toEqual(['alice', 'carol'])
+    expect([...config.adminGroups]).toEqual(['dba', 'ops.team'])
   })
 
   it('refuses to start without a valid secret key, and never echoes it', () => {
@@ -89,5 +92,19 @@ describe('loadConfig', () => {
     expect(
       problemsOf({ ...base, MONGROVE_MOCK_USERS: '[{"sub":"a"},{"sub":"a"}]' }).join()
     ).toContain('duplicate')
+    expect(
+      problemsOf({ ...base, MONGROVE_MOCK_USERS: '[{"sub":"a","groups":["Domain Users"]}]' }).join()
+    ).toContain('.groups')
+    expect(
+      problemsOf({ ...base, MONGROVE_MOCK_USERS: '[{"sub":"a","groups":"dba"}]' }).join()
+    ).toContain('.groups')
+  })
+
+  it('validates admin groups', () => {
+    const base = { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock' }
+    expect(problemsOf({ ...base, MONGROVE_ADMIN_GROUPS: 'dba,Admins' }).join()).toContain(
+      'MONGROVE_ADMIN_GROUPS: "Admins"'
+    )
+    expect([...loadConfig(base, defaults).adminGroups]).toEqual([])
   })
 })

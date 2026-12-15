@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { isServerMode } from '../platform/mode'
+import { isServerMode, loadAppMode } from '../platform/mode'
 import { serverSocket } from '../platform/install'
 import { useConnectionsStore } from '../features/connections/store'
 import { useWorkspaceColor } from '../features/environment/useWorkspaceColor'
@@ -56,12 +56,14 @@ export function useAppSync(): void {
 }
 
 /**
- * Server mode: reloads the connection list when the user's access changes (tabs of a
- * connection no longer listed then show that access was lost), and after the socket
- * reconnects (events sent while it was down were missed).
+ * Server mode: reloads the user (admin status and groups may have changed) and the
+ * connection list when the user's access changes (tabs of a connection no longer listed then
+ * show that access was lost), and after the socket reconnects (events sent while it was down
+ * were missed).
  */
 function startServerSync(): () => void {
   const reload = (): void => {
+    void loadAppMode()
     useConnectionsStore
       .getState()
       .reload()

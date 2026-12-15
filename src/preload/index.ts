@@ -96,6 +96,10 @@ const api: MongroveApi = {
     removeUser: (sub) => invoke(IPC.admin.removeUser, { sub }),
     listAssignments: () => invoke(IPC.admin.listAssignments),
     setAssignment: (request) => invoke(IPC.admin.setAssignment, request),
+    listGroups: () => invoke(IPC.admin.listGroups),
+    saveGroup: (request) => invoke(IPC.admin.saveGroup, request),
+    deleteGroup: (id) => invoke(IPC.admin.deleteGroup, { id }),
+    setGroupMembers: (request) => invoke(IPC.admin.setGroupMembers, request),
     uploadFile: (request) => invoke(IPC.admin.uploadFile, request),
     onAccessChanged: (callback) => subscribe(IPC_EVENTS.access.changed, () => callback())
   },

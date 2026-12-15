@@ -10,10 +10,14 @@ data:
   # Behind the Ingress: read X-Forwarded-Proto / X-Forwarded-Host.
   MONGROVE_TRUST_PROXY: 'true'
   MONGROVE_COOKIE_SECURE: 'true'
-  # Simulated sign-in: for demos only (an OIDC provider is planned).
+  # Simulated sign-in: for demos only (an OIDC provider is planned). "groups" simulates
+  # the provider's groups claim: bob is in devs, carol in dba, dave in no group.
   MONGROVE_AUTH: mock
   MONGROVE_MOCK_USERS: >-
     [{"sub":"alice","name":"Alice (admin)","email":"alice@example.com"},
-    {"sub":"bob","name":"Bob","email":"bob@example.com"},
-    {"sub":"carol","name":"Carol","email":"carol@example.com"}]
+    {"sub":"bob","name":"Bob","email":"bob@example.com","groups":["devs"]},
+    {"sub":"carol","name":"Carol","email":"carol@example.com","groups":["dba"]},
+    {"sub":"dave","name":"Dave","email":"dave@example.com"}]
   MONGROVE_ADMINS: alice
+  # Comma-separated group ids whose members are admins too (e.g. "dba"). Empty: none.
+  MONGROVE_ADMIN_GROUPS: ''

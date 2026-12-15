@@ -70,17 +70,24 @@ export class SharedConnections {
 
   /** Closes the connection for `sub` only; the shared client may stay open for others. */
   disconnect(sub: string, connectionId: string): Promise<void> {
-    this.revoke(sub, connectionId)
+    if (this.leave(sub, connectionId)) {
+      this.options.onUserStatus(sub, { connectionId, state: 'disconnected' })
+    }
     return Promise.resolve()
   }
 
   /**
-   * `sub` leaves the connection (disconnect, or access revoked) and their sockets are told
-   * it is disconnected. Running operations are cancelled by the caller.
+   * `sub` lost access: they leave the connection and their sockets are told it is
+   * disconnected with `reason: 'accessRevoked'`. Running operations are cancelled by the
+   * caller.
    */
   revoke(sub: string, connectionId: string): void {
     if (this.leave(sub, connectionId)) {
-      this.options.onUserStatus(sub, { connectionId, state: 'disconnected' })
+      this.options.onUserStatus(sub, {
+        connectionId,
+        state: 'disconnected',
+        reason: 'accessRevoked'
+      })
     }
   }
 

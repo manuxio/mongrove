@@ -18,7 +18,8 @@ superseded_by:
 Mongrove can also run as a web application: a Node server, packaged as a container for
 docker-compose or Kubernetes, serves the same interface to the browser and makes every
 MongoDB connection itself. Users sign in with OAuth2 (simulated for now). Global admins
-manage the connections and assign them to users with read or read & write access.
+manage the connections and assign them to users, or to groups of users, with read or read
+& write access.
 
 ## Problem
 
@@ -37,8 +38,9 @@ Today the only option is to give each person the connection string.
 - Opening the server's URL without a session redirects to the sign-in flow
   (`/auth/login`).
 - With the **simulated provider** (the only one for now), the sign-in page lists the
-  configured test users and also accepts a free `sub` and display name. A banner says
-  "Simulated sign-in — not for production".
+  configured test users (with their groups) and also accepts a free `sub`, display name,
+  email and a comma-separated **Groups** field. A banner says "Simulated sign-in — not for
+  production".
 - After sign-in the user lands on the usual Mongrove workspace.
 - The top bar shows the user's name with a menu:
   - **Sign out**
@@ -65,7 +67,7 @@ Today the only option is to give each person the connection string.
 ### What a global admin sees
 
 Admins see and use all connections with read & write access. **Administration** opens a
-page with two sections.
+page with three sections.
 
 1. **Connections**: the usual connection manager (create, edit, test, duplicate, delete,
    safety and appearance), stored on the server.
@@ -75,13 +77,54 @@ page with two sections.
 2. **Access**:
    - **Users table.** It lists every `sub` that has signed in at least once, plus any
      `sub` an admin adds by hand before that user's first sign-in. Each row shows the
-     `sub`, name and email, and last sign-in.
-   - **Access matrix.** For each user and connection the access is **None**, **Read** or
-     **Read & write**. Changes are saved immediately and apply live:
+     `sub`, name and email, the user's **groups** as badges (accent: added in Mongrove;
+     neutral: from sign-in; the tooltip says which), and last sign-in.
+   - **Access matrix.** A **Groups** section on top and a **Users** section below, one
+     row each, one column per connection. Each cell is **None**, **Read** or **Read &
+     write**. Changes are saved immediately and apply live:
      - an open connection loses access immediately;
-     - its tabs show "You no longer have access to this connection".
+     - its tabs stay open and show "You no longer have access to this connection".
+   - **Via a group.** A user cell shows the user's own (direct) level in the control.
+     When the user's groups give more, the cell also says so in muted text, e.g.
+     "Read (via dba)"; the direct control still allows raising it. The tooltip lists the
+     direct level, each group's level and the effective one.
    - **Admins.** Admins are listed with an "Admin" label and cannot be edited here. They
-     are defined by configuration (see below).
+     are defined by configuration (see below). Admin groups show "All connections, read &
+     write" in the matrix.
+3. **Groups** (see "Groups" below): the list of groups with member count and source
+   badges, and the selected group's details and members.
+
+### Groups
+
+Access can be given to a group instead of to each user.
+
+- **A group** is `{ id, name, description? }`. The id is a stable slug — lowercase
+  letters, digits, `-`, `_` and `.`, at most 64 characters — and must match exactly the
+  group names sent by the identity provider. It never changes; the name and description
+  can.
+- **Membership** is the union of two sources:
+  - **from sign-in**: the `groups` claim of the user's sign-in (OAuth2 / OIDC; the mock
+    provider takes it from `MONGROVE_MOCK_USERS` or the sign-in form). It is taken at
+    sign-in, kept on the session and recorded on the known user, so admins can see it.
+    Claim entries that are not valid group ids are ignored;
+  - **local**: members an admin adds in Mongrove, stored in `access.json`.
+- **Groups seen only at sign-in** (no admin created them) are listed as "From sign-in"
+  with a **Create** button. They still count for `MONGROVE_ADMIN_GROUPS`; creating one
+  applies its assignments to its claim members at once, without a new sign-in.
+- **Effective access** to a connection is the highest of the user's own assignment and
+  the assignments of every group the user belongs to. Admins still have read & write on
+  everything.
+- **Admin groups:** members of the groups in `MONGROVE_ADMIN_GROUPS`, from either source,
+  are global admins in addition to `MONGROVE_ADMINS`. Unlike configured admins they can be
+  edited (assigned, removed) like any user; their admin status follows their membership
+  live.
+- **The Groups tab** lists every group with its member count and badges ("From sign-in",
+  "Admin group"). An admin can:
+  - create a group (id, name, optional description), rename and describe it;
+  - delete it, after a confirmation: its assignments and local memberships are removed
+    (members from sign-in keep it in their claim; it then shows as "From sign-in" again);
+  - add members by `sub`, searching the known users, and remove local members. Members
+    from sign-in are shown read-only with a "From sign-in" badge.
 
 ### Differences from the desktop app
 
@@ -113,8 +156,13 @@ page with two sections.
     `MONGROVE_COOKIE_SECURE=true` (the default when `MONGROVE_PUBLIC_URL` is https).
   - Idle timeout 8 h, absolute 24 h.
   - Sign out destroys the session and closes its WebSocket.
-- **Admins:** `MONGROVE_ADMINS` is a comma-separated list of `sub` values. It is read at
-  start; there is no way to become admin from the UI.
+- **Admins:** `MONGROVE_ADMINS` is a comma-separated list of `sub` values, and
+  `MONGROVE_ADMIN_GROUPS` a comma-separated list of group ids. Both are read at start. A
+  configured admin cannot be changed from the UI; the members of an admin group change
+  with their groups (a local membership added by an admin, or the claim at the next
+  sign-in).
+- **Claim groups:** the groups of the latest sign-in replace the user's previous claim
+  groups, for all their sessions (access is decided per user).
 
 ### Transport
 
@@ -143,6 +191,14 @@ page with two sections.
   - `connection:write`: future write channels and SmartShell
 - **Enforcement:** policies are enforced on the server before the handler runs. The UI
   hiding things is a convenience, not the protection.
+- **Live re-evaluation:** every change that may alter someone's effective access —
+  assignments, group memberships, group deletion, user removal, a new sign-in claim — is
+  compared before and after for every known user. Each affected user's live sessions get
+  their admin status and groups refreshed, then, in this order: the new connection list,
+  the revocation of connections they lost (disconnect with `reason: 'accessRevoked'`,
+  running operations cancelled) and `access:changed`. Sessions that gained access get the
+  list and `access:changed` only. The renderer reloads the user and the connections on
+  `access:changed`.
 - **Filtered responses:** `connections.list` returns only assigned connections, without
   secrets. The admin channels return full configurations, still without secrets.
 - **Read users and pipelines:** for read users, aggregation pipelines with `$out` or
@@ -170,8 +226,9 @@ page with two sections.
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`) |
 | `MONGROVE_SECRET_KEY` | AES-256 key for connection secrets (required) |
 | `MONGROVE_AUTH` | `mock` (only option for now) |
-| `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider |
+| `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`) |
 | `MONGROVE_ADMINS` | Comma-separated admin `sub` values |
+| `MONGROVE_ADMIN_GROUPS` | Comma-separated group ids whose members are admins (default empty) |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` |
 | `MONGROVE_TRUST_PROXY` | `true` when behind an ingress, to read `X-Forwarded-*` |
 
@@ -191,7 +248,8 @@ New keys:
 
 - `auth`: sign-in page, mock banner, user menu, signed out, session expired
 - `admin`: administration page, users, access matrix, levels None / Read / Read & write,
-  add user, admin label
+  add user, admin label; groups tab, group dialog, sources ("From sign-in"), "via" hints
+- `auth`: the mock sign-in "Groups" field
 - `connections`: access labels Read only / Read & write, "You no longer have access to
   this connection"
 - `errors:auth.*`: `unauthenticated`, `forbidden`, `readOnlyAccess`, `sessionExpired`
@@ -221,7 +279,10 @@ they are.
 All data lives in the data folder (a persistent volume):
 
 - `connections.json`, `secrets.json` (encrypted)
-- `access.json`: known users and assignments
+- `access.json`: known users (with the groups of their last sign-in), groups with their
+  local members, and assignments. Version 2; a version 1 file (user-only assignments
+  `{ sub, connectionId, access }`) is migrated on load to `{ subject: { kind: 'user', sub },
+  connectionId, access }` and written as version 2 at the next change.
 - `users/<sha256(sub)>/settings.json`, `users/<sha256(sub)>/session.json`
 
 BSON travels as canonical EJSON, as over IPC.
@@ -255,8 +316,8 @@ feature, building on the "Import/export connections" item.
     while reconnecting wait for the new socket, and fail the same way once the client
     gives up (after 5 attempts it shows "offline" and keeps retrying every 30 s at most).
   - Sign out is a `POST` to `/auth/logout` from a hidden form.
-  - Administration is a full-size dialog with two tabs, Access and Connections, opened
-    from the user menu.
+  - Administration is a full-size dialog with three tabs, Access, Groups and Connections,
+    opened from the user menu.
 - **Build:** `npm run build:server` builds the server bundle and the web renderer;
   `npm run start:server` runs it.
 - **Deployment files:**
@@ -303,8 +364,16 @@ These complete the sections above; the renderer relies on them.
   - session expiry;
   - WebSocket Origin and cookie checks;
   - the AES-GCM encryptor;
-  - access store persistence;
-  - live revocation.
+  - access store persistence and the migration of version 1 files;
+  - live revocation;
+  - groups: effective access (user against groups, highest wins, claim plus local
+    membership, claim groups nobody created), policy enforcement through group-only
+    access, admins through `MONGROVE_ADMIN_GROUPS` from a claim and from a local
+    membership, live re-evaluation on membership, assignment, group deletion and user
+    removal;
+  - the mock provider's groups (configuration and sign-in form);
+  - renderer: the matrix with "via group" hints, the admin store's optimistic group
+    changes with rollback, and tabs kept open with the "no access" state on revocation.
 - **End to end:**
   - the server is started against an in-memory MongoDB;
   - a browser signs in as an admin, creates a connection and assigns it with read access;
@@ -320,11 +389,13 @@ These complete the sections above; the renderer relies on them.
   still have the least privileges needed.
 - **Per-database assignments.** Possible later. The whole-connection level was chosen for
   simplicity.
+- **Group membership from one source only.** Only the claim would make groups unusable
+  without a configured provider; only local membership would duplicate what the provider
+  already knows. The union serves both.
 
 ## Open questions
 
-- Real OIDC provider settings (issuer, client, scopes) and mapping groups or claims to
-  admins and assignments.
+- Real OIDC provider settings (issuer, client, scopes) and the name of the groups claim.
 - More than one replica: an external session store and sticky routing for WebSockets.
 - MCP server in server mode.
 
@@ -337,3 +408,6 @@ These complete the sections above; the renderer relies on them.
   Administration dialog described in the implementation notes (@manuxio)
 - 2026-12-15 — the browser renderer works over plain HTTP too: no secure-context-only APIs
   (`crypto.randomUUID`, `navigator.clipboard`), enforced by an ESLint rule (@manuxio)
+- 2026-12-15 — groups: assignments to groups, membership from the sign-in claim and from
+  local members, `MONGROVE_ADMIN_GROUPS`, live re-evaluation, Groups tab and "via group"
+  hints; revoked connections keep their tabs open with the "no access" state (@manuxio)

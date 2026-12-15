@@ -24,11 +24,18 @@ import { validateOpenWindowRequest, validateTabMovedRequest } from '../../main/i
 import { IPC } from '@shared/ipc-contract'
 import {
   ACCESS_LEVELS,
+  MAX_GROUP_DESCRIPTION_LENGTH,
+  MAX_GROUP_NAME_LENGTH,
+  isGroupId,
   type AccessLevel,
   type AddUserRequest,
+  type AssignmentSubject,
   type CurrentUser,
+  type DeleteGroupRequest,
   type RemoveUserRequest,
-  type SetAssignmentRequest
+  type SaveGroupRequest,
+  type SetAssignmentRequest,
+  type SetGroupMembersRequest
 } from '@shared/types/auth'
 import type { ConnectionConfig, SavedConnection } from '@shared/types/connection'
 import { AUTH_ERROR_CODES } from '@shared/types/ipc'
@@ -109,17 +116,78 @@ export function validateRemoveUserRequest(raw: unknown): RemoveUserRequest {
   return { sub: requiredString(plainObjectRequest(raw), 'sub', MAX_SUB_LENGTH) }
 }
 
+/** Maximum members set in one `admin:setGroupMembers` call. */
+export const MAX_GROUP_MEMBERS = 10_000
+
+function groupId(request: Record<string, unknown>, field = 'id'): string {
+  const value = request[field]
+  if (!isGroupId(value)) {
+    throw invalidRequest(
+      `${field} must be a group id: lowercase letters, digits, "-", "_" and ".", 1 to 64 characters`
+    )
+  }
+  return value
+}
+
+function validateSubject(raw: unknown): AssignmentSubject {
+  const subject = plainObjectRequest(raw)
+  if (subject['kind'] === 'user') {
+    return { kind: 'user', sub: requiredString(subject, 'sub', MAX_SUB_LENGTH) }
+  }
+  if (subject['kind'] === 'group') return { kind: 'group', id: groupId(subject) }
+  throw invalidRequest('subject.kind must be "user" or "group"')
+}
+
 export function validateSetAssignmentRequest(raw: unknown): SetAssignmentRequest {
   const request = plainObjectRequest(raw)
   const access = request['access'] ?? null
   if (access !== null && !(ACCESS_LEVELS as readonly unknown[]).includes(access)) {
     throw invalidRequest(`access must be one of ${ACCESS_LEVELS.join(', ')} or null`)
   }
+  // `{ sub }` (before groups) still means a user subject.
+  const subject: AssignmentSubject =
+    request['subject'] === undefined && request['sub'] !== undefined
+      ? { kind: 'user', sub: requiredString(request, 'sub', MAX_SUB_LENGTH) }
+      : validateSubject(request['subject'])
   return {
-    sub: requiredString(request, 'sub', MAX_SUB_LENGTH),
+    subject,
     connectionId: requiredString(request, 'connectionId', 128),
     access: access as AccessLevel | null
   }
+}
+
+export function validateSaveGroupRequest(raw: unknown): SaveGroupRequest {
+  const request = plainObjectRequest(raw)
+  const result: SaveGroupRequest = {
+    id: groupId(request),
+    name: requiredString(request, 'name', MAX_GROUP_NAME_LENGTH).trim()
+  }
+  const description = optionalString(request, 'description', MAX_GROUP_DESCRIPTION_LENGTH)
+  if (description !== undefined && description.trim() !== '') {
+    result.description = description.trim()
+  }
+  return result
+}
+
+export function validateDeleteGroupRequest(raw: unknown): DeleteGroupRequest {
+  return { id: groupId(plainObjectRequest(raw)) }
+}
+
+export function validateSetGroupMembersRequest(raw: unknown): SetGroupMembersRequest {
+  const request = plainObjectRequest(raw)
+  const members = request['members']
+  if (!Array.isArray(members) || members.length > MAX_GROUP_MEMBERS) {
+    throw invalidRequest(`members must be an array of at most ${MAX_GROUP_MEMBERS} subs`)
+  }
+  const subs = (members as unknown[]).map((member) => {
+    if (typeof member !== 'string' || member === '' || member.length > MAX_SUB_LENGTH) {
+      throw invalidRequest(
+        `members must be non-empty strings of at most ${MAX_SUB_LENGTH} characters`
+      )
+    }
+    return member
+  })
+  return { id: groupId(request), members: [...new Set(subs)] }
 }
 
 /**
@@ -343,11 +411,27 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
   registrar.handle(IPC.admin.listAssignments, () => access.listAssignments(), noRequest)
   registrar.handle(
     IPC.admin.setAssignment,
-    async ({ sub, connectionId, access: level }) => {
+    async ({ subject, connectionId, access: level }) => {
       if (level !== null) connections.store.require(connectionId)
-      await access.setAssignment(sub, connectionId, level)
+      await access.setAssignment(subject, connectionId, level)
     },
     validateSetAssignmentRequest
+  )
+  registrar.handle(IPC.admin.listGroups, () => access.listGroups(), noRequest)
+  registrar.handle(
+    IPC.admin.saveGroup,
+    (request) => access.saveGroup(request),
+    validateSaveGroupRequest
+  )
+  registrar.handle(
+    IPC.admin.deleteGroup,
+    ({ id }) => access.deleteGroup(id),
+    validateDeleteGroupRequest
+  )
+  registrar.handle(
+    IPC.admin.setGroupMembers,
+    ({ id, members }) => access.setGroupMembers(id, members),
+    validateSetGroupMembersRequest
   )
   registrar.handle(IPC.admin.uploadFile, (request) => uploads.save(request), validateUploadRequest)
 

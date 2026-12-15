@@ -7,6 +7,8 @@ export interface AuthIdentity {
   sub: string
   name: string
   email?: string
+  /** The `groups` claim (group ids), if the provider sends one. */
+  groups?: string[]
 }
 
 export interface AuthRequest {

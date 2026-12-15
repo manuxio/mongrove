@@ -1,7 +1,7 @@
 import { MongoClient } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { IPC, IPC_EVENTS } from '@shared/ipc-contract'
-import type { Assignment, KnownUser } from '@shared/types/auth'
+import type { AdminGroup, Assignment, CurrentUser, KnownUser } from '@shared/types/auth'
 import type { ConnectionStatus, SavedConnection } from '@shared/types/connection'
 import type { FindResponse } from '@shared/types/query'
 import type { Settings } from '@shared/types/settings'
@@ -180,9 +180,16 @@ describe('connections in server mode', () => {
     await alice.call(IPC.admin.setAssignment, { sub: 'bob', connectionId: 'c1', access: null })
 
     expect(bob.socket.events(IPC_EVENTS.connections.status)).toEqual([
-      { connectionId: 'c1', state: 'disconnected' }
+      { connectionId: 'c1', state: 'disconnected', reason: 'accessRevoked' }
     ])
     expect(bob.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    // The new list arrives before the disconnect, so the tabs stay open with the
+    // "no access" state instead of closing.
+    expect(eventOrder(bob)).toEqual([
+      IPC_EVENTS.connections.changed,
+      IPC_EVENTS.connections.status,
+      IPC_EVENTS.access.changed
+    ])
     // (lastConnectedAt, recorded in the background, may also announce the list.)
     expect(bob.socket.events(IPC_EVENTS.connections.changed).at(-1)).toEqual([])
     expect(carol.socket.events(IPC_EVENTS.access.changed)).toEqual([])
@@ -259,6 +266,210 @@ describe('connections in server mode', () => {
     expect(
       await bob.invoke(IPC.admin.uploadFile, { kind: 'pem', name: 'x', contentBase64: 'QQ==' })
     ).toMatchObject({ ok: false, error: { code: 'errors:auth.forbidden' } })
+  })
+})
+
+/** Event channels received by a client since its frames were last cleared, deduplicated. */
+function eventOrder(client: TestClient): string[] {
+  const channels: string[] = []
+  for (const frame of client.socket.frames) {
+    if (frame.type === 'event' && channels.at(-1) !== frame.channel) channels.push(frame.channel)
+  }
+  return channels
+}
+
+const ERIN: CurrentUser = { sub: 'erin', name: 'Erin', isAdmin: false, groups: ['devs'] }
+const DAVE: CurrentUser = { sub: 'dave', name: 'Dave', isAdmin: false }
+const devs = { kind: 'group', id: 'devs' } as const
+
+describe('groups', () => {
+  let erin: TestClient
+  let dave: TestClient
+
+  beforeEach(async () => {
+    erin = await signIn(test.app, ERIN)
+    dave = await signIn(test.app, DAVE)
+    await alice.call(IPC.admin.saveGroup, { id: 'devs', name: 'Developers' })
+  })
+
+  const listed = async (client: TestClient): Promise<string[]> =>
+    (await client.call<SavedConnection[]>(IPC.connections.list)).map((c) => c.config.id)
+
+  it('gives access through a group only, from the sign-in claim', async () => {
+    expect(erin.user.groups).toEqual(['devs'])
+    expect(await listed(erin)).toEqual([])
+    erin.socket.frames.length = 0
+    await alice.call(IPC.admin.setAssignment, {
+      subject: devs,
+      connectionId: 'c2',
+      access: 'read'
+    })
+    expect(erin.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    expect(
+      (erin.socket.events(IPC_EVENTS.connections.changed).at(-1) as SavedConnection[]).map((c) => [
+        c.config.id,
+        c.access
+      ])
+    ).toEqual([['c2', 'read']])
+    await erin.call(IPC.connections.connect, { connectionId: 'c2' })
+    const result = await erin.call<FindResponse>(IPC.query.find, findRequest('c2'))
+    expect(result).toBeTruthy()
+    // Read through the group: management stays refused.
+    expect(await erin.invoke(IPC.admin.listUsers)).toMatchObject({
+      ok: false,
+      error: { code: 'errors:auth.forbidden' }
+    })
+    expect(await alice.call<Assignment[]>(IPC.admin.listAssignments)).toContainEqual({
+      subject: devs,
+      connectionId: 'c2',
+      access: 'read'
+    })
+  })
+
+  it('applies local membership, assignment and group deletion live', async () => {
+    await alice.call(IPC.admin.setAssignment, { subject: devs, connectionId: 'c2', access: 'read' })
+    dave.socket.frames.length = 0
+    // Local membership: Dave gains access at once.
+    await alice.call(IPC.admin.setGroupMembers, { id: 'devs', members: ['dave'] })
+    expect(dave.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    expect(dave.user.groups).toEqual(['devs'])
+    expect(await listed(dave)).toEqual(['c2'])
+    await dave.call(IPC.connections.connect, { connectionId: 'c2' })
+    await erin.call(IPC.connections.connect, { connectionId: 'c2' })
+
+    // Raising the group's level reaches both members.
+    erin.socket.frames.length = 0
+    await alice.call(IPC.admin.setAssignment, {
+      subject: devs,
+      connectionId: 'c2',
+      access: 'readwrite'
+    })
+    expect(erin.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    expect(
+      (erin.socket.events(IPC_EVENTS.connections.changed).at(-1) as SavedConnection[])[0]?.access
+    ).toBe('readwrite')
+
+    // Removing the local membership revokes Dave only.
+    dave.socket.frames.length = 0
+    erin.socket.frames.length = 0
+    await alice.call(IPC.admin.setGroupMembers, { id: 'devs', members: [] })
+    expect(dave.socket.events(IPC_EVENTS.connections.status)).toEqual([
+      { connectionId: 'c2', state: 'disconnected', reason: 'accessRevoked' }
+    ])
+    expect(erin.socket.frames).toEqual([])
+    expect(test.app.shared.usersOf('c2')).toEqual(['erin'])
+
+    // Deleting the group revokes Erin, and drops its assignments.
+    await alice.call(IPC.admin.deleteGroup, { id: 'devs' })
+    expect(erin.socket.events(IPC_EVENTS.connections.status)).toEqual([
+      { connectionId: 'c2', state: 'disconnected', reason: 'accessRevoked' }
+    ])
+    expect(eventOrder(erin)).toEqual([
+      IPC_EVENTS.connections.changed,
+      IPC_EVENTS.connections.status,
+      IPC_EVENTS.access.changed
+    ])
+    expect(await erin.invoke(IPC.query.find, findRequest('c2'))).toMatchObject({
+      ok: false,
+      error: { code: 'errors:auth.forbidden' }
+    })
+    const groups = await alice.call<AdminGroup[]>(IPC.admin.listGroups)
+    // Erin's claim still names devs: it is listed as seen at sign-in, not managed.
+    expect(groups).toEqual([
+      {
+        id: 'devs',
+        name: 'devs',
+        managed: false,
+        isAdminGroup: false,
+        members: [],
+        signInMembers: ['erin']
+      }
+    ])
+    expect(
+      (await alice.call<Assignment[]>(IPC.admin.listAssignments)).filter(
+        (a) => a.subject.kind === 'group'
+      )
+    ).toEqual([])
+  })
+
+  it('removing a user revokes their access live', async () => {
+    await alice.call(IPC.admin.setGroupMembers, { id: 'devs', members: ['dave'] })
+    await alice.call(IPC.admin.setAssignment, { subject: devs, connectionId: 'c2', access: 'read' })
+    await dave.call(IPC.connections.connect, { connectionId: 'c2' })
+    dave.socket.frames.length = 0
+    await alice.call(IPC.admin.removeUser, { sub: 'dave' })
+    expect(dave.socket.events(IPC_EVENTS.connections.status)).toEqual([
+      { connectionId: 'c2', state: 'disconnected', reason: 'accessRevoked' }
+    ])
+    expect(dave.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+  })
+
+  it('validates group requests', async () => {
+    for (const [channel, request] of [
+      [IPC.admin.saveGroup, { id: 'Not Valid', name: 'x' }],
+      [IPC.admin.saveGroup, { id: 'a'.repeat(65), name: 'x' }],
+      [IPC.admin.saveGroup, { id: 'ok', name: '' }],
+      [IPC.admin.setGroupMembers, { id: 'devs', members: 'dave' }],
+      [IPC.admin.setGroupMembers, { id: 'devs', members: ['nobody'] }],
+      [IPC.admin.setAssignment, { subject: { kind: 'team', id: 'x' }, connectionId: 'c1' }],
+      [
+        IPC.admin.setAssignment,
+        { subject: { kind: 'group', id: 'ghosts' }, connectionId: 'c1', access: 'read' }
+      ]
+    ] as const) {
+      expect(await alice.invoke(channel, request), channel).toMatchObject({
+        ok: false,
+        error: { code: 'errors:ipc.invalidRequest' }
+      })
+    }
+    // The request shape from before groups still works for users.
+    await alice.call(IPC.admin.setAssignment, { sub: 'dave', connectionId: 'c1', access: 'read' })
+    expect(await listed(dave)).toEqual(['c1'])
+  })
+})
+
+describe('admin groups (MONGROVE_ADMIN_GROUPS)', () => {
+  let ops: TestApp
+
+  beforeEach(async () => {
+    ops = await createTestApp({ adminGroups: new Set(['ops']) })
+  })
+
+  afterEach(async () => {
+    await ops.cleanup()
+  })
+
+  it('makes members admins, from a claim at sign-in or a local membership live', async () => {
+    const root = await signIn(ops.app, ALICE)
+    const frank = await signIn(ops.app, {
+      sub: 'frank',
+      name: 'Frank',
+      isAdmin: false,
+      groups: ['ops']
+    })
+    expect(frank.user.isAdmin).toBe(true)
+    expect(await frank.invoke(IPC.admin.listUsers)).toMatchObject({ ok: true })
+
+    const dave = await signIn(ops.app, DAVE)
+    expect(await dave.invoke(IPC.admin.listUsers)).toMatchObject({
+      ok: false,
+      error: { code: 'errors:auth.forbidden' }
+    })
+    await root.call(IPC.admin.saveGroup, { id: 'ops', name: 'Operations' })
+    dave.socket.frames.length = 0
+    await root.call(IPC.admin.setGroupMembers, { id: 'ops', members: ['dave'] })
+    expect(dave.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    expect(await dave.call(IPC.app.getInfo)).toMatchObject({
+      user: { sub: 'dave', isAdmin: true, groups: ['ops'] }
+    })
+    expect(await dave.invoke(IPC.admin.listUsers)).toMatchObject({ ok: true })
+
+    await root.call(IPC.admin.setGroupMembers, { id: 'ops', members: [] })
+    expect(dave.user.isAdmin).toBe(false)
+    expect(await dave.invoke(IPC.admin.listUsers)).toMatchObject({
+      ok: false,
+      error: { code: 'errors:auth.forbidden' }
+    })
   })
 })
 

@@ -4,6 +4,8 @@
  * start on any of them. Error messages never contain the secret key.
  */
 
+import { GROUP_ID_PATTERN, isGroupId } from '@shared/types/auth'
+
 export const AUTH_PROVIDERS = ['mock'] as const
 export type AuthProviderName = (typeof AUTH_PROVIDERS)[number]
 
@@ -11,6 +13,8 @@ export interface MockUser {
   sub: string
   name: string
   email?: string
+  /** The simulated `groups` claim. */
+  groups?: string[]
 }
 
 export interface ServerConfig {
@@ -25,6 +29,8 @@ export interface ServerConfig {
   auth: AuthProviderName
   mockUsers: MockUser[]
   admins: ReadonlySet<string>
+  /** Group ids whose members (local or from sign-in) are global admins. */
+  adminGroups: ReadonlySet<string>
   cookieSecure: boolean
   trustProxy: boolean
   /** Folder of the web build of the renderer (index.html and assets). */
@@ -93,17 +99,21 @@ export function parseMockUsers(raw: string | undefined, problems: string[]): Moc
   try {
     parsed = JSON.parse(raw)
   } catch {
-    problems.push('MONGROVE_MOCK_USERS must be a JSON array of { "sub", "name", "email" }')
+    problems.push(
+      'MONGROVE_MOCK_USERS must be a JSON array of { "sub", "name", "email", "groups" }'
+    )
     return []
   }
   if (!Array.isArray(parsed)) {
-    problems.push('MONGROVE_MOCK_USERS must be a JSON array of { "sub", "name", "email" }')
+    problems.push(
+      'MONGROVE_MOCK_USERS must be a JSON array of { "sub", "name", "email", "groups" }'
+    )
     return []
   }
   const users: MockUser[] = []
   parsed.forEach((entry: unknown, index) => {
     const o = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
-    const { sub, name, email } = o
+    const { sub, name, email, groups } = o
     if (!isString(sub, MAX_SUB_LENGTH)) {
       problems.push(`MONGROVE_MOCK_USERS[${index}].sub must be a non-empty string`)
       return
@@ -116,12 +126,25 @@ export function parseMockUsers(raw: string | undefined, problems: string[]): Moc
       problems.push(`MONGROVE_MOCK_USERS[${index}].email must be a non-empty string`)
       return
     }
+    if (
+      groups !== undefined &&
+      (!Array.isArray(groups) || !(groups as unknown[]).every((g) => isGroupId(g)))
+    ) {
+      problems.push(
+        `MONGROVE_MOCK_USERS[${index}].groups must be an array of group ids ` +
+          '(lowercase letters, digits, "-", "_" and ".", at most 64 characters)'
+      )
+      return
+    }
     if (users.some((u) => u.sub === sub)) {
       problems.push(`MONGROVE_MOCK_USERS has a duplicate sub "${sub}"`)
       return
     }
     const user: MockUser = { sub, name: name ?? sub }
     if (email !== undefined) user.email = email
+    if (Array.isArray(groups) && groups.length > 0) {
+      user.groups = [...new Set(groups as string[])].sort()
+    }
     users.push(user)
   })
   return users
@@ -171,6 +194,17 @@ export function loadConfig(env: Env, defaults: { staticDir: string }): ServerCon
       .map((sub) => sub.trim())
       .filter((sub) => sub !== '')
   )
+  const adminGroups = new Set<string>()
+  for (const id of (env['MONGROVE_ADMIN_GROUPS'] ?? '').split(',').map((g) => g.trim())) {
+    if (id === '') continue
+    if (GROUP_ID_PATTERN.test(id)) adminGroups.add(id)
+    else {
+      problems.push(
+        `MONGROVE_ADMIN_GROUPS: "${id}" is not a group id ` +
+          '(lowercase letters, digits, "-", "_" and ".", at most 64 characters)'
+      )
+    }
+  }
   const cookieSecure = parseBoolean(
     env,
     'MONGROVE_COOKIE_SECURE',
@@ -191,6 +225,7 @@ export function loadConfig(env: Env, defaults: { staticDir: string }): ServerCon
     auth,
     mockUsers,
     admins,
+    adminGroups,
     cookieSecure,
     trustProxy,
     staticDir
