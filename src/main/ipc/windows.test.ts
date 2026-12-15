@@ -122,7 +122,13 @@ describe('windows and session IPC', () => {
     registerIpcWith({
       registrar,
       broadcast: vi.fn(),
-      getAppInfo: () => ({ version: '0', platform: 'linux', systemLocale: 'en' }),
+      getAppInfo: () => ({
+        mode: 'desktop',
+        user: null,
+        version: '0',
+        platform: 'linux',
+        systemLocale: 'en'
+      }),
       settingsService,
       windows: registry,
       sessions

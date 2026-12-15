@@ -12,6 +12,18 @@ export const IPC_ERROR_CODES = {
   internal: 'errors:ipc.internal'
 } as const
 
+/** Authentication and authorization errors (server mode, features/server-mode.md). */
+export const AUTH_ERROR_CODES = {
+  /** No valid session: sign in again. */
+  unauthenticated: 'errors:auth.unauthenticated',
+  /** Signed in, but this action needs more rights (admin, or access to the connection). */
+  forbidden: 'errors:auth.forbidden',
+  /** The user has read access only to this connection. */
+  readOnlyAccess: 'errors:auth.readOnlyAccess',
+  /** The session expired while the request was running. */
+  sessionExpired: 'errors:auth.sessionExpired'
+} as const
+
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[keyof typeof IPC_ERROR_CODES] | (string & {})
 
 /** A serialisable, safe error: no stack trace, no internal details. */

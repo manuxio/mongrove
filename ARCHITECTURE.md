@@ -137,3 +137,18 @@ docs/reference/              # private reference material (local only, excluded 
     in `app/styles.css`; screens are built from the base components in `components/ui/`
     (Button, Field, Dialog, Badge, Toolbar, EmptyState, …) and never restyle them with
     colour overrides. The rules are in `features/ui-consistency.md`.
+
+### Two runtimes: desktop and server
+
+Mongrove runs either as the Electron desktop app or as a Node web server for
+docker-compose / Kubernetes (`features/server-mode.md`). The services in
+`src/main/services/` are Electron-free and shared by both. The IPC contract
+(`src/shared/ipc-contract.ts`) is the single API surface:
+
+- In Electron it is carried by `ipcMain` / the preload.
+- In server mode it is carried by one WebSocket (`src/shared/server-protocol.ts`). The
+  renderer gets the same `MongroveApi` from `createWebApi()`.
+
+In server mode every channel has an authorization policy (public, user, admin,
+connection read, connection write). The policy is enforced on the server before the
+handler runs.

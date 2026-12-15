@@ -1,0 +1,52 @@
+/**
+ * Frames exchanged over the server-mode WebSocket (`/api/ws`). They carry the same
+ * channels, requests, `IpcResult` envelopes and events as the Electron IPC contract, so the
+ * renderer's `MongroveApi` behaves the same in both runtimes. Payloads are plain JSON
+ * (BSON values are already canonical EJSON inside them).
+ */
+import type { EventChannel, EventPayload, InvokeChannel } from './ipc-contract'
+import type { IpcResult } from './types/ipc'
+
+export const SERVER_WS_PATH = '/api/ws'
+
+/** Largest frame accepted by either side, in bytes. */
+export const SERVER_WS_MAX_FRAME = 16 * 1024 * 1024
+
+/** Client → server: call an invoke channel. `id` is unique per socket. */
+export interface InvokeFrame {
+  type: 'invoke'
+  id: number
+  channel: InvokeChannel
+  request?: unknown
+}
+
+/** Server → client: the result of an invoke. */
+export interface ResultFrame {
+  type: 'result'
+  id: number
+  result: IpcResult<unknown>
+}
+
+/** Server → client: an event (same channels as Electron's main → renderer events). */
+export interface EventFrame<E extends EventChannel = EventChannel> {
+  type: 'event'
+  channel: E
+  payload: EventPayload<E>
+}
+
+/** Server → client: the session ended (signed out, expired); the client must re-authenticate. */
+export interface SessionEndedFrame {
+  type: 'sessionEnded'
+  reason: 'signedOut' | 'expired'
+}
+
+export type ClientFrame = InvokeFrame
+export type ServerFrame = ResultFrame | EventFrame | SessionEndedFrame
+
+/** HTTP endpoints of the server (besides the static renderer and the WebSocket). */
+export const SERVER_HTTP = {
+  login: '/auth/login',
+  logout: '/auth/logout',
+  healthz: '/healthz',
+  readyz: '/readyz'
+} as const

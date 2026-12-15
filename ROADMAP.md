@@ -30,6 +30,18 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [x] Query Code tab (shell) with Copy code
 - [x] Explain tab
 
+## Phase 1b — Server mode (Docker / Kubernetes)
+See `features/server-mode.md`.
+- [x] Shared contract: users, access levels, admin channels, WebSocket protocol
+- [ ] Server runtime: HTTP + WebSocket, static renderer, per-user context, channel policies
+- [ ] Simulated OAuth2 sign-in, sessions, admins from configuration
+- [ ] Connections owned by the server, AES-GCM secrets, uploads for TLS/SSH files
+- [ ] Access store: known users, assignments (read / read & write), live revocation
+- [ ] Web renderer: WebSocket `MongroveApi`, sign-in redirect, user menu, reconnecting state
+- [ ] Administration page: connections and access matrix
+- [ ] Dockerfile, docker-compose with demo MongoDB, Kubernetes manifests (kustomize)
+- [ ] Real OIDC provider (authorization code + PKCE)
+
 ## Phase 2 — Editing and productivity
 - [ ] Read-only / edit mode (lock)
 - [ ] Add, edit (JSON), inline edit with BSON type, delete documents

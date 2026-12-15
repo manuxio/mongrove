@@ -1,3 +1,4 @@
+import type { AccessLevel } from './auth'
 /**
  * Saved connection model, shared by main and renderer.
  *
@@ -159,6 +160,11 @@ export type SecretFlags = { [K in SecretName]: boolean }
 export interface SavedConnection {
   config: ConnectionConfig
   secrets: SecretFlags
+  /**
+   * Server mode only: the current user's access to this connection. Absent in the desktop
+   * app, where everything is read & write.
+   */
+  access?: AccessLevel
 }
 
 export type ConnectionState = 'disconnected' | 'connecting' | 'connected' | 'error'
