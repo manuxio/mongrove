@@ -91,7 +91,8 @@ access level too low, write denied by the user, timeout, result truncated.
   installed with the app (and put on the PATH where the OS installer allows it), that runs
   the app with `--mcp-stdio`. It forwards to the running Mongrove over a local socket / named pipe; if Mongrove is not
   running it starts it minimised to the tray.
-- Never listens on other network interfaces. Remote access is out of scope.
+- The desktop app never listens on other network interfaces. Remote access is provided only
+  by server mode (see below).
 
 ### Tools
 
@@ -148,6 +149,94 @@ collections, `killOp`, import/export, GridFS file content.
 - `mongrove://connections/{id}/databases/{db}/collections/{coll}/schema`: the sampled schema,
   so clients that support resources can attach it to the context.
 
+## Server mode (Docker / Kubernetes)
+
+In server mode (`features/server-mode.md`) the same MCP server runs inside the Mongrove
+server, for remote MCP clients. Tools, database scope, arguments, results, limits and audit
+are identical to the desktop app. What changes is how the client connects, who it acts as,
+and where confirmations appear.
+
+### Endpoint
+
+- **Streamable HTTP** at `/mcp` on the server's public URL (behind the ingress), not on
+  `127.0.0.1`. There is no stdio transport in server mode.
+- **Turning it on:** an admin turns MCP on for the whole server in **Administration › MCP**
+  (off by default).
+- **Configuration help:** each user's **user menu › MCP** shows the ready-to-copy client
+  configuration (Claude Desktop, Claude Code, generic JSON) with the server URL.
+
+### Authentication
+
+Every MCP request carries `Authorization: Bearer <token>`. A request without a valid token
+gets `401` with a `WWW-Authenticate` header pointing to the protected resource metadata.
+Two kinds of token are accepted.
+
+1. **OAuth 2.1**, following the MCP authorization specification:
+   - **Resource metadata.** Mongrove is the *resource server*. It publishes OAuth 2.0
+     Protected Resource Metadata (RFC 9728) at `/.well-known/oauth-protected-resource`,
+     which names the authorization server.
+   - **Which authorization server:**
+     - With a real OIDC provider (later), it is the company identity provider. Mongrove
+       validates its access tokens: signature from JWKS, `iss`, `exp`, and the audience equal
+       to Mongrove's MCP resource URL (resource indicators, RFC 8707).
+     - With the **mock provider**, Mongrove runs a minimal built-in authorization server.
+       It provides authorization server metadata (RFC 8414), dynamic client registration
+       (RFC 7591), the authorization code flow with PKCE (S256 only), the same simulated
+       sign-in page, and short-lived access tokens (1 h) plus rotating refresh tokens. All
+       of it is stored server-side, as hashes only.
+   - **Consent and revocation.** The first time a client gets a token for a user, the user
+     sees a consent page: client name and the user's own access summary. They allow or deny.
+     Allowed clients are listed in **user menu › MCP › Connected clients** and can be revoked.
+   - **No token passthrough.** Tokens are never forwarded to MongoDB or any other service.
+2. **Personal access tokens**, for clients without OAuth support:
+   - **Creation.** Created in **user menu › MCP › Personal tokens**: name, expiry (max 1 year,
+     default 90 days), optional restriction to some connections, and optional *read only*.
+   - **Shown once.** The value is shown once (`mgv_pat_…`) and stored as a hash. The last use
+     time and client are shown.
+   - **Revocation.** Revocable by the user, and by admins in **Administration › MCP**, which
+     lists every token of every user (never the value).
+
+When a user is removed, every OAuth grant and personal token of theirs is revoked.
+
+### Permissions
+
+A tool call acts **as the authenticated user**. Its effective access to a connection is the
+most restrictive of these, so access never exceeds what the user has in the web UI:
+
+- the user's access, direct or through groups (`features/server-mode.md`);
+- the connection's MCP level and exposed databases, set by an admin per connection
+  (Hidden / Read / Read and write; the same rules as in the desktop app, production guards
+  included);
+- the token's restrictions (connections, read only).
+
+### Write confirmation
+
+- **Where it appears:** the confirmation dialog appears in the user's open Mongrove browser
+  tabs (the most recently active one), with the same 60-second countdown, contents and
+  buttons as the desktop app.
+- **Without an open tab:** if the user has no Mongrove tab open, the call is denied
+  immediately with "denied: no Mongrove session open to confirm the write".
+- **Production:** writes on production connections are always confirmed.
+- **Trust for 10 minutes:** works per user, client and connection, as in the desktop app.
+
+### Audit
+
+Every MCP call is recorded with the user, the client and the token kind in the query
+history. Admins can see every user's MCP activity in **Administration › MCP › Activity**.
+
+### HTTPS
+
+OAuth clients require HTTPS (except on `localhost`), so the OAuth flow needs TLS on the
+ingress. Personal access tokens also work over plain HTTP on a trusted network. The server
+logs a warning when MCP is enabled and `MONGROVE_PUBLIC_URL` is not https.
+
+### Configuration (server mode)
+
+| Variable | Meaning |
+|---|---|
+| `MONGROVE_MCP` | `on` / `off`, the initial state of the admin switch (default `off`) |
+| `MONGROVE_OIDC_*` | Later: issuer, audience and client settings of the real provider |
+
 ## Safety
 
 - **Credentials never leave Mongrove**: no connection strings, hosts, user names or
@@ -158,7 +247,9 @@ collections, `killOp`, import/export, GridFS file content.
 - No code execution: no shell tool, and server-side JavaScript operators rejected.
 - Limits on result size, document count and execution time protect both the server and the
   client's context window.
-- Bound to `127.0.0.1` with a bearer token; new clients must be approved; kill switch.
+- Desktop: bound to `127.0.0.1` with a bearer token; new clients must be approved; kill switch.
+- Server mode: OAuth 2.1 with audience-bound tokens, or hashed, expiring, revocable personal
+  tokens; acts as the signed-in user and never exceeds their web access; admin kill switch.
 - Every call is audited in the query history.
 
 ## Translations
@@ -213,3 +304,5 @@ in English**: they are read by language models and must be stable.
 - 2026-12-14 — confirmation modal with 60-second countdown (@mongrove-maintainers)
 - 2026-12-14 — databases exposed per connection: all or selected (@mongrove-maintainers)
 - 2026-12-14 — stdio launcher clarified: `--mcp-stdio` flag and `mongrove mcp` wrapper (@mongrove-maintainers)
+- 2026-12-15 — server mode: `/mcp` endpoint, OAuth 2.1 (built-in authorization server with
+  the mock provider) and personal access tokens, acting as the signed-in user (@manuxio)
