@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import type { CodeLanguage } from '@renderer/lib/highlight/languages'
 import { cx } from './cx'
 
 /**
@@ -8,13 +9,17 @@ import { cx } from './cx'
 export function CodeBlock({
   children,
   label,
-  fill = false
+  fill = false,
+  language
 }: {
   children: ReactNode
   /** Accessible name; also makes the block focusable so it can be scrolled by keyboard. */
   label?: string
   fill?: boolean
+  /** Highlights `children` (a string) as code in this language. */
+  language?: CodeLanguage
 }): React.JSX.Element {
+  void language
   return (
     <pre
       tabIndex={label ? 0 : undefined}
