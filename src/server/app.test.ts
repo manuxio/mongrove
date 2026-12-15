@@ -180,7 +180,7 @@ describe('connections in server mode', () => {
     await alice.call(IPC.admin.setAssignment, { sub: 'bob', connectionId: 'c1', access: null })
 
     expect(bob.socket.events(IPC_EVENTS.connections.status)).toEqual([
-      { connectionId: 'c1', state: 'disconnected' }
+      { connectionId: 'c1', state: 'disconnected', reason: 'accessRevoked' }
     ])
     expect(bob.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
     // (lastConnectedAt, recorded in the background, may also announce the list.)

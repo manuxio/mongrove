@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { TabSnapshot } from '@shared/types/session'
 import { canWrite } from '../access/permissions'
-import { useConnectionsStore } from '../connections/store'
+import { useConnectionsStore, type ConnectionsState } from '../connections/store'
 import { isServerMode, useAppMode } from '@renderer/platform/mode'
 import { restoreFromSnapshot, toSnapshotState } from '../query/store'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
@@ -156,6 +156,18 @@ export type ConnectionTabsClosing = (
  * receives their snapshots first (to offer them again on reconnect). Call once at
  * start-up; returns the unsubscribe function.
  */
+/** Server mode: the connection closed because the user lost access to it. */
+export function isLostAccess(
+  state: Pick<ConnectionsState, 'saved' | 'statuses'>,
+  connectionId: string
+): boolean {
+  if (!isServerMode()) return false
+  return (
+    state.statuses[connectionId]?.reason === 'accessRevoked' ||
+    !state.saved.some((c) => c.config.id === connectionId)
+  )
+}
+
 export function startTabsConnectionSync(onClosing?: ConnectionTabsClosing): () => void {
   let previous = useConnectionsStore.getState().statuses
   return useConnectionsStore.subscribe((state) => {
@@ -164,8 +176,9 @@ export function startTabsConnectionSync(onClosing?: ConnectionTabsClosing): () =
     previous = state.statuses
     for (const id of closed) {
       // Server mode: a connection the user lost access to keeps its tabs, which show that
-      // access was lost (TabContent) instead of disappearing.
-      if (isServerMode() && !state.saved.some((c) => c.config.id === id)) continue
+      // access was lost (TabContent) instead of disappearing (and are not remembered as
+      // recent tabs). The server marks the revocation; the list may also already lack it.
+      if (isLostAccess(state, id)) continue
       const tabs = useTabsStore.getState()
       const own = tabs.tabs.filter((t) => t.connectionId === id)
       if (own.length > 0 && onClosing) {
