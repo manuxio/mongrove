@@ -3,6 +3,7 @@ import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import { Button } from '@renderer/components/ui/Button'
+import { Input } from '@renderer/components/ui/Input'
 import { Kbd } from '@renderer/components/ui/Kbd'
 import { Select, type SelectOption } from '@renderer/components/ui/Select'
 import { ChevronDownIcon, PlayIcon, StopIcon } from '../results/icons'
@@ -71,9 +72,7 @@ export function QueryToolbar({
         >
           <PlayIcon className="size-3.5" />
           {t('toolbar.run')}
-          <span className="opacity-80">
-            <Kbd>{t('toolbar.runShortcut')}</Kbd>
-          </span>
+          <Kbd tone="inherit">{t('toolbar.runShortcut')}</Kbd>
         </Button>
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
@@ -105,8 +104,8 @@ export function QueryToolbar({
       </div>
 
       {running && (
-        <Button variant="secondary" onClick={onStop} title={t('toolbar.stopTooltip')}>
-          <StopIcon className="size-3.5 text-danger" />
+        <Button variant="danger-outline" onClick={onStop} title={t('toolbar.stopTooltip')}>
+          <StopIcon className="size-3.5" />
           {t('toolbar.stop')}
         </Button>
       )}
@@ -130,7 +129,7 @@ export function QueryToolbar({
           <label htmlFor={timeoutId} className="text-fg-muted">
             {t('toolbar.timeout')}
           </label>
-          <input
+          <Input
             id={timeoutId}
             type="text"
             inputMode="numeric"
@@ -138,11 +137,10 @@ export function QueryToolbar({
             value={timeoutMs}
             placeholder={t('toolbar.timeoutPlaceholder')}
             title={timeoutValid ? timeoutHint : t('toolbar.timeoutInvalid')}
-            aria-invalid={timeoutValid ? undefined : true}
+            invalid={!timeoutValid}
             onChange={(event) => onTimeoutChange(event.target.value)}
-            className={`h-9 w-28 rounded-md border bg-surface px-2.5 font-mono text-fg placeholder:font-sans placeholder:text-fg-muted focus:border-focus focus:outline-none ${
-              timeoutValid ? 'border-border-strong' : 'border-danger'
-            }`}
+            mono
+            className="w-28"
           />
         </div>
       </div>

@@ -2,7 +2,7 @@ import { useMemo, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { connectionLabelParts } from '@shared/connections/label'
 import type { SavedConnection } from '@shared/types/connection'
-import { SearchIcon } from '@renderer/components/ui/icons'
+import { SearchField } from '@renderer/components/ui/SearchField'
 import { EnvironmentBadge } from './EnvironmentBadge'
 import { useConnectionsStore } from './store'
 import { useConnectionTag } from './useConnectionTag'
@@ -99,17 +99,12 @@ export function ConnectionList({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="p-3">
-        <label className="flex h-9 items-center gap-2 rounded-md border border-border-strong bg-surface px-2.5 focus-within:border-focus">
-          <SearchIcon className="shrink-0 text-fg-muted" />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
-            aria-label={t('manager.search')}
-            placeholder={t('manager.search')}
-            className="min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-muted focus:outline-none"
-          />
-        </label>
+        <SearchField
+          label={t('manager.search')}
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder={t('manager.search')}
+        />
       </div>
       <div
         role="listbox"

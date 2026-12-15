@@ -85,7 +85,7 @@ function ConfirmBody({
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
+        <Button variant="subtle" onClick={() => onOpenChange(false)} disabled={busy}>
           {t('confirm.cancel')}
         </Button>
         <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={!canConfirm}>

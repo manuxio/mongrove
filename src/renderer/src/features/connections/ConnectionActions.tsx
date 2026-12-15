@@ -61,7 +61,7 @@ export function ConnectionActions({
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-border px-6 py-3">
-      <Button variant="ghost" className="text-danger" onClick={() => setDeleteOpen(true)}>
+      <Button variant="danger-ghost" onClick={() => setDeleteOpen(true)}>
         {t('actions.delete')}
       </Button>
       <div

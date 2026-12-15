@@ -1,5 +1,16 @@
 import type { SVGProps } from 'react'
 
+// Shared with the base components.
+export {
+  AlertIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  LockIcon,
+  SearchIcon,
+  SpinnerIcon,
+  UnlockIcon
+} from '../../components/ui/icons'
+
 type IconProps = SVGProps<SVGSVGElement>
 
 /** Decorative icon: sized by font, stroked with currentColor. */
@@ -35,14 +46,6 @@ export function StopIcon(props: IconProps): React.JSX.Element {
   return (
     <Svg {...props}>
       <rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" />
-    </Svg>
-  )
-}
-
-export function ChevronDownIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="m6 9 6 6 6-6" />
     </Svg>
   )
 }
@@ -90,64 +93,11 @@ export function LastPageIcon(props: IconProps): React.JSX.Element {
   )
 }
 
-export function LockIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </Svg>
-  )
-}
-
-export function UnlockIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 7.5-2" />
-    </Svg>
-  )
-}
-
 export function CopyIcon(props: IconProps): React.JSX.Element {
   return (
     <Svg {...props}>
       <rect x="9" y="9" width="11" height="11" rx="2" />
       <path d="M5 15V6a2 2 0 0 1 2-2h8" />
-    </Svg>
-  )
-}
-
-export function CloseIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M6 6l12 12M18 6 6 18" />
-    </Svg>
-  )
-}
-
-export function SearchIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </Svg>
-  )
-}
-
-export function AlertIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M12 3 2 20h20z" />
-      <path d="M12 10v4M12 17.5v.01" />
-    </Svg>
-  )
-}
-
-export function SpinnerIcon({ className = '', ...props }: IconProps): React.JSX.Element {
-  return (
-    <Svg className={`animate-spin ${className}`} {...props}>
-      <circle cx="12" cy="12" r="9" opacity="0.25" />
-      <path d="M21 12a9 9 0 0 0-9-9" />
     </Svg>
   )
 }

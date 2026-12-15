@@ -2,6 +2,7 @@ import { memo, type MouseEvent } from 'react'
 import { ContextMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { CloseIcon } from '../../app/icons'
+import { IconButton } from '../../components/ui/IconButton'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useSavedConnection } from '../connections/store'
 import { tabElementId, tabPanelId } from './ids'
@@ -69,17 +70,16 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
         >
           {appearance && <EnvironmentBadge environment={appearance.environment} />}
           <span className="truncate">{tab.collection}</span>
-          <button
-            type="button"
+          <IconButton
+            size="xs"
             tabIndex={-1}
             data-tab-close
-            aria-label={t('close', { title: tab.collection })}
+            label={t('close', { title: tab.collection })}
             title={t('closeShortcut')}
             onClick={close}
-            className="inline-flex size-5 shrink-0 items-center justify-center rounded text-fg-muted hover:bg-hover hover:text-fg"
           >
             <CloseIcon />
-          </button>
+          </IconButton>
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>

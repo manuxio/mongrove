@@ -45,7 +45,7 @@
     "members": "Membri",
     "uri": "URI",
     "replicaSet": "Replica set",
-    "readPreference": "Read preference",
+    "readPreference": "Preferenza di lettura",
     "authentication": "Autenticazione",
     "noAuth": "Nessuna",
     "authWithUser": "{mechanism} · utente {user}",
@@ -212,8 +212,8 @@
     "note": "Password e passphrase sono cifrate con il portachiavi di sistema. La porta locale del tunnel viene scelta automaticamente."
   },
   "advanced": {
-    "readPreference": "Read preference",
-    "maxTimeMS": "Timeout predefinito delle query (ms)",
+    "readPreference": "Preferenza di lettura",
+    "maxTimeMS": "Tempo massimo predefinito delle query (ms)",
     "maxTimeMSHint": "Lascia vuoto o 0 per usare il valore predefinito delle Impostazioni."
   },
   "readPreference": {

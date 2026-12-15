@@ -85,7 +85,7 @@ function PasteUriForm({
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={() => onOpenChange(false)}>
+        <Button variant="subtle" onClick={() => onOpenChange(false)}>
           {t('dialog.cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={text.trim() === ''}>

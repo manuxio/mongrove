@@ -29,7 +29,7 @@ export function RunningState({ title, onStop }: RunningStateProps): React.JSX.El
         title={title}
         message={t('states.runningElapsed', { seconds: (now - startedAt) / 1000 })}
       >
-        <Button variant="secondary" onClick={onStop} className="text-danger">
+        <Button variant="danger-outline" onClick={onStop}>
           {t('states.stopQuery')}
         </Button>
       </EmptyState>

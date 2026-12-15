@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { SshAuthMethod, SshConfig } from '@shared/types/connection'
+import { Field } from '@renderer/components/ui/Field'
+import { LockIcon } from '@renderer/components/ui/icons'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { Switch } from '@renderer/components/ui/Switch'
 import { TextField } from '@renderer/components/ui/TextField'
@@ -64,15 +66,16 @@ export function SshTab({
             />
           </div>
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="text-fg-muted">{t('ssh.authMethod')}</span>
-              <SegmentedControl
-                ariaLabel={t('ssh.authMethod')}
-                value={ssh.auth}
-                onChange={(auth) => set({ auth })}
-                options={METHODS.map((m) => ({ value: m, label: t(`ssh.methods.${m}`) }))}
-              />
-            </div>
+            <Field label={t('ssh.authMethod')}>
+              {(ids) => (
+                <SegmentedControl
+                  labelledBy={ids.labelId}
+                  value={ssh.auth}
+                  onChange={(auth) => set({ auth })}
+                  options={METHODS.map((m) => ({ value: m, label: t(`ssh.methods.${m}`) }))}
+                />
+              )}
+            </Field>
             {ssh.auth === 'privateKey' ? (
               <>
                 <FileField
@@ -101,22 +104,7 @@ export function SshTab({
         </div>
       )}
       <p className="flex items-start gap-2 rounded-md border border-border bg-surface-muted px-3 py-2.5 break-words text-fg-muted">
-        <svg
-          width="1em"
-          height="1em"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          focusable="false"
-          className="mt-0.5 shrink-0"
-        >
-          <rect x="5" y="11" width="14" height="10" rx="2" />
-          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-        </svg>
+        <LockIcon className="mt-0.5 shrink-0" />
         <span>{t('ssh.note')}</span>
       </p>
     </div>

@@ -1,5 +1,7 @@
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
+import { FieldError } from '@renderer/components/ui/Field'
+import { Input } from '@renderer/components/ui/Input'
 import { ShellField } from './ShellField'
 import type { QueryFields } from './state'
 import type { FieldValidation } from './use-query-controller'
@@ -93,11 +95,11 @@ function NumberField({
   const errorId = `${id}-error`
   return (
     <>
-      <label htmlFor={id} className="pt-2 break-words text-fg-muted">
+      <label htmlFor={id} className="pt-1.5 break-words text-fg-muted">
         {label}
       </label>
       <div className="flex min-w-0 flex-col gap-1">
-        <input
+        <Input
           id={id}
           type="text"
           inputMode="numeric"
@@ -105,17 +107,11 @@ function NumberField({
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          aria-invalid={error ? true : undefined}
+          invalid={!!error}
           aria-describedby={error ? errorId : undefined}
-          className={`h-9 w-full max-w-48 min-w-0 rounded-md border bg-surface px-2.5 font-mono text-fg placeholder:text-fg-muted focus:border-focus focus:outline-none ${
-            error ? 'border-danger' : 'border-border-strong'
-          }`}
+          mono
         />
-        {error && (
-          <p id={errorId} className="text-ui-sm break-words text-danger">
-            {error}
-          </p>
-        )}
+        {error && <FieldError id={errorId}>{error}</FieldError>}
       </div>
     </>
   )

@@ -1,11 +1,7 @@
+import { NativeSelect, type SelectOption } from '@renderer/components/ui/Select'
 import type { RowA11y } from './SettingRow'
 
-export interface RowSelectOption<T extends string> {
-  value: T
-  /** Already translated. */
-  label: string
-  lang?: string
-}
+export type RowSelectOption<T extends string> = SelectOption<T>
 
 interface RowSelectProps<T extends string> extends RowA11y {
   value: T
@@ -22,21 +18,13 @@ export function RowSelect<T extends string>({
   hintId
 }: RowSelectProps<T>): React.JSX.Element {
   return (
-    <select
-      aria-labelledby={labelId}
-      aria-describedby={hintId}
+    <NativeSelect
+      ariaLabelledBy={labelId}
+      ariaDescribedBy={hintId}
       value={value}
-      onChange={(event) => {
-        const next = options.find((option) => option.value === event.target.value)
-        if (next) onChange(next.value)
-      }}
-      className="h-9 w-full max-w-[16rem] min-w-0 rounded-md border border-border-strong bg-surface px-2 text-fg focus:border-focus focus:outline-none"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value} lang={option.lang}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+      onChange={onChange}
+      options={options}
+      className="w-full max-w-[16rem]"
+    />
   )
 }

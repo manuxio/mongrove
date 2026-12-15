@@ -46,7 +46,7 @@ function RestoreTabsPrompt({ offer }: { offer: RestoreOffer }): React.JSX.Elemen
       size="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={() => answer(false)}>
+          <Button variant="subtle" onClick={() => answer(false)}>
             {t('restore.notNow')}
           </Button>
           <Button variant="primary" onClick={() => answer(true)} autoFocus>

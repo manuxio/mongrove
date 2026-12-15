@@ -220,7 +220,7 @@ export function SafetyAppearance({
             )
           )}
         </div>
-        <Button variant="ghost" onClick={discard} disabled={!dirty || saving}>
+        <Button variant="subtle" onClick={discard} disabled={!dirty || saving}>
           {t('safety.discard')}
         </Button>
         <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving}>

@@ -2,6 +2,7 @@ import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DEFAULT_MONGO_PORT } from '@shared/connections/defaults'
 import type { ConnectionKind } from '@shared/types/connection'
+import { Field } from '@renderer/components/ui/Field'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { TextField } from '@renderer/components/ui/TextField'
 import { HostListEditor } from './HostListEditor'
@@ -31,21 +32,22 @@ export function GeneralTab({ config, onChange, errors }: ConnectionTabProps): Re
         error={err(errors.name)}
         autoFocus
       />
-      <div className="flex flex-col gap-1">
-        <span className="text-fg-muted">{t('general.kind')}</span>
-        <SegmentedControl
-          ariaLabel={t('general.kind')}
-          value={config.kind}
-          onChange={(kind) =>
-            onChange((c) => ({
-              ...c,
-              kind,
-              hosts: c.hosts.length > 0 ? c.hosts : [{ host: '', port: DEFAULT_MONGO_PORT }]
-            }))
-          }
-          options={KINDS.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
-        />
-      </div>
+      <Field label={t('general.kind')}>
+        {(ids) => (
+          <SegmentedControl
+            labelledBy={ids.labelId}
+            value={config.kind}
+            onChange={(kind) =>
+              onChange((c) => ({
+                ...c,
+                kind,
+                hosts: c.hosts.length > 0 ? c.hosts : [{ host: '', port: DEFAULT_MONGO_PORT }]
+              }))
+            }
+            options={KINDS.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
+          />
+        )}
+      </Field>
 
       {config.kind === 'direct' && (
         <div className="flex items-start gap-2">

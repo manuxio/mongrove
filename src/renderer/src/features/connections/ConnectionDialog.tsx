@@ -223,7 +223,7 @@ function ConnectionForm({
           </p>
         )}
         <div className="ml-auto flex flex-wrap justify-end gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={saving}>
+          <Button variant="subtle" onClick={onClose} disabled={saving}>
             {t('dialog.cancel')}
           </Button>
           <Button type="submit" disabled={saving}>

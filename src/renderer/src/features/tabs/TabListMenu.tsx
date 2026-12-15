@@ -1,6 +1,7 @@
 import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { ChevronDownIcon } from '../../app/icons'
+import { IconButton } from '../../components/ui/IconButton'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useConnectionsStore } from '../connections/store'
 import { useTabsStore } from './store'
@@ -17,12 +18,10 @@ export function TabListMenu(): React.JSX.Element {
 
   return (
     <DropdownMenu.Root>
-      <DropdownMenu.Trigger
-        aria-label={label}
-        title={label}
-        className="mx-1 mb-1 inline-flex size-8 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg data-[state=open]:bg-hover"
-      >
-        <ChevronDownIcon />
+      <DropdownMenu.Trigger asChild>
+        <IconButton label={label} className="mx-1 mb-1">
+          <ChevronDownIcon />
+        </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
