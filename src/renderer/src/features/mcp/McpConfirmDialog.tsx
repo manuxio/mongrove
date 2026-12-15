@@ -139,7 +139,9 @@ function ConfirmRequestDialog({
             <div className="flex flex-wrap items-center gap-2 rounded-control border border-warning/40 bg-warning/10 px-3 py-2 text-warning">
               <AlertIcon className="size-4 shrink-0" />
               <span className="min-w-0 flex-1">
-                {t('confirm.affected', { count: request.affected })}
+                {request.tool === 'insert_documents'
+                  ? t('confirm.inserted', { count: request.affected })
+                  : t('confirm.affected', { count: request.affected })}
               </span>
               {request.samples.length > 0 && (
                 <Button

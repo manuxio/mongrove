@@ -112,6 +112,7 @@
     "timeLeft": "{time} per rispondere",
     "operation": "Operazione",
     "affected": "Modificherà {count, plural, one {# documento} other {# documenti}} (contati ora)",
+    "inserted": "Inserirà {count, plural, one {# documento} other {# documenti}}",
     "showSamples": "Mostra {count, plural, one {# esempio} other {# esempi}}",
     "hideSamples": "Nascondi esempi",
     "sample": "Documento di esempio {index}",

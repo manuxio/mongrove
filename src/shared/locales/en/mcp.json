@@ -112,6 +112,7 @@
     "timeLeft": "{time} left to answer",
     "operation": "Operation",
     "affected": "Will modify {count, plural, one {# document} other {# documents}} (counted just now)",
+    "inserted": "Will insert {count, plural, one {# document} other {# documents}}",
     "showSamples": "Show {count, plural, one {# sample} other {# samples}}",
     "hideSamples": "Hide samples",
     "sample": "Sample document {index}",
