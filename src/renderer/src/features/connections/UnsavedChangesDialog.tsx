@@ -43,7 +43,7 @@ export function UnsavedChangesDialog({
       size="sm"
       footer={
         <>
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>
+          <Button variant="subtle" onClick={onCancel} disabled={busy}>
             {t('unsaved.cancel')}
           </Button>
           <Button onClick={onDiscard} disabled={busy}>

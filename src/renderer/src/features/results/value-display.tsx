@@ -13,19 +13,17 @@ import {
 } from './bson-types'
 
 /**
- * Syntax colours by value type (mockups 01 and 02). Each colour reads an optional theme
- * variable (`--mg-syntax-*`) first, so the theme can override it later in one place; the
- * fallbacks are checked for contrast on the light and dark surfaces.
+ * Syntax colours by value type (mockups 01 and 02): theme tokens `--mg-syntax-*` in
+ * app/styles.css, checked for contrast on the light and dark surfaces.
  */
 export const TONE_CLASSES: Record<ValueTone, string> = {
-  objectId:
-    'text-[var(--mg-syntax-objectid,#7b3fbf)] dark:text-[var(--mg-syntax-objectid,#c49bf2)]',
-  string: 'text-[var(--mg-syntax-string,#1d7a35)] dark:text-[var(--mg-syntax-string,#7fd394)]',
-  number: 'text-[var(--mg-syntax-number,#b05300)] dark:text-[var(--mg-syntax-number,#f2a25c)]',
-  boolean: 'text-[var(--mg-syntax-boolean,#1f5fbf)] dark:text-[var(--mg-syntax-boolean,#7fb3f2)]',
+  objectId: 'text-syntax-objectid',
+  string: 'text-syntax-string',
+  number: 'text-syntax-number',
+  boolean: 'text-syntax-boolean',
   date: 'text-fg',
   null: 'text-fg-muted italic',
-  other: 'text-[var(--mg-syntax-other,#a3346b)] dark:text-[var(--mg-syntax-other,#f08fbf)]',
+  other: 'text-syntax-other',
   container: 'text-fg-muted'
 }
 

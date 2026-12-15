@@ -8,8 +8,8 @@ export function ConnectButton(): React.JSX.Element {
   const { t } = useTranslation('layout')
   const openManager = useConnectionsStore((s) => s.openManager)
   return (
-    <Button variant="ghost" size="sm" onClick={openManager}>
-      <PlusIcon aria-hidden="true" />
+    <Button variant="ghost" onClick={openManager}>
+      <PlusIcon aria-hidden="true" className="size-4" />
       {t('topBar.connect')}
     </Button>
   )

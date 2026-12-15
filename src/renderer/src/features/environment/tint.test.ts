@@ -117,15 +117,8 @@ describe('workspace colour styles', () => {
 })
 
 /*
- * Highest readable strength per palette colour (lowest text contrast on the tinted chrome):
- *   colour    light strength / contrast   dark strength / contrast
- *   #c0392b   16% / 4.53                  30% / 5.35
- *   #d35400   16% / 4.68                  30% / 4.99
- *   #b7950b   16% / 4.90                  29% / 4.56
- *   #1e8449   16% / 4.60                  30% / 5.16
- *   #2e64c4   16% / 4.52                  30% / 5.39
- *   #8e44ad   15% / 4.56                  30% / 5.45
- * Without a tint the lowest contrast is 5.65 (light) and 7.05 (dark).
+ * Every palette colour must allow a clearly visible tint while every chrome text keeps 4.5:1.
+ * Without a tint the lowest contrast is 5.65 (light) and 6.60 (dark).
  */
 describe.each(CONNECTION_COLORS)('palette colour %s', (color) => {
   const strengths = tintStrengthsFor(color, WORKSPACE_TINT_MAX)

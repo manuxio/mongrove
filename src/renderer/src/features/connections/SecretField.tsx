@@ -1,6 +1,7 @@
-import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@renderer/components/ui/Button'
+import { Field } from '@renderer/components/ui/Field'
+import { Input } from '@renderer/components/ui/Input'
 
 export interface SecretFieldProps {
   label: string
@@ -22,8 +23,6 @@ export function SecretField({
   onChange
 }: SecretFieldProps): React.JSX.Element {
   const { t } = useTranslation('connections')
-  const id = useId()
-  const hintId = `${id}-hint`
   const cleared = value === null
   const placeholder = cleared
     ? t('secret.willBeCleared')
@@ -32,39 +31,33 @@ export function SecretField({
       : ''
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <label htmlFor={id} className="break-words text-fg-muted">
-        {label}
-      </label>
-      <div className="flex gap-2">
-        <input
-          id={id}
-          type="password"
-          autoComplete="new-password"
-          spellCheck={false}
-          value={typeof value === 'string' ? value : ''}
-          placeholder={placeholder}
-          aria-describedby={cleared ? hintId : undefined}
-          onChange={(event) => onChange(event.target.value === '' ? undefined : event.target.value)}
-          className="h-9 w-full min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2.5 text-fg placeholder:text-fg-muted focus:border-focus focus:outline-none"
-        />
-        {cleared ? (
-          <Button variant="ghost" onClick={() => onChange(undefined)}>
-            {t('secret.undoClear')}
-          </Button>
-        ) : (
-          (stored || typeof value === 'string') && (
-            <Button variant="ghost" onClick={() => onChange(stored ? null : undefined)}>
-              {t('secret.clear')}
-            </Button>
-          )
-        )}
-      </div>
-      {cleared && (
-        <p id={hintId} className="text-ui-sm break-words text-fg-muted">
-          {t('secret.clearedHint')}
-        </p>
+    <Field label={label} hint={cleared ? t('secret.clearedHint') : undefined}>
+      {(ids) => (
+        <div className="flex gap-2">
+          <Input
+            id={ids.id}
+            type="password"
+            autoComplete="new-password"
+            spellCheck={false}
+            value={typeof value === 'string' ? value : ''}
+            placeholder={placeholder}
+            aria-describedby={ids.describedBy}
+            onChange={(event) =>
+              onChange(event.target.value === '' ? undefined : event.target.value)
+            }
+            className="flex-1"
+          />
+          {cleared ? (
+            <Button onClick={() => onChange(undefined)}>{t('secret.undoClear')}</Button>
+          ) : (
+            (stored || typeof value === 'string') && (
+              <Button onClick={() => onChange(stored ? null : undefined)}>
+                {t('secret.clear')}
+              </Button>
+            )
+          )}
+        </div>
       )}
-    </div>
+    </Field>
   )
 }

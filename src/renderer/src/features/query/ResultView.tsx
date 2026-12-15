@@ -2,7 +2,9 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { IconButton } from '@renderer/components/ui/IconButton'
-import { CloseIcon, SearchIcon, SpinnerIcon } from '../results/icons'
+import { Button } from '@renderer/components/ui/Button'
+import { CheckIcon } from '@renderer/components/ui/icons'
+import { CloseIcon, PlayIcon, SearchIcon, SpinnerIcon, StopIcon } from '../results/icons'
 import { TableView } from '../results/TableView'
 import { documentRoots } from '../results/tree-model'
 import { TreeView, type TreeViewState } from '../results/TreeView'
@@ -53,25 +55,26 @@ export function ResultView({ controller, readOnly }: ResultViewProps): React.JSX
   } else if (!result) {
     body =
       find.status === 'cancelled' ? (
-        <EmptyState title={t('states.stoppedTitle')} message={t('states.stoppedMessage')} />
+        <EmptyState
+          icon={<StopIcon />}
+          title={t('states.stoppedTitle')}
+          message={t('states.stoppedMessage')}
+        />
       ) : (
         <IdleState count={count} />
       )
   } else if (result.documents.length === 0) {
     body =
       result.page > 0 ? (
-        <EmptyState icon={<SearchIcon />} title={t('states.noResultsTitle')}>
-          <button
-            type="button"
-            onClick={() => controller.goToPage(0)}
-            className="rounded px-2 py-1 text-accent-text hover:bg-hover"
-          >
+        <EmptyState icon={<SearchIcon />} tone="accent" title={t('states.noResultsTitle')}>
+          <Button variant="link" onClick={() => controller.goToPage(0)}>
             {t('states.noResultsPage')}
-          </button>
+          </Button>
         </EmptyState>
       ) : (
         <EmptyState
-          icon={<SearchIcon className="text-accent" />}
+          icon={<SearchIcon />}
+          tone="accent"
           title={t('states.noResultsTitle')}
           message={t('states.noResultsMessage', { ms: result.durationMs })}
         />
@@ -121,13 +124,15 @@ function IdleState({ count }: { count: CountState }): React.JSX.Element {
   if (count.status === 'running') {
     return (
       <div role="status" className="h-full">
-        <EmptyState icon={<SpinnerIcon className="text-accent" />} title={tq('count.running')} />
+        <EmptyState icon={<SpinnerIcon />} tone="accent" title={tq('count.running')} />
       </div>
     )
   }
   if (count.status === 'done' && count.value !== null) {
     return (
       <EmptyState
+        icon={<CheckIcon />}
+        tone="accent"
         title={tq('count.result', { count: count.value })}
         message={t('states.idleMessage')}
       />
@@ -136,7 +141,13 @@ function IdleState({ count }: { count: CountState }): React.JSX.Element {
   if (count.status === 'error' && count.error) {
     return <ErrorState title={tq('count.failed')} error={count.error} />
   }
-  return <EmptyState title={t('states.idleTitle')} message={t('states.idleMessage')} />
+  return (
+    <EmptyState
+      icon={<PlayIcon />}
+      title={t('states.idleTitle')}
+      message={t('states.idleMessage')}
+    />
+  )
 }
 
 /** Outcome of "Run count" on a query other than the shown one. */

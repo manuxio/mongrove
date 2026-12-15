@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { ErrorBoundary } from '../../components/ui/ErrorBoundary'
+import { IconButton } from '../../components/ui/IconButton'
 import { ExplorerSearch } from '../../features/explorer/ExplorerSearch'
 import { ExplorerTree } from '../../features/explorer/ExplorerTree'
 import { useExplorerStore } from '../../features/explorer/store'
@@ -27,15 +28,14 @@ export function Sidebar({ width }: SidebarProps): React.JSX.Element {
         >
           {t('sidebar.title')}
         </h2>
-        <button
-          type="button"
-          aria-label={t('sidebar.textSize')}
-          title={t('sidebar.textSize')}
+        <IconButton
+          size="sm"
+          label={t('sidebar.textSize')}
           onClick={cycleTextSize}
-          className="shrink-0 rounded-md px-1.5 py-0.5 font-semibold text-fg hover:bg-hover"
+          className="w-auto px-1.5 font-semibold"
         >
           {t('sidebar.textSizeButton')}
-        </button>
+        </IconButton>
       </div>
       <div className="px-3 py-2">
         <ExplorerSearch />

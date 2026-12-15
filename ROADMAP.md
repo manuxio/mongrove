@@ -96,6 +96,7 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 ## Phase 6 — Polish and distribution
 - [x] Settings window: language, theme, accent colour, text size, query defaults, reconnect behaviour
 - [ ] Settings still to add: history limit, fonts, density, copy format
+- [x] UI consistency: design tokens, base components and bundled fonts (see features/ui-consistency.md)
 - [ ] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
 - [ ] Installers for Windows, macOS, Linux
 - [ ] Release workflow: tag → build on the three systems → GitHub Release

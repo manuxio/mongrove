@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from './Button'
+import { CodeBlock } from './CodeBlock'
 
 export interface ErrorBoundaryProps {
   /**
@@ -60,9 +61,9 @@ function ErrorDetails({ error }: { error: Error }): React.JSX.Element {
   return (
     <details className="w-full max-w-xl text-ui-sm text-fg-muted">
       <summary className="cursor-default select-none">{t('errorBoundary.details')}</summary>
-      <pre className="mt-1 max-h-40 overflow-auto rounded-md border border-border bg-surface-muted p-2 font-mono break-words whitespace-pre-wrap select-text">
-        {error.message || error.name}
-      </pre>
+      <div className="mt-1">
+        <CodeBlock>{error.message || error.name}</CodeBlock>
+      </div>
     </details>
   )
 }

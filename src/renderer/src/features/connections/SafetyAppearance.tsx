@@ -20,6 +20,7 @@ import { ColorPicker } from './ColorPicker'
 import { useErrorText } from './error-text'
 import { WarningBarColorPicker } from './WarningBarColorPicker'
 import { useWarningBarSample, WarningBarPreview } from './WarningBarPreview'
+import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 
 const ENVIRONMENTS: readonly Environment[] = ['production', 'test', 'development', 'none']
 
@@ -208,9 +209,9 @@ export function SafetyAppearance({
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
         <div aria-live="polite" className="mr-auto min-w-0 break-words">
           {error ? (
-            <span role="alert" className="text-danger">
+            <InlineStatus tone="danger" role="alert">
               {error}
-            </span>
+            </InlineStatus>
           ) : (
             dirty && (
               <span className="inline-flex items-center gap-1.5 text-ui-sm text-fg-muted">
@@ -220,7 +221,7 @@ export function SafetyAppearance({
             )
           )}
         </div>
-        <Button variant="ghost" onClick={discard} disabled={!dirty || saving}>
+        <Button variant="subtle" onClick={discard} disabled={!dirty || saving}>
           {t('safety.discard')}
         </Button>
         <Button variant="primary" onClick={() => void save()} disabled={!dirty || saving}>

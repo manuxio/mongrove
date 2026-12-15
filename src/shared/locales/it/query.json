@@ -12,13 +12,13 @@
     "runCount": "Esegui conteggio",
     "stop": "Interrompi",
     "stopTooltip": "Interrompi l'operazione in corso",
-    "readPreference": "Read preference",
+    "readPreference": "Preferenza di lettura",
     "readPreferenceDefault": "Predefinita ({mode})",
-    "timeout": "Timeout (ms)",
+    "timeout": "Tempo massimo (ms)",
     "timeoutPlaceholder": "Predefinito",
     "timeoutDefault": "Predefinito: {ms, number} ms",
-    "timeoutNone": "Predefinito: nessun timeout",
-    "timeoutInvalid": "Inserisci un numero intero di millisecondi (0 = nessun timeout)."
+    "timeoutNone": "Predefinito: nessun limite",
+    "timeoutInvalid": "Inserisci un numero intero di millisecondi (0 = nessun limite)."
   },
   "fields": {
     "label": "Campi della query",

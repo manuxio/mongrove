@@ -38,7 +38,7 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
       role="region"
       aria-label={t('tab.label', { collection: tab.collection })}
       onKeyDown={onKeyDown}
-      className="flex h-full min-h-0 flex-col gap-3 p-3"
+      className="flex h-full min-h-0 flex-col gap-3 px-4 pt-2 pb-4"
     >
       <QueryToolbar
         canRun={validation.valid}

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { ConnectionTestResult } from '@shared/types/connection'
+import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { useErrorText } from './error-text'
 
 export type TestState =
@@ -15,9 +16,9 @@ export function TestResult({ state }: { state: TestState }): React.JSX.Element {
 
   let content: React.JSX.Element | null = null
   if (state.status === 'running') {
-    content = <span className="text-fg-muted">{t('test.running')}</span>
+    content = <InlineStatus tone="busy">{t('test.running')}</InlineStatus>
   } else if (state.status === 'failed') {
-    content = <span className="text-danger">{errorText(state.error)}</span>
+    content = <InlineStatus tone="danger">{errorText(state.error)}</InlineStatus>
   } else if (state.status === 'done') {
     const { result } = state
     if (result.ok) {
@@ -26,19 +27,21 @@ export function TestResult({ state }: { state: TestState }): React.JSX.Element {
           ? t('test.replicaSet', { name: result.replicaSetName })
           : t(`test.topology.${result.topology ?? 'unknown'}`)
       content = (
-        <span className="text-success">{t('test.ok', { topology, ms: result.durationMs })}</span>
+        <InlineStatus tone="success">
+          {t('test.ok', { topology, ms: result.durationMs })}
+        </InlineStatus>
       )
     } else {
       content = (
-        <span className="text-danger">
+        <InlineStatus tone="danger">
           {result.error ? errorText(result.error) : t('errors.unknown')}
-        </span>
+        </InlineStatus>
       )
     }
   }
 
   return (
-    <div role="status" aria-live="polite" className="min-w-0 flex-1 break-words select-text">
+    <div role="status" aria-live="polite" className="min-w-0 flex-1">
       {content}
     </div>
   )

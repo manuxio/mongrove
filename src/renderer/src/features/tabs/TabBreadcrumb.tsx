@@ -13,7 +13,7 @@ export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
   const address = connection ? connectionHostSummary(connection.config) : ''
 
   return (
-    <nav aria-label={t('breadcrumb.label')} className="shrink-0 px-5 pt-3 pb-1">
+    <nav aria-label={t('breadcrumb.label')} className="shrink-0 px-4 pt-3 pb-1">
       <ol className="flex flex-wrap items-center gap-x-2 gap-y-1 text-fg-muted">
         <li className="flex min-w-0 flex-wrap items-center gap-x-2">
           {connection && (

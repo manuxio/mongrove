@@ -1,25 +1,48 @@
 import type { ReactNode } from 'react'
+import { cx } from './cx'
+
+export type EmptyStateTone = 'neutral' | 'accent' | 'danger'
+
+const TONES: Record<EmptyStateTone, string> = {
+  neutral: 'bg-surface-muted text-fg-muted',
+  accent: 'bg-accent-subtle text-accent-text',
+  danger: 'bg-danger/15 text-danger'
+}
 
 interface EmptyStateProps {
-  icon?: ReactNode
+  /** Always give one: every state has an icon (mockup 14). */
+  icon: ReactNode
+  /** neutral: nothing yet / stopped; accent: running or a result; danger: failed. */
+  tone?: EmptyStateTone
   title: string
   message?: string
-  /** Optional actions (buttons) below the message. */
+  /** Optional details (CodeBlock) and actions (buttons) below the message. */
   children?: ReactNode
 }
 
-/** Centred placeholder for empty panels (see mockup 14-states). */
-export function EmptyState({ icon, title, message, children }: EmptyStateProps): React.JSX.Element {
+/** Centred placeholder for empty, running and failed panels (see mockup 14-states). */
+export function EmptyState({
+  icon,
+  tone = 'neutral',
+  title,
+  message,
+  children
+}: EmptyStateProps): React.JSX.Element {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
-      {icon && (
-        <div className="mb-2 flex size-12 items-center justify-center rounded-full bg-surface-muted text-xl text-fg-muted">
-          {icon}
-        </div>
-      )}
-      <p className="text-base font-semibold text-fg">{title}</p>
+      <div
+        className={cx(
+          'mb-2 flex size-12 items-center justify-center rounded-full [&_svg]:size-5',
+          TONES[tone]
+        )}
+      >
+        {icon}
+      </div>
+      <p className="text-title font-semibold text-fg">{title}</p>
       {message && <p className="max-w-sm text-fg-muted">{message}</p>}
-      {children && <div className="mt-2 flex flex-wrap justify-center gap-2">{children}</div>}
+      {children && (
+        <div className="mt-2 flex max-w-xl flex-wrap justify-center gap-2">{children}</div>
+      )}
     </div>
   )
 }

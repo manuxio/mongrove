@@ -7,7 +7,7 @@ import type { ResultTab } from './state'
 import type { QueryController } from './use-query-controller'
 
 const TAB_TRIGGER =
-  'rounded-md px-3 py-1 text-fg-muted hover:text-fg data-[state=active]:bg-hover data-[state=active]:font-medium data-[state=active]:text-fg'
+  'inline-flex h-control-sm items-center rounded-control px-3 text-fg-muted hover:text-fg data-[state=active]:bg-hover data-[state=active]:font-medium data-[state=active]:text-fg'
 
 function isResultTab(value: string): value is ResultTab {
   return value === 'result' || value === 'code' || value === 'explain'
@@ -22,7 +22,11 @@ interface ResultPanelProps {
 export function ResultPanel({ controller, readOnly }: ResultPanelProps): React.JSX.Element {
   const { t } = useTranslation('results')
   const { state, update } = controller
-  const took = state.find.result?.durationMs
+  // Only for the result on screen: not while a query runs, not after it failed.
+  const took =
+    state.find.status === 'running' || state.find.status === 'error'
+      ? undefined
+      : state.find.result?.durationMs
 
   return (
     <Tabs.Root
@@ -30,9 +34,9 @@ export function ResultPanel({ controller, readOnly }: ResultPanelProps): React.J
       onValueChange={(value) => {
         if (isResultTab(value)) update((s) => ({ ...s, resultTab: value }))
       }}
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-border bg-surface"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-panel border border-border bg-surface"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-1.5">
+      <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border px-2 py-1">
         <Tabs.List aria-label={t('tabs.label')} className="flex items-center gap-1">
           <Tabs.Trigger value="result" className={TAB_TRIGGER}>
             {t('tabs.result')}

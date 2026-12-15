@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Kbd } from '../../components/ui/Kbd'
-import { SearchIcon } from '../../components/ui/icons'
+import { SearchField } from '../../components/ui/SearchField'
 import { useExplorerStore } from './store'
 
 /**
@@ -28,27 +28,24 @@ export function ExplorerSearch(): React.JSX.Element {
   }, [])
 
   return (
-    <label className="flex h-8 items-center gap-2 rounded-md border border-border bg-surface px-2.5 focus-within:border-focus">
-      <SearchIcon className="shrink-0 text-fg-muted" />
-      <input
-        ref={inputRef}
-        type="search"
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === 'Escape' && filter !== '') {
-            e.preventDefault()
-            setFilter('')
-          }
-        }}
-        aria-label={t('sidebar.searchLabel')}
-        aria-describedby={hintId}
-        placeholder={t('sidebar.searchPlaceholder')}
-        className="min-w-0 flex-1 bg-transparent text-fg placeholder:text-fg-muted focus:outline-none"
-      />
-      <span id={hintId} className="contents">
-        <Kbd>{t('sidebar.searchShortcut')}</Kbd>
-      </span>
-    </label>
+    <SearchField
+      ref={inputRef}
+      label={t('sidebar.searchLabel')}
+      value={filter}
+      onChange={(e) => setFilter(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && filter !== '') {
+          e.preventDefault()
+          setFilter('')
+        }
+      }}
+      aria-describedby={hintId}
+      placeholder={t('sidebar.searchPlaceholder')}
+      shortcut={
+        <span id={hintId} className="contents">
+          <Kbd>{t('sidebar.searchShortcut')}</Kbd>
+        </span>
+      }
+    />
   )
 }

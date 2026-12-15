@@ -1,5 +1,14 @@
 import type { SVGProps } from 'react'
 
+// Shared with the base components.
+export {
+  AlertIcon as WarningIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  LockIcon,
+  UnlockIcon
+} from '../components/ui/icons'
+
 /**
  * Icons used by the layout, tabs, explorer and environment features (same style as
  * components/ui/icons.tsx: decorative, 1em, stroked with currentColor).
@@ -30,49 +39,6 @@ export function PlusIcon(props: IconProps): React.JSX.Element {
   return (
     <Svg {...props}>
       <path d="M12 5v14M5 12h14" />
-    </Svg>
-  )
-}
-
-export function CloseIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M6 6l12 12M18 6 6 18" />
-    </Svg>
-  )
-}
-
-export function ChevronDownIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="m6 9 6 6 6-6" />
-    </Svg>
-  )
-}
-
-export function WarningIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
-      <path d="M12 9v4M12 17h.01" />
-    </Svg>
-  )
-}
-
-export function LockIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-    </Svg>
-  )
-}
-
-export function UnlockIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <rect x="4" y="11" width="16" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 7.8-1.3" />
     </Svg>
   )
 }

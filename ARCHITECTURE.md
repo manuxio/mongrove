@@ -7,7 +7,7 @@
 | Application shell | Electron (latest stable) |
 | Build / dev | electron-vite (Vite for main, preload, renderer) |
 | Language | Strict TypeScript everywhere |
-| UI | React + Tailwind CSS + Radix UI (`radix-ui`) components |
+| UI | React + Tailwind CSS + Radix UI (`radix-ui`) components; Inter and JetBrains Mono bundled with `@fontsource-variable` |
 | UI state | Zustand |
 | Editor | Monaco Editor (`@monaco-editor/react`) |
 | Tables / trees | TanStack Table + TanStack Virtual |
@@ -101,7 +101,7 @@ src/
         history/
         session/             # session restore, recent tabs on reconnect
         settings/            # Settings window
-      components/ui/         # base components (Radix UI + Tailwind)
+      components/ui/         # base components (Radix UI + Tailwind), see features/ui-consistency.md
       lib/
 docs/mockups/                # UI mockups (PNG)
 docs/reference/              # private reference material (local only, excluded from git)
@@ -133,3 +133,7 @@ docs/reference/              # private reference material (local only, excluded 
 9. **MCP in the main process**: MCP tools call the same services as the UI (no second path to
    the database), go through the same permission checks and end up in the same history.
    Confirmation requests reach the user over IPC in the active window.
+10. **One design system in the renderer**: colours, heights, radii and type sizes are tokens
+    in `app/styles.css`; screens are built from the base components in `components/ui/`
+    (Button, Field, Dialog, Badge, Toolbar, EmptyState, …) and never restyle them with
+    colour overrides. The rules are in `features/ui-consistency.md`.

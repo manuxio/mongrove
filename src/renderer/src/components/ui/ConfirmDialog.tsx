@@ -2,7 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isIpcError } from '@shared/types/ipc'
 import { Button } from './Button'
-import { Dialog } from './Dialog'
+import { Dialog, DialogBody, DialogFooter, DialogForm } from './Dialog'
+import { InlineStatus } from './InlineStatus'
 import { TextField } from './TextField'
 
 export interface ConfirmDialogProps {
@@ -24,7 +25,13 @@ export interface ConfirmDialogProps {
 export function ConfirmDialog(props: ConfirmDialogProps): React.JSX.Element {
   // Remount the body on every opening so the typed text and errors start empty.
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange} title={props.title} size="sm">
+    <Dialog
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      title={props.title}
+      size="sm"
+      layout="custom"
+    >
       {props.open && <ConfirmBody {...props} />}
     </Dialog>
   )
@@ -60,38 +67,36 @@ function ConfirmBody({
   }
 
   return (
-    <form
-      className="flex flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void confirm()
-      }}
-    >
-      <div className="break-words text-fg">{message}</div>
-      {typedConfirmation !== undefined && (
-        <TextField
-          label={t('confirm.typeToConfirm', { text: typedConfirmation })}
-          value={typed}
-          onChange={(event) => setTyped(event.target.value)}
-          autoComplete="off"
-          spellCheck={false}
-          autoFocus
-          mono
-        />
-      )}
-      {error && (
-        <p role="alert" className="break-words text-danger">
-          {error}
-        </p>
-      )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
+    <DialogForm onSubmit={() => void confirm()}>
+      <DialogBody>
+        <div className="flex flex-col gap-4">
+          <div className="break-words text-fg">{message}</div>
+          {typedConfirmation !== undefined && (
+            <TextField
+              label={t('confirm.typeToConfirm', { text: typedConfirmation })}
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              autoFocus
+              mono
+            />
+          )}
+          {error && (
+            <InlineStatus tone="danger" role="alert">
+              {error}
+            </InlineStatus>
+          )}
+        </div>
+      </DialogBody>
+      <DialogFooter>
+        <Button variant="subtle" onClick={() => onOpenChange(false)} disabled={busy}>
           {t('confirm.cancel')}
         </Button>
         <Button type="submit" variant={danger ? 'danger' : 'primary'} disabled={!canConfirm}>
           {confirmLabel}
         </Button>
-      </div>
-    </form>
+      </DialogFooter>
+    </DialogForm>
   )
 }

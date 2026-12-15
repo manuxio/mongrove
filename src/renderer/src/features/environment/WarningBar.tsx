@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { warningBarColors } from '@shared/connections/warning-bar-color'
 import { connectionHostSummary } from '@shared/connections/label'
 import { renderWarningText } from '@shared/connections/warning-text'
+import { Button } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { LockIcon, UnlockIcon, WarningIcon } from '../../app/icons'
 import { useTabsStore } from '../tabs/store'
@@ -50,15 +51,10 @@ export function WarningBar(): React.JSX.Element | null {
         </strong>
       )}
       <span className="min-w-0 flex-1 break-words">{message}</span>
-      <button
-        type="button"
-        onClick={onToggle}
-        style={{ borderColor: foreground }}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-md border px-3 py-1 text-ui-sm font-semibold hover:bg-black/10 focus-visible:outline-current"
-      >
+      <Button variant="on-color" size="sm" onClick={onToggle}>
         {tab.readOnly ? <UnlockIcon /> : <LockIcon />}
         {tab.readOnly ? t('warningBar.unlock') : t('warningBar.lock')}
-      </button>
+      </Button>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

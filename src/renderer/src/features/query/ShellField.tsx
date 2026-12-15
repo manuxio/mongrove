@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ShellParseResult } from '@shared/types/query'
+import { FieldError } from '@renderer/components/ui/Field'
+import { Textarea } from '@renderer/components/ui/Input'
 
 const MAX_HEIGHT_PX = 240
 
@@ -59,11 +61,11 @@ export function ShellField({
 
   return (
     <>
-      <label htmlFor={id} className="pt-2 break-words text-fg-muted">
+      <label htmlFor={id} className="pt-1.5 break-words text-fg-muted">
         {label}
       </label>
       <div className="flex min-w-0 flex-col gap-1">
-        <textarea
+        <Textarea
           ref={ref}
           id={id}
           rows={1}
@@ -73,16 +75,15 @@ export function ShellField({
           value={value}
           placeholder={placeholder}
           onChange={(event) => onChange(event.target.value)}
-          aria-invalid={errorText ? true : undefined}
+          invalid={!!errorText}
           aria-describedby={errorText ? errorId : undefined}
-          className={`block min-h-9 w-full min-w-0 resize-none overflow-y-auto rounded-md border bg-surface px-2.5 py-[7px] font-mono text-fg placeholder:text-fg-muted focus:border-focus focus:outline-none ${
-            errorText ? 'border-danger' : 'border-border-strong'
-          }`}
+          mono
+          className="resize-none overflow-y-auto"
         />
         {errorText && (
-          <p id={errorId} role="alert" className="text-ui-sm break-words text-danger">
+          <FieldError id={errorId} live>
             {errorText}
-          </p>
+          </FieldError>
         )}
       </div>
     </>
