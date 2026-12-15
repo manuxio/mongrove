@@ -21,6 +21,7 @@ import { useTabsStore } from '../tabs/store'
 import { useExplorerStore } from './store'
 import { buildTree, flattenTree, type TreeNode, type TreeRow } from './tree-model'
 import { TREE_SIZES, TreeRowView } from './TreeRowView'
+import { copyText } from '@renderer/lib/clipboard'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -294,7 +295,7 @@ function TreeContextMenu({
       {node.name !== '' && (
         <ContextMenu.Item
           className={MENU_ITEM}
-          onSelect={() => void navigator.clipboard.writeText(node.name).catch(() => undefined)}
+          onSelect={() => void copyText(node.name).catch(() => undefined)}
         >
           {t('menu.copyName')}
         </ContextMenu.Item>

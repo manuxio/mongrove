@@ -16,6 +16,7 @@ import {
 } from '@shared/ipc-contract'
 import { SERVER_WS_PATH } from '@shared/server-protocol'
 import { RpcSocket, type RpcSocketOptions, type WebSocketLike } from './rpc-socket'
+import { randomId } from '@renderer/lib/random-id'
 
 /** Query parameter that identifies the browser tab (its own tab session survives reloads). */
 export const WINDOW_KEY_PARAM = 'window'
@@ -48,7 +49,7 @@ export function browserTabKey(): string | undefined {
   try {
     let key = window.sessionStorage.getItem(WINDOW_KEY_STORAGE)
     if (!key) {
-      key = crypto.randomUUID()
+      key = randomId()
       window.sessionStorage.setItem(WINDOW_KEY_STORAGE, key)
     }
     return key

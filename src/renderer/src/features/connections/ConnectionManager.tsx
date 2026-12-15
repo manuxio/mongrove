@@ -22,6 +22,7 @@ import { PasteUriDialog } from './PasteUriDialog'
 import { SafetyAppearance } from './SafetyAppearance'
 import { useConnectionsStore, useSavedConnection } from './store'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
+import { randomId } from '@renderer/lib/random-id'
 
 /** The pieces of the connection manager, laid out by its container. */
 export interface ConnectionManagerParts {
@@ -139,7 +140,7 @@ export function ConnectionManagerPanel({
   }
 
   const newConnection = (): void =>
-    guard(() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date())))
+    guard(() => openCreate(newConnectionConfig(randomId(), new Date())))
 
   const headerActions = canManage ? (
     <>

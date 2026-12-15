@@ -107,7 +107,21 @@ export default defineConfig(
     },
     rules: {
       // Mongrove does not use the React Compiler; TanStack hooks are fine as they are.
-      'react-hooks/incompatible-library': 'off'
+      'react-hooks/incompatible-library': 'off',
+      // Server mode can be served over plain HTTP, where these secure-context APIs are missing.
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'crypto',
+          property: 'randomUUID',
+          message: 'Use randomId() from @renderer/lib/random-id (works outside secure contexts).'
+        },
+        {
+          object: 'navigator',
+          property: 'clipboard',
+          message: 'Use copyText() from @renderer/lib/clipboard (works outside secure contexts).'
+        }
+      ]
     }
   },
 
