@@ -19,7 +19,7 @@
 | CSV | `csv-parse` / `csv-stringify` (streaming) |
 | i18n | i18next + react-i18next (renderer) and i18next in main; ICU message format (`i18next-icu`) for plurals and variables; `Intl` for dates and numbers |
 | Local persistence | JSON files in `app.getPath('userData')`; secrets via `safeStorage` |
-| MCP | `@modelcontextprotocol/sdk` (TypeScript) in the main process: Streamable HTTP on 127.0.0.1 + stdio launcher |
+| MCP | `@modelcontextprotocol/sdk` (TypeScript) + `zod`: an Electron-free core in `src/main/services/mcp/`; server mode serves it at `/mcp` (Streamable HTTP, OAuth 2.1 or personal tokens); desktop: Streamable HTTP on 127.0.0.1 + stdio launcher (planned) |
 | Packaging | electron-builder (NSIS for Windows, dmg for macOS, AppImage/deb for Linux) |
 | Tests | Vitest (unit), Playwright for Electron (e2e), `mongodb-memory-server` |
 
@@ -66,7 +66,9 @@ src/
       import-export/         # json, ndjson, csv, bson
       gridfs/
       history/
-      mcp/                   # MCP server (see features/mcp-server.md)
+      mcp/                   # MCP core (features/mcp-server.md): tools, effective access,
+                             # EJSON in/out with limits, guards, write service; ports for
+                             # principal, MongoDB clients, confirmation and audit
       settings/              # app settings (language, theme, …)
       session/               # session.json: windows, tabs, recent tabs per connection
     storage/                 # JSON persistence + safeStorage
@@ -86,6 +88,10 @@ src/
     uploads/                 # encrypted TLS/SSH uploads (upload:<id> refs)
     secrets/                 # AES-256-GCM Encryptor
     users/                   # per-user settings, window sessions (browser tabs), recent tabs
+    mcp/                     # /mcp endpoint (Streamable HTTP), admin switch, write
+                             # confirmations in the browser, activity log, mcp:* channels
+      auth/                  # OAuth 2.1 authorization server (mock provider), personal
+                             # access tokens, consent page; hashes only
   shared/
     types/                   # types shared by main and renderer (DTOs, IPC contract)
       settings.ts            # settings types
@@ -148,9 +154,14 @@ docs/reference/              # private reference material (local only, excluded 
    `src/shared/locales/<language>/<area>.json` are used by both main and renderer. A test
    compares every language with English and reports missing or extra keys; a lint rule
    forbids literal text in JSX components.
-9. **MCP in the main process**: MCP tools call the same services as the UI (no second path to
-   the database), go through the same permission checks and end up in the same history.
-   Confirmation requests reach the user over IPC in the active window.
+9. **MCP core shared by both runtimes**: the tools live in `src/main/services/mcp/`, free of
+   Electron, and depend only on ports: who calls (`McpPrincipal`: effective access, the
+   minimum of user access, the connection's MCP level and the token), how to reach MongoDB,
+   where writes are confirmed and where calls are audited. Server mode plugs in its users,
+   tokens, browser confirmations and activity log; the desktop app will plug in its own
+   (127.0.0.1 transport, stdio, confirmation over IPC in the active window). Writes go
+   directly through the driver in an MCP write service until the document-editing service
+   (Phase 2a) exists.
 10. **One design system in the renderer**: colours, heights, radii and type sizes are tokens
     in `app/styles.css`; screens are built from the base components in `components/ui/`
     (Button, Field, Dialog, Badge, Toolbar, EmptyState, …) and never restyle them with

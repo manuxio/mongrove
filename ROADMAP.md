@@ -43,7 +43,7 @@ See `features/server-mode.md`.
 - [x] Groups: assignments per group, admin groups, membership from sign-in and local
 - [x] Group provider names: claim values (any strings) mapped to groups, "From sign-in"
   values linked or turned into groups, last sign-in details
-- [ ] MCP in server mode: `/mcp` endpoint, OAuth 2.1 (built-in authorization server for the mock provider), personal access tokens, confirmation in the browser (see `features/mcp-server.md`)
+- [x] MCP in server mode: `/mcp` endpoint, OAuth 2.1 (built-in authorization server for the mock provider), personal access tokens, confirmation in the browser (see `features/mcp-server.md`)
 - [ ] Real OIDC provider (authorization code + PKCE), with the group-claim settings
   (`MONGROVE_OIDC_GROUPS_*`: claim location, formats, normalisation) of
   `features/server-mode.md`, "Groups from an OpenID Connect provider"

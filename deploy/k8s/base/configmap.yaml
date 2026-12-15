@@ -23,3 +23,6 @@ data:
   MONGROVE_ADMINS: alice
   # Comma-separated group ids whose members are admins too (e.g. "dba"). Empty: none.
   MONGROVE_ADMIN_GROUPS: ''
+  # MCP server for AI assistants (/mcp): initial state of the admin switch, "on" or "off".
+  # Once changed in Administration › MCP, the admin's choice is kept on the volume.
+  MONGROVE_MCP: 'off'

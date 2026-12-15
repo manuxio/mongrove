@@ -235,7 +235,7 @@ ignored, with a warning in the server log that does not contain the values.
 | Native menu, Ctrl+, | Menu in the top bar; Ctrl+, still opens Settings |
 | Local file paths (TLS, SSH keys) | Upload (admins only) |
 | Update check | Off: the operator updates the image |
-| MCP server | Not available in server mode (for now) |
+| MCP server | `/mcp` for remote clients, OAuth 2.1 or personal tokens (see `features/mcp-server.md`, "Server mode") |
 
 ## Behaviour details
 
@@ -290,7 +290,7 @@ ignored, with a warning in the server log that does not contain the values.
   so a new channel without a policy does not compile:
   - `public`: app info
   - `user`: settings, session, current user
-  - `admin`: connection management, access management
+  - `admin`: connection management, access management, MCP administration
   - `connection:read`: explorer, find, count, explain
   - `connection:write`: future write channels and SmartShell
 - **Enforcement:** policies are enforced on the server before the handler runs. The UI
@@ -341,6 +341,7 @@ ignored, with a warning in the server log that does not contain the values.
 | `MONGROVE_OIDC_GROUPS_FIELD` | (OIDC, later) For an array of objects: the property with the group name |
 | `MONGROVE_OIDC_GROUPS_CASE` | (OIDC, later) `preserve` (default) or `lower` |
 | `MONGROVE_OIDC_GROUPS_PATTERN` | (OIDC, later) Regular expression with one capture group that extracts the name; non-matching values are ignored |
+| `MONGROVE_MCP` | `on` / `off`: initial state of the MCP switch (see `features/mcp-server.md`) |
 
 ### Health
 
@@ -401,6 +402,9 @@ All data lives in the data folder (a persistent volume):
   - version 2: groups get `providerNames: []`, and the recorded claim groups
     (`lastSeenGroups`, valid ids only) become `lastSignInGroups`.
 - `users/<sha256(sub)>/settings.json`, `users/<sha256(sub)>/session.json`
+- MCP (`features/mcp-server.md`): `mcp.json` (admin switch), `mcp-credentials.json` (OAuth
+  clients, grants, token hashes, personal token hashes) and `mcp-activity.jsonl` (activity
+  log, rotated)
 
 BSON travels as canonical EJSON, as over IPC.
 
@@ -522,7 +526,6 @@ These complete the sections above; the renderer relies on them.
 - Real OIDC provider settings (issuer, client, scopes). The groups claim is specified in
   "Groups from an OpenID Connect provider".
 - More than one replica: an external session store and sticky routing for WebSockets.
-- MCP server in server mode.
 
 ## Changelog
 
@@ -541,3 +544,6 @@ These complete the sections above; the renderer relies on them.
   group; last sign-in details; `access.json` version 3; specified the OIDC group-claim
   settings (claim location, formats, normalisation, edge cases) for the OIDC provider
   (@manuxio)
+- 2026-12-15 — MCP server: `/mcp` endpoint, OAuth 2.1 and personal tokens, `mcp:*` channels,
+  `MONGROVE_MCP`; a removed user loses their MCP grants and tokens (see
+  `features/mcp-server.md`) (@manuxio)

@@ -63,5 +63,10 @@
   "server": {
     "disconnected": "La connessione al server si è interrotta. Riprova.",
     "tooLarge": "La richiesta è troppo grande per essere inviata al server."
+  },
+  "mcp": {
+    "notFound": "Questo elemento non esiste più.",
+    "confirmName": "Digita il nome della connessione per consentire le scritture su una connessione di produzione.",
+    "confirmationClosed": "Questa richiesta ha già avuto una risposta o è scaduta."
   }
 }

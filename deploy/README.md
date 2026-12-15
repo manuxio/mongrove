@@ -20,6 +20,7 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids (lowercase letters, digits, `-`, `_`, `.`). Members of these groups — from the sign-in claim (through the group's provider names, or a value equal to the id) or added in **Administration › Groups** — are global admins too. Empty by default. |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
 | `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
+| `MONGROVE_MCP` | `on` / `off`: initial state of the MCP server switch (default `off`). Once an admin changes it in **Administration › MCP**, the choice is kept in the data folder and wins. |
 
 The server refuses to start, listing every problem, when a value is missing or invalid.
 
@@ -95,3 +96,81 @@ With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
   allow upgrades and long read timeouts (the example sets them for ingress-nginx).
 - **Least privilege.** Access is decided by Mongrove; the MongoDB user of each connection
   should still have only the privileges its users need.
+
+## MCP server
+
+Mongrove can act as an [MCP](https://modelcontextprotocol.io) server, so AI assistants such
+as Claude Code and Claude Desktop can query the connections users already have, with the
+same access as in the browser (see `features/mcp-server.md`, "Server mode").
+
+1. Turn it on: `MONGROVE_MCP=on`, or **Administration › MCP** (the switch is persisted).
+2. Expose connections: in **Administration › MCP**, set each connection to *Read* or *Read
+   and write* and choose its databases. Every connection is hidden by default.
+3. Each user finds the endpoint (`<MONGROVE_PUBLIC_URL>/mcp`) and ready-to-copy
+   configurations in **user menu › MCP**.
+
+Writes (insert, update, delete, create index) are confirmed by the user in their open
+Mongrove tab within 60 seconds; without an open tab they are denied.
+
+### With a personal access token
+
+Create a token in **user menu › MCP › Personal tokens** (shown once, `mgv_pat_…`). Tokens
+work over plain HTTP too, so use them on trusted networks without TLS.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http mongrove https://mongrove.example.com/mcp \
+  --header "Authorization: Bearer mgv_pat_…"
+```
+
+Claude Desktop (`claude_desktop_config.json`, through the `mcp-remote` bridge):
+
+```json
+{
+  "mcpServers": {
+    "mongrove": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mongrove.example.com/mcp",
+        "--header",
+        "Authorization:${MONGROVE_TOKEN}"
+      ],
+      "env": { "MONGROVE_TOKEN": "Bearer mgv_pat_…" }
+    }
+  }
+}
+```
+
+Other clients (generic JSON):
+
+```json
+{
+  "mcpServers": {
+    "mongrove": {
+      "type": "http",
+      "url": "https://mongrove.example.com/mcp",
+      "headers": { "Authorization": "Bearer mgv_pat_…" }
+    }
+  }
+}
+```
+
+### With OAuth
+
+Clients that support MCP authorization discover Mongrove's built-in authorization server
+(with the mock provider) from `/.well-known/oauth-protected-resource/mcp`, register
+themselves and open the browser for sign-in and consent. No token to copy:
+
+```bash
+claude mcp add --transport http mongrove https://mongrove.example.com/mcp
+# then, in Claude Code: /mcp → mongrove → Authenticate
+```
+
+In Claude Desktop, add the URL as a custom connector. OAuth clients require HTTPS, except on
+`localhost`: put TLS on the Ingress. The server logs a warning when MCP is on and
+`MONGROVE_PUBLIC_URL` is not https. Users see their connected clients, and can revoke them,
+in **user menu › MCP**; admins see every token and client, and the activity log, in
+**Administration › MCP**.

@@ -278,6 +278,74 @@ in English**: they are read by language models and must be stable.
   installed with the app (on the PATH where the OS installer allows it) and runs the app
   with `--mcp-stdio`. Documented per OS.
 
+### Server mode implementation (2026-12-15)
+
+- **Core** (`src/main/services/mcp/`, Electron-free): `tools.ts` (14 tools with zod input
+  schemas), `mcp-server.ts` (builds an SDK `McpServer` per caller; every call is wrapped with
+  error handling and audit), `access.ts` (`combineAccess`: the minimum of the user's access,
+  the connection's MCP level and the token's restriction; `createPrincipal`,
+  `createDesktopPrincipal`), `ejson.ts` (EJSON or shell-syntax input, relaxed EJSON output,
+  binary placeholders, truncation), `guards.ts` (refused stages and server-side
+  JavaScript), `write-service.ts`, `schema.ts`, `sanitize.ts` (hosts, user names and
+  connection strings removed from every message). Ports in `types.ts`: `McpPrincipal`,
+  `McpClientSource`, `McpConfirmPort`, `McpAuditSink`, `McpTrustStore`, `McpLimits`.
+- **Per-connection settings**: `ConnectionConfig.mcp` (`McpConnectionSettings`: `level`,
+  `databases: { mode: 'all' | 'selected', names }`, `confirmWrites`), optional and additive.
+  A missing field reads as hidden / selected none / confirm writes; production connections
+  always confirm. Validated by `validateMcpSettings` (`src/shared/connections/validate.ts`).
+- **Server** (`src/server/mcp/`): `mcp-endpoint.ts` serves `/mcp` statelessly (a new SDK
+  server and `StreamableHTTPServerTransport` per request, JSON responses; `GET` and
+  `DELETE` answer 405). `auth/` holds the authorization server and the token store
+  (`mcp-credentials.json`, hashes only). `confirm-broker.ts` sends confirmations to the most
+  recently active tab of the user. `audit-log.ts` writes `mcp-activity.jsonl` (rotated at
+  5 MB, one old file kept). `mcp-switch.ts` keeps the admin switch in `mcp.json`.
+- **Endpoints**: `/mcp`, `/.well-known/oauth-protected-resource[/mcp]`,
+  `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`,
+  `/oauth/token`, `/oauth/revoke`. The issuer is `MONGROVE_PUBLIC_URL`; the resource is
+  `<MONGROVE_PUBLIC_URL>/mcp`.
+- **IPC** (additive): `mcp:status`, `mcp:listTokens`, `mcp:createToken`, `mcp:revokeToken`,
+  `mcp:listGrants`, `mcp:revokeGrant`, `mcp:answerConfirmation` (policy `user`, owner checked
+  by the handler); `mcp:setEnabled`, `mcp:setConnectionSettings`, `mcp:connectionDatabases`,
+  `mcp:listAllCredentials`, `mcp:adminRevoke`, `mcp:listActivity` (policy `admin`). Events:
+  `mcp:confirmRequest`, `mcp:confirmClosed`, `mcp:changed`.
+- **Renderer** (`src/renderer/src/features/mcp/`): user menu › MCP, Administration › MCP,
+  and the confirmation dialog, mounted once in `App`.
+
+Details that differ from the sections above:
+
+- **Audit in server mode** goes to the server's activity log (Administration › MCP ›
+  Activity), not to the query history: the query history does not exist yet. The
+  `query_history` tool is not available for the same reason.
+- **Clients**: in server mode a client is identified by its OAuth grant or by the personal
+  token; there is no separate "allow this new client" prompt (the OAuth consent page plays
+  that role). The client name shown in confirmations and in the activity log is the
+  `clientInfo` the client sent in `initialize`, else the OAuth client name, else its
+  User-Agent.
+- **Pause** in server mode is the admin switch: off rejects every request with 503 and the
+  OAuth endpoints answer 404.
+- **Read preference**: reads use the connection's read preference.
+- **Database names** in `server_status` slow operations are filtered to the exposed ones;
+  replica set members are numbered instead of named (member names are host names).
+- **Writes** use the driver directly (`write-service.ts`) until the document-editing service
+  of Phase 2a exists.
+- **OAuth details**: access tokens last 1 hour, refresh tokens 30 days and rotate on every
+  use; codes last 5 minutes and are single-use (reusing one drops what it issued);
+  presenting an already-used refresh token removes the whole grant. Without a `resource`
+  parameter, tokens are bound to `<MONGROVE_PUBLIC_URL>/mcp`. Redirect URIs must match
+  exactly, except the port of loopback `http` redirects (RFC 8252); `https`, loopback `http`
+  and private-use schemes are accepted. Redirects carry `iss` (RFC 9207). Registration is
+  capped at 1,000 clients (the oldest never-granted client is evicted).
+- **Consent page**: the form posts only a server-side request id (bound to the session,
+  single-use, also the CSRF token) and the decision; its CSP allows `form-action` to the
+  client's redirect origin, as browsers check it against the redirect. An existing grant
+  skips the page, except right after the sign-in page (whose own `form-action 'self'` would
+  block the redirect to the client).
+
+Not done yet (desktop): the 127.0.0.1 Streamable HTTP transport with its bearer token, the
+`--mcp-stdio` launcher, Settings › MCP server, the status bar item, client approval, limits
+in settings, the `schema` resource and the confirmation over IPC. The core already has the
+desktop principal (`createDesktopPrincipal`) and every port they need.
+
 ## Tests
 
 - Unit: permission matrix (hidden / read / read-write × production / other × all / selected databases), hidden database names never appear in any result or error, rejected
@@ -306,3 +374,7 @@ in English**: they are read by language models and must be stable.
 - 2026-12-14 — stdio launcher clarified: `--mcp-stdio` flag and `mongrove mcp` wrapper (@mongrove-maintainers)
 - 2026-12-15 — server mode: `/mcp` endpoint, OAuth 2.1 (built-in authorization server with
   the mock provider) and personal access tokens, acting as the signed-in user (@manuxio)
+- 2026-12-15 — server mode implemented: MCP core shared with the desktop app, `/mcp`
+  endpoint, OAuth 2.1 authorization server, personal access tokens, confirmation in the
+  browser, activity log, Administration › MCP and user menu › MCP. Desktop transports and
+  settings page still to do; see "Server mode implementation" (@manuxio)

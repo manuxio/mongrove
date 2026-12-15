@@ -131,6 +131,27 @@ export class SharedConnections {
     }
   }
 
+  /**
+   * The shared client for a service that acts without opening the connection in the UI
+   * (MCP tools): connects if needed. When no user has the connection open, the client
+   * closes `idleCloseMs` after the last such use.
+   */
+  async serviceClient(connectionId: string): Promise<MongoClient> {
+    this.cancelClose(connectionId)
+    try {
+      const status = await this.manager.connect(connectionId)
+      if (status.state !== 'connected') {
+        throw new IpcRequestError(
+          status.error?.code ?? CONNECTION_ERROR_CODES.notConnected,
+          status.error?.message ?? 'Cannot connect'
+        )
+      }
+      return this.manager.getClient(connectionId)
+    } finally {
+      if (!this.users.has(connectionId)) this.scheduleClose(connectionId)
+    }
+  }
+
   /** Stops timers and closes every client (shutdown). */
   async closeAll(): Promise<void> {
     this.unsubscribe()

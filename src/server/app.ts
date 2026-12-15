@@ -12,6 +12,14 @@ import { SharedConnections } from './connections/shared-connections'
 import type { ChannelPolicyTable } from './policy/channel-policy'
 import { connectionsFor, registerServerIpc } from './ipc/register-server-ipc'
 import { ServerRegistrar } from './ipc/server-registrar'
+import { McpCredentialStore, type McpCredentialStoreOptions } from './mcp/auth/credential-store'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { McpTrustStore } from '../main/services/mcp/types'
+import { McpAuditLog } from './mcp/audit-log'
+import { McpConfirmBroker } from './mcp/confirm-broker'
+import { createMcpEndpoint } from './mcp/mcp-endpoint'
+import { McpSwitch } from './mcp/mcp-switch'
+import { registerMcpIpc } from './mcp/register-mcp-ipc'
 import { aesGcmEncryptor } from './secrets/aes-gcm-encryptor'
 import { UploadStore } from './uploads/upload-store'
 import { UserDataRegistry } from './users/user-data'
@@ -25,6 +33,10 @@ export interface ServerAppOptions {
   sessionWriteDelayMs?: number
   /** Replaces `CHANNEL_POLICY` (tests only, e.g. to exercise a write policy). */
   policies?: ChannelPolicyTable
+  /** Options of the MCP credential store (tests: clock). */
+  credentials?: McpCredentialStoreOptions
+  /** How long a write confirmation waits for the user (default 60 s). */
+  mcpConfirmTimeoutMs?: number
 }
 
 /** Every server-mode service, wired together (no HTTP yet: see `http/server.ts`). */
@@ -38,6 +50,18 @@ export interface ServerApp {
   users: UserDataRegistry
   registrar: ServerRegistrar
   hub: SocketHub
+  /** The admin's MCP on/off switch. */
+  mcpSwitch: McpSwitch
+  /** MCP personal access tokens and OAuth clients, grants and tokens. */
+  credentials: McpCredentialStore
+  /** MCP activity log (Administration › MCP › Activity). */
+  mcpAudit: McpAuditLog
+  /** Write confirmations sent to the users' browser tabs. */
+  mcpConfirmations: McpConfirmBroker
+  /** The `/mcp` endpoint (Streamable HTTP). */
+  handleMcp(request: IncomingMessage, response: ServerResponse): Promise<void>
+  /** A browser tab's socket closed (its pending confirmation moves to another tab). */
+  onSocketClosed(socketId: number): void
   /**
    * Builds the `CurrentUser` of a signed-in subject: admin status and groups come from the
    * access store, so record the sign-in (and its claim groups) first.
@@ -56,7 +80,17 @@ export async function createServerApp(
   const store = new ConnectionStore(config.dataDir)
   const secrets = new SecretStore(config.dataDir, encryptor)
   const access = new AccessStore(config.dataDir, config.admins, config.adminGroups)
-  await Promise.all([store.load(), secrets.load(), access.load()])
+  const mcpSwitch = new McpSwitch(config.dataDir, config.mcp)
+  const credentials = new McpCredentialStore(config.dataDir, options.credentials)
+  const mcpAudit = new McpAuditLog(config.dataDir)
+  await Promise.all([
+    store.load(),
+    secrets.load(),
+    access.load(),
+    mcpSwitch.load(),
+    credentials.load(),
+    mcpAudit.load()
+  ])
   const manager = new ConnectionManager({
     store,
     secrets,
@@ -123,8 +157,42 @@ export async function createServerApp(
     hub,
     queriesFor,
     cancelUserOperations: (sub, connectionId) => cancelWhere((s) => s === sub, connectionId),
-    cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId)
+    cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
+    revokeUserCredentials: (sub) => credentials.revokeAllFor(sub)
   })
+
+  // MCP (features/mcp-server.md, "Server mode").
+  const mcpConfirmations = new McpConfirmBroker(
+    hub,
+    options.mcpConfirmTimeoutMs === undefined ? {} : { timeoutMs: options.mcpConfirmTimeoutMs }
+  )
+  const mcpTrust = new McpTrustStore()
+  registerMcpIpc(registrar, {
+    config,
+    mcpSwitch,
+    credentials,
+    broker: mcpConfirmations,
+    audit: mcpAudit,
+    connections,
+    shared
+  })
+  const handleMcp = createMcpEndpoint({
+    config,
+    version: SERVER_VERSION,
+    mcpSwitch,
+    credentials,
+    access,
+    store,
+    shared,
+    broker: mcpConfirmations,
+    audit: mcpAudit,
+    trust: mcpTrust
+  })
+  /** Tells admins' tabs to reload the MCP lists, at most every 2 seconds for activity. */
+  let activityTimer: ReturnType<typeof setTimeout> | undefined
+  const notifyAdmins = (): void => {
+    hub.sendEach(IPC_EVENTS.mcp.changed, (socket) => (socket.user.isAdmin ? null : undefined))
+  }
 
   /**
    * Re-evaluates one user's live sessions after their access changed: refreshes their admin
@@ -171,6 +239,20 @@ export async function createServerApp(
     // memberships, user removal) re-evaluates their sessions.
     access.onChange((affected) => {
       for (const sub of affected) refreshUser(sub)
+      // Trust for 10 minutes ends when the user's access changes.
+      mcpTrust.forget((key) => [...affected].some((sub) => key.startsWith(`${sub}\u0000`)))
+    }),
+    credentials.onChange((subs) => {
+      for (const sub of subs) hub.sendToUser(sub, IPC_EVENTS.mcp.changed, null)
+      notifyAdmins()
+    }),
+    mcpSwitch.onChange(() => hub.sendEach(IPC_EVENTS.mcp.changed, () => null)),
+    mcpAudit.onRecord(() => {
+      activityTimer ??= setTimeout(() => {
+        activityTimer = undefined
+        notifyAdmins()
+      }, 2000)
+      activityTimer.unref()
     }),
     // A session that ends (sign-out, expiry) loses its sockets and its running operations.
     sessions.onEnd((session, reason) => {
@@ -192,6 +274,12 @@ export async function createServerApp(
     users,
     registrar,
     hub,
+    mcpSwitch,
+    credentials,
+    mcpAudit,
+    mcpConfirmations,
+    handleMcp,
+    onSocketClosed: (socketId) => mcpConfirmations.socketClosed(socketId),
     userFor(identity) {
       const user: CurrentUser = {
         sub: identity.sub,
@@ -205,11 +293,17 @@ export async function createServerApp(
     async close() {
       sessions.stopSweeping()
       unsubscribers.forEach((unsubscribe) => unsubscribe())
+      if (activityTimer !== undefined) clearTimeout(activityTimer)
+      mcpConfirmations.close()
       hub.closeAll()
       await cancelWhere(() => true)
       await users.flush().catch((error: unknown) => {
         console.error('[server] cannot write the sessions', error)
       })
+      await credentials.flush().catch((error: unknown) => {
+        console.error('[server] cannot write the MCP credentials', error)
+      })
+      await mcpAudit.flush()
       await shared.closeAll()
     }
   }

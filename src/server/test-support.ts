@@ -34,6 +34,7 @@ export function testConfig(dataDir: string, overrides: Partial<ServerConfig> = {
     adminGroups: new Set<string>(),
     cookieSecure: false,
     trustProxy: false,
+    mcp: false,
     staticDir: join(dataDir, 'web'),
     ...overrides
   }
@@ -78,6 +79,7 @@ export class FakeSocket implements ClientSocket {
   readonly frames: ServerFrame[] = []
   closed: { code: number; reason: string } | undefined
   windowId: number | undefined = undefined
+  lastActiveAt: number | undefined = undefined
   readonly locale = 'en-US'
 
   constructor(

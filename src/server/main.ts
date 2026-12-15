@@ -36,6 +36,17 @@ async function main(): Promise<void> {
   await mkdir(config.dataDir, { recursive: true })
 
   const app = await createServerApp(config)
+  const warnMcpHttp = (enabled: boolean): void => {
+    if (enabled && !config.publicUrl.startsWith('https:')) {
+      console.warn(
+        `[mcp] WARNING: the MCP server is on but MONGROVE_PUBLIC_URL (${config.publicUrl}) is ` +
+          'not https: OAuth clients need TLS (except on localhost); personal tokens travel in ' +
+          'clear text. Put TLS on the ingress.'
+      )
+    }
+  }
+  warnMcpHttp(app.mcpSwitch.enabled)
+  app.mcpSwitch.onChange(warnMcpHttp)
   let running: RunningServer
   try {
     running = await startHttpServer(app, config.port, { log: (m) => console.log(m) })

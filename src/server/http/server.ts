@@ -9,6 +9,8 @@ import type { AuthProvider } from '../auth/auth-provider'
 import { languageFromAcceptLanguage } from '../auth/language'
 import { MockAuthProvider, sendLoginPage } from '../auth/mock-provider'
 import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from '../auth/session-store'
+import { combineAccess } from '../../main/services/mcp/access'
+import { MCP_PATH, handleOAuthRequest, type OAuthContext } from '../mcp/auth/oauth-routes'
 import { createWebSocketEndpoint, type WebSocketEndpoint } from '../ws/ws-server'
 import { RETURN_TO_PARAM, cookieOf, isSameOrigin, requestOrigin, safeNextPath } from './request'
 import { PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
@@ -62,6 +64,27 @@ function redirect(response: ServerResponse, location: string, status = 303): voi
   response.end()
 }
 
+/**
+ * What the OAuth routes need from the app. The consent page's access summary lists the
+ * connections the user may use that an admin exposed to MCP, each with the lower of the
+ * user's access and the connection's MCP level.
+ */
+export function oauthContext(app: ServerApp, log: (message: string) => void): OAuthContext {
+  return {
+    config: app.config,
+    sessions: app.sessions,
+    credentials: app.credentials,
+    isEnabled: () => app.mcpSwitch.enabled,
+    accessSummary(sub) {
+      return app.connections.store.list().flatMap((config) => {
+        const access = combineAccess(config, app.access.accessFor(sub, config.id))
+        return access ? [{ name: access.name, level: access.level }] : []
+      })
+    },
+    log
+  }
+}
+
 /** True when the data folder is usable and the key loaded (`/readyz`). */
 export async function isReady(app: ServerApp): Promise<boolean> {
   if (app.config.secretKey.length !== 32) return false
@@ -84,6 +107,7 @@ export function createRequestHandler(
   const log = options.log ?? ((message: string) => console.warn(message))
   const provider = createAuthProvider(app)
   const csp = appCsp(app.config.publicOrigin)
+  const oauth = oauthContext(app, log)
   let warnedOrigin = false
 
   const refuseCrossOrigin = (request: IncomingMessage, response: ServerResponse): void => {
@@ -158,6 +182,10 @@ export function createRequestHandler(
       response.setHeader('Set-Cookie', sessionCookie(app, '', 0))
       return redirect(response, SERVER_HTTP.login)
     }
+
+    // MCP: the endpoint, then the OAuth authorization server and metadata.
+    if (path === MCP_PATH) return app.handleMcp(request, response)
+    if (await handleOAuthRequest(oauth, request, response, url)) return
 
     if (path.startsWith('/api/') || path.startsWith('/auth/')) {
       return sendText(response, 404, 'Not Found')

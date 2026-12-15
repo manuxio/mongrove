@@ -41,6 +41,8 @@ export interface ServerConfig {
   adminGroups: ReadonlySet<string>
   cookieSecure: boolean
   trustProxy: boolean
+  /** `MONGROVE_MCP`: initial state of the MCP switch (the admin's choice is persisted). */
+  mcp: boolean
   /** Folder of the web build of the renderer (index.html and assets). */
   staticDir: string
 }
@@ -222,6 +224,12 @@ export function loadConfig(env: Env, defaults: { staticDir: string }): ServerCon
     problems
   )
   const trustProxy = parseBoolean(env, 'MONGROVE_TRUST_PROXY', false, problems)
+  const mcpRaw = env['MONGROVE_MCP']?.trim().toLowerCase()
+  let mcp = false
+  if (mcpRaw === 'on' || mcpRaw === 'true' || mcpRaw === '1') mcp = true
+  else if (mcpRaw !== undefined && mcpRaw !== '' && !['off', 'false', '0'].includes(mcpRaw)) {
+    problems.push('MONGROVE_MCP must be "on" or "off"')
+  }
   const dataDir = env['MONGROVE_DATA_DIR']?.trim() || DEFAULT_DATA_DIR
   const staticDir = env['MONGROVE_STATIC_DIR']?.trim() || defaults.staticDir
 
@@ -238,6 +246,7 @@ export function loadConfig(env: Env, defaults: { staticDir: string }): ServerCon
     adminGroups,
     cookieSecure,
     trustProxy,
+    mcp,
     staticDir
   }
 }

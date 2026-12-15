@@ -70,6 +70,8 @@ export interface ServerIpcDeps {
   cancelUserOperations: (sub: string, connectionId: string) => Promise<void>
   /** Cancels everybody's running operations on a connection. */
   cancelConnectionOperations: (connectionId: string) => Promise<void>
+  /** A removed user loses every MCP grant and personal token. */
+  revokeUserCredentials: (sub: string) => Promise<void>
 }
 
 /** The connections a user may see, with their access and without credentials. */
@@ -433,7 +435,10 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
   )
   registrar.handle(
     IPC.admin.removeUser,
-    ({ sub }) => access.removeUser(sub),
+    async ({ sub }) => {
+      await access.removeUser(sub)
+      await deps.revokeUserCredentials(sub)
+    },
     validateRemoveUserRequest
   )
   registrar.handle(IPC.admin.listAssignments, () => access.listAssignments(), noRequest)
