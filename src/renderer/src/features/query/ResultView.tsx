@@ -7,8 +7,10 @@ import { CheckIcon } from '@renderer/components/ui/icons'
 import type { SavedConnection } from '@shared/types/connection'
 import { DocumentDialogs } from '../documents/DocumentDialogs'
 import { DocumentToolbar } from '../documents/DocumentToolbar'
+import { LockedHint } from '../documents/LockedHint'
 import { LockToggle } from '../documents/LockToggle'
 import { useDocumentEditing } from '../documents/useDocumentEditing'
+import { useTabLock } from '../documents/useTabLock'
 import type { QueryTab } from '../tabs/types'
 import { CloseIcon, PlayIcon, SearchIcon, SpinnerIcon, StopIcon } from '../results/icons'
 import { TableView } from '../results/TableView'
@@ -44,6 +46,7 @@ export function ResultView({
   const { find, count } = state
   const result = find.result
   const typedConfirmation = connection?.config.appearance.typedConfirmation ?? false
+  const lock = useTabLock(tab, connection)
   const editing = useDocumentEditing({
     tabId: tab.id,
     target: controller.target,
@@ -114,7 +117,6 @@ export function ResultView({
       <div
         className={`h-full min-h-0 ${find.status === 'running' ? 'opacity-60' : ''}`}
         aria-busy={find.status === 'running'}
-        onKeyDown={editing.onKeyDown}
       >
         {state.viewMode === 'tree' ? (
           <TreeView
@@ -137,11 +139,12 @@ export function ResultView({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    // Ctrl+N, Enter and Delete work from the toolbar and from the documents view.
+    <div className="flex h-full min-h-0 flex-col" onKeyDown={editing.onKeyDown}>
       <ResultToolbar
         state={state}
         documentActions={result ? <DocumentToolbar {...editing.toolbar} /> : undefined}
-        lock={<LockToggle tab={tab} connection={connection} />}
+        lock={<LockToggle lock={lock} />}
         onRefresh={controller.refresh}
         onGoToPage={controller.goToPage}
         onPageSizeChange={controller.setPageSize}
@@ -149,6 +152,7 @@ export function ResultView({
         onStopCount={controller.stopCount}
         onViewModeChange={(viewMode) => update((s) => ({ ...s, viewMode }))}
       />
+      {editing.lockedHint && <LockedHint lock={lock} onDismiss={editing.dismissLockedHint} />}
       {otherCount && <CountBanner count={otherCount} onDismiss={controller.stopCount} />}
       <div className="min-h-0 flex-1">{body}</div>
       <DocumentDialogs

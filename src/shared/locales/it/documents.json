@@ -10,15 +10,23 @@
     "commit": "Salva ({count, number})",
     "discard": "Annulla modifiche",
     "commitDone": "{count, plural, one {# documento salvato} other {# documenti salvati}}",
-    "commitPartial": "{saved, number} salvati, {failed, number} non salvati"
+    "commitPartial": "{saved, number} salvati, {failed, number} non salvati",
+    "deleteLocked": "La scheda è in sola lettura: sbloccala per eliminare documenti"
   },
   "menu": {
     "editValue": "Modifica valore",
     "removeField": "Rimuovi campo",
-    "addFieldAfter": "Aggiungi campo dopo…"
+    "addFieldAfter": "Aggiungi campo dopo…",
+    "renameField": "Rinomina campo",
+    "renameId": "Il campo _id non può essere rinominato",
+    "renameElement": "Gli elementi di un array non hanno un nome da cambiare",
+    "deleteDocuments": "{count, plural, =0 {Elimina documenti…} one {Elimina documento…} other {Elimina # documenti…}}",
+    "deleteLocked": "La scheda è in sola lettura: sbloccala per eliminare documenti"
   },
   "inline": {
-    "valueOf": "Valore di {key}"
+    "valueOf": "Valore di {key}",
+    "typeOf": "Tipo di {key}",
+    "keyOf": "Nuovo nome di {key}"
   },
   "pending": {
     "conflict": "Non salvato: il documento è stato modificato da qualcun altro.",
@@ -67,5 +75,11 @@
     "keyExists": "Qui esiste già un campo di nome {key}.",
     "add": "Aggiungi",
     "cancel": "Annulla"
+  },
+  "lockedHint": {
+    "message": "Questa scheda è in sola lettura. Sbloccala per eliminare documenti.",
+    "readOnlyAccess": "Hai accesso in sola lettura a questa connessione: i documenti non possono essere eliminati.",
+    "unlock": "Sblocca",
+    "dismiss": "Chiudi"
   }
 }

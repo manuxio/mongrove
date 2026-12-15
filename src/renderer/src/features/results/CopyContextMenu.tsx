@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { ContextMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { MENU_CONTENT, MENU_ITEM, MENU_SEPARATOR } from '../../components/ui/menu'
@@ -27,8 +27,19 @@ export interface CopyTarget {
 /** Editing actions on the target (pending inline changes); absent while locked. */
 export interface EditTargetActions {
   edit?: () => void
+  /** Rename the field in place; absent when it cannot be renamed. */
+  rename?: () => void
+  /** Why *Rename field* is disabled (tooltip), e.g. for `_id`. */
+  renameBlocked?: string
   remove?: () => void
   addAfter?: () => void
+}
+
+/** *Delete document(s)…* of the menu: the selection, disabled while locked. */
+export interface DeleteTargetAction {
+  count: number
+  enabled: boolean
+  run: () => void
 }
 
 interface CopyContextMenuProps {
@@ -37,6 +48,8 @@ interface CopyContextMenuProps {
   /** Documents a document copy refers to (the selection); default: the target's document. */
   documentsFor?: (target: CopyTarget) => unknown[]
   edit?: EditTargetActions | null
+  /** Shown for views of documents (also while locked, disabled). */
+  remove?: DeleteTargetAction | null
   children: ReactNode
 }
 
@@ -49,14 +62,29 @@ export function CopyContextMenu({
   target,
   documentsFor,
   edit,
+  remove,
   children
 }: CopyContextMenuProps): React.JSX.Element {
   const { t } = useTranslation(['results', 'documents'])
+  // An inline editor opened from the menu keeps the focus when the menu closes.
+  const keepFocus = useRef(false)
   const documents = target ? (documentsFor?.(target) ?? [target.document]) : []
   const targetDocument = target?.document
   const hasId = isPlainObject(targetDocument) && '_id' in targetDocument
-  const item = (label: string, onSelect: (() => void) | null): React.JSX.Element => (
-    <ContextMenu.Item className={MENU_ITEM} disabled={!onSelect} onSelect={() => onSelect?.()}>
+  const item = (
+    label: string,
+    onSelect: (() => void) | null,
+    options: { title?: string; opensEditor?: boolean } = {}
+  ): React.JSX.Element => (
+    <ContextMenu.Item
+      className={MENU_ITEM}
+      disabled={!onSelect}
+      title={options.title}
+      onSelect={() => {
+        keepFocus.current = options.opensEditor === true
+        onSelect?.()
+      }}
+    >
       {label}
     </ContextMenu.Item>
   )
@@ -65,7 +93,14 @@ export function CopyContextMenu({
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content aria-label={t('copy.menuLabel')} className={MENU_CONTENT}>
+        <ContextMenu.Content
+          aria-label={t('copy.menuLabel')}
+          className={MENU_CONTENT}
+          onCloseAutoFocus={(event) => {
+            if (keepFocus.current) event.preventDefault()
+            keepFocus.current = false
+          }}
+        >
           {item(
             documents.length > 1
               ? t('copy.documents', { count: documents.length })
@@ -83,9 +118,23 @@ export function CopyContextMenu({
           {edit && (
             <>
               <ContextMenu.Separator className={MENU_SEPARATOR} />
-              {item(t('documents:menu.editValue'), edit.edit ?? null)}
+              {item(t('documents:menu.editValue'), edit.edit ?? null, { opensEditor: true })}
+              {item(t('documents:menu.renameField'), edit.rename ?? null, {
+                title: edit.renameBlocked,
+                opensEditor: true
+              })}
               {item(t('documents:menu.removeField'), edit.remove ?? null)}
               {item(t('documents:menu.addFieldAfter'), edit.addAfter ?? null)}
+            </>
+          )}
+          {remove && (
+            <>
+              <ContextMenu.Separator className={MENU_SEPARATOR} />
+              {item(
+                t('documents:menu.deleteDocuments', { count: remove.count }),
+                remove.enabled && remove.count > 0 ? remove.run : null,
+                { title: remove.enabled ? undefined : t('documents:menu.deleteLocked') }
+              )}
             </>
           )}
         </ContextMenu.Content>

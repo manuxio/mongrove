@@ -13,6 +13,7 @@ import {
   editValue,
   insertDocument,
   removeField,
+  renameField,
   replaceDocument
 } from './actions'
 import type { AddFieldRequest } from './AddFieldDialog'
@@ -21,6 +22,7 @@ import type { DocumentToolbarProps } from './DocumentToolbar'
 import type { DocumentEditorMode } from './editor/DocumentEditorDialog'
 import { pendingCount, type DocumentRecord } from './pending-changes'
 import { clickDocument, selectAll, selectedIndexes, EMPTY_SELECTION } from './selection'
+import { resultKeyAction } from './shortcuts'
 import { selectionFor, setSelection, useDocumentsTab } from './store'
 import {
   originalDocument,
@@ -55,8 +57,11 @@ export interface DocumentEditing {
   page: PageDocuments
   handlers: DocumentViewHandlers
   toolbar: DocumentToolbarProps
-  /** Ctrl+N, Enter, Delete on the documents view. */
+  /** Ctrl+N, Enter, Delete in the Result tab (toolbar and documents view). */
   onKeyDown: (event: React.KeyboardEvent) => void
+  /** Delete was asked for in a locked tab: show how to unlock. */
+  lockedHint: boolean
+  dismissLockedHint: () => void
   editor: EditorState | null
   closeEditor: () => void
   saveEditor: (edited: Record<string, unknown>) => Promise<void>
@@ -98,6 +103,14 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
   const conflictAnswer = useRef<((choice: ConflictChoice) => void) | null>(null)
   const [discarding, setDiscarding] = useState(false)
   const [committing, setCommitting] = useState(false)
+  const [lockedHint, setLockedHint] = useState(false)
+  const dismissLockedHint = useCallback(() => setLockedHint(false), [])
+  // Unlocking hides the hint.
+  const [hintEditable, setHintEditable] = useState(editable)
+  if (hintEditable !== editable) {
+    setHintEditable(editable)
+    setLockedHint(false)
+  }
 
   const openDocument = useCallback(
     (index: number, mode: DocumentEditorMode) => {
@@ -112,6 +125,20 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
       selection.selected.has(index) ? selected.map((i) => page.shown[i]) : [page.shown[index]],
     [selection, selected, page]
   )
+
+  const deletable = selected.filter((i) => idOf(readDocument(page, i)).present)
+  const one = selected.length === 1 ? selected[0] : undefined
+
+  const actions = {
+    add: () => setEditor({ mode: 'add', index: null, document: {} }),
+    edit: () => one !== undefined && openDocument(one, 'edit'),
+    view: () => one !== undefined && openDocument(one, 'view'),
+    remove: () => {
+      if (deletable.length === 0) return
+      if (editable) setDeleting(deletable)
+      else setLockedHint(true)
+    }
+  }
 
   const handlers: DocumentViewHandlers = {
     selected: selection.selected,
@@ -131,6 +158,10 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
       if (original && editable) editValue(tabId, target, original, index, path, value)
     },
     onOpenDocument: (index) => openDocument(index, editable ? 'edit' : 'view'),
+    onRenameField: (index, path, newKey) => {
+      const original = readDocument(page, index)
+      if (original && editable) renameField(tabId, target, original, index, path, newKey)
+    },
     onRemoveField: (index, path) => {
       const original = readDocument(page, index)
       if (original && editable) removeField(tabId, target, original, index, path)
@@ -139,17 +170,9 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
       const document = shownDocument(page, index)
       if (document && editable) setAddField({ index, path, document })
     },
+    deletableCount: deletable.length,
+    onDelete: actions.remove,
     documentsForCopy
-  }
-
-  const deletable = selected.filter((i) => idOf(readDocument(page, i)).present)
-  const one = selected.length === 1 ? selected[0] : undefined
-
-  const actions = {
-    add: () => setEditor({ mode: 'add', index: null, document: {} }),
-    edit: () => one !== undefined && openDocument(one, 'edit'),
-    view: () => one !== undefined && openDocument(one, 'view'),
-    remove: () => deletable.length > 0 && setDeleting(deletable)
   }
 
   const commit = async (): Promise<void> => {
@@ -181,18 +204,20 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
   }
 
   const onKeyDown = (event: React.KeyboardEvent): void => {
-    if (fromField(event) || event.altKey) return
-    const ctrl = event.ctrlKey || event.metaKey
-    if (ctrl && !event.shiftKey && event.key.toLowerCase() === 'n' && editable) {
-      event.preventDefault()
-      actions.add()
-    } else if (!ctrl && !event.shiftKey && event.key === 'Enter' && one !== undefined) {
-      event.preventDefault()
-      openDocument(one, editable ? 'edit' : 'view')
-    } else if (!ctrl && event.key === 'Delete' && editable && deletable.length > 0) {
-      event.preventDefault()
-      actions.remove()
-    }
+    if (fromField(event)) return
+    const fromButton =
+      event.target instanceof Element && event.target.closest('button, a, [role="button"]') !== null
+    const action = resultKeyAction(event, {
+      editable,
+      oneSelected: one !== undefined,
+      deletable: deletable.length,
+      fromButton
+    })
+    if (action === null) return
+    event.preventDefault()
+    if (action === 'add') actions.add()
+    else if (action === 'open' && one !== undefined) openDocument(one, editable ? 'edit' : 'view')
+    else actions.remove()
   }
 
   const askConflict = (kind: ConflictKind): Promise<ConflictChoice> =>
@@ -247,6 +272,8 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
     handlers,
     toolbar,
     onKeyDown,
+    lockedHint,
+    dismissLockedHint,
     editor,
     closeEditor: () => setEditor(null),
     saveEditor,

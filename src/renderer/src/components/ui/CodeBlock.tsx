@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Highlighted } from '@renderer/lib/highlight/Highlighted'
 import type { CodeLanguage } from '@renderer/lib/highlight/languages'
 import { cx } from './cx'
 
@@ -19,7 +20,6 @@ export function CodeBlock({
   /** Highlights `children` (a string) as code in this language. */
   language?: CodeLanguage
 }): React.JSX.Element {
-  void language
   return (
     <pre
       tabIndex={label ? 0 : undefined}
@@ -29,7 +29,11 @@ export function CodeBlock({
         fill ? 'min-h-0 flex-1' : 'max-h-40'
       )}
     >
-      {children}
+      {language && typeof children === 'string' ? (
+        <Highlighted code={children} language={language} />
+      ) : (
+        children
+      )}
     </pre>
   )
 }

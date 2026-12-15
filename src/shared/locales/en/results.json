@@ -73,8 +73,13 @@
     "stoppedMessage": "Run it again to see the documents."
   },
   "code": {
-    "label": "Query code in MongoDB Shell syntax",
-    "copy": "Copy code"
+    "label": "Query code in {language}",
+    "copy": "Copy code",
+    "language": "Language",
+    "comment": {
+      "connectionString": "Replace with your connection string.",
+      "invalidField": "{field, select, filter {The query} projection {The projection} other {The sort}} has a syntax error: fix it in Mongrove to include it in this code."
+    }
   },
   "explain": {
     "run": "Run explain",

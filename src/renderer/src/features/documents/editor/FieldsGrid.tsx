@@ -3,7 +3,7 @@
  * Value and ×; containers expand with + / −; changed rows have an amber bar, new rows a
  * green one.
  */
-import { useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cx } from '@renderer/components/ui/cx'
 import { IconButton } from '@renderer/components/ui/IconButton'
@@ -20,6 +20,7 @@ import {
   type FieldRow,
   type RowStatus
 } from './editor-model'
+import { InlineError } from './InlineError'
 import { TypedValueInput } from './TypedValueInput'
 
 export interface FieldsGridProps {
@@ -258,6 +259,7 @@ function KeyEditor({
   const { t } = useTranslation('documentEditor')
   const [text, setText] = useState(path[path.length - 1] ?? '')
   const [error, setError] = useState<string | null>(null)
+  const errorId = useId()
 
   const check = (value: string): string | null => {
     const problem = keyProblem(document, path, value)
@@ -287,7 +289,7 @@ function KeyEditor({
 
   return (
     <div
-      className="flex w-full min-w-0 flex-col gap-1"
+      className="group/field relative w-full min-w-0"
       onClick={(event) => event.stopPropagation()}
     >
       <Input
@@ -298,6 +300,8 @@ function KeyEditor({
         autoComplete="off"
         aria-label={t('fields.keyInput', { key: label })}
         invalid={error !== null}
+        aria-describedby={error ? errorId : undefined}
+        title={error ?? undefined}
         onChange={(event) => {
           setText(event.target.value)
           const problem = check(event.target.value)
@@ -309,11 +313,7 @@ function KeyEditor({
           if (!check(text)) onDone(text)
         }}
       />
-      {error && (
-        <p role="alert" className="text-ui-xs break-words text-danger">
-          {error}
-        </p>
-      )}
+      {error && <InlineError id={errorId} message={error} />}
     </div>
   )
 }

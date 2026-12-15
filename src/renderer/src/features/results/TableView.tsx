@@ -10,14 +10,21 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useTranslation } from 'react-i18next'
 import { editableTypeOf, isContainer } from '@shared/documents/typed-values'
 import { copyDocuments } from '../documents/copy'
-import { InlineValueEditor } from '../documents/InlineValueEditor'
+import { keyProblem } from '../documents/editor/editor-model'
+import type { EndHow } from '../documents/inline-edit'
 import { isMarked } from '../documents/pending-changes'
 import { modifiersOf } from '../documents/selection'
 import { bsonTypeOf, displayValue, isContainerType, toneOf } from './bson-types'
-import { CopyContextMenu, type CopyTarget, type EditTargetActions } from './CopyContextMenu'
+import {
+  CopyContextMenu,
+  type CopyTarget,
+  type DeleteTargetAction,
+  type EditTargetActions
+} from './CopyContextMenu'
 import { fromField, isCtrl, type DocumentViewHandlers } from './document-view'
 import { ExpandBoxIcon } from './icons'
-import { cellKey, collectColumns, fieldValue } from './table-model'
+import { TableCellEditor } from './TableCellEditor'
+import { cellKey, collectColumns, f2Field, fieldValue } from './table-model'
 import { childEntries } from './tree-model'
 import { TONE_CLASSES, useContainerSummary, ValueText } from './value-display'
 
@@ -43,6 +50,17 @@ interface TableViewProps {
   pageKey?: unknown
 }
 
+interface EditingCell {
+  key: string
+  mode: 'value' | 'key'
+}
+
+/** A value that can be edited in place (not a container, not an odd type). */
+function inlineEditable(value: unknown): boolean {
+  const type = editableTypeOf(value)
+  return type !== null && !isContainer(type)
+}
+
 interface MenuCell {
   index: number
   document: unknown
@@ -54,7 +72,8 @@ interface MenuCell {
  * Table of documents (mockup 02): one column per top-level field, sticky header, resizable
  * columns, virtualised rows. Sub-documents and arrays show `{ n fields }` / `[ n elements ]`
  * and expand in place into one `key: value` line per child. Click selects a row (Ctrl /
- * Shift extend), double-click edits a value in place, Ctrl+A / Ctrl+C select / copy rows.
+ * Shift extend), double-click or F2 edits a value in a popover under the cell, Ctrl+A /
+ * Ctrl+C select / copy rows.
  */
 export function TableView({
   documents,
@@ -62,7 +81,7 @@ export function TableView({
   handlers,
   pageKey = documents
 }: TableViewProps): React.JSX.Element {
-  const { t } = useTranslation('results')
+  const { t } = useTranslation(['results', 'documents'])
   const summary = useContainerSummary()
 
   const data = useMemo<DocumentRow[]>(
@@ -91,13 +110,16 @@ export function TableView({
   })
 
   const [expandedCells, setExpandedCells] = useState<ReadonlySet<string>>(() => new Set())
-  const [editingCell, setEditingCell] = useState<string | null>(null)
+  const [editingCell, setEditingCell] = useState<EditingCell | null>(null)
+  // Last clicked cell: F2 edits it when its row is selected.
+  const [activeCell, setActiveCell] = useState<{ index: number; field: string } | null>(null)
   // Another page or query: start with every cell collapsed.
   const [shownPage, setShownPage] = useState(pageKey)
   if (shownPage !== pageKey) {
     setShownPage(pageKey)
     setExpandedCells(new Set())
     setEditingCell(null)
+    setActiveCell(null)
   }
   const [menuCell, setMenuCell] = useState<MenuCell | null>(null)
   const editable = handlers?.editable === true
@@ -127,11 +149,50 @@ export function TableView({
     const found = fieldValue(document, field)
     const type = found.present ? editableTypeOf(found.value) : null
     if (type === null || isContainer(type)) handlers.onOpenDocument(index)
-    else setEditingCell(cellKey(index, field))
+    else setEditingCell({ key: cellKey(index, field), mode: 'value' })
+  }
+
+  /** Inline rename of a top-level field (not `_id`). */
+  const startRename = (index: number, field: string): void => {
+    if (!handlers || !editable || field === '_id') return
+    setEditingCell({ key: cellKey(index, field), mode: 'key' })
+  }
+
+  /** Leaves editing; the table takes the focus back unless the user clicked elsewhere. */
+  const endEdit = (how: EndHow): void => {
+    setEditingCell(null)
+    if (how === 'key') scrollRef.current?.focus()
+  }
+
+  /** F2: the active cell of a selected row, else the first editable field of the selection. */
+  const editWithF2 = (): void => {
+    if (!handlers) return
+    const index =
+      activeCell && handlers.selected.has(activeCell.index)
+        ? activeCell.index
+        : [...handlers.selected].sort((a, b) => a - b)[0]
+    if (index === undefined) return
+    const document = documents[index]
+    const active = activeCell?.index === index ? activeCell.field : null
+    const field = f2Field(document, collectColumns(documents), active, inlineEditable)
+    if (field !== null) startEdit(index, document, field)
   }
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
-    if (!handlers || fromField(event) || !isCtrl(event)) return
+    if (!handlers || fromField(event)) return
+    // The editor lost the focus: Escape still leaves editing.
+    if (event.key === 'Escape' && editingCell) {
+      event.preventDefault()
+      endEdit('key')
+      return
+    }
+    if (event.key === 'F2' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (!editable) return
+      event.preventDefault()
+      editWithF2()
+      return
+    }
+    if (!isCtrl(event)) return
     const key = event.key.toLowerCase()
     if (key === 'a') {
       event.preventDefault()
@@ -158,6 +219,8 @@ export function TableView({
     handlers && editable && menuCell && menuField !== null
       ? {
           edit: () => startEdit(menuCell.index, menuCell.document, menuField),
+          rename: menuField === '_id' ? undefined : () => startRename(menuCell.index, menuField),
+          renameBlocked: menuField === '_id' ? t('documents:menu.renameId') : undefined,
           remove:
             menuField === '_id'
               ? undefined
@@ -165,6 +228,10 @@ export function TableView({
           addAfter: () => handlers.onAddFieldAfter(menuCell.index, [menuField])
         }
       : null
+
+  const menuDelete: DeleteTargetAction | null = handlers
+    ? { count: handlers.deletableCount, enabled: editable, run: handlers.onDelete }
+    : null
 
   const totalWidth = table.getTotalSize()
   const headers = table.getHeaderGroups()[0]?.headers ?? []
@@ -174,6 +241,7 @@ export function TableView({
       target={menuTarget}
       documentsFor={handlers ? (target) => handlers.documentsForCopy(target.rootIndex) : undefined}
       edit={menuEdit}
+      remove={menuDelete}
     >
       <div
         ref={scrollRef}
@@ -211,11 +279,7 @@ export function TableView({
               ))}
             </div>
           </div>
-          <div
-            role="rowgroup"
-            style={{ height: virtualizer.getTotalSize() }}
-            className="relative select-text"
-          >
+          <div role="rowgroup" style={{ height: virtualizer.getTotalSize() }} className="relative">
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index]
               if (!row) return null
@@ -232,8 +296,15 @@ export function TableView({
                   data-index={item.index}
                   ref={virtualizer.measureElement}
                   style={{ transform: `translateY(${item.start}px)` }}
+                  onMouseDown={(event) => {
+                    // Shift / Ctrl+click select documents, not text across the rows.
+                    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+                      event.preventDefault()
+                      scrollRef.current?.focus({ preventScroll: true })
+                    }
+                  }}
                   onClick={(event) => handlers?.onSelect(index, modifiersOf(event))}
-                  className={`absolute top-0 left-0 flex min-h-[33px] w-full border-b border-border/60 ${
+                  className={`absolute top-0 left-0 flex min-h-[33px] w-full border-b border-border/60 select-none ${
                     selected ? 'bg-accent-subtle' : 'hover:bg-hover'
                   }`}
                 >
@@ -261,37 +332,42 @@ export function TableView({
                           if (handlers && !handlers.selected.has(index))
                             handlers.onSelect(index, {})
                         }}
+                        onClick={() => setActiveCell({ index, field })}
                         onDoubleClick={
                           editable ? () => startEdit(index, document, field) : undefined
                         }
-                        className="min-w-0 shrink-0 overflow-hidden border-r border-border/60 px-3 py-1.5"
+                        className="relative min-w-0 shrink-0 overflow-hidden border-r border-border/60 px-3 py-1.5"
                       >
-                        {editingCell === key && found.present ? (
-                          <InlineCellEditor
+                        {found.present && (
+                          <TableCellValue
                             value={found.value}
-                            field={field}
-                            onConfirm={(value) => {
-                              setEditingCell(null)
-                              handlers?.onEditValue(index, [field], value)
-                              scrollRef.current?.focus()
-                            }}
-                            onCancel={() => {
-                              setEditingCell(null)
-                              scrollRef.current?.focus()
-                            }}
+                            expanded={expandedCells.has(key)}
+                            onToggle={() => toggleCell(key)}
+                            summary={summary}
+                            expandLabel={t('table.expand')}
+                            collapseLabel={t('table.collapse')}
+                            marked={isMarked(markers, [field])}
                           />
-                        ) : (
-                          found.present && (
-                            <TableCellValue
-                              value={found.value}
-                              expanded={expandedCells.has(key)}
-                              onToggle={() => toggleCell(key)}
-                              summary={summary}
-                              expandLabel={t('table.expand')}
-                              collapseLabel={t('table.collapse')}
-                              marked={isMarked(markers, [field])}
-                            />
-                          )
+                        )}
+                        {editingCell?.key === key && found.present && (
+                          <TableCellEditor
+                            mode={editingCell.mode}
+                            field={field}
+                            value={found.value}
+                            validateKey={(newKey) => {
+                              const problem = keyProblem(document, [field], newKey)
+                              return problem ? t(problem.code, problem.values ?? {}) : null
+                            }}
+                            onConfirmValue={(value, how) => {
+                              endEdit(how)
+                              handlers?.onEditValue(index, [field], value)
+                            }}
+                            onConfirmRename={(newKey, how) => {
+                              endEdit(how)
+                              handlers?.onRenameField(index, [field], newKey)
+                            }}
+                            onCancel={endEdit}
+                          />
                         )}
                       </div>
                     )
@@ -303,30 +379,6 @@ export function TableView({
         </div>
       </div>
     </CopyContextMenu>
-  )
-}
-
-function InlineCellEditor({
-  value,
-  field,
-  onConfirm,
-  onCancel
-}: {
-  value: unknown
-  field: string
-  onConfirm: (value: unknown) => void
-  onCancel: () => void
-}): React.JSX.Element | null {
-  const type = editableTypeOf(value)
-  if (type === null) return null
-  return (
-    <InlineValueEditor
-      value={value}
-      type={type}
-      fieldKey={field}
-      onConfirm={onConfirm}
-      onCancel={onCancel}
-    />
   )
 }
 
@@ -354,7 +406,7 @@ function TableCellValue({
   const numeric = toneOf(type) === 'number'
   if (!isContainerType(type)) {
     return (
-      <div className={`flex min-w-0 ${numeric ? 'justify-end' : ''}`}>
+      <div className={`flex min-w-0 select-text ${numeric ? 'justify-end' : ''}`}>
         <ValueText
           value={value}
           type={type}
@@ -380,7 +432,7 @@ function TableCellValue({
         </span>
       </button>
       {expanded && (
-        <div className="mt-1 flex flex-col gap-0.5 border-l border-border pl-2 font-mono text-ui-sm">
+        <div className="mt-1 flex flex-col gap-0.5 border-l border-border pl-2 font-mono text-ui-sm select-text">
           {childEntries(value).map(([key, child]) => {
             const childType = bsonTypeOf(child)
             return (

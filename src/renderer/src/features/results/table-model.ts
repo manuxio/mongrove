@@ -31,3 +31,23 @@ export function fieldValue(
 export function cellKey(rowIndex: number, field: string): string {
   return `${rowIndex}:${field}`
 }
+
+/**
+ * Field F2 edits in a row: the active cell's field when the document has it, else the first
+ * column (other than `_id`) whose value can be edited in place, else the first column
+ * other than `_id` (it opens the document editor). Null when there is none.
+ */
+export function f2Field(
+  document: unknown,
+  columns: readonly string[],
+  active: string | null,
+  inlineEditable: (value: unknown) => boolean
+): string | null {
+  if (active !== null && fieldValue(document, active).present) return active
+  const candidates = columns.filter((field) => field !== '_id')
+  const inline = candidates.find((field) => {
+    const found = fieldValue(document, field)
+    return found.present && inlineEditable(found.value)
+  })
+  return inline ?? candidates.find((field) => fieldValue(document, field).present) ?? null
+}

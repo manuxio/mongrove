@@ -40,17 +40,27 @@ Shown in the Result toolbar after the pagination group, only when the tab is unl
   selected, text `{\n  \n}`).
 - **Edit document** (Enter, or double-click on a document's root row): opens the editor on
   the selected document. Disabled unless exactly one document is selected.
-- **Delete** (Delete key): deletes the selected documents after confirmation.
+- **Delete** (Delete key): deletes the selected documents after confirmation. Shown while
+  locked too, disabled, with the tooltip *The tab is read-only: unlock it to delete
+  documents*.
 - **Commit (N)** and **Discard**: shown when the tab has pending inline changes (N =
   documents changed).
 
 Always shown (locked too): **View document** opens the editor read-only on the selected
 document.
 
+Ctrl+N, Enter and Delete work whenever the focus is in the Result tab (its toolbar or the
+documents view) and not in a text field; Enter on a toolbar button presses the button.
+
 ### Selection
 - Clicking a document's root row (tree) or row (table) selects it; Ctrl+click toggles,
   Shift+click selects a range; Ctrl+A in the view selects every document of the page. A
   click on a field row selects the document that contains it.
+- Shift+click and Ctrl+click never select text across the rows (the row chrome is not
+  selectable); keys and values stay selectable with a plain drag, and are copied with the
+  context menu or Ctrl+C.
+- A right-click on a document that is not selected selects it first, so the menu acts on
+  it.
 - The selection is cleared when the page or the query changes.
 
 ### Document editor (mockup 10)
@@ -86,19 +96,48 @@ A large dialog. Header: *Edit document* (or *Add document*, *View document*),
 
 ### Inline editing
 In the tree and table views, when the tab is unlocked:
-- Double-click on a value (or F2 on the focused row of the tree view) edits it in place: a type menu and a
-  value field, like a row of the editor's Fields tab. Enter confirms, Escape cancels.
-  Containers (Object, Array) open the document editor instead.
+- Double-click on a value (or F2: the focused row of the tree view; in the table the last
+  clicked cell of a selected row, else the first field of the selected document that can
+  be edited in place, never `_id`) edits it in place: a type menu and a value field, like a
+  row of the editor's Fields tab. Containers (Object, Array) open the document editor
+  instead.
+  - **Tree view**: the type menu sits at the right end of the Key column of the edited row,
+    the value field fills the Value column; the row keeps its height.
+  - **Table view**: the editor opens in a small popover under the cell (at least 360 px
+    wide, or the cell's width when larger) with the type menu and a full-width value field,
+    whatever the column width.
+  - **Enter** applies (only a valid value); **Escape** cancels and never reaches other
+    shortcuts; a **click outside** the edited row (tree) or the popover (table) applies the
+    value when it is valid and changed, and drops it otherwise. The type menu counts as
+    inside the editor.
+- **Rename a field**: double-click on its key (tree view) or *Rename field* in the context
+  menu (tree and table) edits the name in place, as a pending change (the field keeps its
+  position). Empty or duplicate keys are errors shown inline; Enter, Escape and a click
+  outside behave as for values. `_id` cannot be renamed (MongoDB never changes it): its key
+  is not editable and *Rename field* is disabled with a tooltip saying why; array elements
+  have no name, and the item is disabled for them too.
+- An invalid value or key never changes the row's height: the field gets a red border and
+  the message floats under it (over the next row) while the field has the focus; the field's
+  tooltip repeats it. The Fields tab of the document editor shows its errors the same way.
 - A confirmed edit becomes a **pending change** of its document: the value is shown with
   an amber marker, the document's root row too.
-- Context menu on a field: *Edit value*, *Remove field*, *Add field after…* (pending
-  changes as well).
+- Context menu on a field: *Edit value*, *Rename field*, *Remove field*, *Add field
+  after…* (pending changes as well).
 - **Commit** writes every changed document; **Discard** drops all pending changes (with
   confirmation when there is more than one document).
 - Changing page, running a query, refreshing or closing the tab with pending changes asks
   *Commit*, *Discard* or *Cancel*. Locking the tab with pending changes asks the same.
 
 ### Delete
+- From the toolbar, the Delete key or *Delete document… / Delete N documents…* at the end of
+  the context menu of the tree and table views (always shown; disabled while locked, with
+  the reason as tooltip).
+- Delete pressed in a **locked** tab with a selection shows a short bar under the toolbar:
+  *This tab is read-only. Unlock it to delete documents.* with **Unlock** (same as the lock
+  toggle, production confirmation included) and a close button; with read-only access it
+  only says that documents cannot be deleted. The bar goes away after a few seconds, or as
+  soon as the tab is unlocked. Nothing is deleted until Delete is used again in the
+  unlocked tab.
 - Confirmation dialog: *Delete 3 documents from database.collection?* with the list of
   `_id`s (first 10, then *and N more*).
 - When the connection asks for typed confirmation, the collection name must be typed.
@@ -169,9 +208,12 @@ translated.
 - Main: `src/main/services/documents/document-service.ts` (insert, replace with guard,
   delete by `_id`s), IPC handlers in `src/main/ipc/documents.ts`; server policy
   `documents:* → write`.
-- Renderer: `features/documents/` (toolbar actions, selection, pending changes store,
-  inline editor, delete and conflict dialogs, copy) and `features/documents/editor/` (the
-  document editor dialog).
+- Renderer: `features/documents/` (toolbar actions, selection, shortcuts, pending changes
+  store, inline value and key editors with their click-outside / focus rules in
+  `inline-edit.ts`, delete and conflict dialogs, locked hint, copy) and
+  `features/documents/editor/` (the document editor dialog, `TypedValueInput`,
+  `InlineError`). The tree row and the table cell popover are
+  `features/results/TreeRowItem.tsx` and `TableCellEditor.tsx`.
 
 ## Tests
 
@@ -182,7 +224,8 @@ translated.
   overwrite, delete by ids, typed confirmation refused, BSON types preserved (Int32, Int64,
   Double, Decimal128, Date, Binary, UUID).
 - Server policy: `documents:*` denied with read-only access.
-- Renderer: pending changes store, selection model.
+- Renderer: pending changes store, selection model, Result tab shortcuts (Delete while
+  locked), rename rules (`_id`, array elements), the field F2 edits in the table.
 
 ## Alternatives considered
 
@@ -198,3 +241,10 @@ translated.
 - 2026-12-15 — implemented; number typing rules of the JSON tab made precise; known gaps
   (window close, tab drag, F2 in the table) listed; a refresh or a write counts the total
   again when it was known (@mongrove-maintainers)
+- 2026-12-15 — editing polish: click outside ends an inline edit, Escape always cancels it;
+  no text selection on Shift/Ctrl+click; Delete key from the whole Result tab, *Delete
+  documents…* in the context menu, a hint with *Unlock* when Delete is pressed in a locked
+  tab, Delete button shown (disabled) while locked; type menu in the Key column of the
+  edited tree row; inline rename of keys; errors float under the field without changing the
+  row height; table editing in a popover under the cell and F2 in the table
+  (@mongrove-maintainers)

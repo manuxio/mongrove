@@ -73,8 +73,13 @@
     "stoppedMessage": "Eseguila di nuovo per vedere i documenti."
   },
   "code": {
-    "label": "Codice della query in sintassi MongoDB Shell",
-    "copy": "Copia il codice"
+    "label": "Codice della query in {language}",
+    "copy": "Copia il codice",
+    "language": "Linguaggio",
+    "comment": {
+      "connectionString": "Sostituisci con la tua stringa di connessione.",
+      "invalidField": "{field, select, filter {La query} projection {La proiezione} other {L'ordinamento}} contiene un errore di sintassi: correggilo in Mongrove per includerlo in questo codice."
+    }
   },
   "explain": {
     "run": "Esegui explain",

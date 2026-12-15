@@ -7,6 +7,7 @@ import { toIpc } from '@shared/bson-serialize'
 import {
   insertAfterPath,
   removeAtPath,
+  renameAtPath,
   setAtPath,
   type DocumentPath
 } from '@shared/documents/paths'
@@ -116,6 +117,18 @@ export function removeField(
   path: DocumentPath
 ): void {
   applyEdit(tabId, target, original, index, (d) => removeAtPath(d, path))
+}
+
+/** Inline rename of a field; the new key must be valid (see `keyProblem`). */
+export function renameField(
+  tabId: string,
+  target: CollectionRef,
+  original: DocumentRecord,
+  index: number,
+  path: DocumentPath,
+  newKey: string
+): void {
+  applyEdit(tabId, target, original, index, (d) => renameAtPath(d, path, newKey))
 }
 
 export function addFieldAfter(

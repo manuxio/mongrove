@@ -10,15 +10,23 @@
     "commit": "Commit ({count, number})",
     "discard": "Discard",
     "commitDone": "{count, plural, one {# document saved} other {# documents saved}}",
-    "commitPartial": "{saved, number} saved, {failed, number} not saved"
+    "commitPartial": "{saved, number} saved, {failed, number} not saved",
+    "deleteLocked": "The tab is read-only: unlock it to delete documents"
   },
   "menu": {
     "editValue": "Edit value",
     "removeField": "Remove field",
-    "addFieldAfter": "Add field after…"
+    "addFieldAfter": "Add field after…",
+    "renameField": "Rename field",
+    "renameId": "The _id field cannot be renamed",
+    "renameElement": "Array elements have no name to change",
+    "deleteDocuments": "{count, plural, =0 {Delete documents…} one {Delete document…} other {Delete # documents…}}",
+    "deleteLocked": "The tab is read-only: unlock it to delete documents"
   },
   "inline": {
-    "valueOf": "Value of {key}"
+    "valueOf": "Value of {key}",
+    "typeOf": "Type of {key}",
+    "keyOf": "New name of {key}"
   },
   "pending": {
     "conflict": "Not saved: the document was changed by someone else.",
@@ -67,5 +75,11 @@
     "keyExists": "A field named {key} already exists here.",
     "add": "Add",
     "cancel": "Cancel"
+  },
+  "lockedHint": {
+    "message": "This tab is read-only. Unlock it to delete documents.",
+    "readOnlyAccess": "You have read-only access to this connection: documents cannot be deleted.",
+    "unlock": "Unlock",
+    "dismiss": "Dismiss"
   }
 }
