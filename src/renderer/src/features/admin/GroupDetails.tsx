@@ -7,6 +7,8 @@ import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { IconButton } from '@renderer/components/ui/IconButton'
 import { CloseIcon, InfoIcon } from '@renderer/components/ui/icons'
 import { SearchField } from '@renderer/components/ui/SearchField'
+import { NativeSelect } from '@renderer/components/ui/Select'
+import { ValueChip } from './ProviderNames'
 import { groupSavingKey, useAdminStore } from './store'
 
 /** At most this many users are offered at once when adding members. */
@@ -19,7 +21,11 @@ interface MemberRow {
   signIn: boolean
 }
 
-/** One group: its details, actions and members (local ones editable, sign-in ones not). */
+/**
+ * One group: its details, provider names, actions and members (local ones editable, sign-in
+ * ones not). For a value received at sign-in that matches no group: link it to a group or
+ * create a group from it.
+ */
 export function GroupDetails({
   group,
   onEdit,
@@ -75,6 +81,20 @@ export function GroupDetails({
               <dd className={group.description ? 'select-text' : 'text-fg-muted'}>
                 {group.description || t('groups.noDescription')}
               </dd>
+              <dt className="text-fg-muted">{t('groups.providerNames')}</dt>
+              <dd className="min-w-0">
+                {group.providerNames.length === 0 ? (
+                  <span className="text-fg-muted">{t('groups.noProviderNames')}</span>
+                ) : (
+                  <ul className="flex flex-wrap gap-1">
+                    {group.providerNames.map((name) => (
+                      <li key={name} className="max-w-full min-w-0">
+                        <ValueChip>{name}</ValueChip>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </dd>
             </dl>
           )}
         </div>
@@ -99,10 +119,13 @@ export function GroupDetails({
       </header>
 
       {!group.managed && (
-        <p className="flex items-start gap-2 rounded-panel border border-border bg-surface-muted px-3 py-2 text-fg-muted">
-          <InfoIcon className="mt-0.5 size-4 shrink-0" />
-          {t('groups.notManaged')}
-        </p>
+        <>
+          <p className="flex items-start gap-2 rounded-panel border border-border bg-surface-muted px-3 py-2 text-fg-muted">
+            <InfoIcon className="mt-0.5 size-4 shrink-0" />
+            {t('groups.notManaged')}
+          </p>
+          <LinkToGroup value={group.id} />
+        </>
       )}
 
       <MemberList group={group} members={members} />
@@ -120,6 +143,60 @@ export function GroupDetails({
           onDeleted()
         }}
       />
+    </section>
+  )
+}
+
+/** "Link to group…": adds a sign-in value to the provider names of a chosen group. */
+function LinkToGroup({ value }: { value: string }): React.JSX.Element {
+  const { t, i18n } = useTranslation('admin')
+  const id = useId()
+  const groups = useAdminStore((state) => state.groups)
+  const linkProviderName = useAdminStore((state) => state.linkProviderName)
+  const [target, setTarget] = useState('')
+  const saving = useAdminStore((state) =>
+    target === '' ? false : state.saving[groupSavingKey(target)] === true
+  )
+  const collator = new Intl.Collator(i18n.resolvedLanguage ?? i18n.language, {
+    sensitivity: 'base'
+  })
+  const managed = groups
+    .filter((g) => g.managed)
+    .sort((a, b) => collator.compare(a.name || a.id, b.name || b.id))
+
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h4 id={id} className="font-semibold">
+        {t('groups.linkTitle')}
+      </h4>
+      {managed.length === 0 ? (
+        <p className="text-fg-muted">{t('groups.linkNoGroups')}</p>
+      ) : (
+        <>
+          <p className="text-fg-muted">{t('groups.linkHint')}</p>
+          <div className="flex max-w-md gap-2">
+            <NativeSelect
+              ariaLabel={t('groups.linkSelect', { value })}
+              value={target}
+              onChange={setTarget}
+              className="min-w-0 flex-1"
+              options={[
+                { value: '', label: t('groups.linkChoose') },
+                ...managed.map((g) => ({
+                  value: g.id,
+                  label: g.name && g.name !== g.id ? `${g.name} (${g.id})` : g.id
+                }))
+              ]}
+            />
+            <Button
+              disabled={target === '' || saving}
+              onClick={() => void linkProviderName(value, target)}
+            >
+              {t('groups.link')}
+            </Button>
+          </div>
+        </>
+      )}
     </section>
   )
 }

@@ -60,6 +60,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.admin.saveGroup]: { id: 'newgroup', name: 'New group' },
   [IPC.admin.deleteGroup]: { id: 'ghosts' },
   [IPC.admin.setGroupMembers]: { id: 'ghosts', members: [] },
+  [IPC.admin.linkProviderName]: { value: 'CN=Readers,OU=Groups', groupId: 'readers' },
   [IPC.admin.uploadFile]: { kind: 'pem', name: 'ca.pem', contentBase64: 'QUJD' },
   [IPC.query.find]: {
     connectionId: CONNECTION_ID,
@@ -148,6 +149,7 @@ describe('CHANNEL_POLICY', () => {
     ]) {
       expect(CHANNEL_POLICY[channel], channel).toBe('admin')
     }
+    expect(CHANNEL_POLICY[IPC.admin.linkProviderName]).toBe('admin')
     expect(CHANNEL_POLICY[IPC.dialog.openFile]).toBe('denied')
     for (const channel of [
       IPC.connections.connect,

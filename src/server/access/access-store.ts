@@ -2,7 +2,12 @@ import {
   ACCESS_LEVELS,
   MAX_GROUP_DESCRIPTION_LENGTH,
   MAX_GROUP_NAME_LENGTH,
+  MAX_PROVIDER_NAMES_PER_GROUP,
+  MAX_PROVIDER_NAME_LENGTH,
   isGroupId,
+  normalizeSignInGroups,
+  providerNameIndex,
+  resolveSignInGroup,
   maxAccess,
   sameSubject,
   type AccessLevel,
@@ -14,7 +19,8 @@ import {
   type SaveGroupRequest,
   type UserGroupRef
 } from '@shared/types/auth'
-import { invalidRequest } from '../../main/ipc/errors'
+import { ADMIN_ERROR_CODES } from '@shared/types/ipc'
+import { IpcRequestError, invalidRequest } from '../../main/ipc/errors'
 import { JsonStore } from '../../main/storage/json-store'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH } from '../config'
 
@@ -26,21 +32,26 @@ interface StoredUser {
   name: string
   email?: string
   lastSignInAt: string | null
-  /** The `groups` claim of the last sign-in (valid group ids only). */
-  lastSeenGroups: string[]
+  /** The raw values of the groups claim of the last sign-in (`normalizeSignInGroups`). */
+  lastSignInGroups: string[]
 }
 
 interface StoredGroup {
   id: string
   name: string
   description?: string
+  /** Values of the groups claim that mean this group (unique across groups). */
+  providerNames: string[]
   /** Local members (`sub` values), added by an admin. */
   members: string[]
 }
 
-/** Version 2 added groups and assignment subjects; version 1 files are migrated on load. */
+/**
+ * Version 2 added groups and assignment subjects; version 3 added provider names and keeps
+ * the raw sign-in claim values. Older files are migrated on load.
+ */
 interface AccessFile {
-  version: 2
+  version: 3
   users: StoredUser[]
   groups: StoredGroup[]
   assignments: Assignment[]
@@ -57,19 +68,15 @@ export interface SignInIdentity {
 /** Called after a change with the subs whose effective access (or admin status) changed. */
 export type AccessListener = (affectedSubs: ReadonlySet<string>) => void
 
-/** Keeps the valid group ids of a claim, without duplicates, sorted. */
-export function normalizeClaimGroups(groups: readonly unknown[] | undefined): string[] {
-  return [...new Set((groups ?? []).filter(isGroupId))].sort()
-}
-
 const sortStrings = (values: Iterable<string>): string[] => [...new Set(values)].sort()
 
 /**
  * Known users, groups and assignments to connections, persisted in `<dataDir>/access.json`
  * (features/server-mode.md, "Groups").
  *
- * - A user's groups are the union of their local memberships and the `groups` claim of
- *   their last sign-in.
+ * - A user's groups are the union of their local memberships and the groups their last
+ *   sign-in's claim values resolve to (through provider names, or a value equal to a group
+ *   id). Resolution happens on every read, so a change of provider names applies at once.
  * - A user's effective access to a connection is the highest of their own assignment and
  *   the assignments of their groups.
  * - Admins are the subs of `MONGROVE_ADMINS` plus the members of `MONGROVE_ADMIN_GROUPS`
@@ -81,6 +88,8 @@ export class AccessStore {
   private users = new Map<string, StoredUser>()
   private groups = new Map<string, StoredGroup>()
   private assignments: Assignment[] = []
+  /** Provider name → group id; rebuilt lazily after the groups change. */
+  private index: Map<string, string> | null = null
   private readonly listeners = new Set<AccessListener>()
   private queue: Promise<unknown> = Promise.resolve()
 
@@ -98,6 +107,7 @@ export class AccessStore {
     this.users = new Map(parsed.users.map((user) => [user.sub, user]))
     this.groups = new Map(parsed.groups.map((group) => [group.id, group]))
     this.assignments = parsed.assignments
+    this.index = null
   }
 
   /** Listed in `MONGROVE_ADMINS`: not editable from the Administration page. */
@@ -123,12 +133,31 @@ export class AccessStore {
     for (const group of this.groups.values()) {
       if (group.members.includes(sub)) sources.set(group.id, ['local'])
     }
-    for (const id of this.users.get(sub)?.lastSeenGroups ?? []) {
+    for (const id of this.signInGroupsOf(sub)) {
       sources.set(id, [...(sources.get(id) ?? []), 'signIn'])
     }
     return [...sources.entries()]
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
       .map(([id, from]) => ({ id, sources: from }))
+  }
+
+  /**
+   * The groups the user's last sign-in resolves to: through provider names, or (for
+   * compatibility) values that are valid group ids. Unmatched values count for nothing.
+   */
+  private signInGroupsOf(sub: string): Set<string> {
+    const index = this.providerIndex()
+    const ids = new Set<string>()
+    for (const value of this.users.get(sub)?.lastSignInGroups ?? []) {
+      const id = resolveSignInGroup(value, index)
+      if (id !== null) ids.add(id)
+    }
+    return ids
+  }
+
+  private providerIndex(): Map<string, string> {
+    this.index ??= providerNameIndex(this.groups.values())
+    return this.index
   }
 
   /**
@@ -156,7 +185,8 @@ export class AccessStore {
         name: user.name,
         isAdmin: this.isAdmin(user.sub),
         lastSignInAt: user.lastSignInAt,
-        groups: this.groupRefsOf(user.sub)
+        groups: this.groupRefsOf(user.sub),
+        lastSignInGroups: [...user.lastSignInGroups]
       }
       if (user.email !== undefined) known.email = user.email
       result.push(known)
@@ -168,7 +198,8 @@ export class AccessStore {
           name: sub,
           isAdmin: true,
           lastSignInAt: null,
-          groups: this.groupRefsOf(sub)
+          groups: this.groupRefsOf(sub),
+          lastSignInGroups: []
         })
       }
     }
@@ -180,13 +211,22 @@ export class AccessStore {
   }
 
   /**
-   * Managed groups, plus the groups seen only in sign-in claims (`managed: false`, named by
-   * their id), sorted by id.
+   * Managed groups, plus the sign-in claim values that match none of them (`managed: false`,
+   * id and name are the raw value), sorted by id.
    */
   listGroups(): AdminGroup[] {
+    const index = this.providerIndex()
     const signIn = new Map<string, string[]>()
+    const unmatched = new Map<string, string[]>()
     for (const user of this.users.values()) {
-      for (const id of user.lastSeenGroups) signIn.set(id, [...(signIn.get(id) ?? []), user.sub])
+      for (const value of user.lastSignInGroups) {
+        const id = resolveSignInGroup(value, index)
+        const target = id !== null && this.groups.has(id) ? signIn : unmatched
+        const key = id !== null && this.groups.has(id) ? id : value
+        const subs = target.get(key) ?? []
+        if (!subs.includes(user.sub)) subs.push(user.sub)
+        target.set(key, subs)
+      }
     }
     const result: AdminGroup[] = []
     for (const group of this.groups.values()) {
@@ -195,19 +235,21 @@ export class AccessStore {
         name: group.name,
         managed: true,
         isAdminGroup: this.adminGroups.has(group.id),
+        providerNames: [...group.providerNames],
         members: sortStrings(group.members),
         signInMembers: sortStrings(signIn.get(group.id) ?? [])
       }
       if (group.description !== undefined) view.description = group.description
       result.push(view)
     }
-    for (const [id, subs] of signIn) {
-      if (this.groups.has(id)) continue
+    for (const [value, subs] of unmatched) {
       result.push({
-        id,
-        name: id,
+        id: value,
+        name: value,
         managed: false,
-        isAdminGroup: this.adminGroups.has(id),
+        // Only a value that is a valid group id can match `MONGROVE_ADMIN_GROUPS`.
+        isAdminGroup: isGroupId(value) && this.adminGroups.has(value),
+        providerNames: [],
         members: [],
         signInMembers: sortStrings(subs)
       })
@@ -225,7 +267,7 @@ export class AccessStore {
 
   /**
    * Records a sign-in: adds the user or refreshes their name, email, last sign-in and the
-   * groups of their claim.
+   * raw values of their groups claim (which replace the previous ones).
    */
   recordSignIn(identity: SignInIdentity, now: Date = new Date()): Promise<void> {
     return this.mutate(() => {
@@ -233,7 +275,7 @@ export class AccessStore {
         sub: identity.sub,
         name: identity.name,
         lastSignInAt: now.toISOString(),
-        lastSeenGroups: normalizeClaimGroups(identity.groups)
+        lastSignInGroups: normalizeSignInGroups(identity.groups)
       }
       if (identity.email !== undefined) stored.email = identity.email
       this.users.set(identity.sub, stored)
@@ -249,7 +291,7 @@ export class AccessStore {
         sub,
         name: name ?? existing?.name ?? sub,
         lastSignInAt: existing?.lastSignInAt ?? null,
-        lastSeenGroups: existing?.lastSeenGroups ?? []
+        lastSignInGroups: existing?.lastSignInGroups ?? []
       }
       const mail = email ?? existing?.email
       if (mail !== undefined) stored.email = mail
@@ -312,19 +354,64 @@ export class AccessStore {
     })
   }
 
-  /** Creates a group (unknown id) or renames / describes an existing one. */
+  /**
+   * Creates a group (unknown id) or renames / describes an existing one, and sets its
+   * provider names when given. Every user's last sign-in is resolved again, so a change of
+   * provider names applies live.
+   */
   async saveGroup(request: SaveGroupRequest): Promise<AdminGroup> {
     await this.mutate(() => {
       const existing = this.groups.get(request.id)
+      const providerNames = request.providerNames ?? existing?.providerNames ?? []
+      this.checkProviderNames(request.id, providerNames)
       const group: StoredGroup = {
         id: request.id,
         name: request.name,
+        providerNames: sortStrings(providerNames),
         members: existing?.members ?? []
       }
       if (request.description !== undefined) group.description = request.description
       this.groups.set(request.id, group)
     })
     return this.requireGroup(request.id)
+  }
+
+  /**
+   * Adds a value of a sign-in claim to a managed group's provider names (no change if the
+   * group has it already). Refused if another group has it.
+   */
+  async linkProviderName(value: string, groupId: string): Promise<AdminGroup> {
+    await this.mutate(() => {
+      const group = this.groups.get(groupId)
+      if (!group) throw invalidRequest('Unknown group')
+      if (group.providerNames.includes(value)) return
+      const providerNames = [...group.providerNames, value]
+      this.checkProviderNames(groupId, providerNames)
+      this.groups.set(groupId, { ...group, providerNames: sortStrings(providerNames) })
+    })
+    return this.requireGroup(groupId)
+  }
+
+  /** Provider names must fit the limits and belong to no other group. */
+  private checkProviderNames(groupId: string, names: readonly string[]): void {
+    if (new Set(names).size > MAX_PROVIDER_NAMES_PER_GROUP) {
+      throw invalidRequest(`A group has at most ${MAX_PROVIDER_NAMES_PER_GROUP} provider names`)
+    }
+    if (names.some((name) => !validProviderName(name))) {
+      throw invalidRequest(
+        `Provider names are non-empty, trimmed and at most ${MAX_PROVIDER_NAME_LENGTH} characters`
+      )
+    }
+    const owner = this.providerIndex()
+    for (const name of names) {
+      const id = owner.get(name)
+      if (id !== undefined && id !== groupId) {
+        throw new IpcRequestError(
+          ADMIN_ERROR_CODES.providerNameTaken,
+          'The provider name belongs to another group'
+        )
+      }
+    }
   }
 
   /** Deletes a managed group with its assignments and local memberships. */
@@ -413,6 +500,7 @@ export class AccessStore {
       try {
         const before = this.signatures()
         change()
+        this.index = null
         const after = this.signatures()
         const nobody = JSON.stringify([false, [], []])
         affected = new Set<string>()
@@ -420,7 +508,7 @@ export class AccessStore {
           if ((before.get(sub) ?? nobody) !== (after.get(sub) ?? nobody)) affected.add(sub)
         }
         const file: AccessFile = {
-          version: 2,
+          version: 3,
           users: [...this.users.values()],
           groups: [...this.groups.values()],
           assignments: this.assignments
@@ -430,6 +518,7 @@ export class AccessStore {
         this.users = users
         this.groups = groups
         this.assignments = assignments
+        this.index = null
         throw error
       }
       if (affected.size > 0) this.emit(affected)
@@ -454,6 +543,10 @@ function validString(value: unknown, max: number): value is string {
   return typeof value === 'string' && value !== '' && value.length <= max
 }
 
+function validProviderName(value: unknown): value is string {
+  return validString(value, MAX_PROVIDER_NAME_LENGTH) && value.trim() === value
+}
+
 function parseSubject(o: Record<string, unknown>): AssignmentSubject | null {
   // Version 1: `{ sub, connectionId, access }`.
   if (o['subject'] === undefined) {
@@ -470,9 +563,11 @@ function parseSubject(o: Record<string, unknown>): AssignmentSubject | null {
 }
 
 /**
- * Reads `access.json`, dropping invalid entries. Version 1 files (users and user-only
- * assignments `{ sub, connectionId, access }`) are migrated: their assignments get a user
- * subject and there are no groups yet.
+ * Reads `access.json`, dropping invalid entries. Older versions are migrated:
+ * - version 1 (users and user-only assignments `{ sub, connectionId, access }`): the
+ *   assignments get a user subject and there are no groups yet;
+ * - version 2: groups get no provider names, and the claim groups of the last sign-in
+ *   (`lastSeenGroups`, valid ids only) become its raw values (`lastSignInGroups`).
  */
 export function parseFile(raw: unknown): {
   users: StoredUser[]
@@ -493,15 +588,20 @@ export function parseFile(raw: unknown): {
         sub: o['sub'],
         name: validString(o['name'], MAX_NAME_LENGTH) ? o['name'] : o['sub'],
         lastSignInAt: typeof o['lastSignInAt'] === 'string' ? o['lastSignInAt'] : null,
-        lastSeenGroups: Array.isArray(o['lastSeenGroups'])
-          ? normalizeClaimGroups(o['lastSeenGroups'] as unknown[])
-          : []
+        lastSignInGroups: normalizeSignInGroups(
+          Array.isArray(o['lastSignInGroups'])
+            ? (o['lastSignInGroups'] as unknown[])
+            : Array.isArray(o['lastSeenGroups'])
+              ? (o['lastSeenGroups'] as unknown[])
+              : []
+        )
       }
       if (validString(o['email'], MAX_EMAIL_LENGTH)) user.email = o['email']
       seen.add(user.sub)
       users.push(user)
     }
   }
+  const taken = new Set<string>()
   if (Array.isArray(file.groups)) {
     for (const entry of file.groups as unknown[]) {
       const o = (entry ?? {}) as Record<string, unknown>
@@ -512,9 +612,17 @@ export function parseFile(raw: unknown): {
             (o['members'] as unknown[]).filter((m): m is string => validString(m, MAX_SUB_LENGTH))
           )
         : []
+      // A provider name belongs to one group: the first one keeps it.
+      const providerNames = sortStrings(
+        (Array.isArray(o['providerNames']) ? (o['providerNames'] as unknown[]) : [])
+          .filter(validProviderName)
+          .filter((name) => !taken.has(name))
+      ).slice(0, MAX_PROVIDER_NAMES_PER_GROUP)
+      providerNames.forEach((name) => taken.add(name))
       const group: StoredGroup = {
         id,
         name: validString(o['name'], MAX_GROUP_NAME_LENGTH) ? o['name'] : id,
+        providerNames,
         members
       }
       if (validString(o['description'], MAX_GROUP_DESCRIPTION_LENGTH)) {

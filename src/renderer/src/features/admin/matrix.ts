@@ -1,6 +1,10 @@
 /** Pure logic of the access matrix (Administration › Access) and of the groups. */
 import {
+  MAX_GROUP_ID_LENGTH,
+  isGroupId,
   maxAccess,
+  providerNameIndex,
+  resolveSignInGroup,
   sameSubject,
   type AccessLevel,
   type AdminGroup,
@@ -168,7 +172,7 @@ function userMatches(user: KnownUser, query: string): boolean {
 }
 
 export function groupMatches(group: AdminGroup, query: string): boolean {
-  return [group.id, group.name, group.description ?? ''].some((v) =>
+  return [group.id, group.name, group.description ?? '', ...group.providerNames].some((v) =>
     v.toLowerCase().includes(query)
   )
 }
@@ -248,4 +252,135 @@ export function sortGroups(groups: readonly AdminGroup[], locale: string): Admin
       collator.compare(a.name || a.id, b.name || b.id) ||
       collator.compare(a.id, b.id)
   )
+}
+
+const byId = (a: { id: string }, b: { id: string }): number =>
+  a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+
+/** The subs of the users whose last sign-in carried `value`. */
+function receivedBy(users: readonly KnownUser[], value: string): string[] {
+  return users.filter((u) => u.lastSignInGroups.includes(value)).map((u) => u.sub)
+}
+
+/**
+ * Groups and users after values of sign-in claims became provider names of a managed group
+ * (linked, or added in the group editor), as the server will resolve them: each value's
+ * "From sign-in" entry goes, its users become sign-in members of the group and get the
+ * group with the `signIn` source.
+ */
+export function withLinkedValues(
+  groups: readonly AdminGroup[],
+  users: readonly KnownUser[],
+  groupId: string,
+  values: readonly string[]
+): { groups: AdminGroup[]; users: KnownUser[] } {
+  const target = groups.find((g) => g.id === groupId && g.managed)
+  if (!target) return { groups: [...groups], users: [...users] }
+  const linked = new Set(values)
+  const subs = new Set(target.signInMembers)
+  for (const value of linked) receivedBy(users, value).forEach((sub) => subs.add(sub))
+  const updated: AdminGroup = {
+    ...target,
+    providerNames: [...new Set([...target.providerNames, ...linked])].sort(),
+    signInMembers: [...subs].sort()
+  }
+  return {
+    groups: groups
+      .filter((g) => g.managed || !linked.has(g.id))
+      .map((g) => (g === target ? updated : g)),
+    users: users.map((user) => {
+      if (!subs.has(user.sub) || target.signInMembers.includes(user.sub)) return user
+      const current = user.groups.find((g) => g.id === groupId)
+      const others = user.groups.filter((g) => g.id !== groupId)
+      const sources: GroupSource[] = [...(current?.sources ?? []), 'signIn']
+      return { ...user, groups: [...others, { id: groupId, sources }].sort(byId) }
+    })
+  }
+}
+
+/**
+ * "From sign-in" entries for the provider names of a deleted group: the values its users
+ * received are listed again, as the server does once nothing matches them.
+ */
+export function unlinkedEntries(
+  group: AdminGroup,
+  users: readonly KnownUser[],
+  groups: readonly AdminGroup[]
+): AdminGroup[] {
+  const entries: AdminGroup[] = []
+  for (const value of group.providerNames) {
+    const subs = receivedBy(users, value)
+    if (subs.length === 0 || value === group.id) continue
+    if (groups.some((g) => g.id === value)) continue
+    entries.push({
+      id: value,
+      name: value,
+      managed: false,
+      isAdminGroup: false,
+      providerNames: [],
+      members: [],
+      signInMembers: subs.sort()
+    })
+  }
+  return entries
+}
+
+/** One received value of a user's last sign-in and what it resolves to. */
+export interface SignInValue {
+  value: string
+  /** The group it resolves to; null when it matches nothing. */
+  groupId: string | null
+  /** The group exists in Mongrove (false: a valid id nobody created yet). */
+  managed: boolean
+}
+
+/** A user's last sign-in values, each resolved as the server does, in the received order. */
+export function resolveSignInValues(
+  values: readonly string[],
+  groups: readonly AdminGroup[]
+): SignInValue[] {
+  const managed = groups.filter((g) => g.managed)
+  const index = providerNameIndex(managed)
+  const ids = new Set(managed.map((g) => g.id))
+  return values.map((value) => {
+    const groupId = resolveSignInGroup(value, index)
+    return { value, groupId, managed: groupId !== null && ids.has(groupId) }
+  })
+}
+
+/**
+ * The readable part of a sign-in value: the common name of an LDAP DN (`CN=…`), the last
+ * segment of a path (`/team/dba`), or the value itself.
+ */
+export function signInValueLabel(value: string): string {
+  const cn = /^\s*CN=([^,]+)/i.exec(value)?.[1]
+  const segment = value.includes('/')
+    ? value
+        .split('/')
+        .filter((s) => s.trim() !== '')
+        .at(-1)
+    : undefined
+  return (cn ?? segment ?? value).trim()
+}
+
+/**
+ * A group id suggested for a sign-in value: its readable part (`signInValueLabel`) made a
+ * valid id (lowercase, accents dropped, other characters as `-`), unique among `taken`
+ * with a numeric suffix.
+ */
+export function suggestGroupId(value: string, taken: ReadonlySet<string>): string {
+  const base =
+    signInValueLabel(value)
+      .toLowerCase()
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/^[-.]+|[-.]+$/g, '')
+      .slice(0, MAX_GROUP_ID_LENGTH) || 'group'
+  if (!taken.has(base) && isGroupId(base)) return base
+  for (let n = 2; ; n++) {
+    const suffix = `-${n}`
+    const candidate = base.slice(0, MAX_GROUP_ID_LENGTH - suffix.length) + suffix
+    if (!taken.has(candidate)) return candidate
+  }
 }

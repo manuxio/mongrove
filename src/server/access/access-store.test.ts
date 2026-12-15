@@ -28,16 +28,31 @@ describe('AccessStore', () => {
     const reloaded = new AccessStore(dir, admins)
     await reloaded.load()
     expect(reloaded.listUsers()).toEqual([
-      { sub: 'alice', name: 'alice', isAdmin: true, lastSignInAt: null, groups: [] },
+      {
+        sub: 'alice',
+        name: 'alice',
+        isAdmin: true,
+        lastSignInAt: null,
+        groups: [],
+        lastSignInGroups: []
+      },
       {
         sub: 'bob',
         name: 'Bob',
         email: 'bob@example.com',
         isAdmin: false,
         lastSignInAt: now.toISOString(),
-        groups: []
+        groups: [],
+        lastSignInGroups: []
       },
-      { sub: 'carol', name: 'Carol', isAdmin: false, lastSignInAt: null, groups: [] }
+      {
+        sub: 'carol',
+        name: 'Carol',
+        isAdmin: false,
+        lastSignInAt: null,
+        groups: [],
+        lastSignInGroups: []
+      }
     ])
     expect(reloaded.listAssignments()).toEqual([
       { subject: { kind: 'user', sub: 'bob' }, connectionId: 'c1', access: 'read' },
@@ -104,7 +119,7 @@ describe('AccessStore', () => {
     expect(JSON.parse(await readFile(join(dir, ACCESS_FILE), 'utf8'))).toBeTruthy()
   })
 
-  it('migrates a version 1 file (user-only assignments) and writes version 2', async () => {
+  it('migrates a version 1 file (user-only assignments) and writes version 3', async () => {
     await writeFile(
       join(dir, ACCESS_FILE),
       JSON.stringify({
@@ -136,7 +151,7 @@ describe('AccessStore', () => {
       version: number
       assignments: unknown[]
     }
-    expect(written.version).toBe(2)
+    expect(written.version).toBe(3)
     expect(written.assignments[0]).toEqual({
       subject: { kind: 'user', sub: 'bob' },
       connectionId: 'c1',
@@ -146,6 +161,66 @@ describe('AccessStore', () => {
     await reloaded.load()
     expect(reloaded.listAssignments()).toEqual(store.listAssignments())
     expect(reloaded.listGroups().map((g) => g.id)).toEqual(['dba'])
+  })
+
+  it('migrates a version 2 file: groups get no provider names, claim groups become raw values', async () => {
+    await writeFile(
+      join(dir, ACCESS_FILE),
+      JSON.stringify({
+        version: 2,
+        users: [
+          {
+            sub: 'bob',
+            name: 'Bob',
+            lastSignInAt: '2026-11-01T00:00:00.000Z',
+            lastSeenGroups: ['devs', 'dba']
+          }
+        ],
+        groups: [{ id: 'dba', name: 'DBA', members: [] }],
+        assignments: [{ subject: { kind: 'group', id: 'dba' }, connectionId: 'c1', access: 'read' }]
+      })
+    )
+    const store = new AccessStore(dir, admins)
+    await store.load()
+    expect(store.getGroup('dba')).toMatchObject({ providerNames: [], signInMembers: ['bob'] })
+    expect(store.getUser('bob')).toMatchObject({
+      lastSignInGroups: ['dba', 'devs'],
+      groups: [
+        { id: 'dba', sources: ['signIn'] },
+        { id: 'devs', sources: ['signIn'] }
+      ]
+    })
+    expect(store.accessFor('bob', 'c1')).toBe('read')
+
+    await store.addUser('carol')
+    const written = JSON.parse(await readFile(join(dir, ACCESS_FILE), 'utf8')) as {
+      version: number
+      users: Record<string, unknown>[]
+      groups: Record<string, unknown>[]
+    }
+    expect(written.version).toBe(3)
+    expect(written.groups[0]).toEqual({ id: 'dba', name: 'DBA', providerNames: [], members: [] })
+    expect(written.users[0]).toMatchObject({ sub: 'bob', lastSignInGroups: ['dba', 'devs'] })
+    expect(written.users[0]).not.toHaveProperty('lastSeenGroups')
+  })
+
+  it('drops invalid and duplicate provider names of a stored file', async () => {
+    await writeFile(
+      join(dir, ACCESS_FILE),
+      JSON.stringify({
+        version: 3,
+        users: [],
+        groups: [
+          { id: 'a', name: 'A', providerNames: ['G1', ' padded ', '', 7, 'x'.repeat(257)] },
+          { id: 'b', name: 'B', providerNames: ['G1', 'G2'] }
+        ],
+        assignments: []
+      })
+    )
+    const store = new AccessStore(dir, admins)
+    await store.load()
+    expect(store.getGroup('a')?.providerNames).toEqual(['G1'])
+    expect(store.getGroup('b')?.providerNames).toEqual(['G2'])
   })
 })
 
@@ -200,6 +275,7 @@ describe('AccessStore groups', () => {
       description: 'Database admins',
       managed: true,
       isAdminGroup: false,
+      providerNames: [],
       members: ['carol', 'dave'],
       signInMembers: ['carol']
     })
@@ -215,6 +291,7 @@ describe('AccessStore groups', () => {
         name: 'dba',
         managed: false,
         isAdminGroup: false,
+        providerNames: [],
         members: [],
         signInMembers: ['carol']
       },
@@ -223,6 +300,7 @@ describe('AccessStore groups', () => {
         name: 'devs',
         managed: false,
         isAdminGroup: false,
+        providerNames: [],
         members: [],
         signInMembers: ['bob', 'carol']
       }
@@ -238,9 +316,14 @@ describe('AccessStore groups', () => {
     expect(store.listGroups().find((g) => g.id === 'devs')?.managed).toBe(true)
   })
 
-  it('ignores invalid claim group names and keeps the latest sign-in claim', async () => {
+  it('keeps the raw values of the latest sign-in; only ids or provider names give groups', async () => {
     const store = await storeWithUsers()
-    await store.recordSignIn({ sub: 'bob', name: 'Bob', groups: ['Domain Users', 'ops', 'ops'] })
+    await store.recordSignIn({
+      sub: 'bob',
+      name: 'Bob',
+      groups: [' Domain Users ', 'ops', 'ops', '', 'x'.repeat(257)]
+    })
+    expect(store.getUser('bob')?.lastSignInGroups).toEqual(['Domain Users', 'ops'])
     expect(store.groupsOf('bob')).toEqual(['ops'])
   })
 
@@ -296,5 +379,153 @@ describe('AccessStore groups', () => {
     expect(changes.pop()).toEqual(['bob', 'carol', 'dave'])
     await store.removeUser('dave')
     expect(changes.pop()).toEqual(['dave'])
+  })
+})
+
+describe('AccessStore provider names', () => {
+  const DN = 'CN=DBA,OU=Groups,DC=example,DC=com'
+  /** Not a valid group id (a lowercase OTHER would be one, and match by id). */
+  const OTHER = 'Domain Users'
+
+  async function storeWith(adminGroups: Set<string> = new Set()): Promise<AccessStore> {
+    const store = new AccessStore(dir, admins, adminGroups)
+    await store.load()
+    await store.recordSignIn({ sub: 'bob', name: 'Bob', groups: ['devs'] })
+    await store.recordSignIn({ sub: 'carol', name: 'Carol', groups: [DN, OTHER] })
+    return store
+  }
+
+  it('resolves claim values through provider names', async () => {
+    const store = await storeWith()
+    await store.saveGroup({ id: 'dba', name: 'DBA', providerNames: [DN] })
+    await store.setAssignment({ kind: 'group', id: 'dba' }, 'c1', 'readwrite')
+    expect(store.groupsOf('carol')).toEqual(['dba'])
+    expect(store.accessFor('carol', 'c1')).toBe('readwrite')
+    expect(store.getGroup('dba')).toMatchObject({ providerNames: [DN], signInMembers: ['carol'] })
+    expect(store.getUser('carol')).toMatchObject({
+      groups: [{ id: 'dba', sources: ['signIn'] }],
+      lastSignInGroups: [DN, OTHER]
+    })
+  })
+
+  it('keeps matching a claim value equal to a group id', async () => {
+    const store = await storeWith()
+    await store.saveGroup({ id: 'devs', name: 'Developers', providerNames: ['Developers EU'] })
+    await store.setAssignment({ kind: 'group', id: 'devs' }, 'c1', 'read')
+    expect(store.accessFor('bob', 'c1')).toBe('read')
+    await store.recordSignIn({ sub: 'dave', name: 'Dave', groups: ['Developers EU'] })
+    expect(store.accessFor('dave', 'c1')).toBe('read')
+    expect(store.getGroup('devs')?.signInMembers).toEqual(['bob', 'dave'])
+  })
+
+  it('lists unmatched values as "From sign-in" with their raw value; they give nothing', async () => {
+    const store = await storeWith()
+    expect(store.listGroups()).toEqual([
+      {
+        id: DN,
+        name: DN,
+        managed: false,
+        isAdminGroup: false,
+        providerNames: [],
+        members: [],
+        signInMembers: ['carol']
+      },
+      {
+        id: OTHER,
+        name: OTHER,
+        managed: false,
+        isAdminGroup: false,
+        providerNames: [],
+        members: [],
+        signInMembers: ['carol']
+      },
+      {
+        id: 'devs',
+        name: 'devs',
+        managed: false,
+        isAdminGroup: false,
+        providerNames: [],
+        members: [],
+        signInMembers: ['bob']
+      }
+    ])
+    expect(store.groupsOf('carol')).toEqual([])
+    // Linking the DN moves it from "From sign-in" to the group.
+    await store.saveGroup({ id: 'dba', name: 'DBA' })
+    const linked = await store.linkProviderName(DN, 'dba')
+    expect(linked).toMatchObject({ id: 'dba', providerNames: [DN], signInMembers: ['carol'] })
+    expect(store.listGroups().map((g) => g.id)).toEqual([OTHER, 'dba', 'devs'])
+    // Linking again changes nothing.
+    await expect(store.linkProviderName(DN, 'dba')).resolves.toMatchObject({ providerNames: [DN] })
+    await expect(store.linkProviderName(DN, 'ghosts')).rejects.toThrow('Unknown group')
+  })
+
+  it('a provider name belongs to one group, within the limits', async () => {
+    const store = await storeWith()
+    await store.saveGroup({ id: 'dba', name: 'DBA', providerNames: [DN] })
+    await store.saveGroup({ id: 'ops', name: 'Ops' })
+    const taken = { code: 'errors:admin.providerNameTaken' }
+    await expect(store.linkProviderName(DN, 'ops')).rejects.toMatchObject(taken)
+    await expect(
+      store.saveGroup({ id: 'ops', name: 'Ops', providerNames: [OTHER, DN] })
+    ).rejects.toMatchObject(taken)
+    await expect(
+      store.saveGroup({ id: 'new', name: 'New', providerNames: [DN] })
+    ).rejects.toMatchObject(taken)
+    expect(store.getGroup('ops')?.providerNames).toEqual([])
+    expect(store.getGroup('new')).toBeUndefined()
+    // The same group may keep its own names; saving without providerNames keeps them.
+    await store.saveGroup({ id: 'dba', name: 'Database admins' })
+    expect(store.getGroup('dba')?.providerNames).toEqual([DN])
+    await expect(
+      store.saveGroup({
+        id: 'ops',
+        name: 'Ops',
+        providerNames: Array.from({ length: 51 }, (_, i) => `g${i}`)
+      })
+    ).rejects.toThrow('at most 50')
+    await expect(
+      store.saveGroup({ id: 'ops', name: 'Ops', providerNames: ['x'.repeat(257)] })
+    ).rejects.toThrow()
+    // Once removed from a group, a name is free again.
+    await store.saveGroup({ id: 'dba', name: 'DBA', providerNames: [] })
+    await expect(store.linkProviderName(DN, 'ops')).resolves.toMatchObject({ providerNames: [DN] })
+  })
+
+  it('re-evaluates every known user at once when provider names change', async () => {
+    const store = await storeWith()
+    await store.saveGroup({ id: 'dba', name: 'DBA' })
+    await store.setAssignment({ kind: 'group', id: 'dba' }, 'c1', 'read')
+    const changes: string[][] = []
+    store.onChange((subs) => changes.push([...subs].sort()))
+
+    await store.linkProviderName(DN, 'dba')
+    expect(changes.pop()).toEqual(['carol'])
+    expect(store.accessFor('carol', 'c1')).toBe('read')
+
+    // Moving the name to another group without access takes it away.
+    await store.saveGroup({ id: 'dba', name: 'DBA', providerNames: [] })
+    expect(changes.pop()).toEqual(['carol'])
+    expect(store.accessFor('carol', 'c1')).toBeNull()
+
+    // A change of provider names that resolves nobody differently: no event.
+    await store.saveGroup({ id: 'dba', name: 'DBA', providerNames: ['nobody-has-this'] })
+    expect(changes).toEqual([])
+  })
+
+  it('admin groups match through provider names; unmatched values never do', async () => {
+    const store = await storeWith(new Set(['admins', 'devs']))
+    // Compatibility: a claim value that is a valid id counts even before the group exists.
+    expect(store.isAdmin('bob')).toBe(true)
+    // A DN that equals no id is not an admin group until it is linked.
+    expect(store.isAdmin('carol')).toBe(false)
+    expect(store.listGroups().find((g) => g.id === DN)?.isAdminGroup).toBe(false)
+    await store.saveGroup({ id: 'admins', name: 'Admins' })
+    const changes: string[][] = []
+    store.onChange((subs) => changes.push([...subs]))
+    await store.linkProviderName(OTHER, 'admins')
+    expect(changes.pop()).toEqual(['carol'])
+    expect(store.isAdmin('carol')).toBe(true)
+    expect(store.getUser('carol')?.isAdmin).toBe(true)
   })
 })

@@ -149,6 +149,7 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       saveGroup: (request) => invoke(IPC.admin.saveGroup, request),
       deleteGroup: (id) => invoke(IPC.admin.deleteGroup, { id }),
       setGroupMembers: (request) => invoke(IPC.admin.setGroupMembers, request),
+      linkProviderName: (request) => invoke(IPC.admin.linkProviderName, request),
       uploadFile: (request) => invoke(IPC.admin.uploadFile, request),
       onAccessChanged: (callback) => subscribe(IPC_EVENTS.access.changed, () => callback())
     },

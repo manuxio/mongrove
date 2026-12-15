@@ -52,6 +52,7 @@ import type {
   Assignment,
   DeleteGroupRequest,
   KnownUser,
+  LinkProviderNameRequest,
   SaveGroupRequest,
   SetGroupMembersRequest,
   RemoveUserRequest,
@@ -142,6 +143,7 @@ export const IPC = {
     saveGroup: 'admin:saveGroup',
     deleteGroup: 'admin:deleteGroup',
     setGroupMembers: 'admin:setGroupMembers',
+    linkProviderName: 'admin:linkProviderName',
     /** Uploads a TLS/SSH file; the returned ref replaces a local path in the config. */
     uploadFile: 'admin:uploadFile'
   },
@@ -231,6 +233,7 @@ export interface InvokeContract {
   /** Removes the group, its assignments and its local memberships. */
   [IPC.admin.deleteGroup]: { request: DeleteGroupRequest; response: void }
   [IPC.admin.setGroupMembers]: { request: SetGroupMembersRequest; response: AdminGroup }
+  [IPC.admin.linkProviderName]: { request: LinkProviderNameRequest; response: AdminGroup }
   [IPC.admin.uploadFile]: { request: UploadFileRequest; response: UploadFileResponse }
 
   [IPC.query.find]: { request: FindRequest; response: FindResponse }
@@ -315,6 +318,7 @@ export interface MongroveApi {
     saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
     deleteGroup(id: string): Promise<void>
     setGroupMembers(request: SetGroupMembersRequest): Promise<AdminGroup>
+    linkProviderName(request: LinkProviderNameRequest): Promise<AdminGroup>
     uploadFile(request: UploadFileRequest): Promise<UploadFileResponse>
     onAccessChanged(callback: () => void): Unsubscribe
   }

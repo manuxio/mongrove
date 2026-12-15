@@ -4,7 +4,12 @@
  * start on any of them. Error messages never contain the secret key.
  */
 
-import { GROUP_ID_PATTERN, isGroupId } from '@shared/types/auth'
+import {
+  GROUP_ID_PATTERN,
+  MAX_PROVIDER_NAME_LENGTH,
+  MAX_SIGN_IN_GROUP_VALUES,
+  normalizeSignInGroups
+} from '@shared/types/auth'
 
 export const AUTH_PROVIDERS = ['mock'] as const
 export type AuthProviderName = (typeof AUTH_PROVIDERS)[number]
@@ -13,7 +18,10 @@ export interface MockUser {
   sub: string
   name: string
   email?: string
-  /** The simulated `groups` claim. */
+  /**
+   * The simulated groups claim: any strings (group ids, GUIDs, LDAP DNs…), resolved to
+   * groups like a real provider's values.
+   */
   groups?: string[]
 }
 
@@ -128,11 +136,14 @@ export function parseMockUsers(raw: string | undefined, problems: string[]): Moc
     }
     if (
       groups !== undefined &&
-      (!Array.isArray(groups) || !(groups as unknown[]).every((g) => isGroupId(g)))
+      (!Array.isArray(groups) ||
+        groups.length > MAX_SIGN_IN_GROUP_VALUES ||
+        !(groups as unknown[]).every((g) => isString(g, MAX_PROVIDER_NAME_LENGTH)))
     ) {
       problems.push(
-        `MONGROVE_MOCK_USERS[${index}].groups must be an array of group ids ` +
-          '(lowercase letters, digits, "-", "_" and ".", at most 64 characters)'
+        `MONGROVE_MOCK_USERS[${index}].groups must be an array of at most ` +
+          `${MAX_SIGN_IN_GROUP_VALUES} non-empty strings of at most ` +
+          `${MAX_PROVIDER_NAME_LENGTH} characters`
       )
       return
     }
@@ -142,9 +153,8 @@ export function parseMockUsers(raw: string | undefined, problems: string[]): Moc
     }
     const user: MockUser = { sub, name: name ?? sub }
     if (email !== undefined) user.email = email
-    if (Array.isArray(groups) && groups.length > 0) {
-      user.groups = [...new Set(groups as string[])].sort()
-    }
+    const claim = normalizeSignInGroups(Array.isArray(groups) ? (groups as unknown[]) : [])
+    if (claim.length > 0) user.groups = claim
     users.push(user)
   })
   return users

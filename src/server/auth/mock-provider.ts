@@ -1,7 +1,7 @@
 import type { ServerResponse } from 'node:http'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import type { LanguageCode } from '@shared/locales/languages'
-import { isGroupId, MAX_GROUP_ID_LENGTH } from '@shared/types/auth'
+import { MAX_PROVIDER_NAME_LENGTH, MAX_SIGN_IN_GROUP_VALUES } from '@shared/types/auth'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH, type MockUser } from '../config'
 import { BodyTooLargeError, RETURN_TO_PARAM, readBody } from '../http/request'
 import { PAGE_CSP, setSecurityHeaders } from '../http/security-headers'
@@ -33,22 +33,31 @@ export interface LoginPageOptions {
   values?: { sub?: string; name?: string; email?: string; groups?: string }
 }
 
-/** Longest accepted "Groups" field (comma-separated ids). */
-export const MAX_GROUPS_FIELD_LENGTH = 32 * (MAX_GROUP_ID_LENGTH + 2)
+/** Longest accepted "Groups" field. */
+export const MAX_GROUPS_FIELD_LENGTH = 8 * 1024
 
 /**
- * Parses the comma-separated "Groups" field of the free form: undefined when empty, null
- * when an entry is not a group id.
+ * Parses the "Groups" field of the free form into the simulated claim values: separated by
+ * commas, or by semicolons when there is one (so a value can contain commas, like an LDAP
+ * DN). Values are any strings, passed on as they are (trimmed, without duplicates).
+ * Undefined when empty, null when a value is too long or there are too many. The real OIDC
+ * provider will parse its claim following the `MONGROVE_OIDC_GROUPS_*` settings instead.
  */
 export function parseGroupsField(value: string | undefined): string[] | null | undefined {
   if (value === undefined) return undefined
-  const ids = value
-    .split(',')
-    .map((id) => id.trim())
-    .filter((id) => id !== '')
-  if (ids.length === 0) return undefined
-  if (!ids.every((id) => isGroupId(id))) return null
-  return [...new Set(ids)].sort()
+  const values = value
+    .split(value.includes(';') ? ';' : ',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '')
+  if (values.length === 0) return undefined
+  const unique = [...new Set(values)]
+  if (
+    unique.length > MAX_SIGN_IN_GROUP_VALUES ||
+    unique.some((entry) => entry.length > MAX_PROVIDER_NAME_LENGTH)
+  ) {
+    return null
+  }
+  return unique.sort()
 }
 
 const STYLE = `
@@ -105,7 +114,9 @@ export function renderLoginPage(options: LoginPageOptions): string {
       const parts = [user.sub]
       if (user.email) parts.push(user.email)
       if (user.groups && user.groups.length > 0) {
-        parts.push(t('login.userGroups', { groups: user.groups.join(', ') }))
+        // Values may contain commas (LDAP DNs): then they are separated by semicolons.
+        const separator = user.groups.some((g) => g.includes(',')) ? '; ' : ', '
+        parts.push(t('login.userGroups', { groups: user.groups.join(separator) }))
       }
       const meta = escapeHtml(parts.join(' · '))
       return `<form class="user" method="post" action="${action}">

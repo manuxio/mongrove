@@ -57,6 +57,9 @@
     "readOnlyAccess": "Hai accesso in sola lettura a questa connessione.",
     "sessionExpired": "La sessione è scaduta. Accedi di nuovo per continuare."
   },
+  "admin": {
+    "providerNameTaken": "Questo nome del provider appartiene già a un altro gruppo. Rimuovilo prima da lì."
+  },
   "server": {
     "disconnected": "La connessione al server si è interrotta. Riprova.",
     "tooLarge": "La richiesta è troppo grande per essere inviata al server."

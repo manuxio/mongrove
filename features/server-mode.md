@@ -39,8 +39,8 @@ Today the only option is to give each person the connection string.
   (`/auth/login`).
 - With the **simulated provider** (the only one for now), the sign-in page lists the
   configured test users (with their groups) and also accepts a free `sub`, display name,
-  email and a comma-separated **Groups** field. A banner says "Simulated sign-in — not for
-  production".
+  email and a comma-separated **Groups** field (semicolon-separated when a value contains
+  commas, such as an LDAP DN). A banner says "Simulated sign-in — not for production".
 - After sign-in the user lands on the usual Mongrove workspace.
 - The top bar shows the user's name with a menu:
   - **Sign out**
@@ -98,19 +98,23 @@ page with three sections.
 
 Access can be given to a group instead of to each user.
 
-- **A group** is `{ id, name, description? }`. The id is a stable slug — lowercase
-  letters, digits, `-`, `_` and `.`, at most 64 characters — and must match exactly the
-  group names sent by the identity provider. It never changes; the name and description
-  can.
+- **A group** is `{ id, name, description?, providerNames }`. The id is a stable slug —
+  lowercase letters, digits, `-`, `_` and `.`, at most 64 characters. It never changes;
+  the name, description and provider names can. The **provider names** are the values of
+  the identity provider's groups claim that mean this group (see "Groups from an OpenID
+  Connect provider" below).
 - **Membership** is the union of two sources:
-  - **from sign-in**: the `groups` claim of the user's sign-in (OAuth2 / OIDC; the mock
-    provider takes it from `MONGROVE_MOCK_USERS` or the sign-in form). It is taken at
-    sign-in, kept on the session and recorded on the known user, so admins can see it.
-    Claim entries that are not valid group ids are ignored;
+  - **from sign-in**: the groups claim of the user's sign-in (OAuth2 / OIDC; the mock
+    provider takes it from `MONGROVE_MOCK_USERS` or the sign-in form). Its raw values are
+    taken at sign-in and recorded on the known user, so admins can see them; each value is
+    resolved to a group through the groups' provider names, or by being equal to a group
+    id;
   - **local**: members an admin adds in Mongrove, stored in `access.json`.
-- **Groups seen only at sign-in** (no admin created them) are listed as "From sign-in"
-  with a **Create** button. They still count for `MONGROVE_ADMIN_GROUPS`; creating one
-  applies its assignments to its claim members at once, without a new sign-in.
+- **Values that match no group** are listed under "From sign-in" with their raw value and
+  give no access. An admin can **link** one to an existing group, or **create a group**
+  from it; either applies the group's assignments to the users who sent it at once,
+  without a new sign-in. Only a value that is a valid group id still counts for
+  `MONGROVE_ADMIN_GROUPS` before it is linked (compatibility).
 - **Effective access** to a connection is the highest of the user's own assignment and
   the assignments of every group the user belongs to. Admins still have read & write on
   everything.
@@ -121,10 +125,107 @@ Access can be given to a group instead of to each user.
 - **The Groups tab** lists every group with its member count and badges ("From sign-in",
   "Admin group"). An admin can:
   - create a group (id, name, optional description), rename and describe it;
+  - edit its provider names: monospaced chips, added and removed in the group editor;
   - delete it, after a confirmation: its assignments and local memberships are removed
-    (members from sign-in keep it in their claim; it then shows as "From sign-in" again);
+    (the values its members sent show as "From sign-in" again);
   - add members by `sub`, searching the known users, and remove local members. Members
     from sign-in are shown read-only with a "From sign-in" badge.
+
+### Groups from an OpenID Connect provider
+
+> **Status.** The claim settings below (`MONGROVE_OIDC_GROUPS_*`) apply when the OIDC
+> provider is implemented (Phase 1b, "Real OIDC provider"). **Provider names**, the
+> resolution of claim values, the "From sign-in" list and the last sign-in details are
+> implemented now, and work with the mock provider.
+
+Identity providers send group membership in very different ways. Mongrove reads one claim,
+turns it into a list of strings, normalises them, and matches them against the provider
+names of its groups.
+
+#### 1. Where the claim is
+
+- `MONGROVE_OIDC_GROUPS_CLAIM` (default `groups`) names the claim. It is first looked up as
+  an exact top-level claim name, so namespaced claims such as `https://example.com/groups`
+  work; if there is no such claim, as a dotted path (`realm_access.roles`,
+  `resource_access.mongrove.roles`).
+- `MONGROVE_OIDC_GROUPS_SOURCE` = `id_token` | `userinfo` | `both` (default `both`): where
+  the claim is read. With `both`, the values of the ID token and of the UserInfo response
+  are merged.
+
+| Provider | Claim (`MONGROVE_OIDC_GROUPS_CLAIM`) |
+|---|---|
+| Microsoft Entra ID / Azure AD | `groups` (object ids, GUIDs; or names, depending on the app registration) |
+| Okta | `groups` (with a groups claim configured on the authorization server) |
+| Google | `groups` (when a groups claim is configured, e.g. through Google Cloud Identity) |
+| Keycloak | `realm_access.roles`, or the client roles path `resource_access.<client>.roles`; or `groups` with the Group Membership mapper |
+| Auth0 | the namespaced claim added by an Action, e.g. `https://example.com/groups` |
+
+#### 2. Formats, detected automatically
+
+- an **array of strings**;
+- a **single string**, split by `MONGROVE_OIDC_GROUPS_SEPARATOR`: `auto` (default: commas,
+  semicolons and whitespace) or a fixed separator;
+- an **array of objects**, with `MONGROVE_OIDC_GROUPS_FIELD` naming the property that holds
+  the group name.
+
+Values are trimmed; empty values and duplicates are dropped. Values of any other type are
+ignored, with a warning in the server log that does not contain the values.
+
+#### 3. Normalisation
+
+- `MONGROVE_OIDC_GROUPS_CASE` = `preserve` (default) | `lower`.
+- `MONGROVE_OIDC_GROUPS_PATTERN`: a regular expression with one capture group, used to
+  extract the name from each value; values that do not match are ignored. Examples: the
+  common name of an LDAP DN, `^CN=([^,]+)`; the last segment of a Keycloak group path,
+  `([^/]+)$`.
+- At most **500 values** are kept per sign-in; values longer than **256 characters** are
+  dropped.
+
+#### 4. Provider names (implemented now)
+
+- Each Mongrove group has a readable `id` and `name`, plus a list of **provider names**:
+  exact strings, at most 256 characters each and 50 per group. They are matched exactly,
+  after normalisation, against the claim values.
+- A provider name can belong to **only one group** (otherwise the change is refused with
+  "This provider name already belongs to another group").
+- Claim values that match no group's provider names appear in **Administration › Groups**
+  under "From sign-in", showing the raw value. An admin can:
+  - **Link to group…**: choose an existing group; the value is added to its provider
+    names;
+  - **Create group**: the value becomes the new group's first provider name; the id is
+    suggested as a slug (from the common name of a DN, the last segment of a path, or the
+    whole value) and can be edited.
+- `MONGROVE_ADMIN_GROUPS` refers to **Mongrove group ids**, so an admin group can be fed
+  by any provider value through its provider names.
+- **Compatibility:** a group's own id still matches a claim value equal to it, so setups
+  whose provider sends the group ids keep working without provider names. A value that is
+  a valid group id but belongs to no created group still counts for
+  `MONGROVE_ADMIN_GROUPS`; any other unmatched value counts for nothing until it is
+  linked.
+- Resolution happens whenever access is evaluated, from the raw values recorded at the
+  last sign-in. When provider names change (edit, link, create, delete), every known
+  user's last sign-in values are resolved again at once, and live sessions are
+  re-evaluated as for any other access change (see "Live re-evaluation").
+
+#### 5. Edge cases
+
+- **Azure AD overage:** a user in more than 200 groups gets `_claim_names` /
+  `_claim_sources` instead of `groups` in the token, and Mongrove then sees no groups.
+  Configure the app registration to emit "Groups assigned to the
+  application". Calling Microsoft Graph to fetch the groups is out of scope.
+- **Keycloak "Full group path"** produces values like `/team/dba`: use
+  `MONGROVE_OIDC_GROUPS_PATTERN=([^/]+)$`, or add the full path as a provider name.
+- **A user missing from a group at the next sign-in** is no longer a member from sign-in
+  (the latest claim replaces the previous one). Local memberships stay.
+
+#### 6. Debug aid
+
+- In **Administration › Access**, each user who signed in has a **Last sign-in** details
+  row (the chevron next to the date): the raw claim values received (at most 50 listed,
+  then "N more values are not shown") and the Mongrove group each resolved to, or "Not
+  linked".
+- The known user stores the raw values of the last sign-in (`lastSignInGroups`), after the
+  provider's normalisation; the mock provider passes its values through as they are.
 
 ### Differences from the desktop app
 
@@ -148,7 +249,10 @@ Access can be given to a group instead of to each user.
   - It is enabled only with `MONGROVE_AUTH=mock`. The server logs a warning at start and
     shows the banner described above.
   - Test users come from `MONGROVE_MOCK_USERS`, a JSON array of
-    `{ "sub", "name", "email" }`. Free entry is also allowed.
+    `{ "sub", "name", "email", "groups" }`. `groups` holds any strings (group ids, GUIDs,
+    LDAP DNs such as `"CN=DBA,OU=Groups,DC=example,DC=com"`), so the provider-name mapping
+    can be tried. Free entry is also allowed. The real OIDC provider will parse its claim
+    following the `MONGROVE_OIDC_GROUPS_*` settings instead.
   - It issues the same session as the real flow, so the rest of the server is identical.
 - **Sessions:**
   - Server-side sessions with a random 256-bit id in the cookie `mongrove_sid`. The
@@ -157,12 +261,12 @@ Access can be given to a group instead of to each user.
   - Idle timeout 8 h, absolute 24 h.
   - Sign out destroys the session and closes its WebSocket.
 - **Admins:** `MONGROVE_ADMINS` is a comma-separated list of `sub` values, and
-  `MONGROVE_ADMIN_GROUPS` a comma-separated list of group ids. Both are read at start. A
+  `MONGROVE_ADMIN_GROUPS` a comma-separated list of Mongrove group ids. Both are read at start. A
   configured admin cannot be changed from the UI; the members of an admin group change
   with their groups (a local membership added by an admin, or the claim at the next
   sign-in).
-- **Claim groups:** the groups of the latest sign-in replace the user's previous claim
-  groups, for all their sessions (access is decided per user).
+- **Claim groups:** the claim values of the latest sign-in replace the user's previous
+  ones, for all their sessions (access is decided per user).
 
 ### Transport
 
@@ -228,9 +332,15 @@ Access can be given to a group instead of to each user.
 | `MONGROVE_AUTH` | `mock` (only option for now) |
 | `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`) |
 | `MONGROVE_ADMINS` | Comma-separated admin `sub` values |
-| `MONGROVE_ADMIN_GROUPS` | Comma-separated group ids whose members are admins (default empty) |
+| `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids whose members are admins (default empty) |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` |
 | `MONGROVE_TRUST_PROXY` | `true` when behind an ingress, to read `X-Forwarded-*` |
+| `MONGROVE_OIDC_GROUPS_CLAIM` | (OIDC, later) Claim with the groups: exact name, then dotted path (default `groups`) |
+| `MONGROVE_OIDC_GROUPS_SOURCE` | (OIDC, later) `id_token`, `userinfo` or `both` (default `both`, merged) |
+| `MONGROVE_OIDC_GROUPS_SEPARATOR` | (OIDC, later) For a single-string claim: `auto` (commas, semicolons, whitespace; default) or a fixed separator |
+| `MONGROVE_OIDC_GROUPS_FIELD` | (OIDC, later) For an array of objects: the property with the group name |
+| `MONGROVE_OIDC_GROUPS_CASE` | (OIDC, later) `preserve` (default) or `lower` |
+| `MONGROVE_OIDC_GROUPS_PATTERN` | (OIDC, later) Regular expression with one capture group that extracts the name; non-matching values are ignored |
 
 ### Health
 
@@ -250,6 +360,9 @@ New keys:
 - `admin`: administration page, users, access matrix, levels None / Read / Read & write,
   add user, admin label; groups tab, group dialog, sources ("From sign-in"), "via" hints
 - `auth`: the mock sign-in "Groups" field
+- `admin`: provider names (group editor and details), the "From sign-in" section with
+  "Link to group…" and "Create group", the users' last sign-in details
+- `errors:admin.providerNameTaken`
 - `connections`: access labels Read only / Read & write, "You no longer have access to
   this connection"
 - `errors:auth.*`: `unauthenticated`, `forbidden`, `readOnlyAccess`, `sessionExpired`
@@ -279,10 +392,14 @@ they are.
 All data lives in the data folder (a persistent volume):
 
 - `connections.json`, `secrets.json` (encrypted)
-- `access.json`: known users (with the groups of their last sign-in), groups with their
-  local members, and assignments. Version 2; a version 1 file (user-only assignments
-  `{ sub, connectionId, access }`) is migrated on load to `{ subject: { kind: 'user', sub },
-  connectionId, access }` and written as version 2 at the next change.
+- `access.json`: known users (with the raw claim values of their last sign-in,
+  `lastSignInGroups`), groups with their provider names and local members, and
+  assignments. Version 3. Older files are migrated on load and written as version 3 at the
+  next change:
+  - version 1 (user-only assignments `{ sub, connectionId, access }`): assignments become
+    `{ subject: { kind: 'user', sub }, connectionId, access }`;
+  - version 2: groups get `providerNames: []`, and the recorded claim groups
+    (`lastSeenGroups`, valid ids only) become `lastSignInGroups`.
 - `users/<sha256(sub)>/settings.json`, `users/<sha256(sub)>/session.json`
 
 BSON travels as canonical EJSON, as over IPC.
@@ -371,7 +488,14 @@ These complete the sections above; the renderer relies on them.
     access, admins through `MONGROVE_ADMIN_GROUPS` from a claim and from a local
     membership, live re-evaluation on membership, assignment, group deletion and user
     removal;
-  - the mock provider's groups (configuration and sign-in form);
+  - the mock provider's groups (configuration and sign-in form, any strings);
+  - provider names: resolution through a provider name and through a value equal to an
+    id, unmatched values listed raw and giving nothing, uniqueness across groups and the
+    limits, the migration of version 2 files, live re-evaluation when provider names
+    change, admin groups through provider names, and the admin policy of
+    `admin:linkProviderName`;
+  - renderer: linking a sign-in value and creating a group from one, optimistic with
+    rollback; the resolution shown in the last sign-in details; the suggested group id;
   - renderer: the matrix with "via group" hints, the admin store's optimistic group
     changes with rollback, and tabs kept open with the "no access" state on revocation.
 - **End to end:**
@@ -395,7 +519,8 @@ These complete the sections above; the renderer relies on them.
 
 ## Open questions
 
-- Real OIDC provider settings (issuer, client, scopes) and the name of the groups claim.
+- Real OIDC provider settings (issuer, client, scopes). The groups claim is specified in
+  "Groups from an OpenID Connect provider".
 - More than one replica: an external session store and sticky routing for WebSockets.
 - MCP server in server mode.
 
@@ -411,3 +536,8 @@ These complete the sections above; the renderer relies on them.
 - 2026-12-15 — groups: assignments to groups, membership from the sign-in claim and from
   local members, `MONGROVE_ADMIN_GROUPS`, live re-evaluation, Groups tab and "via group"
   hints; revoked connections keep their tabs open with the "no access" state (@manuxio)
+- 2026-12-15 — provider names: groups map the identity provider's claim values (any
+  strings) through provider names; "From sign-in" values can be linked or turned into a
+  group; last sign-in details; `access.json` version 3; specified the OIDC group-claim
+  settings (claim location, formats, normalisation, edge cases) for the OIDC provider
+  (@manuxio)

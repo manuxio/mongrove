@@ -313,13 +313,23 @@ describe('WebSocket', () => {
       { id: 'devs', sources: ['signIn'] },
       { id: 'ops', sources: ['signIn'] }
     ])
-    // Invalid group ids are refused with the form again.
+    // Any value is accepted, as a provider would send it; semicolons allow commas in values.
+    const hana = await openSocket(await signIn('hana', 'CN=DBA,OU=Groups; Domain Users'))
+    hana.close()
+    expect(test.app.access.getUser('hana')?.lastSignInGroups).toEqual([
+      'CN=DBA,OU=Groups',
+      'Domain Users'
+    ])
+    // Unmatched values give no group until an admin links them.
+    expect(test.app.access.getUser('hana')?.groups).toEqual([])
+    // Values that are too long are refused with the form again.
+    const long = 'x'.repeat(257)
     const refused = await send('POST', '/auth/login', {
       headers: { origin: ORIGIN, 'content-type': 'application/x-www-form-urlencoded' },
-      body: 'sub=gina&groups=Domain%20Users'
+      body: `sub=gina&groups=${long}`
     })
     expect(refused.status).toBe(400)
-    expect(refused.body).toContain('value="Domain Users"')
+    expect(refused.body).toContain(`value="${long}"`)
   })
 
   it('ends the sockets of a signed-out session', async () => {

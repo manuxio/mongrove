@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AdminGroup } from '@shared/types/auth'
 import { Badge } from '@renderer/components/ui/Badge'
@@ -77,17 +77,21 @@ export function GroupsSection(): React.JSX.Element {
           {visible.length === 0 ? (
             <p className="px-2 py-6 text-center text-fg-muted">{t('groups.noMatches')}</p>
           ) : (
-            <ul className="flex flex-col gap-0.5">
-              {visible.map((group) => (
-                <li key={group.id}>
-                  <GroupListItem
-                    group={group}
-                    selected={group.id === selected?.id}
-                    onSelect={() => setSelectedId(group.id)}
-                  />
-                </li>
-              ))}
-            </ul>
+            <>
+              <GroupList
+                title={t('groups.managedSection')}
+                groups={visible.filter((g) => g.managed)}
+                selectedId={selected?.id}
+                onSelect={setSelectedId}
+              />
+              <GroupList
+                title={t('groups.signInSection')}
+                hint={t('groups.signInSectionHint')}
+                groups={visible.filter((g) => !g.managed)}
+                selectedId={selected?.id}
+                onSelect={setSelectedId}
+              />
+            </>
           )}
         </nav>
         <div className="min-w-0 flex-1 overflow-auto">
@@ -96,7 +100,7 @@ export function GroupsSection(): React.JSX.Element {
               key={selected.id}
               group={selected}
               onEdit={() => setDialog({ mode: 'edit', group: selected })}
-              onCreate={() => setDialog({ mode: 'fromSignIn', id: selected.id })}
+              onCreate={() => setDialog({ mode: 'fromSignIn', value: selected.id })}
               onDeleted={() => setSelectedId(null)}
             />
           ) : (
@@ -158,6 +162,43 @@ export function GroupsSection(): React.JSX.Element {
   )
 }
 
+/** One section of the group list (created groups, or values from sign-in); hidden if empty. */
+function GroupList({
+  title,
+  hint,
+  groups,
+  selectedId,
+  onSelect
+}: {
+  title: string
+  hint?: string
+  groups: AdminGroup[]
+  selectedId: string | undefined
+  onSelect: (id: string) => void
+}): React.JSX.Element | null {
+  const id = useId()
+  if (groups.length === 0) return null
+  return (
+    <section aria-labelledby={id} className="mb-3 flex flex-col gap-1 last:mb-0">
+      <h4 id={id} className="px-2 text-ui-xs font-semibold tracking-wide text-fg-muted uppercase">
+        {title}
+      </h4>
+      {hint && <p className="px-2 text-ui-sm text-fg-muted">{hint}</p>}
+      <ul className="flex flex-col gap-0.5">
+        {groups.map((group) => (
+          <li key={group.id}>
+            <GroupListItem
+              group={group}
+              selected={group.id === selectedId}
+              onSelect={() => onSelect(group.id)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function GroupListItem({
   group,
   selected,
@@ -180,7 +221,12 @@ function GroupListItem({
       )}
     >
       <span className="flex w-full min-w-0 items-center gap-2">
-        <span className={cx('min-w-0 truncate font-medium', !group.managed && 'font-mono')}>
+        <span
+          className={cx(
+            'min-w-0 font-medium',
+            group.managed ? 'truncate' : 'font-mono text-ui-sm break-all'
+          )}
+        >
           {name}
         </span>
         {group.isAdminGroup && (
@@ -188,7 +234,7 @@ function GroupListItem({
             {t('source.adminGroup')}
           </Badge>
         )}
-        {(!group.managed || group.signInMembers.length > 0) && (
+        {group.managed && group.signInMembers.length > 0 && (
           <Badge title={t('source.signInHint')}>{t('source.signIn')}</Badge>
         )}
       </span>

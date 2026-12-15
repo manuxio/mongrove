@@ -39,7 +39,8 @@ describe('loadConfig', () => {
         MONGROVE_AUTH: 'mock',
         MONGROVE_MOCK_USERS:
           '[{"sub":"alice","name":"Alice","email":"a@example.com"},' +
-          '{"sub":"bob","groups":["devs","dba","devs"]}]',
+          '{"sub":"bob","groups":["devs","dba","devs"]},' +
+          '{"sub":"carol","groups":[" CN=DBA,OU=Groups,DC=example,DC=com "]}]',
         MONGROVE_ADMINS: ' alice , ,carol',
         MONGROVE_ADMIN_GROUPS: 'dba, ops.team',
         MONGROVE_TRUST_PROXY: 'true'
@@ -53,7 +54,9 @@ describe('loadConfig', () => {
     expect(config.dataDir).toBe('/var/lib/mongrove')
     expect(config.mockUsers).toEqual([
       { sub: 'alice', name: 'Alice', email: 'a@example.com' },
-      { sub: 'bob', name: 'bob', groups: ['dba', 'devs'] }
+      { sub: 'bob', name: 'bob', groups: ['dba', 'devs'] },
+      // Any string is a claim value (trimmed), not only group ids.
+      { sub: 'carol', name: 'carol', groups: ['CN=DBA,OU=Groups,DC=example,DC=com'] }
     ])
     expect([...config.admins]).toEqual(['alice', 'carol'])
     expect([...config.adminGroups]).toEqual(['dba', 'ops.team'])
@@ -93,7 +96,13 @@ describe('loadConfig', () => {
       problemsOf({ ...base, MONGROVE_MOCK_USERS: '[{"sub":"a"},{"sub":"a"}]' }).join()
     ).toContain('duplicate')
     expect(
-      problemsOf({ ...base, MONGROVE_MOCK_USERS: '[{"sub":"a","groups":["Domain Users"]}]' }).join()
+      problemsOf({ ...base, MONGROVE_MOCK_USERS: '[{"sub":"a","groups":["", 3]}]' }).join()
+    ).toContain('.groups')
+    expect(
+      problemsOf({
+        ...base,
+        MONGROVE_MOCK_USERS: JSON.stringify([{ sub: 'a', groups: ['x'.repeat(257)] }])
+      }).join()
     ).toContain('.groups')
     expect(
       problemsOf({ ...base, MONGROVE_MOCK_USERS: '[{"sub":"a","groups":"dba"}]' }).join()

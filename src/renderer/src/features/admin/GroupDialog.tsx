@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   MAX_GROUP_DESCRIPTION_LENGTH,
@@ -14,14 +14,17 @@ import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { Textarea } from '@renderer/components/ui/Input'
 import { TextField } from '@renderer/components/ui/TextField'
 import { useErrorText } from '../connections/error-text'
+import { signInValueLabel, suggestGroupId } from './matrix'
+import { ProviderNamesField } from './ProviderNames'
 import { useAdminStore } from './store'
 
 /**
- * What the dialog edits: a new group, a group seen only at sign-in (its id is fixed), or an
- * existing managed group (rename and describe; the id never changes).
+ * What the dialog edits: a new group, a new group from a value received at sign-in (the
+ * value becomes its first provider name; the id is suggested and can be changed), or an
+ * existing managed group (rename, describe, provider names; the id never changes).
  */
 export type GroupDialogTarget =
-  { mode: 'new' } | { mode: 'fromSignIn'; id: string } | { mode: 'edit'; group: AdminGroup }
+  { mode: 'new' } | { mode: 'fromSignIn'; value: string } | { mode: 'edit'; group: AdminGroup }
 
 /** Creates a group, or renames and describes one. */
 export function GroupDialog({
@@ -38,7 +41,18 @@ export function GroupDialog({
     <Dialog
       open={target !== null}
       onOpenChange={onOpenChange}
-      title={target?.mode === 'edit' ? t('groupDialog.titleEdit') : t('groupDialog.titleNew')}
+      title={
+        target?.mode === 'edit'
+          ? t('groupDialog.titleEdit')
+          : target?.mode === 'fromSignIn'
+            ? t('groupDialog.titleFromSignIn')
+            : t('groupDialog.titleNew')
+      }
+      description={
+        target?.mode === 'fromSignIn'
+          ? t('groupDialog.fromSignInDescription', { value: target.value })
+          : undefined
+      }
       size="sm"
       layout="custom"
     >
@@ -67,11 +81,33 @@ function GroupForm({
   const saveGroup = useAdminStore((state) => state.saveGroup)
   const groups = useAdminStore((state) => state.groups)
   const editing = target.mode === 'edit' ? target.group : null
-  const fixedId =
-    target.mode === 'new' ? null : target.mode === 'edit' ? target.group.id : target.id
-  const [id, setId] = useState(fixedId ?? '')
-  const [name, setName] = useState(editing?.name ?? fixedId ?? '')
+  const fixedId = editing?.id ?? null
+  const signInValue = target.mode === 'fromSignIn' ? target.value : null
+  // Suggested once, when the dialog opens.
+  const suggested = useMemo(
+    () =>
+      signInValue === null
+        ? ''
+        : suggestGroupId(
+            signInValue,
+            new Set(
+              useAdminStore
+                .getState()
+                .groups.filter((g) => g.managed)
+                .map((g) => g.id)
+            )
+          ),
+    [signInValue]
+  )
+  const [id, setId] = useState(fixedId ?? suggested)
+  const [name, setName] = useState(
+    editing?.name ??
+      (signInValue === null ? '' : signInValueLabel(signInValue).slice(0, MAX_GROUP_NAME_LENGTH))
+  )
   const [description, setDescription] = useState(editing?.description ?? '')
+  const [providerNames, setProviderNames] = useState<string[]>(
+    editing?.providerNames ?? (signInValue === null ? [] : [signInValue])
+  )
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -97,7 +133,8 @@ function GroupForm({
       await saveGroup({
         id: groupId,
         name: name.trim(),
-        ...(description.trim() ? { description: description.trim() } : {})
+        ...(description.trim() ? { description: description.trim() } : {}),
+        providerNames
       })
       onDone(groupId)
     } catch (err) {
@@ -121,7 +158,7 @@ function GroupForm({
             mono
             spellCheck={false}
             autoCapitalize="off"
-            autoFocus={fixedId === null}
+            autoFocus={fixedId === null && signInValue === null}
           />
           <TextField
             label={t('groupDialog.name')}
@@ -129,7 +166,7 @@ function GroupForm({
             onChange={(event) => setName(event.target.value)}
             error={touched ? nameError : undefined}
             maxLength={MAX_GROUP_NAME_LENGTH}
-            autoFocus={fixedId !== null}
+            autoFocus={fixedId !== null || signInValue !== null}
           />
           <Field label={t('groupDialog.description')}>
             {(ids) => (
@@ -144,6 +181,12 @@ function GroupForm({
               />
             )}
           </Field>
+          <ProviderNamesField
+            names={providerNames}
+            onChange={setProviderNames}
+            groups={groups}
+            groupId={fixedId}
+          />
         </div>
       </DialogBody>
       <DialogFooter
