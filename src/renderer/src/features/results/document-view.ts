@@ -20,9 +20,15 @@ export interface DocumentViewHandlers {
   onEditValue: (index: number, path: readonly string[], value: unknown) => void
   /** Opens the document editor (Edit when unlocked, View when locked). */
   onOpenDocument: (index: number) => void
+  /** Confirms an inline rename of a field (the new key is valid). */
+  onRenameField: (index: number, path: readonly string[], newKey: string) => void
   onRemoveField: (index: number, path: readonly string[]) => void
   /** Asks for the key and value of a field to add after `path`. */
   onAddFieldAfter: (index: number, path: readonly string[]) => void
+  /** Selected documents that can be deleted (they have an `_id`). */
+  deletableCount: number
+  /** Deletes the selection after confirmation (while locked: says how to unlock). */
+  onDelete: () => void
   /** The documents a copy of document `index` refers to: the selection when it includes it. */
   documentsForCopy: (index: number) => unknown[]
 }

@@ -24,7 +24,8 @@ export interface DocumentToolbarProps {
 
 /**
  * Document actions of the Result toolbar (features/document-editing.md, *Document
- * toolbar*): Add, Edit, Delete and Commit / Discard only while unlocked; View always.
+ * toolbar*): Add, Edit and Commit / Discard only while unlocked; View always; Delete always,
+ * disabled while locked.
  */
 export function DocumentToolbar(props: DocumentToolbarProps): React.JSX.Element {
   const { t } = useTranslation('documents')
@@ -56,7 +57,7 @@ export function DocumentToolbar(props: DocumentToolbarProps): React.JSX.Element 
       <IconButton label={t('toolbar.view')} onClick={props.onView} disabled={!one}>
         <ViewIcon />
       </IconButton>
-      {editable && (
+      {editable ? (
         <IconButton
           label={t('toolbar.delete')}
           title={t('toolbar.deleteTooltip')}
@@ -66,6 +67,14 @@ export function DocumentToolbar(props: DocumentToolbarProps): React.JSX.Element 
         >
           <TrashIcon />
         </IconButton>
+      ) : (
+        // Shown while locked too, so it can be found; the span carries the tooltip (a
+        // disabled button gets no pointer events).
+        <span className="inline-flex" title={t('toolbar.deleteLocked')}>
+          <IconButton label={t('toolbar.delete')} title={t('toolbar.deleteLocked')} disabled>
+            <TrashIcon />
+          </IconButton>
+        </span>
       )}
       {editable && pendingCount > 0 && (
         <>

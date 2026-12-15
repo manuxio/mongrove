@@ -7,7 +7,7 @@
  * possible (`"20117"` → Int64 20117); otherwise the text stays and is checked for the new
  * type.
  */
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { childCount } from '@renderer/features/results/bson-types'
@@ -26,6 +26,8 @@ import {
   type EditableType,
   type TypedValueResult
 } from '@shared/documents/typed-values'
+import { VALUE_FIELD_ATTRIBUTE } from '../inline-edit'
+import { InlineError } from './InlineError'
 import { typeName } from './type-names'
 
 export interface TypedValueInputProps {
@@ -47,6 +49,11 @@ export interface TypedValueInputProps {
   ariaLabel: string
   /** Accessible name of the type menu, already translated (defaults to `ariaLabel`). */
   typeAriaLabel?: string
+  /**
+   * Places the type menu and the value field (default: side by side). The tree view puts the
+   * menu in the Key column and the field in the Value column.
+   */
+  layout?: (parts: { typeMenu: ReactNode; value: ReactNode }) => ReactNode
 }
 
 type Problem = Extract<TypedValueResult, { ok: false }>
@@ -86,7 +93,8 @@ export function TypedValueInput({
   autoFocus = false,
   disabled = false,
   ariaLabel,
-  typeAriaLabel
+  typeAriaLabel,
+  layout
 }: TypedValueInputProps): React.JSX.Element {
   const { t } = useTranslation('documentEditor')
   const errorId = useId()
@@ -135,6 +143,8 @@ export function TypedValueInput({
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (!compact) return
+    // Keys of the open type menu (in a portal, bubbled by React) belong to the menu.
+    if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       event.stopPropagation()
@@ -148,72 +158,90 @@ export function TypedValueInput({
 
   const height = compact ? 'h-control-sm' : undefined
   const invalid = current.problem !== null
+  const problem = current.problem ? problemText(current.problem) : null
+  const valueField = { [VALUE_FIELD_ATTRIBUTE]: '' }
+
+  const typeMenu = (
+    <TypeMenu
+      type={current.type}
+      onSelect={changeType}
+      disabled={disabled}
+      compact={compact}
+      ariaLabel={typeAriaLabel ?? ariaLabel}
+      moreLabel={t('typeMenu.more')}
+    />
+  )
+  const valueSlot = (
+    // The error floats under the field (InlineError): the row keeps its height.
+    <div className="group/field relative min-w-0 flex-1">
+      {current.type === 'boolean' ? (
+        <label
+          className={fieldClass({
+            mono: true,
+            className: cx('flex items-center gap-2', height)
+          })}
+        >
+          <input
+            type="checkbox"
+            checked={current.emitted === true}
+            disabled={disabled}
+            autoFocus={autoFocus}
+            aria-label={ariaLabel}
+            onChange={(event) =>
+              apply(
+                { ...current, text: String(event.target.checked) },
+                { ok: true, value: event.target.checked }
+              )
+            }
+            className="size-4 shrink-0 accent-accent"
+            {...valueField}
+          />
+          <span>{String(current.emitted === true)}</span>
+        </label>
+      ) : NO_TEXT_FIELD.has(current.type) ? (
+        <span aria-hidden="true" />
+      ) : isContainer(current.type) ? (
+        <span className="block truncate font-mono text-fg-muted">
+          {current.type === 'array'
+            ? t('fields.arraySummary', { count: childCount(current.emitted) })
+            : t('fields.objectSummary', { count: childCount(current.emitted) })}
+        </span>
+      ) : (
+        <Input
+          mono
+          value={current.text}
+          onChange={(event) => changeText(event.target.value)}
+          readOnly={disabled}
+          autoFocus={autoFocus}
+          spellCheck={false}
+          autoComplete="off"
+          aria-label={ariaLabel}
+          invalid={invalid}
+          aria-describedby={invalid ? errorId : undefined}
+          title={problem ?? undefined}
+          className={cx('w-full', height)}
+          {...valueField}
+        />
+      )}
+      {problem && <InlineError id={errorId} message={problem} />}
+    </div>
+  )
 
   return (
-    <div className={cx('flex min-w-0 flex-col gap-1', compact ? 'text-ui-sm' : undefined)}>
-      <div className="flex min-w-0 items-center gap-2" onKeyDown={onKeyDown}>
-        <TypeMenu
-          type={current.type}
-          onSelect={changeType}
-          disabled={disabled}
-          compact={compact}
-          ariaLabel={typeAriaLabel ?? ariaLabel}
-          moreLabel={t('typeMenu.more')}
-        />
-        <div className="min-w-0 flex-1">
-          {current.type === 'boolean' ? (
-            <label
-              className={fieldClass({
-                mono: true,
-                className: cx('flex items-center gap-2', height)
-              })}
-            >
-              <input
-                type="checkbox"
-                checked={current.emitted === true}
-                disabled={disabled}
-                autoFocus={autoFocus}
-                aria-label={ariaLabel}
-                onChange={(event) =>
-                  apply(
-                    { ...current, text: String(event.target.checked) },
-                    { ok: true, value: event.target.checked }
-                  )
-                }
-                className="size-4 shrink-0 accent-accent"
-              />
-              <span>{String(current.emitted === true)}</span>
-            </label>
-          ) : NO_TEXT_FIELD.has(current.type) ? (
-            <span aria-hidden="true" />
-          ) : isContainer(current.type) ? (
-            <span className="block truncate font-mono text-fg-muted">
-              {current.type === 'array'
-                ? t('fields.arraySummary', { count: childCount(current.emitted) })
-                : t('fields.objectSummary', { count: childCount(current.emitted) })}
-            </span>
-          ) : (
-            <Input
-              mono
-              value={current.text}
-              onChange={(event) => changeText(event.target.value)}
-              readOnly={disabled}
-              autoFocus={autoFocus}
-              spellCheck={false}
-              autoComplete="off"
-              aria-label={ariaLabel}
-              invalid={invalid}
-              aria-describedby={invalid ? errorId : undefined}
-              title={compact && current.problem ? problemText(current.problem) : undefined}
-              className={height}
-            />
-          )}
-        </div>
-      </div>
-      {current.problem && (
-        <p id={errorId} role="alert" className="text-ui-xs break-words text-danger">
-          {problemText(current.problem)}
-        </p>
+    <div
+      className={cx(
+        layout ? 'contents' : 'flex min-w-0 items-center gap-2',
+        compact ? 'text-ui-sm' : undefined
+      )}
+      onKeyDown={onKeyDown}
+    >
+      {layout ? (
+        layout({ typeMenu, value: valueSlot })
+      ) : (
+        <>
+          {typeMenu}
+          {valueSlot}
+        </>
       )}
     </div>
   )

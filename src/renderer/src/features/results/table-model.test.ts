@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellKey, collectColumns, fieldValue } from './table-model'
+import { cellKey, collectColumns, f2Field, fieldValue } from './table-model'
 
 describe('collectColumns', () => {
   it('is the union of top-level fields in first-seen order, _id first', () => {
@@ -29,5 +29,24 @@ describe('fieldValue', () => {
 describe('cellKey', () => {
   it('combines row and field', () => {
     expect(cellKey(3, 'caller')).toBe('3:caller')
+  })
+})
+
+describe('f2Field', () => {
+  const scalar = (value: unknown): boolean => typeof value !== 'object'
+  const columns = ['_id', 'tags', 'name', 'age']
+
+  it('prefers the active cell when the document has it', () => {
+    expect(f2Field({ _id: 1, name: 'a', age: 2 }, columns, 'age', scalar)).toBe('age')
+    expect(f2Field({ _id: 1, name: 'a' }, columns, 'age', scalar)).toBe('name')
+  })
+
+  it('takes the first field editable in place, never _id', () => {
+    expect(f2Field({ _id: 1, tags: ['x'], name: 'a' }, columns, null, scalar)).toBe('name')
+  })
+
+  it('falls back to the first field, then to nothing', () => {
+    expect(f2Field({ _id: 1, tags: ['x'] }, columns, null, scalar)).toBe('tags')
+    expect(f2Field({ _id: 1 }, columns, null, scalar)).toBeNull()
   })
 })

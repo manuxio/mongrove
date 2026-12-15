@@ -81,6 +81,8 @@ The UI mockups are in [`docs/mockups/`](docs/mockups/).
   - Copy value / copy document / copy key.
 - **Query Code**: equivalent code in **MongoDB Shell syntax**
   (`db.getSiblingDB(...)`, `.find(...)`, `.projection(...)`, `.sort(...)`, `.skip(...)`, `.limit(...)`), with a **Copy code** button.
+  The same query is also available as **Node.js**, **Python** and **PHP** code for the official
+  drivers, chosen with a language selector (see [`features/query-code-languages.md`](features/query-code-languages.md)).
 - **Explain**: output of `explain("executionStats")` shown as a tree/JSON, with a summary
   (index used, documents examined, documents returned, time).
 
@@ -301,5 +303,4 @@ Full specification: [`features/mcp-server.md`](features/mcp-server.md).
 
 ## Out of scope (for now)
 
-Visual query builder, SQL queries, code generation for languages other than the shell,
-collection compare/sync, schema explorer, scheduled tasks.
+Visual query builder, SQL queries, collection compare/sync, schema explorer, scheduled tasks.

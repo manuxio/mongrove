@@ -1,24 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import type { SavedConnection } from '@shared/types/connection'
 import { Button } from '@renderer/components/ui/Button'
 import { LockIcon, UnlockIcon } from '@renderer/components/ui/icons'
-import type { Tab } from '../tabs/types'
-import { useTabLock } from './useTabLock'
+import type { TabLock } from './useTabLock'
 
 /**
  * Lock toggle of the Result toolbar: *Read-only* or *Editing*. Same behaviour as the
  * warning bar button (`useTabLock`); disabled, with the reason as tooltip, with read-only
- * access.
+ * access. The caller owns `lock` (the Result tab also unlocks from the Delete hint).
  */
-export function LockToggle({
-  tab,
-  connection
-}: {
-  tab: Tab
-  connection: SavedConnection | undefined
-}): React.JSX.Element {
+export function LockToggle({ lock }: { lock: TabLock }): React.JSX.Element {
   const { t } = useTranslation(['results', 'connections'])
-  const lock = useTabLock(tab, connection)
   const tooltip = !lock.writable
     ? t('connections:access.readOnlyTooltip')
     : lock.readOnly

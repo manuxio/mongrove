@@ -3,12 +3,18 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { useTranslation } from 'react-i18next'
 import { editableTypeOf, isContainer } from '@shared/documents/typed-values'
 import { copyDocuments, copyValue } from '../documents/copy'
-import { InlineValueEditor } from '../documents/InlineValueEditor'
+import { keyProblem } from '../documents/editor/editor-model'
+import type { EndHow } from '../documents/inline-edit'
 import { isMarked } from '../documents/pending-changes'
+import { renameBlock } from '../documents/rename'
 import { modifiersOf } from '../documents/selection'
-import { CopyContextMenu, type CopyTarget, type EditTargetActions } from './CopyContextMenu'
+import {
+  CopyContextMenu,
+  type CopyTarget,
+  type DeleteTargetAction,
+  type EditTargetActions
+} from './CopyContextMenu'
 import { fromField, isCtrl, type DocumentViewHandlers } from './document-view'
-import { AlertIcon, ExpandBoxIcon } from './icons'
 import {
   flattenTree,
   isTreeKey,
@@ -18,7 +24,7 @@ import {
   type TreeRoot,
   type TreeRow
 } from './tree-model'
-import { typeName, useContainerSummary, ValueText } from './value-display'
+import { ROW_HEIGHT, TREE_GRID, TreeRowItem } from './TreeRowItem'
 
 export interface TreeViewState {
   expanded: ReadonlySet<string>
@@ -38,15 +44,12 @@ interface TreeViewProps {
   documents?: DocumentViewHandlers
 }
 
-const ROW_HEIGHT = 28
-const INDENT = 18
-const GRID = 'grid grid-cols-[minmax(12rem,2fr)_minmax(10rem,3fr)_minmax(6.5rem,9rem)]'
-
 /**
  * Key / Value / Type tree of documents (mockup 01). Virtualised: only the visible rows are
  * rendered, so thousands of documents with nested fields stay smooth. Keyboard: ↑ ↓ move,
  * ← → collapse/expand, Home/End, Ctrl+C copies the selected documents (or the focused
- * value), Ctrl+A selects every document, F2 edits the focused value.
+ * value), Ctrl+A selects every document, F2 edits the focused value. Double-click on a
+ * value or a key edits it in place.
  */
 export function TreeView({
   roots,
@@ -56,7 +59,7 @@ export function TreeView({
   initialExpanded,
   documents
 }: TreeViewProps): React.JSX.Element {
-  const { t } = useTranslation('results')
+  const { t } = useTranslation(['results', 'documents'])
   const [localState, setLocalState] = useState<TreeViewState>(() => ({
     expanded: initialExpanded ?? new Set(),
     selectedId: null
@@ -81,12 +84,12 @@ export function TreeView({
     overscan: 12
   })
   const [menuRow, setMenuRow] = useState<TreeRow | null>(null)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<{ id: string; mode: 'value' | 'key' } | null>(null)
   // Another page or query: stop editing.
   const [shownRoots, setShownRoots] = useState(roots)
   if (shownRoots !== roots) {
     setShownRoots(roots)
-    setEditingId(null)
+    setEditing(null)
   }
   const idPrefix = useId()
   const domId = (rowId: string): string => `${idPrefix}-${encodeURIComponent(rowId)}`
@@ -101,11 +104,34 @@ export function TreeView({
     if (!documents || !editable || row.isRoot) return
     const type = editableTypeOf(row.value)
     if (type === null || isContainer(type)) documents.onOpenDocument(row.rootIndex)
-    else setEditingId(row.id)
+    else setEditing({ id: row.id, mode: 'value' })
+  }
+
+  /** Inline rename of a field (not `_id`, not array elements). */
+  const startRename = (row: TreeRow): void => {
+    if (!documents || !editable || renameBlock(row.path, row.isIndex) !== null) return
+    setEditing({ id: row.id, mode: 'key' })
+  }
+
+  /** Leaves editing; the view takes the focus back unless the user clicked elsewhere. */
+  const endEdit = (how: EndHow): void => {
+    setEditing(null)
+    if (how === 'key') scrollRef.current?.focus()
+  }
+
+  const validateKey = (row: TreeRow, key: string): string | null => {
+    const problem = keyProblem(roots[row.rootIndex]?.value, row.path, key)
+    return problem ? t(problem.code, problem.values ?? {}) : null
   }
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     if (fromField(event)) return
+    // The editor lost the focus (e.g. to a closing menu): Escape still leaves editing.
+    if (event.key === 'Escape' && editing) {
+      event.preventDefault()
+      endEdit('key')
+      return
+    }
     if (isTreeKey(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault()
       const next: TreeNavState = navigateTree(rows, current, event.key)
@@ -145,10 +171,18 @@ export function TreeView({
         rootIndex: menuRow.rootIndex
       }
     : null
+  const menuRename = menuRow ? renameBlock(menuRow.path, menuRow.isIndex) : null
   const menuEdit: EditTargetActions | null =
     documents && editable && menuRow && !menuRow.isRoot
       ? {
           edit: () => startEdit(menuRow),
+          rename: menuRename === null ? () => startRename(menuRow) : undefined,
+          renameBlocked:
+            menuRename === 'id'
+              ? t('documents:menu.renameId')
+              : menuRename === 'arrayElement'
+                ? t('documents:menu.renameElement')
+                : undefined,
           remove:
             menuRow.depth === 1 && menuRow.key === '_id'
               ? undefined
@@ -157,12 +191,16 @@ export function TreeView({
         }
       : null
 
+  const menuDelete: DeleteTargetAction | null = documents
+    ? { count: documents.deletableCount, enabled: editable, run: documents.onDelete }
+    : null
+
   const selectedVisible = rows.some((row) => row.id === current.selectedId)
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div
-        className={`${GRID} shrink-0 border-b border-border bg-panel px-2 text-ui-sm font-semibold tracking-wide text-fg-muted uppercase`}
+        className={`${TREE_GRID} shrink-0 border-b border-border bg-panel px-2 text-ui-sm font-semibold tracking-wide text-fg-muted uppercase`}
         aria-hidden="true"
       >
         <div className="truncate py-1.5">{t('tree.key')}</div>
@@ -175,6 +213,7 @@ export function TreeView({
           documents ? (target) => documents.documentsForCopy(target.rootIndex) : undefined
         }
         edit={menuEdit}
+        remove={menuDelete}
       >
         <div
           ref={scrollRef}
@@ -207,8 +246,15 @@ export function TreeView({
                   outlined={documents !== undefined && focused && !documentSelected}
                   marked={isMarked(documents?.markers(row.rootIndex), row.path)}
                   error={row.isRoot ? (documents?.rootError(row.rootIndex) ?? null) : null}
-                  editing={editingId === row.id}
+                  editing={editing?.id === row.id ? editing.mode : null}
                   onToggle={() => toggle(row)}
+                  onMouseDown={(event) => {
+                    // Shift / Ctrl+click select documents, not text across the rows.
+                    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+                      event.preventDefault()
+                      scrollRef.current?.focus({ preventScroll: true })
+                    }
+                  }}
                   onClick={(event) => {
                     setState({ ...current, selectedId: row.id })
                     documents?.onSelect(row.rootIndex, modifiersOf(event))
@@ -218,6 +264,11 @@ export function TreeView({
                     else if (row.expandable) toggle(row)
                   }}
                   onValueDoubleClick={editable && !row.isRoot ? () => startEdit(row) : undefined}
+                  onKeyDoubleClick={
+                    editable && renameBlock(row.path, row.isIndex) === null
+                      ? () => startRename(row)
+                      : undefined
+                  }
                   onContextMenu={() => {
                     setMenuRow(row)
                     setState({ ...current, selectedId: row.id })
@@ -225,152 +276,22 @@ export function TreeView({
                       documents.onSelect(row.rootIndex, {})
                     }
                   }}
-                  onConfirmEdit={(value) => {
-                    setEditingId(null)
+                  onConfirmEdit={(value, how) => {
+                    endEdit(how)
                     documents?.onEditValue(row.rootIndex, row.path, value)
-                    scrollRef.current?.focus()
                   }}
-                  onCancelEdit={() => {
-                    setEditingId(null)
-                    scrollRef.current?.focus()
+                  validateKey={(key) => validateKey(row, key)}
+                  onConfirmRename={(key, how) => {
+                    endEdit(how)
+                    documents?.onRenameField(row.rootIndex, row.path, key)
                   }}
+                  onCancelEdit={endEdit}
                 />
               )
             })}
           </div>
         </div>
       </CopyContextMenu>
-    </div>
-  )
-}
-
-interface TreeRowItemProps {
-  id: string
-  row: TreeRow
-  top: number
-  expanded: boolean
-  focused: boolean
-  /** Highlighted (selected document, or the focused row in a plain tree). */
-  selected: boolean
-  /** Focus ring on a row that is not highlighted. */
-  outlined: boolean
-  /** Has pending changes (amber bar). */
-  marked: boolean
-  /** Translated commit error of the document (root rows only). */
-  error: string | null
-  editing: boolean
-  onToggle: () => void
-  onClick: (event: React.MouseEvent) => void
-  onDoubleClick: () => void
-  onValueDoubleClick?: () => void
-  onContextMenu: () => void
-  onConfirmEdit: (value: unknown) => void
-  onCancelEdit: () => void
-}
-
-function TreeRowItem({
-  id,
-  row,
-  top,
-  expanded,
-  focused,
-  selected,
-  outlined,
-  marked,
-  error,
-  editing,
-  onToggle,
-  onClick,
-  onDoubleClick,
-  onValueDoubleClick,
-  onContextMenu,
-  onConfirmEdit,
-  onCancelEdit
-}: TreeRowItemProps): React.JSX.Element {
-  const { t } = useTranslation('results')
-  const summary = useContainerSummary()
-  const editType = editing ? editableTypeOf(row.value) : null
-  return (
-    <div
-      id={id}
-      role="treeitem"
-      aria-level={row.depth + 1}
-      aria-expanded={row.expandable ? expanded : undefined}
-      aria-selected={selected}
-      aria-current={focused ? true : undefined}
-      onClick={onClick}
-      onDoubleClick={onDoubleClick}
-      onContextMenu={onContextMenu}
-      style={{ height: ROW_HEIGHT, transform: `translateY(${top}px)` }}
-      className={`${GRID} absolute top-0 left-0 w-full items-center border-b border-border/60 px-2 ${
-        selected ? 'bg-accent-subtle' : 'hover:bg-hover'
-      } ${outlined ? 'outline outline-1 -outline-offset-1 outline-accent' : ''}`}
-    >
-      {marked && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-warning" />}
-      <div
-        className="flex min-w-0 items-center gap-1.5"
-        style={{ paddingLeft: row.depth * INDENT }}
-      >
-        {row.expandable ? (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-label={expanded ? t('tree.collapse') : t('tree.expand')}
-            onClick={(event) => {
-              event.stopPropagation()
-              onToggle()
-            }}
-            onDoubleClick={(event) => event.stopPropagation()}
-            className="inline-flex shrink-0 text-fg-muted hover:text-fg"
-          >
-            <ExpandBoxIcon expanded={expanded} />
-          </button>
-        ) : (
-          <span className="inline-block w-[1em] shrink-0" aria-hidden="true" />
-        )}
-        <span
-          className={`truncate font-mono select-text ${
-            row.isRoot ? 'text-fg' : row.isIndex ? 'text-fg-muted' : 'text-accent-text'
-          }`}
-        >
-          {row.key}
-        </span>
-      </div>
-      <div
-        className="flex min-w-0 items-center gap-1.5 pr-2 select-text"
-        onDoubleClick={
-          onValueDoubleClick
-            ? (event) => {
-                event.stopPropagation()
-                onValueDoubleClick()
-              }
-            : undefined
-        }
-      >
-        {editType ? (
-          <InlineValueEditor
-            value={row.value}
-            type={editType}
-            fieldKey={row.key}
-            onConfirm={onConfirmEdit}
-            onCancel={onCancelEdit}
-          />
-        ) : error ? (
-          <span className="flex min-w-0 items-center gap-1 text-danger" title={error}>
-            <AlertIcon className="shrink-0" />
-            <span className="truncate">{error}</span>
-          </span>
-        ) : (
-          <ValueText
-            value={row.value}
-            type={row.type}
-            format="shell"
-            summary={summary}
-            className={marked && !row.expandable ? 'underline decoration-warning' : ''}
-          />
-        )}
-      </div>
-      <div className="truncate text-fg-muted">{typeName(row.type)}</div>
     </div>
   )
 }
