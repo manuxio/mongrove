@@ -1,1 +1,71 @@
-{}
+{
+  "toolbar": {
+    "add": "Add document",
+    "addTooltip": "Add document (Ctrl+N)",
+    "edit": "Edit document",
+    "editTooltip": "Edit the selected document (Enter)",
+    "view": "View document",
+    "delete": "Delete documents",
+    "deleteTooltip": "Delete the selected documents (Delete)",
+    "commit": "Commit ({count, number})",
+    "discard": "Discard",
+    "commitDone": "{count, plural, one {# document saved} other {# documents saved}}",
+    "commitPartial": "{saved, number} saved, {failed, number} not saved"
+  },
+  "menu": {
+    "editValue": "Edit value",
+    "removeField": "Remove field",
+    "addFieldAfter": "Add field after…"
+  },
+  "inline": {
+    "valueOf": "Value of {key}"
+  },
+  "pending": {
+    "conflict": "Not saved: the document was changed by someone else.",
+    "notFound": "Not saved: the document was deleted by someone else."
+  },
+  "guard": {
+    "title": "Uncommitted changes",
+    "message": {
+      "navigate": "{count, plural, one {# document has changes that are not committed. Commit them before reading the documents again?} other {# documents have changes that are not committed. Commit them before reading the documents again?}}",
+      "lock": "{count, plural, one {# document has changes that are not committed. Commit them before locking the tab?} other {# documents have changes that are not committed. Commit them before locking the tab?}}",
+      "close": "{count, plural, one {# document has changes that are not committed. Commit them before closing the tab?} other {# documents have changes that are not committed. Commit them before closing the tab?}}"
+    },
+    "commit": "Commit ({count, number})",
+    "discard": "Discard changes",
+    "cancel": "Cancel",
+    "commitFailed": "{count, plural, one {# document could not be saved: see the error on its row.} other {# documents could not be saved: see the errors on their rows.}}"
+  },
+  "delete": {
+    "title": "{count, plural, one {Delete the document?} other {Delete # documents?}}",
+    "message": "{count, plural, one {Delete # document from {namespace}? This cannot be undone.} other {Delete # documents from {namespace}? This cannot be undone.}}",
+    "idsLabel": "_id of the documents to delete",
+    "more": "and {count, number} more",
+    "confirm": "{count, plural, one {Delete document} other {Delete # documents}}"
+  },
+  "conflict": {
+    "changedTitle": "Document changed",
+    "changedMessage": "Someone else changed the document after it was read. Overwrite it with your version, or reload the page and drop your changes?",
+    "deletedTitle": "Document deleted",
+    "deletedMessage": "Someone else deleted the document after it was read.",
+    "notSaved": "Not saved: the document was changed or deleted by someone else.",
+    "overwrite": "Overwrite",
+    "reload": "Reload",
+    "cancel": "Keep editing"
+  },
+  "discard": {
+    "title": "Discard the changes?",
+    "message": "{count, plural, one {The changes to # document will be lost.} other {The changes to # documents will be lost.}}",
+    "confirm": "Discard changes"
+  },
+  "addField": {
+    "title": "Add field",
+    "elementTitle": "Add element",
+    "key": "Key",
+    "value": "Value",
+    "keyRequired": "Enter a key.",
+    "keyExists": "A field named {key} already exists here.",
+    "add": "Add",
+    "cancel": "Cancel"
+  }
+}

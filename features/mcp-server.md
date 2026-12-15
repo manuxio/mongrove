@@ -326,8 +326,8 @@ Details that differ from the sections above:
 - **Read preference**: reads use the connection's read preference.
 - **Database names** in `server_status` slow operations are filtered to the exposed ones;
   replica set members are numbered instead of named (member names are host names).
-- **Writes** use the driver directly (`write-service.ts`) until the document-editing service
-  of Phase 2a exists.
+- **Writes** use the driver directly (`write-service.ts`), not the document-editing service
+  of the UI (`document-service.ts`): MCP writes have their own confirmation flow.
 - **OAuth details**: access tokens last 1 hour, refresh tokens 30 days and rotate on every
   use; codes last 5 minutes and are single-use (reusing one drops what it issued);
   presenting an already-used refresh token removes the whole grant. Without a `resource`

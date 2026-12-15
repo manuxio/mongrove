@@ -1,5 +1,6 @@
 import { useIsServerMode } from '@renderer/platform/mode'
 import { NoAccessState } from '../access/NoAccessState'
+import { PendingGuardDialog } from '../documents/PendingGuardDialog'
 import { useConnectionsStore } from '../connections/store'
 import { QueryTabView } from '../query/QueryTabView'
 import { tabElementId, tabPanelId } from './ids'
@@ -34,6 +35,7 @@ export function TabContent(): React.JSX.Element {
       <div className="min-h-0 flex-1">
         {lostAccess ? <NoAccessState /> : <QueryTabView key={tab.id} tab={tab} />}
       </div>
+      <PendingGuardDialog />
     </div>
   )
 }

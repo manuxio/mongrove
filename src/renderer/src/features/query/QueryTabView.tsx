@@ -66,8 +66,9 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
       />
       <ResultPanel
         controller={controller}
+        tab={tab}
+        connection={connection}
         readOnly={tab.readOnly || !writable}
-        lockedByAccess={!writable}
       />
     </div>
   )

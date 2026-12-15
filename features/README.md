@@ -58,3 +58,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Update check](update-check.md) | accepted | settings |
 | [UI consistency — design tokens and base components](ui-consistency.md) | implemented | other |
 | [Server mode (Docker / Kubernetes)](server-mode.md) | accepted | other |
+| [Document editing](document-editing.md) | implemented | documents |

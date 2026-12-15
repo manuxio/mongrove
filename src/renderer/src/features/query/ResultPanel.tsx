@@ -1,5 +1,7 @@
 import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
+import type { SavedConnection } from '@shared/types/connection'
+import type { QueryTab } from '../tabs/types'
 import { ExplainView } from './ExplainView'
 import { QueryCodeView } from './QueryCodeView'
 import { ResultView } from './ResultView'
@@ -15,16 +17,18 @@ function isResultTab(value: string): value is ResultTab {
 
 interface ResultPanelProps {
   controller: QueryController
+  tab: QueryTab
+  connection: SavedConnection | undefined
+  /** Locked by the tab's lock or by read-only access. */
   readOnly: boolean
-  /** Locked because the user has read-only access to the connection (server mode). */
-  lockedByAccess?: boolean
 }
 
 /** Result / Query code / Explain, with "Took N ms" (§4, mockups 01 and 02). */
 export function ResultPanel({
   controller,
-  readOnly,
-  lockedByAccess = false
+  tab,
+  connection,
+  readOnly
 }: ResultPanelProps): React.JSX.Element {
   const { t } = useTranslation('results')
   const { state, update } = controller
@@ -59,7 +63,7 @@ export function ResultPanel({
         )}
       </div>
       <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
-        <ResultView controller={controller} readOnly={readOnly} lockedByAccess={lockedByAccess} />
+        <ResultView controller={controller} tab={tab} connection={connection} readOnly={readOnly} />
       </Tabs.Content>
       <Tabs.Content value="code" className="min-h-0 flex-1 focus-visible:outline-none">
         <QueryCodeView target={controller.target} fields={state.fields} />

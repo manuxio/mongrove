@@ -1,1 +1,103 @@
-{}
+{
+  "title": {
+    "add": "Add document",
+    "edit": "Edit document",
+    "view": "View document"
+  },
+  "location": "{namespace} · {id}",
+  "newDocument": "new document",
+  "tabs": {
+    "label": "Document editor views",
+    "fields": "Fields",
+    "json": "JSON",
+    "changes": "{count, plural, =0 {Changes} other {Changes · #}}"
+  },
+  "fields": {
+    "key": "Key",
+    "type": "Type",
+    "value": "Value",
+    "add": "Add field",
+    "addElement": "Add element",
+    "newFieldKey": "newField",
+    "empty": "This document has no fields. Use Add field to add one.",
+    "remove": "Remove {key}",
+    "expand": "Expand {key}",
+    "collapse": "Collapse {key}",
+    "rename": "Rename {key}",
+    "keyInput": "New name of {key}",
+    "valueOf": "Value of {key}",
+    "objectSummary": "'{' {count, plural, one {# field} other {# fields}} '}'",
+    "arraySummary": "[ {count, plural, one {# element} other {# elements}} ]",
+    "idReadOnly": "The _id of an existing document cannot be changed",
+    "notEditable": "{type} values can be changed in the JSON tab only",
+    "fixFields": "Fix the invalid fields before switching to the JSON tab."
+  },
+  "typeMenu": {
+    "label": "Type of {key}",
+    "more": "More types…"
+  },
+  "json": {
+    "label": "Document in shell syntax",
+    "errorAt": "Line {line}, column {column}: {message}",
+    "invalid": "The text is not a valid document.",
+    "fixJson": "Fix the errors in the JSON tab before switching tab.",
+    "duplicateKey": "The key {key} appears twice in the same object.",
+    "idChanged": "The _id of an existing document cannot be changed or removed."
+  },
+  "changes": {
+    "label": "Changes",
+    "empty": "No changes yet.",
+    "added": "Added",
+    "removed": "Removed",
+    "value": "Changed",
+    "type": "Type changed",
+    "renamed": "Renamed",
+    "renamedFrom": "Renamed from {oldKey}",
+    "typeChange": "{before} → {after}",
+    "before": "Before",
+    "after": "After",
+    "document": "Whole document (field order)"
+  },
+  "footer": {
+    "summary": "{count, plural, =0 {No changes} one {# field changed} other {# fields changed}}",
+    "typeChange": "{path} {before} → {after}",
+    "problems": "{count, plural, one {# error} other {# errors}}",
+    "readOnly": "Read-only",
+    "cancel": "Cancel",
+    "close": "Close",
+    "review": "Review changes",
+    "save": "Save document",
+    "saving": "Saving…"
+  },
+  "tooLarge": "The document is larger than 16 MiB ({size, number} bytes).",
+  "notSerializable": "The document cannot be converted to BSON.",
+  "discard": {
+    "title": "Discard changes?",
+    "message": "The changes to this document have not been saved and will be lost.",
+    "confirm": "Discard changes"
+  },
+  "invalid": {
+    "string": "Enter a text.",
+    "int32": "Enter a whole number from -2147483648 to 2147483647.",
+    "int64": "Enter a whole number from -9223372036854775808 to 9223372036854775807.",
+    "double": "Enter a number, e.g. 1.5, -0, 1e-3, NaN or Infinity.",
+    "decimal128": "Enter a decimal number with up to 34 digits, e.g. 0.0412.",
+    "boolean": "Enter true or false.",
+    "date": "Enter an ISO 8601 date, e.g. 2026-12-14T09:12:44.318Z.",
+    "objectId": "Enter 24 hexadecimal characters.",
+    "null": "Null has no value.",
+    "object": "Edit the fields of the object instead.",
+    "array": "Edit the elements of the array instead.",
+    "timestamp": "Enter seconds and increment, e.g. 1765704764, 1.",
+    "binary": "Enter base64 data, optionally after the subtype, e.g. 0:AQID.",
+    "uuid": "Enter 32 hexadecimal characters, e.g. 00112233-4455-6677-8899-aabbccddeeff.",
+    "regex": "Enter /pattern/options, with options among i, l, m, s, u, x.",
+    "minKey": "MinKey has no value.",
+    "maxKey": "MaxKey has no value.",
+    "code": "Enter JavaScript code."
+  },
+  "key": {
+    "empty": "The key cannot be empty.",
+    "duplicate": "The key {key} already exists here."
+  }
+}

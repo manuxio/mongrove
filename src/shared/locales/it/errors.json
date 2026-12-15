@@ -51,6 +51,14 @@
     "timeout": "L’operazione ha superato il tempo massimo.",
     "server": "Il server ha restituito un errore."
   },
+  "documents": {
+    "idChanged": "Il _id di un documento esistente non può essere modificato.",
+    "confirmationRequired": "Digita il nome della collezione per confermare.",
+    "tooLarge": "Il documento supera i 16 MiB, la dimensione massima di un documento MongoDB.",
+    "duplicateKey": "Esiste già un documento con la stessa chiave.",
+    "validationFailed": "Il server ha rifiutato il documento: non rispetta le regole di validazione della collezione.",
+    "writeFailed": "Il server non è riuscito a scrivere il documento."
+  },
   "auth": {
     "unauthenticated": "Non hai effettuato l'accesso. Accedi di nuovo per continuare.",
     "forbidden": "Non hai i permessi per farlo.",

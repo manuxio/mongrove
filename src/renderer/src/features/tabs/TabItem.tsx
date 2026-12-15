@@ -11,6 +11,7 @@ import { useIsServerMode } from '@renderer/platform/mode'
 import { useTabsStore } from './store'
 import { beginTabDrag, endTabDrag, moveTabToNewWindow } from './transfer'
 import type { Tab } from './types'
+import { requestCloseTab } from './close-guard'
 
 interface TabItemProps {
   tab: Tab
@@ -32,7 +33,7 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
     collection: tab.collection
   })
 
-  const close = (): void => useTabsStore.getState().closeTab(tab.id)
+  const close = (): void => requestCloseTab(tab.id)
   const canMove = useTabsStore((s) => s.tabs.length > 1)
   // Browser tabs cannot exchange tabs (server mode): no "Move to a new window".
   const canMoveOut = !useIsServerMode()

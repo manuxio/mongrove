@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { QueryText, ShellParseResult } from '@shared/types/query'
+import { guarded } from '../documents/guard'
 import type { QueryTab } from '../tabs/types'
 import { runCount, runExplain, runFind, stopOperations, validateFields } from './actions'
 import {
+  knownTotal,
   parseCountField,
   parseTimeoutField,
   type OperationError,
@@ -49,6 +51,8 @@ export interface QueryController {
   runCountOnly: () => void
   /** Reloads the shown page of the last run query. */
   refresh: () => void
+  /** Like `refresh`, without asking about pending changes (after a write). */
+  reload: () => void
   goToPage: (page: number) => void
   setPageSize: (pageSize: number) => void
   /** Counts the documents of the last run query (counter "Count" button). */
@@ -114,7 +118,9 @@ export function useQueryController(tab: QueryTab): QueryController {
     }
     // Settings › "Count all matching documents in the background" (on by default).
     const countAfter = useSettingsStore.getState().settings?.query.countInBackground ?? true
-    void runFind(tabId, target, query, 0, current.pageSize, { countAfter })
+    guarded(tabId, 'navigate', () => {
+      void runFind(tabId, target, query, 0, getQueryTab(tabId).pageSize, { countAfter })
+    })
   }, [currentQuery, tabId, target])
 
   const runCountOnly = useCallback(() => {
@@ -129,22 +135,32 @@ export function useQueryController(tab: QueryTab): QueryController {
 
   const goToPage = useCallback(
     (page: number) => {
-      const last = shown()
-      if (last) void runFind(tabId, target, last.query, Math.max(0, page), last.pageSize)
+      guarded(tabId, 'navigate', () => {
+        const last = shown()
+        if (last) void runFind(tabId, target, last.query, Math.max(0, page), last.pageSize)
+      })
     },
     [shown, tabId, target]
   )
 
-  const refresh = useCallback(() => {
+  const reload = useCallback(() => {
     const last = shown()
-    if (last) void runFind(tabId, target, last.query, last.page, last.pageSize)
+    if (!last) return
+    // Reading the same page again (refresh, or after a write): a known total may be stale
+    // (inserted or deleted documents), so it is counted again.
+    const countAfter = knownTotal(getQueryTab(tabId)) !== null
+    void runFind(tabId, target, last.query, last.page, last.pageSize, { countAfter })
   }, [shown, tabId, target])
+
+  const refresh = useCallback(() => guarded(tabId, 'navigate', reload), [tabId, reload])
 
   const setPageSize = useCallback(
     (pageSize: number) => {
-      updateQueryTab(tabId, (s) => ({ ...s, pageSize }))
-      const last = shown()
-      if (last) void runFind(tabId, target, last.query, 0, pageSize)
+      guarded(tabId, 'navigate', () => {
+        updateQueryTab(tabId, (s) => ({ ...s, pageSize }))
+        const last = shown()
+        if (last) void runFind(tabId, target, last.query, 0, pageSize)
+      })
     },
     [shown, tabId, target]
   )
@@ -172,6 +188,7 @@ export function useQueryController(tab: QueryTab): QueryController {
     run,
     runCountOnly,
     refresh,
+    reload,
     goToPage,
     setPageSize,
     countShown,

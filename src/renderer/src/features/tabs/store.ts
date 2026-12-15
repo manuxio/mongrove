@@ -4,6 +4,7 @@ import type { TabSnapshot } from '@shared/types/session'
 import { canWrite } from '../access/permissions'
 import { useConnectionsStore, type ConnectionsState } from '../connections/store'
 import { isServerMode, useAppMode } from '@renderer/platform/mode'
+import { useDocumentsStore } from '../documents/store'
 import { restoreFromSnapshot, toSnapshotState } from '../query/store'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
@@ -80,6 +81,8 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
 
   closeTab(id) {
     set((state) => closeTabById(state, id))
+    // Pending changes and selection live in memory only.
+    useDocumentsStore.getState().removeTab(id)
   },
 
   closeConnectionTabs(connectionId) {

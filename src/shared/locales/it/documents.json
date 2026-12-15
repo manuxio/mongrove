@@ -1,1 +1,71 @@
-{}
+{
+  "toolbar": {
+    "add": "Aggiungi documento",
+    "addTooltip": "Aggiungi documento (Ctrl+N)",
+    "edit": "Modifica documento",
+    "editTooltip": "Modifica il documento selezionato (Invio)",
+    "view": "Visualizza documento",
+    "delete": "Elimina documenti",
+    "deleteTooltip": "Elimina i documenti selezionati (Canc)",
+    "commit": "Salva ({count, number})",
+    "discard": "Annulla modifiche",
+    "commitDone": "{count, plural, one {# documento salvato} other {# documenti salvati}}",
+    "commitPartial": "{saved, number} salvati, {failed, number} non salvati"
+  },
+  "menu": {
+    "editValue": "Modifica valore",
+    "removeField": "Rimuovi campo",
+    "addFieldAfter": "Aggiungi campo dopo…"
+  },
+  "inline": {
+    "valueOf": "Valore di {key}"
+  },
+  "pending": {
+    "conflict": "Non salvato: il documento è stato modificato da qualcun altro.",
+    "notFound": "Non salvato: il documento è stato eliminato da qualcun altro."
+  },
+  "guard": {
+    "title": "Modifiche non salvate",
+    "message": {
+      "navigate": "{count, plural, one {# documento ha modifiche non salvate. Salvarle prima di rileggere i documenti?} other {# documenti hanno modifiche non salvate. Salvarle prima di rileggere i documenti?}}",
+      "lock": "{count, plural, one {# documento ha modifiche non salvate. Salvarle prima di bloccare la scheda?} other {# documenti hanno modifiche non salvate. Salvarle prima di bloccare la scheda?}}",
+      "close": "{count, plural, one {# documento ha modifiche non salvate. Salvarle prima di chiudere la scheda?} other {# documenti hanno modifiche non salvate. Salvarle prima di chiudere la scheda?}}"
+    },
+    "commit": "Salva ({count, number})",
+    "discard": "Scarta le modifiche",
+    "cancel": "Annulla",
+    "commitFailed": "{count, plural, one {# documento non è stato salvato: l'errore è sulla sua riga.} other {# documenti non sono stati salvati: gli errori sono sulle loro righe.}}"
+  },
+  "delete": {
+    "title": "{count, plural, one {Eliminare il documento?} other {Eliminare # documenti?}}",
+    "message": "{count, plural, one {Eliminare # documento da {namespace}? L'operazione non può essere annullata.} other {Eliminare # documenti da {namespace}? L'operazione non può essere annullata.}}",
+    "idsLabel": "_id dei documenti da eliminare",
+    "more": "e altri {count, number}",
+    "confirm": "{count, plural, one {Elimina il documento} other {Elimina # documenti}}"
+  },
+  "conflict": {
+    "changedTitle": "Documento modificato",
+    "changedMessage": "Qualcun altro ha modificato il documento dopo che è stato letto. Sovrascriverlo con la tua versione, o rileggere la pagina e perdere le tue modifiche?",
+    "deletedTitle": "Documento eliminato",
+    "deletedMessage": "Qualcun altro ha eliminato il documento dopo che è stato letto.",
+    "notSaved": "Non salvato: il documento è stato modificato o eliminato da qualcun altro.",
+    "overwrite": "Sovrascrivi",
+    "reload": "Rileggi",
+    "cancel": "Continua a modificare"
+  },
+  "discard": {
+    "title": "Scartare le modifiche?",
+    "message": "{count, plural, one {Le modifiche a # documento andranno perse.} other {Le modifiche a # documenti andranno perse.}}",
+    "confirm": "Scarta le modifiche"
+  },
+  "addField": {
+    "title": "Aggiungi campo",
+    "elementTitle": "Aggiungi elemento",
+    "key": "Chiave",
+    "value": "Valore",
+    "keyRequired": "Inserisci una chiave.",
+    "keyExists": "Qui esiste già un campo di nome {key}.",
+    "add": "Aggiungi",
+    "cancel": "Annulla"
+  }
+}

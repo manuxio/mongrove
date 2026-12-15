@@ -54,8 +54,8 @@ document.
 - The selection is cleared when the page or the query changes.
 
 ### Document editor (mockup 10)
-A large dialog. Header: *Edit document* (or *Add document*, *View document*), the
-environment badge, `database.collection · _id`.
+A large dialog. Header: *Edit document* (or *Add document*, *View document*),
+`database.collection · _id`, and the environment badge on the right.
 - **Fields** tab: one row per field with Key, Type, Value and a remove button (×).
   - Sub-documents and arrays are rows with **+ / −** to expand their fields / elements.
   - Type: a menu with String, Int32, Int64 (Long), Double, Decimal128, Boolean, Date,
@@ -73,9 +73,10 @@ environment badge, `database.collection · _id`.
 - **JSON** tab: the whole document in shell syntax (`ObjectId("…")`, `ISODate("…")`,
   `NumberLong(…)`, …), editable, with errors at line and column. Switching tab converts
   between the two forms; switching from JSON with errors is refused with a message.
-  Numbers without a type wrapper keep the type they had when the field already existed;
-  new numbers become Int32 when they fit, otherwise Double (Int64 when they are integers
-  beyond Int32).
+  Numbers without a type wrapper keep the type they had when the field at the same path
+  was numeric and can hold the value; otherwise integers become Int32 when they fit, Int64
+  beyond that (every digit kept, also past 2^53), and numbers with a decimal point
+  (`1.0` too) become Double. Dates without an offset are read as UTC, like `ISODate()`.
 - **Changes · N** tab: the list of changes (added, removed, changed value, changed type
   `Int32 → Int64`, renamed key) with before and after, in shell syntax.
 - Footer: a summary (`2 fields changed · customerId Int32 → Int64`), **Cancel**, **Review
@@ -85,7 +86,7 @@ environment badge, `database.collection · _id`.
 
 ### Inline editing
 In the tree and table views, when the tab is unlocked:
-- Double-click on a value (or F2 on the focused row) edits it in place: a type menu and a
+- Double-click on a value (or F2 on the focused row of the tree view) edits it in place: a type menu and a
   value field, like a row of the editor's Fields tab. Enter confirms, Escape cancels.
   Containers (Object, Array) open the document editor instead.
 - A confirmed edit becomes a **pending change** of its document: the value is shown with
@@ -130,8 +131,8 @@ Context menu of the tree and table views and of the editor:
   row; the others are cleared. A summary says how many were saved.
 - An edited document equal to its original (same bytes) is not written.
 - Pending changes are kept per tab in memory only (not in the session file); they are lost
-  if the app quits, and the *Commit / Discard / Cancel* question appears when closing the
-  window with pending changes.
+  if the app quits. Closing the whole window does not ask yet (only closing a tab does),
+  and a tab dragged to another window leaves its pending changes behind.
 - `_id` of an existing document is never changed.
 - Inline edits apply to the document as last read; a pending document that is no longer on
   the page (another page shown) is still committed.
@@ -194,3 +195,6 @@ translated.
 ## Changelog
 
 - 2026-12-15 — first version (@mongrove-maintainers)
+- 2026-12-15 — implemented; number typing rules of the JSON tab made precise; known gaps
+  (window close, tab drag, F2 in the table) listed; a refresh or a write counts the total
+  again when it was known (@mongrove-maintainers)
