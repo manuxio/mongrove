@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Dialog as RadixDialog } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { newConnectionConfig } from '@shared/connections/defaults'
 import type {
@@ -9,7 +8,7 @@ import type {
 } from '@shared/types/connection'
 import { Button } from '@renderer/components/ui/Button'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
-import { IconButton } from '@renderer/components/ui/IconButton'
+import { Dialog, DialogBody } from '@renderer/components/ui/Dialog'
 import { DatabaseIcon } from '@renderer/components/ui/icons'
 import { ErrorBoundary } from '@renderer/components/ui/ErrorBoundary'
 import { isDraftDirty, useAppearanceDraft } from './appearance-draft'
@@ -114,109 +113,82 @@ export function ConnectionManager(): React.JSX.Element {
 
   return (
     <>
-      <RadixDialog.Root
+      <Dialog
         open={open}
         onOpenChange={(next) => (next ? openManager() : guard(closeManager))}
+        title={t('manager.title')}
+        closeLabel={t('manager.close')}
+        size="full"
+        layout="custom"
+        headerActions={
+          <>
+            <Button onClick={() => guard(() => setPasteOpen(true))}>{t('manager.pasteUri')}</Button>
+            <Button
+              variant="primary"
+              onClick={() =>
+                guard(() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date())))
+              }
+            >
+              {t('manager.newConnection')}
+            </Button>
+          </>
+        }
       >
-        <RadixDialog.Portal>
-          <RadixDialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-          <RadixDialog.Content
-            aria-describedby={undefined}
-            className="fixed top-1/2 left-1/2 z-40 flex h-[min(50rem,calc(100vh-2rem))] w-[min(72rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-lg border border-border bg-surface text-fg shadow-2xl focus:outline-none"
-          >
-            <header className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3">
-              <RadixDialog.Title className="mr-auto text-lg font-semibold">
-                {t('manager.title')}
-              </RadixDialog.Title>
-              <Button onClick={() => guard(() => setPasteOpen(true))}>
-                {t('manager.pasteUri')}
-              </Button>
-              <Button
-                variant="primary"
-                onClick={() =>
-                  guard(() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date())))
-                }
-              >
-                {t('manager.newConnection')}
-              </Button>
-              <RadixDialog.Close asChild>
-                <IconButton label={t('manager.close')}>
-                  <svg
-                    width="1em"
-                    height="1em"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                    focusable="false"
+        <DialogBody flush>
+          <div className="flex w-[22rem] max-w-[40%] shrink-0 flex-col border-r border-border">
+            <ConnectionList
+              search={search}
+              onSearchChange={setSearch}
+              selectedId={selectedId}
+              onSelect={(id) => {
+                if (id !== selectedId) guard(() => setChosenId(id))
+              }}
+              onConnect={(id) => guard(() => void connect(id))}
+            />
+            <p className="border-t border-border px-4 py-3 text-ui-sm break-words text-fg-muted">
+              {t('manager.hint')}
+            </p>
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            <ErrorBoundary resetKey={selectedId}>
+              {selected ? (
+                <>
+                  <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
+                    <div className="flex flex-col gap-5">
+                      <ConnectionDetails connection={selected} />
+                      <SafetyAppearance key={selected.config.id} connection={selected} />
+                    </div>
+                  </div>
+                  <ConnectionActions
+                    connection={selected}
+                    connecting={connectingId === selected.config.id}
+                    error={connectError?.id === selected.config.id ? connectError.text : null}
+                    guard={guard}
+                    onConnect={() => guard(() => void connect(selected.config.id))}
+                    onEdit={() => guard(() => openEdit(selected.config.id))}
+                    onDuplicated={(copy) => setChosenId(copy.config.id)}
+                    onDeleted={() => setChosenId(null)}
+                  />
+                </>
+              ) : (
+                <EmptyState
+                  icon={<DatabaseIcon />}
+                  title={t('manager.emptyTitle')}
+                  message={t('manager.emptyMessage')}
+                >
+                  <Button
+                    variant="primary"
+                    onClick={() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date()))}
                   >
-                    <path d="M6 6l12 12M18 6 6 18" />
-                  </svg>
-                </IconButton>
-              </RadixDialog.Close>
-            </header>
-
-            <div className="flex min-h-0 flex-1">
-              <div className="flex w-[22rem] max-w-[40%] shrink-0 flex-col border-r border-border">
-                <ConnectionList
-                  search={search}
-                  onSearchChange={setSearch}
-                  selectedId={selectedId}
-                  onSelect={(id) => {
-                    if (id !== selectedId) guard(() => setChosenId(id))
-                  }}
-                  onConnect={(id) => guard(() => void connect(id))}
-                />
-                <p className="border-t border-border px-4 py-2.5 text-ui-sm break-words text-fg-muted">
-                  {t('manager.hint')}
-                </p>
-              </div>
-
-              <div className="flex min-w-0 flex-1 flex-col">
-                <ErrorBoundary resetKey={selectedId}>
-                  {selected ? (
-                    <>
-                      <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
-                        <div className="flex flex-col gap-5">
-                          <ConnectionDetails connection={selected} />
-                          <SafetyAppearance key={selected.config.id} connection={selected} />
-                        </div>
-                      </div>
-                      <ConnectionActions
-                        connection={selected}
-                        connecting={connectingId === selected.config.id}
-                        error={connectError?.id === selected.config.id ? connectError.text : null}
-                        guard={guard}
-                        onConnect={() => guard(() => void connect(selected.config.id))}
-                        onEdit={() => guard(() => openEdit(selected.config.id))}
-                        onDuplicated={(copy) => setChosenId(copy.config.id)}
-                        onDeleted={() => setChosenId(null)}
-                      />
-                    </>
-                  ) : (
-                    <EmptyState
-                      icon={<DatabaseIcon />}
-                      title={t('manager.emptyTitle')}
-                      message={t('manager.emptyMessage')}
-                    >
-                      <Button
-                        variant="primary"
-                        onClick={() =>
-                          openCreate(newConnectionConfig(crypto.randomUUID(), new Date()))
-                        }
-                      >
-                        {t('manager.newConnection')}
-                      </Button>
-                    </EmptyState>
-                  )}
-                </ErrorBoundary>
-              </div>
-            </div>
-          </RadixDialog.Content>
-        </RadixDialog.Portal>
-      </RadixDialog.Root>
+                    {t('manager.newConnection')}
+                  </Button>
+                </EmptyState>
+              )}
+            </ErrorBoundary>
+          </div>
+        </DialogBody>
+      </Dialog>
 
       <UnsavedChangesDialog
         open={pendingAction !== null}

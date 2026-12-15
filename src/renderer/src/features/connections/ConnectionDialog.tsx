@@ -10,7 +10,15 @@ import {
   type SecretName
 } from '@shared/types/connection'
 import { Button } from '@renderer/components/ui/Button'
-import { Dialog } from '@renderer/components/ui/Dialog'
+import {
+  Dialog,
+  DIALOG_TAB,
+  DIALOG_TAB_LIST,
+  DialogBody,
+  DialogFooter,
+  DialogForm
+} from '@renderer/components/ui/Dialog'
+import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { AdvancedTab } from './AdvancedTab'
 import { AuthTab } from './AuthTab'
 import {
@@ -66,6 +74,7 @@ export function ConnectionDialog({
       title={editing ? t('dialog.editTitle') : t('dialog.newTitle')}
       description={editing?.name}
       size="lg"
+      layout="custom"
     >
       {target && <ConnectionForm target={target} onClose={onClose} onSaved={onSaved} />}
     </Dialog>
@@ -171,25 +180,15 @@ function ConnectionForm({
   }
 
   return (
-    <form
-      noValidate
-      className="flex flex-col"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save(false)
-      }}
-    >
-      <Tabs.Root value={tab} onValueChange={(value) => setTab(value as DialogTab)}>
-        <Tabs.List
-          aria-label={t('dialog.tabsLabel')}
-          className="-mx-5 -mt-4 mb-5 flex flex-wrap gap-x-1 border-b border-border px-4"
-        >
+    <DialogForm onSubmit={() => void save(false)}>
+      <Tabs.Root
+        value={tab}
+        onValueChange={(value) => setTab(value as DialogTab)}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <Tabs.List aria-label={t('dialog.tabsLabel')} className={DIALOG_TAB_LIST}>
           {DIALOG_TABS.map((id) => (
-            <Tabs.Trigger
-              key={id}
-              value={id}
-              className="relative -mb-px border-b-2 border-transparent px-3 py-2.5 text-fg-muted hover:text-fg data-[state=active]:border-accent data-[state=active]:text-fg"
-            >
+            <Tabs.Trigger key={id} value={id} className={DIALOG_TAB}>
               {t(`tabs.${id}`)}
               {tabsWithErrors.has(id) && (
                 <>
@@ -202,38 +201,43 @@ function ConnectionForm({
             </Tabs.Trigger>
           ))}
         </Tabs.List>
-        {DIALOG_TABS.map((id) => {
-          const TabComponent = TAB_COMPONENTS[id]
-          return (
-            <Tabs.Content key={id} value={id} className="min-h-80 focus:outline-none">
-              <TabComponent {...tabProps} />
-            </Tabs.Content>
-          )
-        })}
+        <DialogBody fixedHeight>
+          {DIALOG_TABS.map((id) => {
+            const TabComponent = TAB_COMPONENTS[id]
+            return (
+              <Tabs.Content key={id} value={id} className="focus:outline-none">
+                <TabComponent {...tabProps} />
+              </Tabs.Content>
+            )
+          })}
+        </DialogBody>
       </Tabs.Root>
 
-      <div className="-mx-5 -mb-4 mt-5 flex flex-wrap items-center gap-3 border-t border-border px-5 py-3">
-        <Button onClick={() => void runTest()} disabled={test.status === 'running' || saving}>
-          {t('dialog.test')}
+      <DialogFooter
+        start={
+          <>
+            <Button onClick={() => void runTest()} disabled={test.status === 'running' || saving}>
+              {t('dialog.test')}
+            </Button>
+            <TestResult state={test} />
+            {saveError && (
+              <InlineStatus tone="danger" role="alert" className="basis-full">
+                {saveError}
+              </InlineStatus>
+            )}
+          </>
+        }
+      >
+        <Button variant="subtle" onClick={onClose} disabled={saving}>
+          {t('dialog.cancel')}
         </Button>
-        <TestResult state={test} />
-        {saveError && (
-          <p role="alert" className="basis-full break-words text-danger">
-            {saveError}
-          </p>
-        )}
-        <div className="ml-auto flex flex-wrap justify-end gap-2">
-          <Button variant="subtle" onClick={onClose} disabled={saving}>
-            {t('dialog.cancel')}
-          </Button>
-          <Button type="submit" disabled={saving}>
-            {t('dialog.save')}
-          </Button>
-          <Button variant="primary" onClick={() => void save(true)} disabled={saving}>
-            {t('dialog.saveAndConnect')}
-          </Button>
-        </div>
-      </div>
-    </form>
+        <Button type="submit" disabled={saving}>
+          {t('dialog.save')}
+        </Button>
+        <Button variant="primary" onClick={() => void save(true)} disabled={saving}>
+          {t('dialog.saveAndConnect')}
+        </Button>
+      </DialogFooter>
+    </DialogForm>
   )
 }

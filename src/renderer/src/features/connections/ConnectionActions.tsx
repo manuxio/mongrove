@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { SavedConnection } from '@shared/types/connection'
 import { Button } from '@renderer/components/ui/Button'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
+import { DialogFooter } from '@renderer/components/ui/Dialog'
+import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { useErrorText } from './error-text'
 import { useConnectionsStore } from './store'
 
@@ -60,17 +62,18 @@ export function ConnectionActions({
   const shownError = actionError ?? error
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-border px-6 py-3">
-      <Button variant="danger-ghost" onClick={() => setDeleteOpen(true)}>
-        {t('actions.delete')}
-      </Button>
-      <div
-        role="status"
-        aria-live="polite"
-        className="min-w-0 flex-1 break-words text-danger select-text"
-      >
-        {shownError}
-      </div>
+    <DialogFooter
+      start={
+        <>
+          <Button variant="danger-ghost" onClick={() => setDeleteOpen(true)}>
+            {t('actions.delete')}
+          </Button>
+          <div role="status" aria-live="polite" className="min-w-0 flex-1">
+            {shownError && <InlineStatus tone="danger">{shownError}</InlineStatus>}
+          </div>
+        </>
+      }
+    >
       <Button onClick={() => guard(() => void duplicate())} disabled={busy}>
         {t('actions.duplicate')}
       </Button>
@@ -102,6 +105,6 @@ export function ConnectionActions({
           onDeleted()
         }}
       />
-    </div>
+    </DialogFooter>
   )
 }
