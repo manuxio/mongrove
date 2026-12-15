@@ -6,6 +6,7 @@ import { InlineError } from './editor/InlineError'
 import {
   CONTAIN_EVENTS,
   VALUE_FIELD_ATTRIBUTE,
+  navigationOf,
   useFocusOnOpen,
   useOutsidePointerDown,
   type EndHow
@@ -16,9 +17,9 @@ interface InlineKeyEditorProps {
   initial: string
   /** Translated problem of a candidate key (empty, duplicate), or null when valid. */
   validate: (key: string) => string | null
-  /** A changed, valid key was confirmed (Enter, or a click outside). */
+  /** A changed, valid key was confirmed (Enter, a click outside, or a move). */
   onConfirm: (key: string, how: EndHow) => void
-  /** Escape, or a click outside with an invalid or unchanged key. */
+  /** Escape, a click outside with an invalid or unchanged key, or a move with an unchanged key. */
   onCancel: (how: EndHow) => void
   className?: string
 }
@@ -26,6 +27,7 @@ interface InlineKeyEditorProps {
 /**
  * A field name renamed in place in the tree or table view. Enter confirms (only a valid
  * key), Escape cancels; a click outside confirms a valid change and drops an invalid one.
+ * Tab, Shift+Tab, ↓ and ↑ apply a valid key and move to another edit (see `EndHow`).
  */
 export function InlineKeyEditor({
   initial,
@@ -67,7 +69,12 @@ export function InlineKeyEditor({
         className="h-control-sm w-full"
         onChange={(event) => setText(event.target.value)}
         onKeyDown={(event) => {
-          if (event.key === 'Enter') {
+          const move = navigationOf(event)
+          if (move) {
+            // Applies a valid key and moves on; an invalid one stays with its error.
+            event.preventDefault()
+            if (!problem) finish(move)
+          } else if (event.key === 'Enter') {
             event.preventDefault()
             if (!problem) finish('key')
           } else if (event.key === 'Escape') {

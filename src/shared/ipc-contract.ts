@@ -137,7 +137,9 @@ export const IPC = {
   explorer: {
     listDatabases: 'explorer:listDatabases',
     databaseContents: 'explorer:databaseContents',
-    listIndexes: 'explorer:listIndexes'
+    listIndexes: 'explorer:listIndexes',
+    /** Estimated number of documents of a collection (status bar). */
+    estimatedCount: 'explorer:estimatedCount'
   },
   windows: {
     /** This window's id (BrowserWindow id). */
@@ -268,6 +270,8 @@ export interface InvokeContract {
   [IPC.explorer.listDatabases]: { request: ConnectionIdRequest; response: DatabaseInfo[] }
   [IPC.explorer.databaseContents]: { request: DatabaseRef; response: DatabaseContents }
   [IPC.explorer.listIndexes]: { request: CollectionRef; response: IndexInfo[] }
+  /** From collection metadata (fast, no scan); null for views and missing collections. */
+  [IPC.explorer.estimatedCount]: { request: CollectionRef; response: number | null }
 
   [IPC.windows.current]: { request: void; response: { windowId: number } }
   [IPC.windows.open]: { request: OpenWindowRequest; response: void }
@@ -383,6 +387,7 @@ export interface MongroveApi {
     listDatabases(connectionId: string): Promise<DatabaseInfo[]>
     databaseContents(ref: DatabaseRef): Promise<DatabaseContents>
     listIndexes(ref: CollectionRef): Promise<IndexInfo[]>
+    estimatedCount(ref: CollectionRef): Promise<number | null>
   }
   windows: {
     current(): Promise<{ windowId: number }>

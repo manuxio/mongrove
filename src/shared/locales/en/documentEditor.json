@@ -34,7 +34,8 @@
   },
   "typeMenu": {
     "label": "Type of {key}",
-    "more": "More types…"
+    "more": "More types…",
+    "shortcut": "Change the type (Alt+↓ from the value field)"
   },
   "json": {
     "label": "Document in shell syntax",

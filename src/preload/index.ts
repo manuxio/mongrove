@@ -74,7 +74,8 @@ const api: MongroveApi = {
   explorer: {
     listDatabases: (connectionId) => invoke(IPC.explorer.listDatabases, { connectionId }),
     databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),
-    listIndexes: (ref) => invoke(IPC.explorer.listIndexes, ref)
+    listIndexes: (ref) => invoke(IPC.explorer.listIndexes, ref),
+    estimatedCount: (ref) => invoke(IPC.explorer.estimatedCount, ref)
   },
   windows: {
     current: () => invoke(IPC.windows.current),

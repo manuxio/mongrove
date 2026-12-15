@@ -105,6 +105,24 @@ export class ExplorerService {
   }
 
   /** Indexes of a collection; empty for views and missing collections. */
+  /**
+   * Number of documents from the collection's metadata (`estimatedDocumentCount`: no scan,
+   * cheap on large collections). Null when the collection does not exist or is a view.
+   */
+  async estimatedCount(ref: CollectionRef): Promise<number | null> {
+    const db = this.provider.getClient(ref.connectionId).db(ref.database)
+    try {
+      const found = await db
+        .listCollections({ name: ref.collection }, { nameOnly: false })
+        .toArray()
+      const info = found[0] as Document | undefined
+      if (!info || info.type === 'view') return null
+      return await db.collection(ref.collection).estimatedDocumentCount({ maxTimeMS: 5000 })
+    } catch (error) {
+      throw toQueryError(error)
+    }
+  }
+
   async listIndexes(ref: CollectionRef): Promise<IndexInfo[]> {
     const collection = this.provider
       .getClient(ref.connectionId)

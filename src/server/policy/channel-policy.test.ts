@@ -39,6 +39,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.explorer.listDatabases]: { connectionId: CONNECTION_ID },
   [IPC.explorer.databaseContents]: { connectionId: CONNECTION_ID, database: 'db' },
   [IPC.explorer.listIndexes]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
+  [IPC.explorer.estimatedCount]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
   [IPC.windows.current]: undefined,
   [IPC.windows.open]: {},
   [IPC.windows.tabMoved]: { sourceWindowId: 1, tabId: 't1' },

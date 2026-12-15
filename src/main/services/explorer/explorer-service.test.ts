@@ -122,6 +122,23 @@ describe('ExplorerService.listIndexes', () => {
   })
 })
 
+describe('ExplorerService.estimatedCount', () => {
+  const ref = (collection: string) => ({
+    connectionId: TEST_CONNECTION_ID,
+    database: 'shop',
+    collection
+  })
+
+  it('counts the documents of a collection', async () => {
+    expect(await explorer.estimatedCount(ref('orders'))).toBe(2)
+  })
+
+  it('returns null for views and missing collections', async () => {
+    expect(await explorer.estimatedCount(ref('bigOrders'))).toBeNull()
+    expect(await explorer.estimatedCount(ref('missing'))).toBeNull()
+  })
+})
+
 describe('ExplorerService with a user without listDatabases privilege', () => {
   let server: MongoMemoryServer | undefined
   let client: MongoClient | undefined

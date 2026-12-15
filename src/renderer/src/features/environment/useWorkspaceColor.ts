@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { workspaceColorVars } from './tint'
+import { effectiveWorkspaceStyle, workspaceColorVars } from './tint'
 import { useActiveConnectionAppearance } from './useActiveConnectionAppearance'
 
 /** Attribute on <html> read by app/styles.css: the workspace colour style in use. */
@@ -14,7 +14,10 @@ export const WORKSPACE_COLOR_ATTRIBUTE = 'data-workspace-color'
 export function useWorkspaceColor(): void {
   const appearance = useActiveConnectionAppearance()?.appearance
   const color = appearance?.color ?? null
-  const style = appearance?.workspaceColor.style ?? 'none'
+  const style = effectiveWorkspaceStyle(
+    appearance?.workspaceColor.style ?? 'none',
+    appearance?.warningBar.enabled ?? false
+  )
   const strength = appearance?.workspaceColor.strength ?? 0
 
   useEffect(() => {

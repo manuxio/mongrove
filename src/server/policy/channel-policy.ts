@@ -56,6 +56,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.explorer.listDatabases]: read(byConnectionId),
   [IPC.explorer.databaseContents]: read(byConnectionId),
   [IPC.explorer.listIndexes]: read(byConnectionId),
+  [IPC.explorer.estimatedCount]: read(byConnectionId),
 
   [IPC.windows.current]: 'user',
   [IPC.windows.open]: 'user',

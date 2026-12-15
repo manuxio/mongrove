@@ -16,6 +16,14 @@ import {
 } from './CopyContextMenu'
 import { fromField, isCtrl, type DocumentViewHandlers } from './document-view'
 import {
+  inlineEditable,
+  isEditNavigation,
+  sameRootLabels,
+  treeKeyTarget,
+  treeValueTarget,
+  type TreeEditTarget
+} from './edit-navigation'
+import {
   flattenTree,
   isTreeKey,
   navigateTree,
@@ -49,7 +57,8 @@ interface TreeViewProps {
  * rendered, so thousands of documents with nested fields stay smooth. Keyboard: ↑ ↓ move,
  * ← → collapse/expand, Home/End, Ctrl+C copies the selected documents (or the focused
  * value), Ctrl+A selects every document, F2 edits the focused value. Double-click on a
- * value or a key edits it in place.
+ * value or a key edits it in place; while editing, Tab / Shift+Tab move to the next /
+ * previous value of the document and ↓ / ↑ to the next / previous value or key.
  */
 export function TreeView({
   roots,
@@ -84,12 +93,13 @@ export function TreeView({
     overscan: 12
   })
   const [menuRow, setMenuRow] = useState<TreeRow | null>(null)
-  const [editing, setEditing] = useState<{ id: string; mode: 'value' | 'key' } | null>(null)
-  // Another page or query: stop editing.
+  const [editing, setEditing] = useState<TreeEditTarget>(null)
+  // Another page or query: stop editing. An applied edit changes the roots too (the pending
+  // value is shown) but not their labels, and the edit that follows a Tab goes on.
   const [shownRoots, setShownRoots] = useState(roots)
   if (shownRoots !== roots) {
     setShownRoots(roots)
-    setEditing(null)
+    if (!sameRootLabels(shownRoots, roots)) setEditing(null)
   }
   const idPrefix = useId()
   const domId = (rowId: string): string => `${idPrefix}-${encodeURIComponent(rowId)}`
@@ -116,7 +126,38 @@ export function TreeView({
   /** Leaves editing; the view takes the focus back unless the user clicked elsewhere. */
   const endEdit = (how: EndHow): void => {
     setEditing(null)
-    if (how === 'key') scrollRef.current?.focus()
+    if (how !== 'outside') scrollRef.current?.focus()
+  }
+
+  /**
+   * Ends the edit of `row`: Tab, Shift+Tab, ↓ and ↑ go on to the next edit (`newKey` is the
+   * applied name of a renamed field), anything else leaves editing.
+   */
+  const finishEdit = (row: TreeRow, how: EndHow, newKey: string | null = null): void => {
+    let target: TreeEditTarget = null
+    if (editing && isEditNavigation(how)) {
+      if (editing.mode === 'key') {
+        target = treeKeyTarget(rows, row, newKey, how, inlineEditable)
+      } else {
+        const id = treeValueTarget(rows, row.id, how, inlineEditable)
+        target = id === null ? null : { id, mode: 'value' }
+      }
+    }
+    if (!target) {
+      endEdit(how)
+      return
+    }
+    setEditing(target)
+    const targetId = target.id
+    // A renamed row keeps its position: its new id is not among the current rows yet.
+    const found = rows.findIndex((candidate) => candidate.id === targetId)
+    const index = found >= 0 ? found : rows.findIndex((candidate) => candidate.id === row.id)
+    const next = rows[index]
+    setState({ ...current, selectedId: targetId })
+    if (index >= 0) virtualizer.scrollToIndex(index, { align: 'auto' })
+    if (documents && next && next.rootIndex !== row.rootIndex) {
+      documents.onSelect(next.rootIndex, {})
+    }
   }
 
   const validateKey = (row: TreeRow, key: string): string | null => {
@@ -277,15 +318,15 @@ export function TreeView({
                     }
                   }}
                   onConfirmEdit={(value, how) => {
-                    endEdit(how)
+                    finishEdit(row, how)
                     documents?.onEditValue(row.rootIndex, row.path, value)
                   }}
                   validateKey={(key) => validateKey(row, key)}
                   onConfirmRename={(key, how) => {
-                    endEdit(how)
+                    finishEdit(row, how, key)
                     documents?.onRenameField(row.rootIndex, row.path, key)
                   }}
-                  onCancelEdit={endEdit}
+                  onCancelEdit={(how) => finishEdit(row, how)}
                 />
               )
             })}

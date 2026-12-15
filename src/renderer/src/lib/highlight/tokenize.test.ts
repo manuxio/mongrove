@@ -163,6 +163,203 @@ foreach ($cursor as $doc) { echo $doc->name; }`
   })
 })
 
+describe('tokenize — csharp', () => {
+  it('colours keywords, driver types and verbatim strings', () => {
+    const code = `using MongoDB.Bson;
+var filter = new BsonDocument { { "n", new BsonInt64(5L) }, { "r", new BsonRegularExpression(@"a\\d""x""", "i") } };
+var c = 'x'; // done
+var m = 1.5m;`
+    expect(colored(code, 'csharp')).toEqual([
+      'keyword:using',
+      'keyword:var',
+      'keyword:new',
+      'string:"n"',
+      'keyword:new',
+      'number:BsonInt64',
+      'number:5L',
+      'string:"r"',
+      'keyword:new',
+      'bson:BsonRegularExpression',
+      'string:@"a\\d""x"""',
+      'string:"i"',
+      'keyword:var',
+      "string:'x'",
+      'comment:// done',
+      'keyword:var',
+      'number:1.5m'
+    ])
+  })
+
+  it('reads interpolated and multi-line verbatim strings', () => {
+    expect(colored('$"a {b}" + @"line\nnext"', 'csharp')).toEqual([
+      'string:$"a {b}"',
+      'string:@"line\nnext"'
+    ])
+    expect(kindOf('BsonNull.Value', 'csharp', 'BsonNull')).toBe('null')
+    expect(kindOf('BsonMinKey.Value', 'csharp', 'BsonMinKey')).toBe('bson')
+  })
+})
+
+describe('tokenize — java', () => {
+  it('colours keywords, long literals, chars and text blocks', () => {
+    const code = `import org.bson.types.ObjectId;
+Document filter = new Document("_id", new ObjectId("1")).append("n", 9007199254740993L);
+char c = '\\n';
+String t = """
+  multi "line"
+  """;`
+    expect(colored(code, 'java')).toEqual([
+      'keyword:import',
+      'objectId:ObjectId',
+      'keyword:new',
+      'string:"_id"',
+      'keyword:new',
+      'objectId:ObjectId',
+      'string:"1"',
+      'string:"n"',
+      'number:9007199254740993L',
+      'keyword:char',
+      "string:'\\n'",
+      'string:"""\n  multi "line"\n  """'
+    ])
+  })
+
+  it('colours BSON classes and constants', () => {
+    expect(kindOf('new BsonTimestamp(1, 2)', 'java', 'BsonTimestamp')).toBe('bson')
+    expect(kindOf('Decimal128.parse("1")', 'java', 'Decimal128')).toBe('number')
+    expect(kindOf('x = null', 'java', 'null')).toBe('null')
+  })
+})
+
+describe('tokenize — rust', () => {
+  it('colours macros, document keys, suffixed numbers and raw strings', () => {
+    const code = `let filter = doc! { "n": 5_i64, "r": Regex { pattern: r#""a"\\d"#.to_string() }, "x": null };
+println!("{}", b"bytes");`
+    expect(colored(code, 'rust')).toEqual([
+      'keyword:let',
+      'bson:doc!',
+      'key:"n"',
+      'number:5_i64',
+      'key:"r"',
+      'bson:Regex',
+      'key:pattern',
+      'string:r#""a"\\d"#',
+      'key:"x"',
+      'null:null',
+      'keyword:println!',
+      'string:"{}"',
+      'string:b"bytes"'
+    ])
+  })
+
+  it('tells chars from lifetimes and paths from keys', () => {
+    expect(colored("fn f<'a>(x: &'a str) -> char { 'x' }", 'rust')).toEqual([
+      'keyword:fn',
+      'keyword:str',
+      'keyword:char',
+      "string:'x'"
+    ])
+    expect(colored('{ a::b }', 'rust')).toEqual([])
+    expect(kindOf('let c = Bson::MinKey;', 'rust', 'MinKey')).toBe('bson')
+    expect(kindOf('x != y', 'rust', 'x')).toBe('plain')
+  })
+})
+
+describe('tokenize — go', () => {
+  it('colours struct keys, typed values and raw strings', () => {
+    const code = `filter := bson.D{{Key: "r", Value: bson.Regex{Pattern: \`a\\d+\\\`, Options: "i"}}}
+var n = int64(5) // big`
+    expect(colored(code, 'go')).toEqual([
+      'key:Key',
+      'string:"r"',
+      'key:Value',
+      'bson:Regex',
+      'key:Pattern',
+      'string:`a\\d+\\`',
+      'key:Options',
+      'string:"i"',
+      'keyword:var',
+      'keyword:int64',
+      'number:5',
+      'comment:// big'
+    ])
+  })
+
+  it('does not read declarations as keys', () => {
+    expect(
+      colored('{\nctx := context.Background()\nclient, err := f()\nif err != nil {}', 'go')
+    ).toEqual(['keyword:if', 'null:nil'])
+    expect(kindOf('bson.ObjectIDFromHex("1")', 'go', 'ObjectIDFromHex')).toBe('objectId')
+    expect(kindOf("r := 'x'", 'go', "'x'")).toBe('string')
+  })
+})
+
+describe('tokenize — c', () => {
+  it('colours directives, BCON macros and octal escapes', () => {
+    const code = `#include <mongoc/mongoc.h>
+bson_t *filter = BCON_NEW("a", BCON_INT64(5), "s", BCON_UTF8("x\\001?\\?="), "n", BCON_NULL);
+/* done */ return 0x1Fu;`
+    expect(colored(code, 'c')).toEqual([
+      'keyword:#include',
+      'string:<mongoc/mongoc.h>',
+      'bson:BCON_NEW',
+      'string:"a"',
+      'number:BCON_INT64',
+      'number:5',
+      'string:"s"',
+      'string:BCON_UTF8',
+      'string:"x\\001?\\?="',
+      'string:"n"',
+      'null:BCON_NULL',
+      'comment:/* done */',
+      'keyword:return',
+      'number:0x1Fu'
+    ])
+  })
+
+  it('reads a directive only at the start of a line', () => {
+    expect(kindOf('  #define X 1', 'c', '#define')).toBe('keyword')
+    expect(kindOf('a # b', 'c', '#')).toBe('plain')
+    expect(colored('double d = NAN; char c = NULL;', 'c')).toEqual([
+      'keyword:double',
+      'number:NAN',
+      'keyword:char',
+      'null:NULL'
+    ])
+  })
+})
+
+describe('tokenize — cpp', () => {
+  it('colours builders, BSON types and raw strings', () => {
+    const code = `auto filter = make_document(kvp("r", bsoncxx::types::b_regex{R"x(a\\d+)")x", "i"}), kvp("n", bsoncxx::types::b_null{}));
+const std::uint8_t b[] = {0x01}; // bytes`
+    expect(colored(code, 'cpp')).toEqual([
+      'keyword:auto',
+      'string:"r"',
+      'bson:b_regex',
+      'string:R"x(a\\d+)")x"',
+      'string:"i"',
+      'string:"n"',
+      'null:b_null',
+      'keyword:const',
+      'number:0x01',
+      'comment:// bytes'
+    ])
+  })
+
+  it('reads prefixed strings and C++ keywords', () => {
+    expect(colored('auto s = u8"x"; nullptr; static_cast<int>(1.5f);', 'cpp')).toEqual([
+      'keyword:auto',
+      'string:u8"x"',
+      'null:nullptr',
+      'keyword:static_cast',
+      'keyword:int',
+      'number:1.5f'
+    ])
+    expect(kindOf('bsoncxx::oid{"1"}', 'cpp', 'oid')).toBe('objectId')
+  })
+})
+
 describe('tokenize — robustness', () => {
   const samples = [
     '',
@@ -182,7 +379,24 @@ describe('tokenize — robustness', () => {
     'ünïcödé: "✓" 🚀 { é: 1 }',
     '\r\n// x\r\ny',
     '1.2.3e+-4..5',
-    '#[Attr] $x'
+    '#[Attr] $x',
+    "'",
+    "'\\",
+    "'ab",
+    'r#"',
+    'r##"a"#',
+    '@"',
+    '@"a""',
+    '$@"',
+    'R"(',
+    'R"x(a)y"',
+    'u8"',
+    '#include <',
+    '#',
+    '`a\\',
+    '5_i64x.0f',
+    'doc!',
+    "b'"
   ]
 
   it('never throws and always gives back the input', () => {

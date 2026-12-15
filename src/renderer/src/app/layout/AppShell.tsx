@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next'
-import { WarningBar } from '../../features/environment/WarningBar'
 import type { ThemeState } from '../theme'
 import { ConnectButton } from './ConnectButton'
 import { MainArea } from './MainArea'
@@ -28,7 +27,6 @@ export function AppShell({ theme }: AppShellProps): React.JSX.Element {
         onToggleTheme={() => theme.setTheme(theme.isDark ? 'light' : 'dark')}
         toolbar={<ConnectButton />}
       />
-      <WarningBar />
       <div className="flex min-h-0 flex-1">
         <Sidebar width={sidebarWidth} />
         <Splitter

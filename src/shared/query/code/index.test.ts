@@ -6,6 +6,7 @@ import { buildFindCode, QUERY_CODE_LANGUAGES } from './index'
 
 const target = { database: 'shop', collection: 'orders' }
 const empty: QueryText = { filter: '', projection: '', sort: '', skip: 0, limit: 0 }
+const DRIVER_LANGUAGES = QUERY_CODE_LANGUAGES.filter((language) => language !== 'shell')
 const comments = {
   connectionString: 'Replace with your connection string.',
   invalidField: (field: string) => `The ${field} has a syntax error.`
@@ -22,21 +23,38 @@ describe('buildFindCode', () => {
     expect(buildFindCode('shell', target, query, comments)).toBe(buildFindShellCode(target, query))
   })
 
-  it.each(['node', 'python', 'php'] as const)(
-    '%s: always uses the placeholder connection string',
-    (language) => {
-      const code = buildFindCode(language, target, empty, comments)
-      expect(code).toContain('mongodb://localhost:27017')
-      expect(code).toContain('Replace with your connection string.')
-    }
-  )
+  it.each(DRIVER_LANGUAGES)('%s: always uses the placeholder connection string', (language) => {
+    const code = buildFindCode(language, target, empty, comments)
+    expect(code).toContain('mongodb://localhost:27017')
+    expect(code).toContain('Replace with your connection string.')
+  })
 
-  it.each(['node', 'python', 'php'] as const)('%s: comments are kept on one line', (language) => {
+  it.each(DRIVER_LANGUAGES)('%s: comments are kept on one line', (language) => {
     const code = buildFindCode(language, target, empty, {
       connectionString: 'Line one\nline two',
       invalidField: () => ''
     })
     expect(code).toContain('Line one line two')
+  })
+
+  it('offers every language', () => {
+    expect(QUERY_CODE_LANGUAGES).toEqual([
+      'shell',
+      'node',
+      'python',
+      'php',
+      'csharp',
+      'java',
+      'rust',
+      'go',
+      'c',
+      'cpp'
+    ])
+  })
+
+  it.each(DRIVER_LANGUAGES)('%s: comments the fields that do not parse', (language) => {
+    const code = buildFindCode(language, target, { ...empty, filter: '{ a: ' }, comments)
+    expect(code).toContain('The filter has a syntax error.')
   })
 
   it('converts DBRef and Symbol', () => {
