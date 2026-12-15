@@ -52,7 +52,10 @@ export function GroupDetails({
       <header className="flex flex-wrap items-start gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id={titleId} className="min-w-0 truncate text-title font-semibold">
+            <h3
+              id={titleId}
+              className={`min-w-0 truncate text-title font-semibold ${group.managed ? '' : 'font-mono'}`}
+            >
               {name}
             </h3>
             {group.isAdminGroup && (
@@ -64,18 +67,16 @@ export function GroupDetails({
               <Badge title={t('source.signInHint')}>{t('source.signIn')}</Badge>
             )}
           </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-ui-sm">
-            <dt className="text-fg-muted">{t('groups.id')}</dt>
-            <dd className="font-mono break-all select-text">{group.id}</dd>
-            {group.managed && (
-              <>
-                <dt className="text-fg-muted">{t('groups.description')}</dt>
-                <dd className={group.description ? 'select-text' : 'text-fg-muted'}>
-                  {group.description || t('groups.noDescription')}
-                </dd>
-              </>
-            )}
-          </dl>
+          {group.managed && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-ui-sm">
+              <dt className="text-fg-muted">{t('groups.id')}</dt>
+              <dd className="font-mono break-all select-text">{group.id}</dd>
+              <dt className="text-fg-muted">{t('groups.description')}</dt>
+              <dd className={group.description ? 'select-text' : 'text-fg-muted'}>
+                {group.description || t('groups.noDescription')}
+              </dd>
+            </dl>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {group.managed ? (
@@ -244,7 +245,10 @@ function AddMember({ group, users }: { group: AdminGroup; users: KnownUser[] }):
                       size="sm"
                       disabled={saving}
                       aria-label={t('groups.addLabel', { name: display })}
-                      onClick={() => void setGroupMembers(group.id, [...group.members, user.sub])}
+                      onClick={() => {
+                        setQuery('')
+                        void setGroupMembers(group.id, [...group.members, user.sub])
+                      }}
                     >
                       {t('groups.add')}
                     </Button>

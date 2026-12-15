@@ -168,13 +168,15 @@ function GroupRow({
   return (
     <tr className="border-b border-border">
       <th scope="row" className={ROW_HEADER}>
-        <span className="flex items-center gap-2 whitespace-nowrap">
-          <span className="max-w-56 truncate" title={group.id}>
-            {name}
+        <span className="flex min-h-control items-center gap-2 whitespace-nowrap">
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="max-w-56 truncate" title={group.id}>
+              {name}
+            </span>
+            {name !== group.id && (
+              <span className="font-mono text-ui-sm font-normal text-fg-muted">{group.id}</span>
+            )}
           </span>
-          {name !== group.id && (
-            <span className="font-mono text-ui-xs font-normal text-fg-muted">{group.id}</span>
-          )}
           {group.isAdminGroup && (
             <Badge tone="accent" title={t('source.adminGroupHint')}>
               {t('source.adminGroup')}
@@ -183,7 +185,7 @@ function GroupRow({
         </span>
       </th>
       {group.isAdminGroup ? (
-        <td colSpan={columns.length} className={`${CELL} text-fg-muted`}>
+        <td colSpan={columns.length} className={`${CELL} align-middle text-fg-muted`}>
           {t('matrix.adminAll')}
         </td>
       ) : (
@@ -219,7 +221,7 @@ function UserRow({
   return (
     <tr className="border-b border-border last:border-b-0">
       <th scope="row" className={ROW_HEADER}>
-        <span className="flex items-center gap-2 whitespace-nowrap">
+        <span className="flex min-h-control items-center gap-2 whitespace-nowrap">
           <span className="max-w-56 truncate" title={user.sub}>
             {name}
           </span>
@@ -227,7 +229,7 @@ function UserRow({
         </span>
       </th>
       {user.isAdmin ? (
-        <td colSpan={columns.length} className={`${CELL} text-fg-muted`}>
+        <td colSpan={columns.length} className={`${CELL} align-middle text-fg-muted`}>
           {t('matrix.adminAll')}
         </td>
       ) : (
