@@ -5,7 +5,8 @@
     "label": "Administration sections",
     "access": "Access",
     "groups": "Groups",
-    "connections": "Connections"
+    "connections": "Connections",
+    "mcp": "MCP"
   },
   "toolbar": "Access tools",
   "search": "Search users, groups and connections",

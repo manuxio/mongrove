@@ -7,11 +7,12 @@ import { useCanAdminister } from '../access/hooks'
 import { AccessSection } from './AccessSection'
 import { ADMIN_SECTIONS, useAdminDialog } from './dialog-store'
 import { GroupsSection } from './GroupsSection'
+import { McpAdminSection } from '../mcp/McpAdminSection'
 
 /**
  * Administration (server mode, admins): Access (users and the access matrix), Groups
- * (groups and their members) and Connections (the full connection manager). Opened from the
- * user menu.
+ * (groups and their members), Connections (the full connection manager) and MCP (the MCP
+ * switch, connections exposed, tokens and activity). Opened from the user menu.
  */
 export function AdminDialog(): React.JSX.Element | null {
   const { t } = useTranslation('admin')
@@ -71,6 +72,14 @@ export function AdminDialog(): React.JSX.Element | null {
                 className="flex min-h-0 flex-1 flex-col focus-visible:outline-none"
               >
                 {body}
+              </Tabs.Content>
+              <Tabs.Content
+                value="mcp"
+                className="flex min-h-0 flex-1 flex-col focus-visible:outline-none"
+              >
+                <ErrorBoundary>
+                  <McpAdminSection />
+                </ErrorBoundary>
               </Tabs.Content>
             </Tabs.Root>
           </Dialog>

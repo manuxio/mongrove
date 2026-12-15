@@ -8,6 +8,8 @@ import { useCurrentUser, useIsServerMode } from '@renderer/platform/mode'
 import { NewWindowIcon, ShieldIcon, SignOutIcon, UserIcon } from '../../app/icons'
 import { canAdminister } from '../access/permissions'
 import { useAdminDialog } from '../admin/dialog-store'
+import { useMcpDialog } from '../mcp/dialog-store'
+import { PlugIcon } from '../mcp/icons'
 
 /** Opens another browser tab on the same workspace ("New window" in server mode). */
 export function openNewBrowserWindow(): void {
@@ -16,13 +18,14 @@ export function openNewBrowserWindow(): void {
 
 /**
  * Server mode: the signed-in user's name in the top bar, with a menu: name and email,
- * New window, Administration (admins) and Sign out. Renders nothing in the desktop app.
+ * New window, MCP, Administration (admins) and Sign out. Renders nothing in the desktop app.
  */
 export function UserMenu(): React.JSX.Element | null {
   const { t } = useTranslation('auth')
   const serverMode = useIsServerMode()
   const user = useCurrentUser()
   const openAdmin = useAdminDialog((state) => state.open)
+  const openMcp = useMcpDialog((state) => state.open)
   // Sign out is a POST (CSRF-safe, no script needed): a hidden form submitted from the menu.
   const signOutForm = useRef<HTMLFormElement>(null)
   if (!serverMode || !user) return null
@@ -57,6 +60,10 @@ export function UserMenu(): React.JSX.Element | null {
             <DropdownMenu.Item className={MENU_ITEM} onSelect={openNewBrowserWindow}>
               <NewWindowIcon className="size-4 text-fg-muted" />
               {t('userMenu.newWindow')}
+            </DropdownMenu.Item>
+            <DropdownMenu.Item className={MENU_ITEM} onSelect={() => openMcp()}>
+              <PlugIcon className="size-4 text-fg-muted" />
+              {t('mcp:menu')}
             </DropdownMenu.Item>
             {canAdminister({ mode: 'server', user }) && (
               <DropdownMenu.Item className={MENU_ITEM} onSelect={() => openAdmin()}>

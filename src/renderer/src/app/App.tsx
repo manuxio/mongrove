@@ -2,6 +2,8 @@ import { ErrorBoundary } from '../components/ui/ErrorBoundary'
 import { SessionEndedNotice } from '../features/account/SessionEndedNotice'
 import { AdminDialog } from '../features/admin/AdminDialog'
 import { ConnectionManager } from '../features/connections/ConnectionManager'
+import { McpConfirmDialog } from '../features/mcp/McpConfirmDialog'
+import { McpUserDialog } from '../features/mcp/McpUserDialog'
 import { RestoreTabsDialog } from '../features/session/RestoreTabsDialog'
 import { SettingsDialog } from '../features/settings/SettingsDialog'
 import { AppShell } from './layout/AppShell'
@@ -18,6 +20,8 @@ export function App(): React.JSX.Element {
       <RestoreTabsDialog />
       <SettingsDialog />
       <AdminDialog />
+      <McpUserDialog />
+      <McpConfirmDialog />
       <SessionEndedNotice />
     </ErrorBoundary>
   )

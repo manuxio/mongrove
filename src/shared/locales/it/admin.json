@@ -5,7 +5,8 @@
     "label": "Sezioni dell'amministrazione",
     "access": "Accessi",
     "groups": "Gruppi",
-    "connections": "Connessioni"
+    "connections": "Connessioni",
+    "mcp": "MCP"
   },
   "toolbar": "Strumenti degli accessi",
   "search": "Cerca utenti, gruppi e connessioni",
