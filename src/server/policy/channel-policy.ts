@@ -1,0 +1,121 @@
+import { IPC, type InvokeChannel, type InvokeRequest } from '@shared/ipc-contract'
+import type { AccessLevel, CurrentUser } from '@shared/types/auth'
+import { AUTH_ERROR_CODES } from '@shared/types/ipc'
+import { IpcRequestError } from '../../main/ipc/errors'
+
+/**
+ * Authorization policy of an invoke channel (features/server-mode.md, "Authorization"):
+ * - `public`: anyone, even without a session;
+ * - `user`: any signed-in user (the handler works on that user's own data);
+ * - `admin`: global admins only;
+ * - `denied`: never available in server mode (e.g. native file dialogs);
+ * - `{ connection }`: needs that access level to the connection named in the request.
+ */
+export type ChannelPolicy<C extends InvokeChannel = InvokeChannel> =
+  'public' | 'user' | 'admin' | 'denied' | ConnectionPolicy<C>
+
+export interface ConnectionPolicy<C extends InvokeChannel = InvokeChannel> {
+  connection: 'read' | 'write'
+  /** Extracts the connection id from the validated request. (Method syntax: bivariant.) */
+  connectionId(request: InvokeRequest<C>): string
+}
+
+/** One policy per channel. A channel added to the contract without a policy does not compile. */
+export type ChannelPolicyTable = { readonly [C in InvokeChannel]: ChannelPolicy<C> }
+
+const read = <C extends InvokeChannel>(
+  connectionId: (request: InvokeRequest<C>) => string
+): ConnectionPolicy<C> => ({ connection: 'read', connectionId })
+
+const byConnectionId = (request: { connectionId: string }): string => request.connectionId
+
+export const CHANNEL_POLICY: ChannelPolicyTable = {
+  [IPC.app.getInfo]: 'public',
+
+  [IPC.settings.get]: 'user',
+  [IPC.settings.set]: 'user',
+
+  // Uploads replace local file paths in server mode.
+  [IPC.dialog.openFile]: 'denied',
+
+  // Filtered to the user's assignments by the handler.
+  [IPC.connections.list]: 'user',
+  [IPC.connections.save]: 'admin',
+  [IPC.connections.delete]: 'admin',
+  [IPC.connections.duplicate]: 'admin',
+  [IPC.connections.test]: 'admin',
+  [IPC.connections.connect]: read(byConnectionId),
+  // Only ever touches the user's own state; must work even after access was revoked.
+  [IPC.connections.disconnect]: 'user',
+  [IPC.connections.statuses]: 'user',
+
+  [IPC.explorer.listDatabases]: read(byConnectionId),
+  [IPC.explorer.databaseContents]: read(byConnectionId),
+  [IPC.explorer.listIndexes]: read(byConnectionId),
+
+  [IPC.windows.current]: 'user',
+  [IPC.windows.open]: 'user',
+  [IPC.windows.tabMoved]: 'user',
+
+  [IPC.session.load]: 'user',
+  [IPC.session.save]: 'user',
+  [IPC.session.recentTabs]: 'user',
+  [IPC.session.addRecentTabs]: 'user',
+  [IPC.session.clearRecentTabs]: 'user',
+
+  [IPC.admin.listUsers]: 'admin',
+  [IPC.admin.addUser]: 'admin',
+  [IPC.admin.removeUser]: 'admin',
+  [IPC.admin.listAssignments]: 'admin',
+  [IPC.admin.setAssignment]: 'admin',
+  [IPC.admin.uploadFile]: 'admin',
+
+  [IPC.query.find]: read(byConnectionId),
+  [IPC.query.count]: read(byConnectionId),
+  [IPC.query.explain]: read(byConnectionId),
+  // Operations are owned per session: cancel only finds the caller's own.
+  [IPC.query.cancel]: 'user'
+}
+
+/** Looks up a user's access to a connection (null = none). */
+export type AccessLookup = (user: CurrentUser, connectionId: string) => AccessLevel | null
+
+export function isConnectionPolicy(policy: ChannelPolicy): policy is ConnectionPolicy {
+  return typeof policy === 'object'
+}
+
+/**
+ * Enforces `policy` for `user` (null = no session) and the validated `request`. Throws an
+ * `IpcRequestError` with an `errors:auth.*` code when the call is not allowed.
+ */
+export function authorize<C extends InvokeChannel>(
+  policy: ChannelPolicy<C>,
+  user: CurrentUser | null,
+  request: InvokeRequest<C>,
+  accessOf: AccessLookup
+): void {
+  if (policy === 'public') return
+  if (user === null) {
+    throw new IpcRequestError(AUTH_ERROR_CODES.unauthenticated, 'Not signed in')
+  }
+  if (policy === 'user') return
+  if (policy === 'denied') {
+    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Not available in server mode')
+  }
+  if (policy === 'admin') {
+    if (!user.isAdmin) throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
+    return
+  }
+  const access = accessOf(user, policy.connectionId(request))
+  if (access === null) {
+    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'No access to this connection')
+  }
+  if (policy.connection === 'write' && access !== 'readwrite') {
+    throw new IpcRequestError(AUTH_ERROR_CODES.readOnlyAccess, 'Read-only access')
+  }
+}
+
+/** Every invoke channel of the contract, from the `IPC` name table. */
+export function allInvokeChannels(): InvokeChannel[] {
+  return Object.values(IPC).flatMap((domain) => Object.values(domain) as InvokeChannel[])
+}

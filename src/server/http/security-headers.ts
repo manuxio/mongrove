@@ -1,0 +1,44 @@
+import type { ServerResponse } from 'node:http'
+
+/**
+ * Content-Security-Policy of the app: the same as the desktop renderer
+ * (`src/renderer/index.html`), plus the WebSocket origin, `frame-ancestors 'none'` and
+ * `form-action 'self'`.
+ */
+export function appCsp(publicOrigin: string): string {
+  const wsOrigin = publicOrigin.replace(/^http/, 'ws')
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    `connect-src 'self' ${wsOrigin}`,
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'"
+  ].join('; ')
+}
+
+/** CSP of the server's own pages (sign-in): no script at all, inline styles only. */
+export const PAGE_CSP = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "img-src 'self' data:",
+  "form-action 'self'",
+  "base-uri 'none'",
+  "frame-ancestors 'none'"
+].join('; ')
+
+/** Headers on every response. */
+export function setSecurityHeaders(response: ServerResponse, csp: string): void {
+  response.setHeader('Content-Security-Policy', csp)
+  response.setHeader('X-Content-Type-Options', 'nosniff')
+  // Not `no-referrer`: browsers would then send `Origin: null` on form posts, which the
+  // same-origin check refuses.
+  response.setHeader('Referrer-Policy', 'same-origin')
+  response.setHeader('X-Frame-Options', 'DENY')
+  response.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
+  response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+}

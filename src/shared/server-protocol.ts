@@ -9,6 +9,13 @@ import type { IpcResult } from './types/ipc'
 
 export const SERVER_WS_PATH = '/api/ws'
 
+/**
+ * Optional query parameter of the WebSocket URL: a random key (8–128 characters of
+ * `[A-Za-z0-9_-]`) that the browser tab keeps in `sessionStorage`, so that after a reload the
+ * tab gets its own window session back (`/api/ws?window=<key>`).
+ */
+export const SERVER_WS_WINDOW_PARAM = 'window'
+
 /** Largest frame accepted by either side, in bytes. */
 export const SERVER_WS_MAX_FRAME = 16 * 1024 * 1024
 

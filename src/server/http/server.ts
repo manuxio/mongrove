@@ -1,0 +1,237 @@
+import { constants } from 'node:fs'
+import { access } from 'node:fs/promises'
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { extname, resolve } from 'node:path'
+import { SERVER_HTTP } from '@shared/server-protocol'
+import type { ServerApp } from '../app'
+import type { AuthProvider } from '../auth/auth-provider'
+import { languageFromAcceptLanguage } from '../auth/language'
+import { MockAuthProvider, sendLoginPage } from '../auth/mock-provider'
+import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from '../auth/session-store'
+import { createWebSocketEndpoint, type WebSocketEndpoint } from '../ws/ws-server'
+import { RETURN_TO_PARAM, cookieOf, isSameOrigin, requestOrigin, safeNextPath } from './request'
+import { PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
+import { resolveStaticFile, sendStaticFile } from './static-files'
+
+export interface HttpServerOptions {
+  pingIntervalMs?: number
+  log?: (message: string) => void
+}
+
+export interface RunningServer {
+  server: Server
+  ws: WebSocketEndpoint
+  port: number
+  /** Stops accepting connections, closes every socket, then the app (Mongo clients…). */
+  close(): Promise<void>
+}
+
+export function createAuthProvider(app: ServerApp): AuthProvider {
+  switch (app.config.auth) {
+    case 'mock':
+      return new MockAuthProvider(app.config.mockUsers, app.config.admins)
+  }
+}
+
+function sessionCookie(app: ServerApp, value: string, maxAgeSeconds: number): string {
+  const parts = [
+    `${SESSION_COOKIE}=${value}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    `Max-Age=${maxAgeSeconds}`
+  ]
+  if (app.config.cookieSecure) parts.push('Secure')
+  return parts.join('; ')
+}
+
+function sendText(response: ServerResponse, status: number, text: string): void {
+  if (!response.hasHeader('Content-Security-Policy')) setSecurityHeaders(response, PAGE_CSP)
+  response.statusCode = status
+  response.setHeader('Content-Type', 'text/plain; charset=utf-8')
+  response.setHeader('Cache-Control', 'no-store')
+  response.end(text)
+}
+
+function redirect(response: ServerResponse, location: string, status = 303): void {
+  setSecurityHeaders(response, PAGE_CSP)
+  response.statusCode = status
+  response.setHeader('Location', location)
+  response.setHeader('Cache-Control', 'no-store')
+  response.end()
+}
+
+/** True when the data folder is usable and the key loaded (`/readyz`). */
+export async function isReady(app: ServerApp): Promise<boolean> {
+  if (app.config.secretKey.length !== 32) return false
+  try {
+    await access(app.config.dataDir, constants.R_OK | constants.W_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The HTTP request handler: health probes, sign-in, the static web renderer (with SPA
+ * fallback for signed-in users) and security headers on every response.
+ */
+export function createRequestHandler(
+  app: ServerApp,
+  options: HttpServerOptions = {}
+): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
+  const log = options.log ?? ((message: string) => console.warn(message))
+  const provider = createAuthProvider(app)
+  const csp = appCsp(app.config.publicOrigin)
+  let warnedOrigin = false
+
+  const refuseCrossOrigin = (request: IncomingMessage, response: ServerResponse): void => {
+    if (!warnedOrigin) {
+      warnedOrigin = true
+      const seen = requestOrigin(request, app.config.trustProxy) ?? 'unknown'
+      log(
+        `[auth] refused a request from another origin (the server is reached as ${seen}). ` +
+          'If this is unexpected, check MONGROVE_PUBLIC_URL and MONGROVE_TRUST_PROXY.'
+      )
+    }
+    sendLoginPage(response, 403, {
+      language: languageFromAcceptLanguage(request.headers['accept-language']),
+      users: app.config.mockUsers,
+      admins: app.config.admins,
+      next: '/',
+      error: 'badOrigin'
+    })
+  }
+
+  return async (request, response) => {
+    const url = new URL(request.url ?? '/', 'http://localhost')
+    const path = url.pathname
+    const method = request.method ?? 'GET'
+    const isRead = method === 'GET' || method === 'HEAD'
+
+    if (path === SERVER_HTTP.healthz) {
+      if (!isRead) return sendText(response, 405, 'Method Not Allowed')
+      return sendText(response, 200, 'ok')
+    }
+    if (path === SERVER_HTTP.readyz) {
+      if (!isRead) return sendText(response, 405, 'Method Not Allowed')
+      return (await isReady(app))
+        ? sendText(response, 200, 'ready')
+        : sendText(response, 503, 'not ready')
+    }
+
+    const language = languageFromAcceptLanguage(request.headers['accept-language'])
+    const next = safeNextPath(url.searchParams.get(RETURN_TO_PARAM))
+
+    if (path === SERVER_HTTP.login) {
+      if (method === 'GET' || method === 'HEAD') {
+        return provider.start({ request, response, language, next })
+      }
+      if (method !== 'POST') return sendText(response, 405, 'Method Not Allowed')
+      if (!isSameOrigin(request, app.config.publicOrigin)) {
+        return refuseCrossOrigin(request, response)
+      }
+      const identity = await provider.complete({ request, response, language, next })
+      if (!identity) return
+      const user = app.userFor(identity)
+      await app.access.recordSignIn(user)
+      // A new id on every sign-in (no session fixation); the previous session ends.
+      app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
+      const session = app.sessions.create(user)
+      response.setHeader(
+        'Set-Cookie',
+        sessionCookie(app, session.id, Math.floor(SESSION_ABSOLUTE_MS / 1000))
+      )
+      log(`[auth] signed in: ${user.sub}${user.isAdmin ? ' (admin)' : ''}`)
+      return redirect(response, next)
+    }
+
+    if (path === SERVER_HTTP.logout) {
+      if (method !== 'POST') return sendText(response, 405, 'Method Not Allowed')
+      if (!isSameOrigin(request, app.config.publicOrigin)) {
+        return refuseCrossOrigin(request, response)
+      }
+      app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
+      response.setHeader('Set-Cookie', sessionCookie(app, '', 0))
+      return redirect(response, SERVER_HTTP.login)
+    }
+
+    if (path.startsWith('/api/') || path.startsWith('/auth/')) {
+      return sendText(response, 404, 'Not Found')
+    }
+    if (!isRead) return sendText(response, 405, 'Method Not Allowed')
+
+    setSecurityHeaders(response, csp)
+    const file = await resolveStaticFile(app.config.staticDir, path)
+    if (file && file.path !== resolve(app.config.staticDir, 'index.html')) {
+      return sendStaticFile(request, response, file)
+    }
+    // Missing assets are 404s; everything else is a page of the app (SPA fallback).
+    if (!file && (path.startsWith('/assets/') || extname(path) !== '')) {
+      return sendText(response, 404, 'Not Found')
+    }
+    if (!app.sessions.touch(cookieOf(request, SESSION_COOKIE))) {
+      const target = `${path}${url.search}`
+      return redirect(
+        response,
+        target === '/'
+          ? SERVER_HTTP.login
+          : `${SERVER_HTTP.login}?${RETURN_TO_PARAM}=${encodeURIComponent(safeNextPath(target))}`,
+        302
+      )
+    }
+    const index = await resolveStaticFile(app.config.staticDir, '/index.html')
+    if (!index)
+      return sendText(response, 500, 'The web interface is not built (npm run build:server)')
+    index.cacheControl = 'no-store'
+    return sendStaticFile(request, response, index)
+  }
+}
+
+/** Starts the HTTP + WebSocket server on `port` (0 = a random free port). */
+export async function startHttpServer(
+  app: ServerApp,
+  port: number,
+  options: HttpServerOptions = {}
+): Promise<RunningServer> {
+  const handle = createRequestHandler(app, options)
+  const server = createServer((request, response) => {
+    handle(request, response).catch((error: unknown) => {
+      console.error('[http] request failed', error)
+      if (!response.headersSent) sendText(response, 500, 'Internal Server Error')
+      else response.destroy()
+    })
+  })
+  const ws = createWebSocketEndpoint(
+    app,
+    options.pingIntervalMs === undefined ? {} : { pingIntervalMs: options.pingIntervalMs }
+  )
+  server.on('upgrade', (request, socket, head) => ws.handleUpgrade(request, socket, head))
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(port, () => {
+      server.off('error', reject)
+      resolve()
+    })
+  })
+  const address = server.address() as AddressInfo
+
+  let closing: Promise<void> | undefined
+  return {
+    server,
+    ws,
+    port: address.port,
+    close() {
+      closing ??= (async () => {
+        const closed = new Promise<void>((resolve) => server.close(() => resolve()))
+        ws.close()
+        await app.close()
+        server.closeAllConnections()
+        await closed
+      })()
+      return closing
+    }
+  }
+}
