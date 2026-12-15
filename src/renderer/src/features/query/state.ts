@@ -106,7 +106,15 @@ export interface QueryTabState {
   count: CountState
   explain: ExplainState
   tree: TreeUiState
+  /**
+   * Set when the tab is opened from the tree: the tab runs its query once, as soon as it is
+   * shown. Never saved in snapshots.
+   */
+  autoRun?: boolean
 }
+
+/** Sort of a tab opened from the tree: newest documents first (ObjectIds grow with time). */
+export const OPEN_COLLECTION_SORT = '{ _id: -1 }'
 
 const IDLE: OperationState = { status: 'idle', operationId: null, error: null }
 

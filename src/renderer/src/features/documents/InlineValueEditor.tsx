@@ -10,9 +10,9 @@ interface InlineValueEditorProps {
   type: EditableType
   /** Field name or index, for the accessible name. */
   fieldKey: string
-  /** A changed, valid value was confirmed (Enter, or a click outside). */
+  /** A changed, valid value was confirmed (Enter, a click outside, or a move). */
   onConfirm: (value: unknown, how: EndHow) => void
-  /** Escape, or a click outside with an invalid or unchanged value. */
+  /** Escape, a click outside with an invalid or unchanged value, or a move with an unchanged one. */
   onCancel: (how: EndHow) => void
   /** Where the type menu and the value field go (see `TypedValueInput`). */
   layout?: TypedValueInputProps['layout']
@@ -22,7 +22,8 @@ interface InlineValueEditorProps {
 /**
  * A value edited in place in the tree or table view: type menu + value field. Enter
  * confirms (only a valid value), Escape cancels; a click outside the editor confirms a
- * valid change and drops an invalid one.
+ * valid change and drops an invalid one. Tab, Shift+Tab, ↓ and ↑ apply a valid value and
+ * move to another edit (see `EndHow`); with an invalid value the editor stays.
  */
 export function InlineValueEditor({
   value,
@@ -73,6 +74,9 @@ export function InlineValueEditor({
           if (!invalid) finish('key')
         }}
         onCancel={() => onCancel('key')}
+        onNavigate={(move) => {
+          if (!invalid) finish(move)
+        }}
       />
     </div>
   )

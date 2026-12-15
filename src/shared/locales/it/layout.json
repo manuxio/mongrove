@@ -21,6 +21,8 @@
   "statusBar": {
     "label": "Barra di stato",
     "ready": "Pronto",
-    "connections": "{count, plural, =0 {Nessuna connessione aperta} one {# connessione aperta} other {# connessioni aperte}}"
+    "connections": "{count, plural, =0 {Nessuna connessione aperta} one {# connessione aperta} other {# connessioni aperte}}",
+    "collectionCount": "{collection}: {count, plural, one {# documento} other {# documenti}}",
+    "estimatedTooltip": "Stima dai metadati della collezione"
   }
 }

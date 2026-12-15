@@ -6,25 +6,37 @@ import type { CollectionRef } from '@shared/types/explorer'
 import type { QueryText } from '@shared/types/query'
 import { Button } from '@renderer/components/ui/Button'
 import { CodeBlock } from '@renderer/components/ui/CodeBlock'
-import { SegmentedControl, type SegmentedOption } from '@renderer/components/ui/SegmentedControl'
+import { NativeSelect, type SelectOption } from '@renderer/components/ui/Select'
 import type { CodeLanguage } from '@renderer/lib/highlight/languages'
 import { CopyIcon } from '../results/icons'
 import { copyText } from '../results/value-display'
 import { parseCountField, type QueryFields } from './state'
 
 /** Language names are product names: they stay untranslated. */
-const LANGUAGE_OPTIONS: readonly SegmentedOption<QueryCodeLanguage>[] = [
+const LANGUAGE_OPTIONS: readonly SelectOption<QueryCodeLanguage>[] = [
   { value: 'shell', label: 'MongoDB Shell' },
   { value: 'node', label: 'Node.js' },
   { value: 'python', label: 'Python' },
-  { value: 'php', label: 'PHP' }
+  { value: 'php', label: 'PHP' },
+  { value: 'csharp', label: 'C#' },
+  { value: 'java', label: 'Java' },
+  { value: 'rust', label: 'Rust' },
+  { value: 'go', label: 'Go' },
+  { value: 'c', label: 'C' },
+  { value: 'cpp', label: 'C++' }
 ]
 
 const HIGHLIGHT: Record<QueryCodeLanguage, CodeLanguage> = {
   shell: 'shell',
   node: 'javascript',
   python: 'python',
-  php: 'php'
+  php: 'php',
+  csharp: 'csharp',
+  java: 'java',
+  rust: 'rust',
+  go: 'go',
+  c: 'c',
+  cpp: 'cpp'
 }
 
 /** The chosen language, shared by every Query code tab for the session. */
@@ -41,7 +53,7 @@ interface QueryCodeViewProps {
   fields: QueryFields
 }
 
-/** The typed query as MongoDB Shell, Node.js, Python or PHP code, with Copy code (§4). */
+/** The typed query as MongoDB Shell code or a driver program, with Copy code (§4). */
 export function QueryCodeView({ target, fields }: QueryCodeViewProps): React.JSX.Element {
   const { t } = useTranslation('results')
   const language = useQueryCodeLanguage((state) => state.language)
@@ -66,12 +78,13 @@ export function QueryCodeView({ target, fields }: QueryCodeViewProps): React.JSX
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
       <div className="flex items-center justify-between gap-2">
-        <SegmentedControl
+        {/* Ten languages do not fit a segmented control: a select keeps the row compact. */}
+        <NativeSelect
           value={language}
           onChange={setLanguage}
           options={LANGUAGE_OPTIONS}
           ariaLabel={t('code.language')}
-          size="sm"
+          className="w-44"
         />
         <Button size="sm" onClick={() => copyText(code)}>
           <CopyIcon />

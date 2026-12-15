@@ -1,3 +1,5 @@
+import { updateQueryTab } from '../query/store'
+import { OPEN_COLLECTION_SORT } from '../query/state'
 import { create } from 'zustand'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { TabSnapshot } from '@shared/types/session'
@@ -76,6 +78,12 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         !canWrite(useAppMode.getState(), saved)
     }
     set((state) => addTab(state, tab))
+    // Opening a collection shows its newest documents at once.
+    updateQueryTab(tab.id, (s) => ({
+      ...s,
+      fields: { ...s.fields, sort: OPEN_COLLECTION_SORT },
+      autoRun: true
+    }))
     return tab.id
   },
 

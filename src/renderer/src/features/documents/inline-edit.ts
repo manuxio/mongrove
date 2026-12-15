@@ -3,9 +3,33 @@
  * document-editing.md, *Inline editing*): how an edit ends, click outside, deferred focus.
  */
 import { useEffect, useEffectEvent, type RefObject } from 'react'
+import type { EditNavigation } from '../results/edit-navigation'
 
-/** How an inline edit ended: a key (Enter / Escape) or a click outside the editor. */
-export type EndHow = 'key' | 'outside'
+/**
+ * How an inline edit ended: a key (Enter / Escape), a click outside the editor, or a move to
+ * another edit (Tab, Shift+Tab, ↓, ↑: see `navigationOf`).
+ */
+export type EndHow = 'key' | 'outside' | EditNavigation
+
+/**
+ * The move asked by a key pressed in an inline editor: Tab / Shift+Tab (next / previous
+ * value), ↓ / ↑ without modifiers (next / previous row); null for any other key. Alt+↓ is
+ * left to the type menu.
+ */
+export function navigationOf(event: {
+  key: string
+  shiftKey: boolean
+  altKey: boolean
+  ctrlKey: boolean
+  metaKey: boolean
+}): EditNavigation | null {
+  if (event.altKey || event.ctrlKey || event.metaKey) return null
+  if (event.key === 'Tab') return event.shiftKey ? 'previous' : 'next'
+  if (event.shiftKey) return null
+  if (event.key === 'ArrowDown') return 'down'
+  if (event.key === 'ArrowUp') return 'up'
+  return null
+}
 
 /** Attribute of the value field an inline editor focuses when it opens. */
 export const VALUE_FIELD_ATTRIBUTE = 'data-value-field'

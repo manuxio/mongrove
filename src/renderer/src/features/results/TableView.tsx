@@ -22,6 +22,12 @@ import {
   type EditTargetActions
 } from './CopyContextMenu'
 import { fromField, isCtrl, type DocumentViewHandlers } from './document-view'
+import {
+  inlineEditable,
+  isEditNavigation,
+  tableFieldTarget,
+  tableRowTarget
+} from './edit-navigation'
 import { ExpandBoxIcon } from './icons'
 import { TableCellEditor } from './TableCellEditor'
 import { cellKey, collectColumns, f2Field, fieldValue } from './table-model'
@@ -55,12 +61,6 @@ interface EditingCell {
   mode: 'value' | 'key'
 }
 
-/** A value that can be edited in place (not a container, not an odd type). */
-function inlineEditable(value: unknown): boolean {
-  const type = editableTypeOf(value)
-  return type !== null && !isContainer(type)
-}
-
 interface MenuCell {
   index: number
   document: unknown
@@ -73,7 +73,8 @@ interface MenuCell {
  * columns, virtualised rows. Sub-documents and arrays show `{ n fields }` / `[ n elements ]`
  * and expand in place into one `key: value` line per child. Click selects a row (Ctrl /
  * Shift extend), double-click or F2 edits a value in a popover under the cell, Ctrl+A /
- * Ctrl+C select / copy rows.
+ * Ctrl+C select / copy rows. While editing, Tab / Shift+Tab move to the next / previous
+ * cell of the row and ↓ / ↑ to the same column of the next / previous document.
  */
 export function TableView({
   documents,
@@ -88,9 +89,10 @@ export function TableView({
     () => documents.map((document, index) => ({ index, document })),
     [documents]
   )
+  const fields = useMemo(() => collectColumns(documents), [documents])
   const columns = useMemo(
     () =>
-      collectColumns(documents).map((field) =>
+      fields.map((field) =>
         columnHelper.display({
           id: field,
           header: field,
@@ -99,7 +101,7 @@ export function TableView({
           maxSize: 2000
         })
       ),
-    [documents]
+    [fields]
   )
   const table = useTable({
     features,
@@ -161,7 +163,46 @@ export function TableView({
   /** Leaves editing; the table takes the focus back unless the user clicked elsewhere. */
   const endEdit = (how: EndHow): void => {
     setEditingCell(null)
-    if (how === 'key') scrollRef.current?.focus()
+    if (how !== 'outside') scrollRef.current?.focus()
+  }
+
+  /**
+   * Ends the edit of a cell: Tab / Shift+Tab go on to the next / previous cell of the row
+   * (its value), ↓ / ↑ to the same column of the next / previous document (same kind of
+   * edit); anything else, or no such cell, leaves editing. `newKey` is the applied name of a
+   * renamed field.
+   */
+  const finishCellEdit = (
+    index: number,
+    document: unknown,
+    field: string,
+    how: EndHow,
+    newKey: string | null = null
+  ): void => {
+    const mode = editingCell?.mode ?? 'value'
+    let target: { index: number; field: string; mode: 'value' | 'key' } | null = null
+    if (editingCell && (how === 'next' || how === 'previous')) {
+      const forward = how === 'next'
+      const found = fieldValue(document, field)
+      const own = mode === 'key' && forward && found.present && inlineEditable(found.value)
+      const next = own
+        ? (newKey ?? field)
+        : tableFieldTarget(document, fields, field, forward, inlineEditable)
+      if (next !== null) target = { index, field: next, mode: 'value' }
+    } else if (editingCell && isEditNavigation(how)) {
+      const next = tableRowTarget(documents, index, field, how === 'down', mode, inlineEditable)
+      if (next !== null) target = { index: next, field, mode }
+    }
+    if (!target) {
+      endEdit(how)
+      return
+    }
+    setEditingCell({ key: cellKey(target.index, target.field), mode: target.mode })
+    setActiveCell({ index: target.index, field: target.field })
+    if (target.index !== index) {
+      virtualizer.scrollToIndex(target.index, { align: 'auto' })
+      handlers?.onSelect(target.index, {})
+    }
   }
 
   /** F2: the active cell of a selected row, else the first editable field of the selection. */
@@ -174,7 +215,7 @@ export function TableView({
     if (index === undefined) return
     const document = documents[index]
     const active = activeCell?.index === index ? activeCell.field : null
-    const field = f2Field(document, collectColumns(documents), active, inlineEditable)
+    const field = f2Field(document, fields, active, inlineEditable)
     if (field !== null) startEdit(index, document, field)
   }
 
@@ -359,14 +400,14 @@ export function TableView({
                               return problem ? t(problem.code, problem.values ?? {}) : null
                             }}
                             onConfirmValue={(value, how) => {
-                              endEdit(how)
+                              finishCellEdit(index, document, field, how)
                               handlers?.onEditValue(index, [field], value)
                             }}
                             onConfirmRename={(newKey, how) => {
-                              endEdit(how)
+                              finishCellEdit(index, document, field, how, newKey)
                               handlers?.onRenameField(index, [field], newKey)
                             }}
-                            onCancel={endEdit}
+                            onCancel={(how) => finishCellEdit(index, document, field, how)}
                           />
                         )}
                       </div>

@@ -57,4 +57,9 @@ export function registerExplorerIpc(registrar: IpcRegistrar, explorer: ExplorerS
     (ref) => explorer.listIndexes(ref),
     validateCollectionRef
   )
+  registrar.handle(
+    IPC.explorer.estimatedCount,
+    (ref) => explorer.estimatedCount(ref),
+    validateCollectionRef
+  )
 }

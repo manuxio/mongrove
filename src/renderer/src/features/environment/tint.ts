@@ -145,3 +145,14 @@ export function workspaceColorVars(
     '--tint-strength-dark': percent(strengths.dark)
   }
 }
+
+/**
+ * The workspace colour style actually drawn: with the warning bar shown, the bar already
+ * marks the workspace, so the line and border styles are not drawn (the tint still is).
+ */
+export function effectiveWorkspaceStyle<S extends string>(
+  style: S,
+  warningBarShown: boolean
+): S | 'none' {
+  return warningBarShown && (style === 'line' || style === 'border') ? 'none' : style
+}

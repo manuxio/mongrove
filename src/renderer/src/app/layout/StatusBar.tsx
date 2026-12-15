@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { SpinnerIcon } from '../../components/ui/icons'
 import { useOpenConnections } from '../../features/connections/store'
 import { useServerConnection } from '../../platform/server-connection'
+import { useCollectionCount } from './use-collection-count'
 
 /** Bottom bar: global status on the left, connection summary on the right. */
 export function StatusBar(): React.JSX.Element {
@@ -10,6 +11,7 @@ export function StatusBar(): React.JSX.Element {
   // Server mode: the WebSocket to the server (always `connected` in the desktop app).
   const socket = useServerConnection((state) => state.socket)
   const down = socket === 'reconnecting' || socket === 'offline'
+  const collection = useCollectionCount()
 
   return (
     <footer
@@ -25,7 +27,17 @@ export function StatusBar(): React.JSX.Element {
             ? t('common:server.offline')
             : t('statusBar.ready')}
       </span>
-      <span>{t('statusBar.connections', { count: openCount })}</span>
+      <span className="flex items-center gap-4">
+        {collection && collection.count !== null && (
+          <span title={t('statusBar.estimatedTooltip')}>
+            {t('statusBar.collectionCount', {
+              collection: collection.collection,
+              count: collection.count
+            })}
+          </span>
+        )}
+        <span>{t('statusBar.connections', { count: openCount })}</span>
+      </span>
     </footer>
   )
 }

@@ -21,6 +21,8 @@
   "statusBar": {
     "label": "Status bar",
     "ready": "Ready",
-    "connections": "{count, plural, =0 {No open connections} one {# open connection} other {# open connections}}"
+    "connections": "{count, plural, =0 {No open connections} one {# open connection} other {# open connections}}",
+    "collectionCount": "{collection}: {count, plural, one {# document} other {# documents}}",
+    "estimatedTooltip": "Estimated from the collection's metadata"
   }
 }

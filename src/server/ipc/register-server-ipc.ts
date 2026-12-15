@@ -383,6 +383,11 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     (ref, event) => explorer(event).listIndexes(ref),
     validateCollectionRef
   )
+  registrar.handle(
+    IPC.explorer.estimatedCount,
+    (ref, event) => explorer(event).estimatedCount(ref),
+    validateCollectionRef
+  )
 
   // windows: one per browser tab. New windows are opened by the browser itself.
   registrar.handle(

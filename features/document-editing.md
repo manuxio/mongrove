@@ -110,6 +110,28 @@ In the tree and table views, when the tab is unlocked:
     shortcuts; a **click outside** the edited row (tree) or the popover (table) applies the
     value when it is valid and changed, and drops it otherwise. The type menu counts as
     inside the editor.
+  - **Moving between edits** (the edit is applied first, as with Enter; an unchanged value
+    is simply left; with an invalid value or key the editor stays and shows the error):
+    - **Tree view, value**: **Tab** edits the value of the next visible row of the same
+      document that can be edited in place, **Shift+Tab** the previous one. `_id`,
+      containers and types that cannot be edited in place are skipped; an expanded
+      container is entered (its first child), a collapsed one is skipped. Past the first or
+      last such row of the document, editing ends. **↓ / ↑** do the same across documents
+      (the next / previous editable value of the visible rows).
+    - **Tree view, key** (rename): **Tab** applies the name and edits the same row's value
+      (the next value of the document when it is a container), **Shift+Tab** the previous
+      value; **↓ / ↑** rename the next / previous key that can be renamed (never `_id` or
+      array elements).
+    - **Table view**: **Tab / Shift+Tab** open the editor on the next / previous cell of the
+      same row (skipping `_id`, missing fields and values that cannot be edited in place);
+      at the end of the row editing ends. **↓ / ↑** open it on the same column of the next /
+      previous document that can be edited the same way (value or key).
+    - The newly edited row (or cell) is scrolled into view and becomes the focused row;
+      moving to another document selects it.
+  - **Type menu**: Tab never moves between the type menu and the value field. The menu
+    opens with the mouse or with **Alt+↓** from the value field (also in the Fields tab of
+    the document editor); when it closes the focus goes back to the value field. The menu
+    button announces the shortcut (`aria-keyshortcuts`) and shows it as tooltip.
 - **Rename a field**: double-click on its key (tree view) or *Rename field* in the context
   menu (tree and table) edits the name in place, as a pending change (the field keeps its
   position). Empty or duplicate keys are errors shown inline; Enter, Escape and a click
@@ -248,3 +270,6 @@ translated.
   edited tree row; inline rename of keys; errors float under the field without changing the
   row height; table editing in a popover under the cell and F2 in the table
   (@mongrove-maintainers)
+- 2026-12-15 — inline editing: Tab / Shift+Tab move to the next / previous value, ↓ / ↑ to
+  the next / previous row keeping the kind of edit (value or key), in the tree and the
+  table; the type menu opens with Alt+↓ (@mongrove-maintainers)

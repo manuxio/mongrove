@@ -59,4 +59,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [UI consistency — design tokens and base components](ui-consistency.md) | implemented | other |
 | [Server mode (Docker / Kubernetes)](server-mode.md) | accepted | other |
 | [Document editing](document-editing.md) | implemented | documents |
-| [Query code in Node.js, Python and PHP](query-code-languages.md) | implemented | query |
+| [Query code in driver languages](query-code-languages.md) | implemented | query |

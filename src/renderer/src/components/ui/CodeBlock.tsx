@@ -25,7 +25,7 @@ export function CodeBlock({
       tabIndex={label ? 0 : undefined}
       aria-label={label}
       className={cx(
-        'w-full overflow-auto rounded-control border border-border bg-surface-muted px-3 py-2 text-left font-mono break-words whitespace-pre-wrap text-fg select-text',
+        'w-full overflow-auto rounded-control border border-border bg-surface-muted px-3 py-2 text-left font-mono [font-variant-ligatures:none] break-words whitespace-pre-wrap text-fg select-text',
         fill ? 'min-h-0 flex-1' : 'max-h-40'
       )}
     >

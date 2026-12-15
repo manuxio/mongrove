@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { canWrite } from '../access/permissions'
 import { useAccessContext } from '../access/hooks'
@@ -26,6 +27,15 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
   const access = useAccessContext()
   // Read-only access locks the tab whatever its own lock says.
   const writable = canWrite(access, connection)
+
+  // A tab opened from the tree runs its query once, when first shown.
+  const { autoRun } = state
+  const { run } = controller
+  useEffect(() => {
+    if (!autoRun) return
+    update((s) => ({ ...s, autoRun: false }))
+    run()
+  }, [autoRun, run, update])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const runShortcut =

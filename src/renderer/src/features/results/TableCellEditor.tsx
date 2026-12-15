@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Popover } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { editableTypeOf } from '@shared/documents/typed-values'
@@ -19,7 +20,8 @@ interface TableCellEditorProps {
 /**
  * Inline editor of a table cell: a popover anchored under the cell, wide enough for the
  * type menu and the value field whatever the column width. Render it inside the cell (a
- * `relative` box). Enter applies, Escape cancels, a click outside applies a valid change.
+ * `relative` box). Enter applies, Escape cancels, a click outside applies a valid change;
+ * Tab, Shift+Tab, ↓ and ↑ apply it and move to another cell (see `EndHow`).
  */
 export function TableCellEditor({
   mode,
@@ -31,11 +33,16 @@ export function TableCellEditor({
   onCancel
 }: TableCellEditorProps): React.JSX.Element | null {
   const { t } = useTranslation('documents')
+  const anchor = useRef<HTMLDivElement>(null)
+  // Tab moves the editor to cells that may be scrolled out of view.
+  useEffect(() => {
+    anchor.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [])
   const type = mode === 'value' ? editableTypeOf(value) : null
   if (mode === 'value' && type === null) return null
   return (
     <Popover.Root open>
-      <Popover.Anchor className="pointer-events-none absolute inset-0" />
+      <Popover.Anchor ref={anchor} className="pointer-events-none absolute inset-0 scroll-mt-10" />
       <Popover.Portal>
         <Popover.Content
           side="bottom"

@@ -59,10 +59,15 @@ fills those gaps so the behaviour is documented in one place.
   the history feature exists.
 - **Tabs**: a new tab every time a collection is opened (several per collection allowed),
   reorderable by drag, closed with ×, middle-click or Ctrl+W; Ctrl+Tab / Ctrl+Shift+Tab
-  cycle through them.
-- **Warning bar**: full width under the top bar (mockup 15), in the colour chosen for it,
+  cycle through them. A tab opened from the tree runs its query at once, with Sort
+  `{ _id: -1 }` (newest documents first); restored or dragged tabs do not run by themselves.
+- **Status bar**: on the right, the active tab's collection and its number of documents
+  (`estimatedDocumentCount`, from the collection's metadata: no scan), read again when the
+  tab shows a new result; nothing is shown for views.
+- **Warning bar**: under the tab strip, across the main area (it belongs to the active tab), in the colour chosen for it,
   with *Unlock editing in this tab* / *Lock editing*. Unlocking a tab of a production
-  connection asks for confirmation.
+  connection asks for confirmation. While the bar is shown, the *line* and *border*
+  workspace colour styles are not drawn (the bar already marks the workspace); *tint* is.
 - **Query tab**: Run (Ctrl+Enter; F5 when the focus is in the tab), Run count, Stop, read
   preference and timeout per tab, live validation of the Query/Projection/Sort fields with
   line and column of the error.
@@ -189,3 +194,5 @@ packaged renderer with Playwright.
 - 2026-12-14 — first version (@mongrove-maintainers)
 - 2026-12-15 — tabs of a disconnected connection are remembered and offered again on reconnect (@mongrove-maintainers)
 - 2026-12-15 — workspace colour style per connection (none, line, border, tint as soft gradients, with strength and a whole-window preview) replacing the "tint workspace" switch; warning bar colour per connection; explicit Save / Discard in the Safety and appearance pane; non-selectable chrome; the window no longer goes blank on errors (error boundaries) (@mongrove-maintainers)
+- 2026-12-15 — opening a collection runs the query sorted by `_id` descending; collection document count in the status bar (`explorer:estimatedCount`, read access in server mode) (@mongrove-maintainers)
+- 2026-12-15 — warning bar moved under the tab strip; line and border workspace styles are not drawn while it is shown (@mongrove-maintainers)

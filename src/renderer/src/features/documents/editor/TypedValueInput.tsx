@@ -6,8 +6,13 @@
  * while the parent keeps the last valid value. Changing the type converts the value when
  * possible (`"20117"` → Int64 20117); otherwise the text stays and is checked for the new
  * type.
+ *
+ * Keyboard: Alt+↓ opens the type menu (the focus comes back to the value field when it
+ * closes). Inline (`compact`): Enter confirms, Escape cancels, Tab / Shift+Tab / ↓ / ↑ ask
+ * to move to another edit (`onNavigate`, only with a valid value; Tab never moves between
+ * the type menu and the value field).
  */
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { DropdownMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { childCount } from '@renderer/features/results/bson-types'
@@ -26,7 +31,8 @@ import {
   type EditableType,
   type TypedValueResult
 } from '@shared/documents/typed-values'
-import { VALUE_FIELD_ATTRIBUTE } from '../inline-edit'
+import type { EditNavigation } from '@renderer/features/results/edit-navigation'
+import { navigationOf, VALUE_FIELD_ATTRIBUTE } from '../inline-edit'
 import { InlineError } from './InlineError'
 import { typeName } from './type-names'
 
@@ -43,6 +49,8 @@ export interface TypedValueInputProps {
   compact?: boolean
   onConfirm?: () => void
   onCancel?: () => void
+  /** Inline mode: Tab, Shift+Tab, ↓ or ↑ with a valid value (see `navigationOf`). */
+  onNavigate?: (move: EditNavigation) => void
   autoFocus?: boolean
   disabled?: boolean
   /** Accessible name, already translated (e.g. "Value of customerId"). */
@@ -90,6 +98,7 @@ export function TypedValueInput({
   compact = false,
   onConfirm,
   onCancel,
+  onNavigate,
   autoFocus = false,
   disabled = false,
   ariaLabel,
@@ -99,6 +108,10 @@ export function TypedValueInput({
   const { t } = useTranslation('documentEditor')
   const errorId = useId()
   const [state, setState] = useState<LocalState>(() => initialState(value, type))
+  const [menuOpen, setMenuOpen] = useState(false)
+  // The menu was opened with Alt+↓: give the focus back to the value field when it closes.
+  const openedByShortcut = useRef(false)
+  const scope = useRef<HTMLDivElement>(null)
 
   // Follow the props when they change from outside (another row, Discard, JSON tab); keep the
   // text as typed when the change is the echo of our own onChange.
@@ -142,10 +155,26 @@ export function TypedValueInput({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
-    if (!compact) return
     // Keys of the open type menu (in a portal, bubbled by React) belong to the menu.
     if (event.target instanceof Element && event.target.closest('[role="menu"]')) return
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'ArrowDown' && event.altKey && !event.ctrlKey && !event.metaKey) {
+      if (disabled) return
+      event.preventDefault()
+      event.stopPropagation()
+      openedByShortcut.current = true
+      setMenuOpen(true)
+      return
+    }
+    if (!compact) return
+    const move = navigationOf(event)
+    // ↓ / ↑ on the type menu's button open the menu (Radix).
+    const onMenuButton =
+      event.target instanceof Element && event.target.closest('[aria-haspopup]') !== null
+    if (move && !(onMenuButton && (move === 'down' || move === 'up'))) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!current.problem) onNavigate?.(move)
+    } else if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       event.stopPropagation()
       if (!current.problem) onConfirm?.()
@@ -164,6 +193,18 @@ export function TypedValueInput({
   const typeMenu = (
     <TypeMenu
       type={current.type}
+      open={menuOpen}
+      onOpenChange={(open) => {
+        setMenuOpen(open)
+        if (open) return
+        // Leaving the menu with Escape or a choice, back to the value field.
+        if (!openedByShortcut.current) return
+        openedByShortcut.current = false
+        window.setTimeout(() => {
+          scope.current?.querySelector<HTMLElement>(`[${VALUE_FIELD_ATTRIBUTE}]`)?.focus()
+        }, 0)
+      }}
+      shortcutHint={t('typeMenu.shortcut')}
       onSelect={changeType}
       disabled={disabled}
       compact={compact}
@@ -229,6 +270,7 @@ export function TypedValueInput({
 
   return (
     <div
+      ref={scope}
       className={cx(
         layout ? 'contents' : 'flex min-w-0 items-center gap-2',
         compact ? 'text-ui-sm' : undefined
@@ -249,6 +291,9 @@ export function TypedValueInput({
 
 function TypeMenu({
   type,
+  open,
+  onOpenChange,
+  shortcutHint,
   onSelect,
   disabled,
   compact,
@@ -256,6 +301,10 @@ function TypeMenu({
   moreLabel
 }: {
   type: EditableType
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** Tooltip naming the keyboard shortcut (Alt+↓ from the value field). */
+  shortcutHint: string
   onSelect: (type: EditableType) => void
   disabled: boolean
   compact: boolean
@@ -282,8 +331,13 @@ function TypeMenu({
     </DropdownMenu.Item>
   )
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className={trigger} aria-label={ariaLabel}>
+    <DropdownMenu.Root modal={false} open={open} onOpenChange={onOpenChange}>
+      <DropdownMenu.Trigger
+        className={trigger}
+        aria-label={ariaLabel}
+        aria-keyshortcuts="Alt+ArrowDown"
+        title={shortcutHint}
+      >
         <span className="truncate">{typeName(type)}</span>
         <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-fg-muted" />
       </DropdownMenu.Trigger>

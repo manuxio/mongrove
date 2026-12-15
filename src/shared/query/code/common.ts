@@ -1,7 +1,7 @@
 /**
- * Shared pieces of the Query Code generators (Node.js, Python, PHP; see
- * `features/query-code-languages.md`): parsing of the query fields, a small pretty-printer
- * for nested literals and helpers for BSON values.
+ * Shared pieces of the Query Code generators (Node.js, Python, PHP, C#, Java, Rust, Go, C
+ * and C++; see `features/query-code-languages.md`): parsing of the query fields, a small
+ * pretty-printer for nested literals and helpers for BSON values.
  *
  * BSON values are recognised by `_bsontype`, never `instanceof` (same rule as
  * `shell-format.ts`): main and the parser may load different copies of `bson`.
@@ -118,6 +118,15 @@ export function printNode(node: CodeNode, style: PrintStyle, level = 0, column =
   return `${node.open}\n${lines.join(',\n')}${trailing}\n${outer}${node.close}`
 }
 
+/**
+ * `head` + `value` + `tail` as one node: when `value` is a list, its brackets absorb `head`
+ * and `tail`, so a wrapped pair keeps the key on the first line (`{Key: "a", Value: bson.D{`).
+ */
+export function wrapNode(head: string, value: CodeNode, tail: string): CodeNode {
+  if (typeof value === 'string') return head + value + tail
+  return { ...value, open: head + value.open, close: value.close + tail }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Values
 
@@ -207,6 +216,111 @@ export function regExpBsonOptions(regex: RegExp): string {
   if (regex.multiline) options += 'm'
   if (regex.global) options += 's'
   return options
+}
+
+/** The bytes of a hex string as `0x..` literals. */
+export function hexByteLiterals(hex: string): string[] {
+  return hex.match(/../g)?.map((pair) => `0x${pair}`) ?? []
+}
+
+/**
+ * A C or C++ byte array declaration (`const uint8_t name[] = {…};`), 12 bytes per line when
+ * it does not fit in `maxWidth` after `indent`.
+ */
+export function byteArray(
+  type: string,
+  name: string,
+  bytes: string[],
+  indent: string,
+  maxWidth: number
+): string {
+  const head = `${type} ${name}[] = {`
+  const inline = `${head}${bytes.join(', ')}};`
+  if (indent.length + inline.length <= maxWidth) return inline
+  const rows: string[] = []
+  for (let index = 0; index < bytes.length; index += 12) {
+    rows.push(`${indent}${indent}${bytes.slice(index, index + 12).join(', ')}`)
+  }
+  return `${head}\n${rows.join(',\n')}\n${indent}};`
+}
+
+/** The 16 bytes of a Decimal128 in BSON (little-endian) order, as `0x..` literals. */
+export function decimal128ByteLiterals(value: BsonLike): string[] {
+  const bytes = value.bytes as ArrayLike<number> | undefined
+  return Array.from(bytes ?? [], (byte) => `0x${byte.toString(16).padStart(2, '0')}`)
+}
+
+/**
+ * The string with lone UTF-16 surrogates replaced by U+FFFD, which is what a driver stores
+ * (BSON strings are UTF-8). Languages with UTF-8 strings cannot write a lone surrogate.
+ */
+export function wellFormed(value: string): string {
+  return value.replace(
+    /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g,
+    '\ufffd'
+  )
+}
+
+/** A string literal for C and C++: octal escapes for control characters, no trigraphs. */
+export function cString(value: string): string {
+  let body = ''
+  let previous = ''
+  for (const ch of wellFormed(value)) {
+    const code = ch.codePointAt(0) ?? 0
+    if (ch === '\\' || ch === '"') body += `\\${ch}`
+    else if (ch === '\n') body += '\\n'
+    else if (ch === '\r') body += '\\r'
+    else if (ch === '\t') body += '\\t'
+    else if (code < 0x20 || code === 0x7f) body += `\\${code.toString(8).padStart(3, '0')}`
+    else if (ch === '?' && previous === '?') body += '\\?'
+    else body += ch
+    previous = ch
+  }
+  return `"${body}"`
+}
+
+/** The parts of a date in UTC. */
+export interface UtcParts {
+  year: number
+  /** 1–12. */
+  month: number
+  day: number
+  hours: number
+  minutes: number
+  seconds: number
+  milliseconds: number
+}
+
+export function utcParts(value: Date): UtcParts {
+  return {
+    year: value.getUTCFullYear(),
+    month: value.getUTCMonth() + 1,
+    day: value.getUTCDate(),
+    hours: value.getUTCHours(),
+    minutes: value.getUTCMinutes(),
+    seconds: value.getUTCSeconds(),
+    milliseconds: value.getUTCMilliseconds()
+  }
+}
+
+/**
+ * `head.call1().call2()` on one line when it fits in `maxWidth` from `column`, else one call
+ * per line, each starting with `continuation`. `trailingDot` puts the dot at the end of the
+ * previous line instead (Go).
+ */
+export function printChain(
+  head: string,
+  calls: string[],
+  options: { column: number; maxWidth: number; continuation: string; trailingDot?: boolean }
+): string {
+  const inline = head + calls.map((call) => `.${call}`).join('')
+  if (calls.length === 0 || options.column + inline.length <= options.maxWidth) return inline
+  if (options.trailingDot) {
+    return [head, ...calls]
+      .map((part, index) => (index === 0 ? part : options.continuation + part))
+      .join('.\n')
+  }
+  return [head, ...calls.map((call) => `${options.continuation}.${call}`)].join('\n')
 }
 
 /** True for a list-like key sequence "0", "1", … (a PHP array with these keys is a list). */

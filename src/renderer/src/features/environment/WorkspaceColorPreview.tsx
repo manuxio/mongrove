@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkspaceColorStyle } from '@shared/types/connection'
 import { LogoIcon } from '../../components/ui/icons'
-import { workspaceColorVars } from '../environment/tint'
+import { effectiveWorkspaceStyle, workspaceColorVars } from '../environment/tint'
 
 export interface PreviewWarningBar {
   background: string
@@ -41,13 +41,14 @@ export function WorkspaceColorPreview({
   warningBar
 }: WorkspaceColorPreviewProps): React.JSX.Element {
   const { t } = useTranslation('layout')
-  const shown = style !== 'none' && color !== null
-  const vars = (shown ? workspaceColorVars(color, style, strength) : {}) as CSSProperties
+  const drawn = effectiveWorkspaceStyle(style, warningBar !== null && warningBar !== undefined)
+  const shown = drawn !== 'none' && color !== null
+  const vars = (shown ? workspaceColorVars(color, drawn, strength) : {}) as CSSProperties
 
   return (
     <div
       aria-hidden="true"
-      data-workspace-color={shown ? style : undefined}
+      data-workspace-color={shown ? drawn : undefined}
       style={vars}
       className="flex h-44 w-full max-w-md flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-sm select-none"
     >
@@ -62,17 +63,6 @@ export function WorkspaceColorPreview({
           <span className="size-2 rounded-full border border-fg-muted" />
         </span>
       </div>
-      {warningBar && (
-        <div
-          style={{ backgroundColor: warningBar.background, color: warningBar.foreground }}
-          className="flex h-4 shrink-0 items-center gap-1.5 overflow-hidden px-2.5 text-[0.5rem] leading-none whitespace-nowrap"
-        >
-          {warningBar.title && (
-            <span className="font-bold tracking-wider uppercase">{warningBar.title}</span>
-          )}
-          <span className="truncate">{warningBar.message}</span>
-        </div>
-      )}
       <div className="flex min-h-0 flex-1">
         <div
           data-workspace-part="sidebar"
@@ -98,6 +88,17 @@ export function WorkspaceColorPreview({
               <TextBar className="w-full bg-fg-muted" />
             </span>
           </div>
+          {warningBar && (
+            <div
+              style={{ backgroundColor: warningBar.background, color: warningBar.foreground }}
+              className="flex h-4 shrink-0 items-center gap-1.5 overflow-hidden px-2.5 text-[0.5rem] leading-none whitespace-nowrap"
+            >
+              {warningBar.title && (
+                <span className="font-bold tracking-wider uppercase">{warningBar.title}</span>
+              )}
+              <span className="truncate">{warningBar.message}</span>
+            </div>
+          )}
           <div className="flex flex-1 flex-col gap-1.5 p-2.5">
             <TextBar className="w-3/4 bg-fg-muted" />
             <TextBar className="w-1/2 bg-fg-muted" />
