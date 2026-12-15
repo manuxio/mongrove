@@ -1,0 +1,160 @@
+/**
+ * `MongroveApi` over the server-mode WebSocket (features/server-mode.md). It behaves like
+ * the Electron preload: every call resolves with the handler's value or rejects with the
+ * `IpcError` of the `IpcResult` envelope, and `on…` methods return an unsubscribe function.
+ */
+import {
+  IPC,
+  IPC_EVENTS,
+  type EventChannel,
+  type EventPayload,
+  type InvokeChannel,
+  type InvokeRequest,
+  type InvokeResponse,
+  type MongroveApi,
+  type Unsubscribe
+} from '@shared/ipc-contract'
+import { SERVER_WS_PATH } from '@shared/server-protocol'
+import { RpcSocket, type RpcSocketOptions, type WebSocketLike } from './rpc-socket'
+
+/** Query parameter that identifies the browser tab (its own tab session survives reloads). */
+export const WINDOW_KEY_PARAM = 'window'
+const WINDOW_KEY_STORAGE = 'mongrove.windowKey'
+
+export interface WebApi {
+  api: MongroveApi
+  socket: RpcSocket
+}
+
+export interface CreateWebApiOptions extends Partial<RpcSocketOptions> {
+  /** Opens a new browser tab (`windows.open`). */
+  openWindow?: () => void
+}
+
+interface LocationLike {
+  protocol: string
+  host: string
+}
+
+/** Same-origin WebSocket URL: `wss:` on https pages, `ws:` otherwise. */
+export function serverSocketUrl(location: LocationLike, windowKey?: string): string {
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
+  const query = windowKey ? `?${WINDOW_KEY_PARAM}=${encodeURIComponent(windowKey)}` : ''
+  return `${scheme}://${location.host}${SERVER_WS_PATH}${query}`
+}
+
+/** A random key per browser tab, kept in sessionStorage (reloads keep it, new tabs do not). */
+export function browserTabKey(): string | undefined {
+  try {
+    let key = window.sessionStorage.getItem(WINDOW_KEY_STORAGE)
+    if (!key) {
+      key = crypto.randomUUID()
+      window.sessionStorage.setItem(WINDOW_KEY_STORAGE, key)
+    }
+    return key
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Creates the API and starts the socket. `options` replace the browser defaults (tests
+ * pass a fake socket factory and URL).
+ */
+export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
+  const socket = new RpcSocket({
+    url: options.url ?? serverSocketUrl(window.location, browserTabKey()),
+    // The DOM WebSocket has the members of WebSocketLike; its handler types are only stricter.
+    createSocket: options.createSocket ?? ((url) => new WebSocket(url) as unknown as WebSocketLike),
+    ...(options.backoff ? { backoff: options.backoff } : {}),
+    ...(options.random ? { random: options.random } : {}),
+    ...(options.onStateChange ? { onStateChange: options.onStateChange } : {}),
+    ...(options.onSessionEnded ? { onSessionEnded: options.onSessionEnded } : {}),
+    ...(options.checkSessionGone ? { checkSessionGone: options.checkSessionGone } : {})
+  })
+
+  function invoke<C extends InvokeChannel>(
+    channel: C,
+    ...request: InvokeRequest<C> extends void ? [] : [InvokeRequest<C>]
+  ): Promise<InvokeResponse<C>> {
+    return socket.invoke(channel, request[0]) as Promise<InvokeResponse<C>>
+  }
+
+  function subscribe<E extends EventChannel>(
+    channel: E,
+    callback: (payload: EventPayload<E>) => void
+  ): Unsubscribe {
+    return socket.subscribe(channel, (payload) => callback(payload as EventPayload<E>))
+  }
+
+  const openWindow =
+    options.openWindow ?? (() => void window.open(window.location.href, '_blank', 'noopener'))
+
+  const api: MongroveApi = {
+    app: {
+      getInfo: () => invoke(IPC.app.getInfo),
+      onOpenSettings: (callback) => subscribe(IPC_EVENTS.app.openSettings, () => callback())
+    },
+    settings: {
+      get: () => invoke(IPC.settings.get),
+      set: (patch) => invoke(IPC.settings.set, patch),
+      onChanged: (callback) => subscribe(IPC_EVENTS.settings.changed, callback)
+    },
+    dialog: {
+      // No native dialog in the browser: file fields upload instead (admin.uploadFile).
+      openFile: () => Promise.resolve(null)
+    },
+    connections: {
+      list: () => invoke(IPC.connections.list),
+      save: (request) => invoke(IPC.connections.save, request),
+      delete: (connectionId) => invoke(IPC.connections.delete, { connectionId }),
+      duplicate: (connectionId) => invoke(IPC.connections.duplicate, { connectionId }),
+      test: (request) => invoke(IPC.connections.test, request),
+      connect: (connectionId) => invoke(IPC.connections.connect, { connectionId }),
+      disconnect: (connectionId) => invoke(IPC.connections.disconnect, { connectionId }),
+      statuses: () => invoke(IPC.connections.statuses),
+      onChanged: (callback) => subscribe(IPC_EVENTS.connections.changed, callback),
+      onStatus: (callback) => subscribe(IPC_EVENTS.connections.status, callback)
+    },
+    explorer: {
+      listDatabases: (connectionId) => invoke(IPC.explorer.listDatabases, { connectionId }),
+      databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),
+      listIndexes: (ref) => invoke(IPC.explorer.listIndexes, ref)
+    },
+    windows: {
+      current: () => invoke(IPC.windows.current),
+      // A browser tab cannot receive tabs from another one: "New window" opens a new tab.
+      open: () => {
+        openWindow()
+        return Promise.resolve()
+      },
+      tabMoved: (request) => invoke(IPC.windows.tabMoved, request),
+      onTabRemoved: (callback) => subscribe(IPC_EVENTS.tabs.removed, callback)
+    },
+    session: {
+      load: () => invoke(IPC.session.load),
+      save: (session) => invoke(IPC.session.save, session),
+      recentTabs: (connectionId) => invoke(IPC.session.recentTabs, { connectionId }),
+      addRecentTabs: (request) => invoke(IPC.session.addRecentTabs, request),
+      clearRecentTabs: (connectionId) => invoke(IPC.session.clearRecentTabs, { connectionId })
+    },
+    admin: {
+      listUsers: () => invoke(IPC.admin.listUsers),
+      addUser: (request) => invoke(IPC.admin.addUser, request),
+      removeUser: (sub) => invoke(IPC.admin.removeUser, { sub }),
+      listAssignments: () => invoke(IPC.admin.listAssignments),
+      setAssignment: (request) => invoke(IPC.admin.setAssignment, request),
+      uploadFile: (request) => invoke(IPC.admin.uploadFile, request),
+      onAccessChanged: (callback) => subscribe(IPC_EVENTS.access.changed, () => callback())
+    },
+    query: {
+      find: (request) => invoke(IPC.query.find, request),
+      count: (request) => invoke(IPC.query.count, request),
+      explain: (request) => invoke(IPC.query.explain, request),
+      cancel: (operationId) => invoke(IPC.query.cancel, { operationId })
+    }
+  }
+
+  socket.start()
+  return { api, socket }
+}
