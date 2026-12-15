@@ -1,0 +1,19 @@
+# Base: Mongrove only. Applied through ../kustomization.yaml or ../with-demo.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mongrove
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: mongrove
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+images:
+  - name: mongrove
+    newName: registry.example.com/mongrove
+    newTag: latest

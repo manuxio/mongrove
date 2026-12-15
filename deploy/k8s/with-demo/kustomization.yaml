@@ -1,0 +1,8 @@
+# Mongrove plus two demo MongoDB servers (mongo-ro, mongo-rw) with sample data.
+#   kubectl apply -k deploy/k8s/with-demo
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+components:
+  - ../demo

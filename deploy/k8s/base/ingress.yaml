@@ -1,0 +1,26 @@
+# Replace mongrove.example.com with your host (and in configmap.yaml, MONGROVE_PUBLIC_URL).
+# The WebSocket (/api/ws) is long-lived: raise the proxy timeouts of your ingress controller.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mongrove
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-body-size: 20m
+spec:
+  # ingressClassName: nginx
+  tls:
+    - hosts: [mongrove.example.com]
+      secretName: mongrove-tls
+  rules:
+    - host: mongrove.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: mongrove
+                port:
+                  name: http

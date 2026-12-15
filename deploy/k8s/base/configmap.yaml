@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongrove-config
+data:
+  MONGROVE_PORT: '8080'
+  MONGROVE_DATA_DIR: /data
+  # The external URL of the Ingress below.
+  MONGROVE_PUBLIC_URL: https://mongrove.example.com
+  # Behind the Ingress: read X-Forwarded-Proto / X-Forwarded-Host.
+  MONGROVE_TRUST_PROXY: 'true'
+  MONGROVE_COOKIE_SECURE: 'true'
+  # Simulated sign-in: for demos only (an OIDC provider is planned).
+  MONGROVE_AUTH: mock
+  MONGROVE_MOCK_USERS: >-
+    [{"sub":"alice","name":"Alice (admin)","email":"alice@example.com"},
+    {"sub":"bob","name":"Bob","email":"bob@example.com"},
+    {"sub":"carol","name":"Carol","email":"carol@example.com"}]
+  MONGROVE_ADMINS: alice
