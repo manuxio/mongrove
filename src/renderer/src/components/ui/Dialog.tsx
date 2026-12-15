@@ -73,6 +73,9 @@ export function Dialog({
         <RadixDialog.Overlay data-mg-overlay="" className="fixed inset-0 z-40 bg-overlay" />
         <RadixDialog.Content
           {...(description ? {} : { 'aria-describedby': undefined })}
+          // A field that ends its editing unmounts and drops the focus: that must never close
+          // the dialog (closing is Escape, the close button or a click outside).
+          onFocusOutside={(event) => event.preventDefault()}
           className={cx(
             'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-panel border border-border bg-surface text-fg shadow-2xl focus:outline-none',
             SIZES[size]

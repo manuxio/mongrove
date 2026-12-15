@@ -273,3 +273,4 @@ translated.
 - 2026-12-15 — inline editing: Tab / Shift+Tab move to the next / previous value, ↓ / ↑ to
   the next / previous row keeping the kind of edit (value or key), in the tree and the
   table; the type menu opens with Alt+↓ (@mongrove-maintainers)
+- 2026-12-15 — in the editor's Fields tab, Tab on a key being renamed only ends the rename; dialogs no longer close when an edited field drops the focus (@mongrove-maintainers)
