@@ -158,6 +158,24 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       count: (request) => invoke(IPC.query.count, request),
       explain: (request) => invoke(IPC.query.explain, request),
       cancel: (operationId) => invoke(IPC.query.cancel, { operationId })
+    },
+    mcp: {
+      status: () => invoke(IPC.mcp.status),
+      listTokens: () => invoke(IPC.mcp.listTokens),
+      createToken: (request) => invoke(IPC.mcp.createToken, request),
+      revokeToken: (id) => invoke(IPC.mcp.revokeToken, { id }),
+      listGrants: () => invoke(IPC.mcp.listGrants),
+      revokeGrant: (id) => invoke(IPC.mcp.revokeGrant, { id }),
+      answerConfirmation: (answer) => invoke(IPC.mcp.answerConfirmation, answer),
+      setEnabled: (enabled) => invoke(IPC.mcp.setEnabled, { enabled }),
+      setConnectionSettings: (request) => invoke(IPC.mcp.setConnectionSettings, request),
+      connectionDatabases: (connectionId) => invoke(IPC.mcp.connectionDatabases, { connectionId }),
+      listAllCredentials: () => invoke(IPC.mcp.listAllCredentials),
+      adminRevoke: (request) => invoke(IPC.mcp.adminRevoke, request),
+      listActivity: (query) => invoke(IPC.mcp.listActivity, query),
+      onConfirmRequest: (callback) => subscribe(IPC_EVENTS.mcp.confirmRequest, callback),
+      onConfirmClosed: (callback) => subscribe(IPC_EVENTS.mcp.confirmClosed, callback),
+      onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback())
     }
   }
 

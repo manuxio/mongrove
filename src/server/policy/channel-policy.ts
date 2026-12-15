@@ -79,7 +79,23 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.query.count]: read(byConnectionId),
   [IPC.query.explain]: read(byConnectionId),
   // Operations are owned per session: cancel only finds the caller's own.
-  [IPC.query.cancel]: 'user'
+  [IPC.query.cancel]: 'user',
+
+  // MCP: each user manages their own tokens, grants and confirmations (checked by owner in
+  // the handlers); admins manage the switch, the connection settings and everybody's tokens.
+  [IPC.mcp.status]: 'user',
+  [IPC.mcp.listTokens]: 'user',
+  [IPC.mcp.createToken]: 'user',
+  [IPC.mcp.revokeToken]: 'user',
+  [IPC.mcp.listGrants]: 'user',
+  [IPC.mcp.revokeGrant]: 'user',
+  [IPC.mcp.answerConfirmation]: 'user',
+  [IPC.mcp.setEnabled]: 'admin',
+  [IPC.mcp.setConnectionSettings]: 'admin',
+  [IPC.mcp.connectionDatabases]: 'admin',
+  [IPC.mcp.listAllCredentials]: 'admin',
+  [IPC.mcp.adminRevoke]: 'admin',
+  [IPC.mcp.listActivity]: 'admin'
 }
 
 /** Looks up a user's access to a connection (null = none). */

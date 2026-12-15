@@ -60,6 +60,23 @@ import type {
   UploadFileRequest,
   UploadFileResponse
 } from './types/auth'
+import type {
+  CreateMcpTokenRequest,
+  CreateMcpTokenResponse,
+  McpActivityEntry,
+  McpActivityQuery,
+  McpAdminRevokeRequest,
+  McpConfirmAnswer,
+  McpConfirmClosed,
+  McpConfirmRequest,
+  McpCredentialsOverview,
+  McpGrantInfo,
+  McpIdRequest,
+  McpStatus,
+  McpTokenInfo,
+  SetMcpConnectionSettingsRequest,
+  SetMcpEnabledRequest
+} from './types/mcp'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -152,6 +169,28 @@ export const IPC = {
     count: 'query:count',
     explain: 'query:explain',
     cancel: 'query:cancel'
+  },
+  /** MCP server (features/mcp-server.md). Server mode only for now. */
+  mcp: {
+    status: 'mcp:status',
+    listTokens: 'mcp:listTokens',
+    createToken: 'mcp:createToken',
+    revokeToken: 'mcp:revokeToken',
+    listGrants: 'mcp:listGrants',
+    revokeGrant: 'mcp:revokeGrant',
+    /** The user's answer to a write confirmation (`mcp:confirmRequest`). */
+    answerConfirmation: 'mcp:answerConfirmation',
+    /** Admins: the server-wide switch. */
+    setEnabled: 'mcp:setEnabled',
+    /** Admins: level, exposed databases and write confirmation of a connection. */
+    setConnectionSettings: 'mcp:setConnectionSettings',
+    /** Admins: database names of a connection, to choose the exposed ones. */
+    connectionDatabases: 'mcp:connectionDatabases',
+    /** Admins: every token and grant of every user. */
+    listAllCredentials: 'mcp:listAllCredentials',
+    adminRevoke: 'mcp:adminRevoke',
+    /** Admins: the activity log, newest first. */
+    listActivity: 'mcp:listActivity'
   }
 } as const
 
@@ -181,6 +220,14 @@ export const IPC_EVENTS = {
   tabs: {
     /** The tab was moved to another window: remove it here without closing its state. */
     removed: 'tabs:removed'
+  },
+  mcp: {
+    /** A write by an MCP client waits for this user's answer (most recently active tab). */
+    confirmRequest: 'mcp:confirmRequest',
+    /** A confirmation is no longer pending (answered, timed out or cancelled). */
+    confirmClosed: 'mcp:confirmClosed',
+    /** The MCP switch, the user's tokens or grants changed: reload them. */
+    changed: 'mcp:changed'
   }
 } as const
 
@@ -241,6 +288,26 @@ export interface InvokeContract {
   [IPC.query.explain]: { request: ExplainRequest; response: ExplainResponse }
   /** Stops a running find/count/explain; resolves even if it already finished. */
   [IPC.query.cancel]: { request: CancelRequest; response: void }
+
+  [IPC.mcp.status]: { request: void; response: McpStatus }
+  /** The caller's own personal access tokens. */
+  [IPC.mcp.listTokens]: { request: void; response: McpTokenInfo[] }
+  /** Creates a token; the value is in the response only. */
+  [IPC.mcp.createToken]: { request: CreateMcpTokenRequest; response: CreateMcpTokenResponse }
+  [IPC.mcp.revokeToken]: { request: McpIdRequest; response: void }
+  /** The caller's own OAuth grants (connected clients). */
+  [IPC.mcp.listGrants]: { request: void; response: McpGrantInfo[] }
+  [IPC.mcp.revokeGrant]: { request: McpIdRequest; response: void }
+  [IPC.mcp.answerConfirmation]: { request: McpConfirmAnswer; response: void }
+  [IPC.mcp.setEnabled]: { request: SetMcpEnabledRequest; response: McpStatus }
+  [IPC.mcp.setConnectionSettings]: {
+    request: SetMcpConnectionSettingsRequest
+    response: SavedConnection
+  }
+  [IPC.mcp.connectionDatabases]: { request: ConnectionIdRequest; response: string[] }
+  [IPC.mcp.listAllCredentials]: { request: void; response: McpCredentialsOverview }
+  [IPC.mcp.adminRevoke]: { request: McpAdminRevokeRequest; response: void }
+  [IPC.mcp.listActivity]: { request: McpActivityQuery; response: McpActivityEntry[] }
 }
 
 export interface EventContract {
@@ -251,6 +318,9 @@ export interface EventContract {
   [IPC_EVENTS.tabs.removed]: TabRemovedEvent
   [IPC_EVENTS.access.changed]: null
   [IPC_EVENTS.app.openSettings]: null
+  [IPC_EVENTS.mcp.confirmRequest]: McpConfirmRequest
+  [IPC_EVENTS.mcp.confirmClosed]: McpConfirmClosed
+  [IPC_EVENTS.mcp.changed]: null
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -327,5 +397,24 @@ export interface MongroveApi {
     count(request: CountRequest): Promise<CountResponse>
     explain(request: ExplainRequest): Promise<ExplainResponse>
     cancel(operationId: string): Promise<void>
+  }
+  /** Server mode only for now: every call rejects in the desktop app. */
+  mcp: {
+    status(): Promise<McpStatus>
+    listTokens(): Promise<McpTokenInfo[]>
+    createToken(request: CreateMcpTokenRequest): Promise<CreateMcpTokenResponse>
+    revokeToken(id: string): Promise<void>
+    listGrants(): Promise<McpGrantInfo[]>
+    revokeGrant(id: string): Promise<void>
+    answerConfirmation(answer: McpConfirmAnswer): Promise<void>
+    setEnabled(enabled: boolean): Promise<McpStatus>
+    setConnectionSettings(request: SetMcpConnectionSettingsRequest): Promise<SavedConnection>
+    connectionDatabases(connectionId: string): Promise<string[]>
+    listAllCredentials(): Promise<McpCredentialsOverview>
+    adminRevoke(request: McpAdminRevokeRequest): Promise<void>
+    listActivity(query: McpActivityQuery): Promise<McpActivityEntry[]>
+    onConfirmRequest(callback: (request: McpConfirmRequest) => void): Unsubscribe
+    onConfirmClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
+    onChanged(callback: () => void): Unsubscribe
   }
 }

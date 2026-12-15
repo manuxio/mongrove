@@ -1,4 +1,5 @@
 import type { AccessLevel } from './auth'
+import type { McpConnectionSettings } from './mcp'
 /**
  * Saved connection model, shared by main and renderer.
  *
@@ -131,6 +132,11 @@ export interface ConnectionConfig {
   /** Default query timeout for this connection, in ms (0 or undefined = Settings default). */
   maxTimeMS?: number
   appearance: AppearanceConfig
+  /**
+   * MCP server settings (features/mcp-server.md). Absent in files written before it existed
+   * and on connections never exposed: read as `defaultMcpSettings()` (hidden).
+   */
+  mcp?: McpConnectionSettings
   /** ISO 8601. */
   createdAt: string
   /** ISO 8601. */

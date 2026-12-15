@@ -21,6 +21,12 @@ import {
   type TlsConfig,
   type WorkspaceColorConfig
 } from '../types/connection'
+import {
+  MAX_MCP_DATABASES,
+  MCP_LEVELS,
+  defaultMcpSettings,
+  type McpConnectionSettings
+} from '../types/mcp'
 import { uriHasPassword, describeUri } from './uri'
 import { isWorkspaceTintStrength, workspaceColorFromLegacy } from './appearance'
 import { isWarningBarColor } from './warning-bar-color'
@@ -230,6 +236,50 @@ function appearance(value: unknown): ConnectionConfig['appearance'] {
   }
 }
 
+const MAX_DATABASE_NAME = 64
+
+/**
+ * `mcp` (features/mcp-server.md): level, exposed databases and write confirmation. Missing
+ * fields take the defaults (hidden, nothing selected, confirm writes); production
+ * connections always confirm writes.
+ */
+export function validateMcpSettings(
+  value: unknown,
+  environment: Environment,
+  path = 'mcp'
+): McpConnectionSettings {
+  const o = object(value, path)
+  const defaults = defaultMcpSettings()
+  const level =
+    o['level'] === undefined ? defaults.level : oneOf(o['level'], MCP_LEVELS, `${path}.level`)
+  const scope = o['databases'] === undefined ? {} : object(o['databases'], `${path}.databases`)
+  const mode =
+    scope['mode'] === undefined
+      ? defaults.databases.mode
+      : oneOf(scope['mode'], ['all', 'selected'] as const, `${path}.databases.mode`)
+  const rawNames = scope['names'] ?? []
+  if (!Array.isArray(rawNames)) fail(`${path}.databases.names`, 'must be an array')
+  if (rawNames.length > MAX_MCP_DATABASES) fail(`${path}.databases.names`, 'has too many names')
+  const names = [
+    ...new Set(
+      rawNames.map((name, i) => {
+        const db = str(name, `${path}.databases.names[${i}]`, MAX_DATABASE_NAME, true)
+        if (/[/\\. "$\0]/.test(db)) fail(`${path}.databases.names[${i}]`, 'is not a database name')
+        return db
+      })
+    )
+  ].sort()
+  const confirm =
+    o['confirmWrites'] === undefined
+      ? defaults.confirmWrites
+      : bool(o['confirmWrites'], `${path}.confirmWrites`)
+  return {
+    level,
+    databases: { mode, names },
+    confirmWrites: environment === 'production' ? true : confirm
+  }
+}
+
 /** Validates a full `ConnectionConfig`; throws `ConnectionValidationError` if invalid. */
 export function validateConnectionConfig(raw: unknown): ConnectionConfig {
   const o = object(raw, 'config')
@@ -262,6 +312,9 @@ export function validateConnectionConfig(raw: unknown): ConnectionConfig {
       fail('maxTimeMS', 'must be a non-negative integer')
     }
     config.maxTimeMS = ms
+  }
+  if (o['mcp'] !== undefined && o['mcp'] !== null) {
+    config.mcp = validateMcpSettings(o['mcp'], config.appearance.environment)
   }
   if (o['lastConnectedAt'] !== undefined && o['lastConnectedAt'] !== null) {
     config.lastConnectedAt = isoDate(o['lastConnectedAt'], 'lastConnectedAt')

@@ -63,5 +63,10 @@
   "server": {
     "disconnected": "The connection to the server was lost. Try again.",
     "tooLarge": "The request is too large to send to the server."
+  },
+  "mcp": {
+    "notFound": "This item no longer exists.",
+    "confirmName": "Type the connection name to allow writes on a production connection.",
+    "confirmationClosed": "This request was already answered or has expired."
   }
 }
