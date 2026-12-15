@@ -252,6 +252,33 @@ feature, building on the "Import/export connections" item.
   - `deploy/k8s/`: Namespace, Deployment, Service, Ingress, PVC, Secret example and
     ConfigMap, applied with kustomize.
 
+### Server implementation details
+
+These complete the sections above; the renderer relies on them.
+
+- **Sign-in redirect:** pages without a session redirect (302) to
+  `/auth/login?returnTo=<path+query+hash>`. After sign-in the server redirects (303) to
+  `returnTo` when it is a local path (starts with `/`, not `//`), otherwise to `/`.
+  `POST /auth/logout` (no body, same-origin) redirects to `/auth/login`.
+- **Browser tabs:** the socket URL may carry `?window=<key>`
+  (`SERVER_WS_WINDOW_PARAM`), a random key the tab keeps in `sessionStorage`. The tab keeps
+  its window session across reloads; a new tab takes over the most recently closed one, as
+  the desktop app restores windows. `windows:open` is a no-op on the server and
+  `windows:tabMoved` is refused.
+- **Session end:** the server sends a `sessionEnded` frame and closes the socket with code
+  4401. A frame arriving after expiry gets `errors:auth.sessionExpired`.
+- **Policies:** besides public, user, admin and connection policies there is `denied`, for
+  channels that never apply in server mode (`dialog:openFile`). `connections:disconnect`
+  and `query:cancel` are `user`: they only touch the caller's own state and operations.
+- **Files:** in server mode the TLS/SSH fields of a configuration must be `upload:<id>`
+  refs to existing uploads; local server paths are refused.
+- **Views for normal users** also omit the MongoDB user name, the SSH user name and the
+  upload refs, and report every secret flag as false.
+- **AppInfo:** `platform` is `web`; `systemLocale` is the first language of the browser's
+  `Accept-Language`.
+- **Kubernetes:** the manifests are in `deploy/k8s/base`, with the demo MongoDB servers as
+  the optional component `deploy/k8s/demo` (`kubectl apply -k deploy/k8s/with-demo`).
+
 ## Tests
 
 - **Unit tests** (against `mongodb-memory-server`):
@@ -291,3 +318,5 @@ feature, building on the "Import/export connections" item.
 ## Changelog
 
 - 2026-12-15 — first version (@manuxio)
+- 2026-12-15 — server runtime, mock sign-in, access store, uploads and deployment files;
+  added "Server implementation details" (@manuxio)
