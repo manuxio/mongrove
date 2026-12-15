@@ -110,6 +110,11 @@ const api: MongroveApi = {
     explain: (request) => invoke(IPC.query.explain, request),
     cancel: (operationId) => invoke(IPC.query.cancel, { operationId })
   },
+  documents: {
+    insert: (request) => invoke(IPC.documents.insert, request),
+    replace: (request) => invoke(IPC.documents.replace, request),
+    delete: (request) => invoke(IPC.documents.delete, request)
+  },
   // Server mode only for now: the desktop app registers no MCP handlers, so these reject.
   mcp: {
     status: () => invoke(IPC.mcp.status),
