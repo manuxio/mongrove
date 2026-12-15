@@ -244,6 +244,19 @@ feature, building on the "Import/export connections" item.
   - `window.api` comes from the preload in Electron, or is created by `createWebApi()`
     over the WebSocket in the browser. The same `MongroveApi` interface is used in both.
   - `AppInfo.mode` (`desktop` or `server`) and `AppInfo.user` drive the UI differences.
+  - The WebSocket URL carries `?window=<key>`, a random key kept in `sessionStorage`, so
+    the server can tell browser tabs apart (one tab session each) and keep it across a
+    reload. A tab opened with "New window" gets a new key.
+  - The client treats the session as ended on a `sessionEnded` frame, on an
+    `errors:auth.unauthenticated` / `errors:auth.sessionExpired` result, on close code
+    `4401`, or when a reconnect fails and `GET` of the current path answers with a redirect
+    or 401. It shows a notice, then goes to `/auth/login?returnTo=<path>`.
+  - Calls running when the socket drops fail with `errors:server.disconnected`; calls made
+    while reconnecting wait for the new socket, and fail the same way once the client
+    gives up (after 5 attempts it shows "offline" and keeps retrying every 30 s at most).
+  - Sign out is a `POST` to `/auth/logout` from a hidden form.
+  - Administration is a full-size dialog with two tabs, Access and Connections, opened
+    from the user menu.
 - **Build:** `npm run build:server` builds the server bundle and the web renderer;
   `npm run start:server` runs it.
 - **Deployment files:**
@@ -291,3 +304,5 @@ feature, building on the "Import/export connections" item.
 ## Changelog
 
 - 2026-12-15 — first version (@manuxio)
+- 2026-12-15 — web renderer: window key, session-end detection, transport errors and the
+  Administration dialog described in the implementation notes (@manuxio)

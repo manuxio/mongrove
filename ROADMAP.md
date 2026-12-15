@@ -37,8 +37,8 @@ See `features/server-mode.md`.
 - [ ] Simulated OAuth2 sign-in, sessions, admins from configuration
 - [ ] Connections owned by the server, AES-GCM secrets, uploads for TLS/SSH files
 - [ ] Access store: known users, assignments (read / read & write), live revocation
-- [ ] Web renderer: WebSocket `MongroveApi`, sign-in redirect, user menu, reconnecting state
-- [ ] Administration page: connections and access matrix
+- [x] Web renderer: WebSocket `MongroveApi`, sign-in redirect, user menu, reconnecting state
+- [x] Administration page: connections and access matrix
 - [ ] Dockerfile, docker-compose with demo MongoDB, Kubernetes manifests (kustomize)
 - [ ] Real OIDC provider (authorization code + PKCE)
 
