@@ -1,0 +1,145 @@
+/**
+ * Ports of the MCP core (features/mcp-server.md). The core is Electron-free and shared by the
+ * desktop app and server mode: each runtime plugs in who is calling (`McpPrincipal`), how to
+ * reach MongoDB (`McpClientSource`), where writes are confirmed (`McpConfirmPort`) and where
+ * calls are recorded (`McpAuditSink`).
+ */
+import type { MongoClient, ReadPreferenceMode } from 'mongodb'
+import type { ConnectionConfig, Environment } from '@shared/types/connection'
+import type {
+  McpActivityEntry,
+  McpConfirmRequest,
+  McpDatabaseScope,
+  McpTokenKind
+} from '@shared/types/mcp'
+
+/** Who is calling, for the audit log, confirmations and "Trust for 10 minutes". */
+export interface McpCaller {
+  /** Server mode: the signed-in user's `sub`. Desktop: null. */
+  sub: string | null
+  /** MCP client name (and version) as reported, e.g. "Claude Code 2.1.0". */
+  client: string
+  tokenKind: McpTokenKind
+  /**
+   * Identifies the user and client for "Trust for 10 minutes" (per user, client and
+   * connection; the tool and connection are added by the core).
+   */
+  trustKey: string
+}
+
+/** A caller's effective access to one connection, after every restriction. */
+export interface McpAccess {
+  connectionId: string
+  name: string
+  environment: Environment
+  color: string | null
+  level: 'read' | 'readwrite'
+  databases: McpDatabaseScope
+  /** Ask the user before writes (always true on production). */
+  confirmWrites: boolean
+}
+
+/**
+ * Who is calling and what they may reach. Both methods are evaluated on every tool call, so
+ * revocations (access, token, connection settings) apply immediately.
+ */
+export interface McpPrincipal {
+  readonly caller: McpCaller
+  /** Exposed connection ids, in display order. */
+  connectionIds(): string[]
+  /** null when the connection is hidden, unknown or not allowed to this caller. */
+  effectiveAccess(connectionId: string): McpAccess | null
+}
+
+/** How the core reaches MongoDB. */
+export interface McpClientSource {
+  /** The (shared) client of a connection, opened if needed. */
+  client(connectionId: string): Promise<MongoClient>
+  /** The saved configuration: read preference, and the values to hide from messages. */
+  config(connectionId: string): ConnectionConfig
+}
+
+/** What a write confirmation asks, before the port adds its id and deadline. */
+export type McpConfirmQuestion = Omit<McpConfirmRequest, 'id' | 'expiresAt'>
+
+export type McpConfirmResult =
+  { outcome: 'allowed'; trust: boolean } | { outcome: 'denied' | 'timeout' | 'noSession' }
+
+/** Asks the user to allow a write (desktop: a modal; server: the user's browser tab). */
+export interface McpConfirmPort {
+  confirm(question: McpConfirmQuestion, caller: McpCaller): Promise<McpConfirmResult>
+}
+
+/** Receives one entry per tool call. Must not throw. */
+export interface McpAuditSink {
+  record(entry: McpActivityEntry): void
+}
+
+export interface McpLimits {
+  /** Most documents a find / aggregate may return (`limit` is capped to it). */
+  maxDocuments: number
+  /** Default `limit` of find and aggregate. */
+  defaultLimit: number
+  /** Largest tool result, in bytes; longer results are cut and say so. */
+  maxResponseBytes: number
+  /** `maxTimeMS` of every read and count. */
+  maxTimeMS: number
+  /** Largest `$sample` of collection_schema. */
+  maxSampleSize: number
+  /** Most documents of one insert_documents call. */
+  maxInsertDocuments: number
+}
+
+export const DEFAULT_MCP_LIMITS: McpLimits = {
+  maxDocuments: 500,
+  defaultLimit: 20,
+  maxResponseBytes: 256 * 1024,
+  maxTimeMS: 30_000,
+  maxSampleSize: 1000,
+  maxInsertDocuments: 1000
+}
+
+/** "Trust for 10 minutes": allowed (caller, tool, connection) triples until a deadline. */
+export class McpTrustStore {
+  private readonly until = new Map<string, number>()
+
+  constructor(private readonly now: () => number = () => Date.now()) {}
+
+  private key(caller: McpCaller, tool: string, connectionId: string): string {
+    return JSON.stringify([caller.trustKey, tool, connectionId])
+  }
+
+  isTrusted(caller: McpCaller, tool: string, connectionId: string): boolean {
+    const key = this.key(caller, tool, connectionId)
+    const deadline = this.until.get(key)
+    if (deadline === undefined) return false
+    if (deadline > this.now()) return true
+    this.until.delete(key)
+    return false
+  }
+
+  trust(caller: McpCaller, tool: string, connectionId: string, ms: number): void {
+    this.until.set(this.key(caller, tool, connectionId), this.now() + ms)
+  }
+
+  /** Forgets every trust of a user (e.g. their access changed). */
+  forget(predicate: (trustKey: string) => boolean): void {
+    for (const key of [...this.until.keys()]) {
+      const [trustKey] = JSON.parse(key) as [string]
+      if (predicate(trustKey)) this.until.delete(key)
+    }
+  }
+}
+
+/** Everything a tool call needs. */
+export interface McpRuntime {
+  principal: McpPrincipal
+  clients: McpClientSource
+  confirm: McpConfirmPort
+  audit: McpAuditSink
+  trust: McpTrustStore
+  limits: McpLimits
+  now?: () => number
+}
+
+export type { ReadPreferenceMode }
