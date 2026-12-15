@@ -209,7 +209,7 @@ export function ExplorerTree(): React.JSX.Element {
   if (openConnections.length === 0) {
     return (
       <EmptyState icon={<DatabaseIcon />} title={t('emptyTitle')} message={t('emptyMessage')}>
-        <Button variant="primary" size="sm" onClick={openManager}>
+        <Button variant="primary" onClick={openManager}>
           {t('connect')}
         </Button>
       </EmptyState>
