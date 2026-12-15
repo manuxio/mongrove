@@ -49,15 +49,15 @@ See `features/server-mode.md`.
   `features/server-mode.md`, "Groups from an OpenID Connect provider"
 
 ## Phase 2 — Editing and productivity
-- [ ] Read-only / edit mode (lock)
-- [ ] Add, edit (JSON), inline edit with BSON type, delete documents
-- [ ] Commit / discard pending changes
-- [ ] Copy documents (text + internal copy with exact BSON types)
+- [x] Read-only / edit mode (lock)
+- [x] Add, edit (JSON), inline edit with BSON type, delete documents
+- [x] Commit / discard pending changes
+- [x] Copy documents (text + internal copy with exact BSON types)
 - [ ] Tolerant paste parser (arrays, documents separated by spaces/commas, shell, EJSON) with tests
 - [ ] Paste preview with `_id` handling and batched inserts
 - [ ] Paste by dropping .json/.txt files
 - [ ] Paste into the document editor (adds/replaces fields, changes highlighted)
-- [ ] Typed confirmation (collection or database name) for destructive operations on protected connections
+- [x] Typed confirmation (collection or database name) for destructive operations on protected connections
 - [ ] Load / Save query, Set default query
 - [ ] History log (queries, pipelines, shell, errors) shared between windows
 - [ ] History: docked side panel (Ctrl+H), toolbar buttons, Collection history node

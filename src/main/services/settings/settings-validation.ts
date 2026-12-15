@@ -1,4 +1,5 @@
 import { SUPPORTED_LANGUAGES } from '@shared/locales/languages'
+import { COPY_FORMATS } from '@shared/types/documents'
 import {
   ACCENT_IDS,
   DEFAULT_SETTINGS,
@@ -48,7 +49,8 @@ const queryValidators: Validators<QuerySettings> = {
   pageSize: oneOf(PAGE_SIZES),
   defaultTimeoutMs: (value): value is number =>
     (QUERY_TIMEOUTS_MS as readonly unknown[]).includes(value),
-  countInBackground: (value): value is boolean => typeof value === 'boolean'
+  countInBackground: (value): value is boolean => typeof value === 'boolean',
+  copyFormat: oneOf(COPY_FORMATS)
 }
 
 const reconnectValidators: Validators<ReconnectSettings> = {

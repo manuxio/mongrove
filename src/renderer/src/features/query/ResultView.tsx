@@ -4,6 +4,12 @@ import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { IconButton } from '@renderer/components/ui/IconButton'
 import { Button } from '@renderer/components/ui/Button'
 import { CheckIcon } from '@renderer/components/ui/icons'
+import type { SavedConnection } from '@shared/types/connection'
+import { DocumentDialogs } from '../documents/DocumentDialogs'
+import { DocumentToolbar } from '../documents/DocumentToolbar'
+import { LockToggle } from '../documents/LockToggle'
+import { useDocumentEditing } from '../documents/useDocumentEditing'
+import type { QueryTab } from '../tabs/types'
 import { CloseIcon, PlayIcon, SearchIcon, SpinnerIcon, StopIcon } from '../results/icons'
 import { TableView } from '../results/TableView'
 import { documentRoots } from '../results/tree-model'
@@ -15,24 +21,43 @@ import { useOperationErrorText, type QueryController } from './use-query-control
 
 interface ResultViewProps {
   controller: QueryController
+  tab: QueryTab
+  connection: SavedConnection | undefined
+  /** Locked by the tab's lock or by read-only access. */
   readOnly: boolean
-  lockedByAccess?: boolean
 }
 
-/** The "Result" tab: toolbar, then the documents or the state of the query (mockup 14). */
+const NO_DOCUMENTS: readonly unknown[] = []
+
+/**
+ * The "Result" tab: toolbar, then the documents or the state of the query (mockup 14).
+ * Documents can be selected, edited, deleted and copied (features/document-editing.md).
+ */
 export function ResultView({
   controller,
-  readOnly,
-  lockedByAccess = false
+  tab,
+  connection,
+  readOnly
 }: ResultViewProps): React.JSX.Element {
   const { t } = useTranslation('results')
   const { state, update } = controller
   const { find, count } = state
   const result = find.result
+  const typedConfirmation = connection?.config.appearance.typedConfirmation ?? false
+  const editing = useDocumentEditing({
+    tabId: tab.id,
+    target: controller.target,
+    result,
+    documents: result?.documents ?? NO_DOCUMENTS,
+    readOnly,
+    typedConfirmation,
+    reload: controller.reload
+  })
+  const shown = editing.page.shown
 
   const roots = useMemo(
-    () => (result ? documentRoots(result.documents, result.page * result.pageSize + 1) : []),
-    [result]
+    () => (result ? documentRoots(shown, result.page * result.pageSize + 1) : []),
+    [result, shown]
   )
   const onTreeStateChange = useCallback(
     (tree: TreeViewState) => update((s) => ({ ...s, tree })),
@@ -89,6 +114,7 @@ export function ResultView({
       <div
         className={`h-full min-h-0 ${find.status === 'running' ? 'opacity-60' : ''}`}
         aria-busy={find.status === 'running'}
+        onKeyDown={editing.onKeyDown}
       >
         {state.viewMode === 'tree' ? (
           <TreeView
@@ -96,9 +122,15 @@ export function ResultView({
             ariaLabel={t('tree.label')}
             state={state.tree}
             onStateChange={onTreeStateChange}
+            documents={editing.handlers}
           />
         ) : (
-          <TableView documents={result.documents} ariaLabel={t('table.label')} />
+          <TableView
+            documents={shown}
+            pageKey={result}
+            ariaLabel={t('table.label')}
+            handlers={editing.handlers}
+          />
         )}
       </div>
     )
@@ -108,8 +140,8 @@ export function ResultView({
     <div className="flex h-full min-h-0 flex-col">
       <ResultToolbar
         state={state}
-        readOnly={readOnly}
-        lockedByAccess={lockedByAccess}
+        documentActions={result ? <DocumentToolbar {...editing.toolbar} /> : undefined}
+        lock={<LockToggle tab={tab} connection={connection} />}
         onRefresh={controller.refresh}
         onGoToPage={controller.goToPage}
         onPageSizeChange={controller.setPageSize}
@@ -119,6 +151,13 @@ export function ResultView({
       />
       {otherCount && <CountBanner count={otherCount} onDismiss={controller.stopCount} />}
       <div className="min-h-0 flex-1">{body}</div>
+      <DocumentDialogs
+        tabId={tab.id}
+        target={controller.target}
+        environment={connection?.config.appearance.environment ?? 'none'}
+        typedConfirmation={typedConfirmation}
+        editing={editing}
+      />
     </div>
   )
 }

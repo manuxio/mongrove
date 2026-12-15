@@ -5,6 +5,7 @@ import { TabItem } from './TabItem'
 import { TabListMenu } from './TabListMenu'
 import { useTabsStore } from './store'
 import { useTabDrop } from './useTabDrop'
+import { requestCloseTab } from './close-guard'
 
 function focusTab(id: string): void {
   requestAnimationFrame(() => document.getElementById(tabElementId(id))?.focus())
@@ -66,7 +67,7 @@ export function TabStrip(): React.JSX.Element {
       }
     } else if (e.key === 'Delete') {
       e.preventDefault()
-      store.closeTab(id)
+      requestCloseTab(id)
       const nextActive = useTabsStore.getState().activeTabId
       if (nextActive) focusTab(nextActive)
     }

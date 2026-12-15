@@ -27,9 +27,9 @@
     "tree": "Albero",
     "table": "Tabella",
     "readOnly": "Sola lettura",
-    "editable": "Modifica consentita",
-    "readOnlyTooltip": "Questa scheda è in sola lettura: qui i documenti non si possono modificare.",
-    "editableTooltip": "In questa scheda i documenti si possono modificare."
+    "editable": "Modifica",
+    "readOnlyTooltip": "Questa scheda è in sola lettura: qui i documenti non si possono modificare. Fai clic per consentire la modifica.",
+    "editableTooltip": "In questa scheda i documenti si possono modificare. Fai clic per bloccarla."
   },
   "tree": {
     "label": "Documenti",
@@ -53,7 +53,11 @@
     "menuLabel": "Copia",
     "value": "Copia il valore",
     "document": "Copia il documento",
-    "key": "Copia la chiave"
+    "key": "Copia la chiave",
+    "documents": "{count, plural, one {Copia # documento} other {Copia # documenti}}",
+    "documentArray": "Copia i documenti come array JSON",
+    "fieldPath": "Copia il percorso del campo",
+    "id": "Copia _id"
   },
   "states": {
     "idleTitle": "Esegui la query per vedere i documenti",

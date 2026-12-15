@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { documentRange, lastPage } from '@shared/query/pagination'
 import { Button } from '@renderer/components/ui/Button'
@@ -9,20 +10,19 @@ import {
   CloseIcon,
   FirstPageIcon,
   LastPageIcon,
-  LockIcon,
   NextPageIcon,
   PreviousPageIcon,
   RefreshIcon,
-  SpinnerIcon,
-  UnlockIcon
+  SpinnerIcon
 } from '../results/icons'
 import { knownTotal, PAGE_SIZES, sameQuery, type QueryTabState, type ViewMode } from './state'
 
 interface ResultToolbarProps {
   state: QueryTabState
-  readOnly: boolean
-  /** Read-only access (server mode): the lock cannot be lifted. */
-  lockedByAccess?: boolean
+  /** Document actions (Add, Edit, View, Delete, Commit, Discard), after the pagination. */
+  documentActions?: ReactNode
+  /** The lock toggle (right side). */
+  lock: ReactNode
   onRefresh: () => void
   onGoToPage: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
@@ -31,11 +31,14 @@ interface ResultToolbarProps {
   onViewModeChange: (mode: ViewMode) => void
 }
 
-/** Refresh, pagination, "Documents X to Y of N", Tree/Table switch and lock (§4). */
+/**
+ * Refresh, pagination, document actions, "Documents X to Y of N", Tree/Table switch and
+ * lock (§4).
+ */
 export function ResultToolbar({
   state,
-  readOnly,
-  lockedByAccess = false,
+  documentActions,
+  lock,
   onRefresh,
   onGoToPage,
   onPageSizeChange,
@@ -110,6 +113,7 @@ export function ResultToolbar({
           className="ml-1 w-20"
         />
       </ToolbarGroup>
+      {documentActions}
       {rangeText && (
         <ToolbarGroup>
           <span className="text-fg-muted" aria-live="polite">
@@ -156,20 +160,7 @@ export function ResultToolbar({
             { value: 'table', label: t('toolbar.table') }
           ]}
         />
-        <span
-          role="status"
-          title={
-            lockedByAccess
-              ? t('connections:access.readOnlyTooltip')
-              : readOnly
-                ? t('toolbar.readOnlyTooltip')
-                : t('toolbar.editableTooltip')
-          }
-          className={`inline-flex h-control items-center gap-1.5 px-1.5 ${readOnly ? 'text-fg-muted' : 'text-warning'}`}
-        >
-          {readOnly ? <LockIcon className="size-3.5" /> : <UnlockIcon className="size-3.5" />}
-          {readOnly ? t('toolbar.readOnly') : t('toolbar.editable')}
-        </span>
+        {lock}
       </ToolbarGroup>
     </Toolbar>
   )

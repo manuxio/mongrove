@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { AppInfo } from '@shared/types/settings'
 import { createConnectionServices, type ConnectionServices } from '../services/connections'
+import { DocumentService } from '../services/documents/document-service'
 import { ExplorerService } from '../services/explorer/explorer-service'
 import { QueryService } from '../services/query/query-service'
 import { electronEncryptor } from '../services/secrets/electron-encryptor'
@@ -48,6 +49,7 @@ export interface RegisterIpcOptions {
   connections: ConnectionServices
   explorerService: ExplorerService
   queryService: QueryService
+  documentService: DocumentService
   windowManager: WindowManager
   sessionService: SessionService
   trust: SenderTrust
@@ -103,6 +105,10 @@ export async function setupMainProcess(
     // Settings › Query timeout, used when neither the tab nor the connection sets one.
     defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs
   })
+  const documentService = new DocumentService(connections.manager, {
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
   const sessionService = new SessionService(options.userDataDir)
   await sessionService.load()
   // Recent tabs of deleted connections are dropped (now and whenever the list changes).
@@ -122,6 +128,7 @@ export async function setupMainProcess(
     connections,
     explorerService,
     queryService,
+    documentService,
     windowManager,
     sessionService,
     trust: { rendererDir: options.rendererDir, devServerUrl: options.devServerUrl }

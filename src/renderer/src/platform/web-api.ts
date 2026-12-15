@@ -159,6 +159,11 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       explain: (request) => invoke(IPC.query.explain, request),
       cancel: (operationId) => invoke(IPC.query.cancel, { operationId })
     },
+    documents: {
+      insert: (request) => invoke(IPC.documents.insert, request),
+      replace: (request) => invoke(IPC.documents.replace, request),
+      delete: (request) => invoke(IPC.documents.delete, request)
+    },
     mcp: {
       status: () => invoke(IPC.mcp.status),
       listTokens: () => invoke(IPC.mcp.listTokens),

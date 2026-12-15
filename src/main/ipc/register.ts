@@ -2,12 +2,14 @@ import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { AppInfo } from '@shared/types/settings'
 import type { FileKind } from '@shared/ipc-contract'
 import type { ConnectionServices } from '../services/connections'
+import type { DocumentService } from '../services/documents/document-service'
 import type { ExplorerService } from '../services/explorer/explorer-service'
 import type { QueryService } from '../services/query/query-service'
 import type { SettingsService } from '../services/settings/settings-service'
 import { registerAppIpc } from './app'
 import { registerConnectionsIpc } from './connections'
 import { registerDialogIpc } from './dialog-handlers'
+import { registerDocumentsIpc } from './documents'
 import { registerExplorerIpc } from './explorer'
 import { registerQueryIpc } from './query'
 import type { Broadcaster, IpcRegistrar } from './handler'
@@ -25,6 +27,7 @@ export interface IpcDependencies {
   showOpenDialog?: (kind: FileKind) => Promise<string | null>
   explorerService?: ExplorerService
   queryService?: QueryService
+  documentService?: DocumentService
   windows?: WindowRegistry
   sessions?: SessionStore
 }
@@ -52,6 +55,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   }
   if (deps.explorerService) registerExplorerIpc(deps.registrar, deps.explorerService)
   if (deps.queryService) registerQueryIpc(deps.registrar, deps.queryService)
+  if (deps.documentService) registerDocumentsIpc(deps.registrar, deps.documentService)
   if (deps.windows) {
     registerWindowsIpc(deps.registrar, deps.windows)
     if (deps.sessions) {

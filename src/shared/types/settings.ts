@@ -1,4 +1,5 @@
 import type { CurrentUser } from './auth'
+import type { CopyFormat } from './documents'
 import type { LanguageCode } from '../locales/languages'
 
 export type LanguageSetting = 'system' | LanguageCode
@@ -39,6 +40,8 @@ export interface QuerySettings {
   defaultTimeoutMs: number
   /** Count all matching documents in the background after a find. */
   countInBackground: boolean
+  /** Text format of copied documents (features/document-editing.md, "Copy"). */
+  copyFormat: CopyFormat
 }
 
 export const RESTORE_TABS_MODES = ['ask', 'always', 'never'] as const
@@ -74,7 +77,8 @@ export const DEFAULT_QUERY_SETTINGS: QuerySettings = {
   defaultView: 'tree',
   pageSize: 50,
   defaultTimeoutMs: 60000,
-  countInBackground: true
+  countInBackground: true,
+  copyFormat: 'shell'
 }
 
 export const DEFAULT_RECONNECT_SETTINGS: ReconnectSettings = {

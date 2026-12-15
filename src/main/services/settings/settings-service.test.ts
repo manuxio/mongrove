@@ -10,6 +10,7 @@ import {
   RESTORE_TABS_MODES,
   UI_SCALES
 } from '@shared/types/settings'
+import { COPY_FORMATS } from '@shared/types/documents'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTINGS_FILE, SettingsService } from './settings-service'
 import { sanitizeSettings, sanitizeSettingsPatch } from './settings-validation'
@@ -74,6 +75,9 @@ describe('sanitizeSettings: newer fields', () => {
     for (const ms of QUERY_TIMEOUTS_MS) {
       expect(sanitizeSettings({ query: { defaultTimeoutMs: ms } }).query.defaultTimeoutMs).toBe(ms)
     }
+    for (const copyFormat of COPY_FORMATS) {
+      expect(sanitizeSettings({ query: { copyFormat } }).query.copyFormat).toBe(copyFormat)
+    }
     for (const mode of RESTORE_TABS_MODES) {
       expect(sanitizeSettings({ reconnect: { restoreTabs: mode } }).reconnect.restoreTabs).toBe(
         mode
@@ -103,6 +107,9 @@ describe('sanitizeSettings: newer fields', () => {
     expect(sanitizeSettings({ query: { defaultTimeoutMs: -1 } }).query.defaultTimeoutMs).toBe(
       DEFAULT_QUERY_SETTINGS.defaultTimeoutMs
     )
+    expect(sanitizeSettings({ query: { copyFormat: 'xml' } }).query.copyFormat).toBe('shell')
+    // Files written before copyFormat existed get the default.
+    expect(sanitizeSettings({ query: { pageSize: 100 } }).query.copyFormat).toBe('shell')
   })
 
   it('does not share nested objects with DEFAULT_SETTINGS', () => {

@@ -7,6 +7,7 @@ import {
   type Settings,
   type SettingsPatch
 } from '@shared/types/settings'
+import { COPY_FORMATS } from '@shared/types/documents'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { RowSelect } from './RowSelect'
 import { SettingRow, SettingsSection } from './SettingRow'
@@ -16,7 +17,10 @@ interface SectionProps {
   update: (patch: SettingsPatch) => void
 }
 
-/** Defaults of new query tabs: results view, page size, timeout, background count. */
+/**
+ * Defaults of new query tabs (results view, page size, timeout, background count) and the
+ * text format of copied documents.
+ */
 export function QueriesSection({ settings, update }: SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings')
   const { query } = settings
@@ -90,6 +94,22 @@ export function QueriesSection({ settings, update }: SectionProps): React.JSX.El
               {t('query.count.switch')}
             </span>
           </div>
+        )}
+      </SettingRow>
+      <SettingRow label={t('query.copyFormat.label')} hint={t('query.copyFormat.hint')}>
+        {(a11y) => (
+          <RowSelect
+            value={query.copyFormat}
+            onChange={(value) => {
+              const copyFormat = COPY_FORMATS.find((format) => format === value)
+              if (copyFormat) update({ query: { copyFormat } })
+            }}
+            options={COPY_FORMATS.map((format) => ({
+              value: format,
+              label: t(`query.copyFormat.${format}`)
+            }))}
+            {...a11y}
+          />
         )}
       </SettingRow>
     </SettingsSection>

@@ -51,6 +51,14 @@
     "timeout": "The operation took longer than the time limit.",
     "server": "The server returned an error."
   },
+  "documents": {
+    "idChanged": "The _id of an existing document cannot be changed.",
+    "confirmationRequired": "Type the collection name to confirm.",
+    "tooLarge": "The document is larger than 16 MiB, the maximum size of a MongoDB document.",
+    "duplicateKey": "A document with the same key already exists.",
+    "validationFailed": "The server refused the document: it does not match the collection's validation rules.",
+    "writeFailed": "The server could not write the document."
+  },
   "auth": {
     "unauthenticated": "You are signed out. Sign in again to continue.",
     "forbidden": "You don't have permission to do this.",

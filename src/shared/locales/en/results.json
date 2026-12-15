@@ -27,9 +27,9 @@
     "tree": "Tree",
     "table": "Table",
     "readOnly": "Read-only",
-    "editable": "Editing allowed",
-    "readOnlyTooltip": "This tab is read-only: documents cannot be changed here.",
-    "editableTooltip": "Documents can be changed in this tab."
+    "editable": "Editing",
+    "readOnlyTooltip": "This tab is read-only: documents cannot be changed here. Click to allow editing.",
+    "editableTooltip": "Documents can be changed in this tab. Click to lock it."
   },
   "tree": {
     "label": "Documents",
@@ -53,7 +53,11 @@
     "menuLabel": "Copy",
     "value": "Copy value",
     "document": "Copy document",
-    "key": "Copy key"
+    "key": "Copy key",
+    "documents": "{count, plural, one {Copy # document} other {Copy # documents}}",
+    "documentArray": "Copy documents as JSON array",
+    "fieldPath": "Copy field path",
+    "id": "Copy _id"
   },
   "states": {
     "idleTitle": "Run the query to see the documents",

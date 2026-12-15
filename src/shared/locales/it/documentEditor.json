@@ -1,0 +1,103 @@
+{
+  "title": {
+    "add": "Aggiungi documento",
+    "edit": "Modifica documento",
+    "view": "Visualizza documento"
+  },
+  "location": "{namespace} · {id}",
+  "newDocument": "nuovo documento",
+  "tabs": {
+    "label": "Viste dell'editor del documento",
+    "fields": "Campi",
+    "json": "JSON",
+    "changes": "{count, plural, =0 {Modifiche} other {Modifiche · #}}"
+  },
+  "fields": {
+    "key": "Chiave",
+    "type": "Tipo",
+    "value": "Valore",
+    "add": "Aggiungi campo",
+    "addElement": "Aggiungi elemento",
+    "newFieldKey": "nuovoCampo",
+    "empty": "Questo documento non ha campi. Usa Aggiungi campo per aggiungerne uno.",
+    "remove": "Rimuovi {key}",
+    "expand": "Espandi {key}",
+    "collapse": "Comprimi {key}",
+    "rename": "Rinomina {key}",
+    "keyInput": "Nuovo nome di {key}",
+    "valueOf": "Valore di {key}",
+    "objectSummary": "'{' {count, plural, one {# campo} other {# campi}} '}'",
+    "arraySummary": "[ {count, plural, one {# elemento} other {# elementi}} ]",
+    "idReadOnly": "L'_id di un documento esistente non può essere modificato",
+    "notEditable": "I valori {type} si possono modificare solo nella scheda JSON",
+    "fixFields": "Correggi i campi non validi prima di passare alla scheda JSON."
+  },
+  "typeMenu": {
+    "label": "Tipo di {key}",
+    "more": "Altri tipi…"
+  },
+  "json": {
+    "label": "Documento in sintassi shell",
+    "errorAt": "Riga {line}, colonna {column}: {message}",
+    "invalid": "Il testo non è un documento valido.",
+    "fixJson": "Correggi gli errori nella scheda JSON prima di cambiare scheda.",
+    "duplicateKey": "La chiave {key} compare due volte nello stesso oggetto.",
+    "idChanged": "L'_id di un documento esistente non può essere modificato né rimosso."
+  },
+  "changes": {
+    "label": "Modifiche",
+    "empty": "Ancora nessuna modifica.",
+    "added": "Aggiunto",
+    "removed": "Rimosso",
+    "value": "Modificato",
+    "type": "Tipo modificato",
+    "renamed": "Rinominato",
+    "renamedFrom": "Rinominato da {oldKey}",
+    "typeChange": "{before} → {after}",
+    "before": "Prima",
+    "after": "Dopo",
+    "document": "Intero documento (ordine dei campi)"
+  },
+  "footer": {
+    "summary": "{count, plural, =0 {Nessuna modifica} one {# campo modificato} other {# campi modificati}}",
+    "typeChange": "{path} {before} → {after}",
+    "problems": "{count, plural, one {# errore} other {# errori}}",
+    "readOnly": "Sola lettura",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "review": "Rivedi le modifiche",
+    "save": "Salva documento",
+    "saving": "Salvataggio…"
+  },
+  "tooLarge": "Il documento supera i 16 MiB ({size, number} byte).",
+  "notSerializable": "Il documento non può essere convertito in BSON.",
+  "discard": {
+    "title": "Scartare le modifiche?",
+    "message": "Le modifiche a questo documento non sono state salvate e andranno perse.",
+    "confirm": "Scarta le modifiche"
+  },
+  "invalid": {
+    "string": "Inserisci un testo.",
+    "int32": "Inserisci un numero intero da -2147483648 a 2147483647.",
+    "int64": "Inserisci un numero intero da -9223372036854775808 a 9223372036854775807.",
+    "double": "Inserisci un numero, ad es. 1.5, -0, 1e-3, NaN o Infinity.",
+    "decimal128": "Inserisci un numero decimale con al massimo 34 cifre, ad es. 0.0412.",
+    "boolean": "Inserisci true o false.",
+    "date": "Inserisci una data ISO 8601, ad es. 2026-12-14T09:12:44.318Z.",
+    "objectId": "Inserisci 24 caratteri esadecimali.",
+    "null": "Null non ha un valore.",
+    "object": "Modifica invece i campi dell'oggetto.",
+    "array": "Modifica invece gli elementi dell'array.",
+    "timestamp": "Inserisci secondi e incremento, ad es. 1765704764, 1.",
+    "binary": "Inserisci dati base64, eventualmente dopo il sottotipo, ad es. 0:AQID.",
+    "uuid": "Inserisci 32 caratteri esadecimali, ad es. 00112233-4455-6677-8899-aabbccddeeff.",
+    "regex": "Inserisci /modello/opzioni, con opzioni tra i, l, m, s, u, x.",
+    "minKey": "MinKey non ha un valore.",
+    "maxKey": "MaxKey non ha un valore.",
+    "code": "Inserisci codice JavaScript."
+  },
+  "key": {
+    "empty": "La chiave non può essere vuota.",
+    "duplicate": "La chiave {key} esiste già qui."
+  }
+}

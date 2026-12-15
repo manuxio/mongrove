@@ -86,6 +86,29 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     query
   },
   [IPC.query.cancel]: { operationId: 'op' },
+  [IPC.documents.insert]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    documents: [{ a: { $numberInt: '1' } }]
+  },
+  [IPC.documents.replace]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    replacements: [
+      {
+        original: { _id: { $numberInt: '1' }, a: { $numberInt: '1' } },
+        document: { _id: { $numberInt: '1' }, a: { $numberInt: '2' } }
+      }
+    ]
+  },
+  [IPC.documents.delete]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    ids: [{ $numberInt: '1' }]
+  },
   [IPC.mcp.status]: undefined,
   [IPC.mcp.listTokens]: undefined,
   [IPC.mcp.createToken]: { name: 'Laptop', expiresInDays: 30, connectionIds: null, readOnly: true },
@@ -184,12 +207,22 @@ describe('CHANNEL_POLICY', () => {
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
     }
   })
+
+  it('needs write access for the documents channels', () => {
+    for (const channel of Object.values(IPC.documents)) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+    }
+  })
 })
 
-describe('authorize (write policy, not used by any channel yet)', () => {
-  const write: ChannelPolicy = {
-    connection: 'write',
-    connectionId: (request) => (request as { connectionId: string }).connectionId
+describe('authorize (write policy of documents:replace)', () => {
+  const write = CHANNEL_POLICY[IPC.documents.replace]
+  const request = {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    replacements: []
   }
   const lookup = (user: CurrentUser): AccessLevel | null => {
     const role = (Object.keys(USERS) as Exclude<Role, 'anonymous'>[]).find(
@@ -203,7 +236,7 @@ describe('authorize (write policy, not used by any channel yet)', () => {
     const expected = expectedDenial(write, role)
     let code: string | null = null
     try {
-      authorize(write, user, { connectionId: CONNECTION_ID }, lookup)
+      authorize(write, user, request, lookup)
     } catch (error) {
       code = (error as IpcRequestError).code
     }

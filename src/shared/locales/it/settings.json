@@ -65,6 +65,13 @@
       "label": "Conta tutti i documenti corrispondenti",
       "hint": "Può essere lento sulle collezioni grandi",
       "switch": "In background"
+    },
+    "copyFormat": {
+      "label": "Formato di copia",
+      "hint": "Testo dei documenti e dei valori copiati",
+      "shell": "Sintassi della shell",
+      "relaxed": "Extended JSON (relaxed)",
+      "canonical": "Extended JSON (canonical)"
     }
   },
   "reconnect": {

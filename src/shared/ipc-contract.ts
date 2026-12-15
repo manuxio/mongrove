@@ -47,6 +47,14 @@ import type {
 } from './types/session'
 import type { AppInfo, Settings, SettingsPatch } from './types/settings'
 import type {
+  DeleteDocumentsRequest,
+  DeleteDocumentsResponse,
+  InsertDocumentsRequest,
+  InsertDocumentsResponse,
+  ReplaceDocumentsRequest,
+  ReplaceDocumentsResponse
+} from './types/documents'
+import type {
   AddUserRequest,
   AdminGroup,
   Assignment,
@@ -170,6 +178,12 @@ export const IPC = {
     explain: 'query:explain',
     cancel: 'query:cancel'
   },
+  /** Document editing (features/document-editing.md). */
+  documents: {
+    insert: 'documents:insert',
+    replace: 'documents:replace',
+    delete: 'documents:delete'
+  },
   /** MCP server (features/mcp-server.md). Server mode only for now. */
   mcp: {
     status: 'mcp:status',
@@ -289,6 +303,12 @@ export interface InvokeContract {
   /** Stops a running find/count/explain; resolves even if it already finished. */
   [IPC.query.cancel]: { request: CancelRequest; response: void }
 
+  [IPC.documents.insert]: { request: InsertDocumentsRequest; response: InsertDocumentsResponse }
+  /** Guarded replacements; per-document outcomes, never all-or-nothing. */
+  [IPC.documents.replace]: { request: ReplaceDocumentsRequest; response: ReplaceDocumentsResponse }
+  /** Deletes by `_id`; requires `confirmName` on connections with typed confirmation. */
+  [IPC.documents.delete]: { request: DeleteDocumentsRequest; response: DeleteDocumentsResponse }
+
   [IPC.mcp.status]: { request: void; response: McpStatus }
   /** The caller's own personal access tokens. */
   [IPC.mcp.listTokens]: { request: void; response: McpTokenInfo[] }
@@ -397,6 +417,11 @@ export interface MongroveApi {
     count(request: CountRequest): Promise<CountResponse>
     explain(request: ExplainRequest): Promise<ExplainResponse>
     cancel(operationId: string): Promise<void>
+  }
+  documents: {
+    insert(request: InsertDocumentsRequest): Promise<InsertDocumentsResponse>
+    replace(request: ReplaceDocumentsRequest): Promise<ReplaceDocumentsResponse>
+    delete(request: DeleteDocumentsRequest): Promise<DeleteDocumentsResponse>
   }
   /** Server mode only for now: every call rejects in the desktop app. */
   mcp: {

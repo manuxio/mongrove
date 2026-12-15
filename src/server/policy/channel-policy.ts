@@ -27,6 +27,10 @@ const read = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
 ): ConnectionPolicy<C> => ({ connection: 'read', connectionId })
 
+const write = <C extends InvokeChannel>(
+  connectionId: (request: InvokeRequest<C>) => string
+): ConnectionPolicy<C> => ({ connection: 'write', connectionId })
+
 const byConnectionId = (request: { connectionId: string }): string => request.connectionId
 
 export const CHANNEL_POLICY: ChannelPolicyTable = {
@@ -80,6 +84,10 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.query.explain]: read(byConnectionId),
   // Operations are owned per session: cancel only finds the caller's own.
   [IPC.query.cancel]: 'user',
+
+  [IPC.documents.insert]: write(byConnectionId),
+  [IPC.documents.replace]: write(byConnectionId),
+  [IPC.documents.delete]: write(byConnectionId),
 
   // MCP: each user manages their own tokens, grants and confirmations (checked by owner in
   // the handlers); admins manage the switch, the connection settings and everybody's tokens.

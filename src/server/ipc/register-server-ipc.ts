@@ -6,6 +6,11 @@ import {
   validateTestRequest
 } from '../../main/ipc/connections'
 import { validateOpenFileRequest } from '../../main/ipc/dialog-handlers'
+import {
+  validateDeleteDocumentsRequest,
+  validateInsertDocumentsRequest,
+  validateReplaceDocumentsRequest
+} from '../../main/ipc/documents'
 import { IpcRequestError, invalidRequest } from '../../main/ipc/errors'
 import { validateCollectionRef, validateDatabaseRef } from '../../main/ipc/explorer'
 import { noRequest, plainObjectRequest, type InvokeEventLike } from '../../main/ipc/handler'
@@ -44,6 +49,7 @@ import type { ConnectionConfig, SavedConnection } from '@shared/types/connection
 import { AUTH_ERROR_CODES } from '@shared/types/ipc'
 import type { AppInfo } from '@shared/types/settings'
 import type { ConnectionServices } from '../../main/services/connections'
+import { DocumentService } from '../../main/services/documents/document-service'
 import { ExplorerService } from '../../main/services/explorer/explorer-service'
 import type { QueryService } from '../../main/services/query/query-service'
 import type { AccessStore } from '../access/access-store'
@@ -243,6 +249,12 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
   }
   const explorer = (event: InvokeEventLike): ExplorerService =>
     new ExplorerService(shared.providerFor(requireUser(event).user.sub))
+  // Write access is checked by policy; typed confirmation comes from the shared configuration.
+  const documents = (event: InvokeEventLike): DocumentService =>
+    new DocumentService(shared.providerFor(requireUser(event).user.sub), {
+      typedConfirmationRequired: (connectionId) =>
+        connections.store.require(connectionId).appearance.typedConfirmation
+    })
 
   /** Uploaded files referenced by a configuration must exist. */
   const checkUploads = async (config: ConnectionConfig): Promise<void> => {
@@ -493,5 +505,22 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.query.cancel,
     async ({ operationId }, event) => (await queries(event)).cancel(operationId),
     validateCancelRequest
+  )
+
+  // documents (write access checked by policy)
+  registrar.handle(
+    IPC.documents.insert,
+    (request, event) => documents(event).insert(request),
+    validateInsertDocumentsRequest
+  )
+  registrar.handle(
+    IPC.documents.replace,
+    (request, event) => documents(event).replace(request),
+    validateReplaceDocumentsRequest
+  )
+  registrar.handle(
+    IPC.documents.delete,
+    (request, event) => documents(event).delete(request),
+    validateDeleteDocumentsRequest
   )
 }

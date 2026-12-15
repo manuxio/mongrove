@@ -160,8 +160,8 @@ docs/reference/              # private reference material (local only, excluded 
    where writes are confirmed and where calls are audited. Server mode plugs in its users,
    tokens, browser confirmations and activity log; the desktop app will plug in its own
    (127.0.0.1 transport, stdio, confirmation over IPC in the active window). Writes go
-   directly through the driver in an MCP write service until the document-editing service
-   (Phase 2a) exists.
+   directly through the driver in an MCP write service, separate from the document-editing
+   service of the UI, because MCP writes have their own confirmation flow.
 10. **One design system in the renderer**: colours, heights, radii and type sizes are tokens
     in `app/styles.css`; screens are built from the base components in `components/ui/`
     (Button, Field, Dialog, Badge, Toolbar, EmptyState, …) and never restyle them with

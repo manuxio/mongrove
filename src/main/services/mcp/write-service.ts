@@ -1,7 +1,9 @@
 /**
  * Writes made by MCP tools (insert, update, delete, create index), directly with the driver.
- * The app has no document-editing service yet; when Phase 2a adds one, these can switch to
- * it. Every write is confirmed by the caller (see `tools.ts`) before `execute` runs.
+ * The document-editing service (`services/documents/document-service.ts`) serves the UI;
+ * MCP keeps its own write path because its confirmation flow differs (previews, trust,
+ * confirmation in the user's window). Every write is confirmed by the caller (see
+ * `tools.ts`) before `execute` runs.
  */
 import type { Collection, CreateIndexesOptions, Document } from 'mongodb'
 import { formatShellValue, quoteShellString } from '@shared/query/shell-format'

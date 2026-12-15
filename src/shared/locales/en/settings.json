@@ -65,6 +65,13 @@
       "label": "Count all matching documents",
       "hint": "Can be slow on large collections",
       "switch": "In the background"
+    },
+    "copyFormat": {
+      "label": "Copy format",
+      "hint": "Text of copied documents and values",
+      "shell": "Shell syntax",
+      "relaxed": "Extended JSON (relaxed)",
+      "canonical": "Extended JSON (canonical)"
     }
   },
   "reconnect": {

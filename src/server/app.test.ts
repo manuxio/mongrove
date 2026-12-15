@@ -3,6 +3,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server'
 import { IPC, IPC_EVENTS } from '@shared/ipc-contract'
 import type { AdminGroup, Assignment, CurrentUser, KnownUser } from '@shared/types/auth'
 import type { ConnectionStatus, SavedConnection } from '@shared/types/connection'
+import type { InsertDocumentsResponse } from '@shared/types/documents'
 import type { FindResponse } from '@shared/types/query'
 import type { Settings } from '@shared/types/settings'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -169,6 +170,25 @@ describe('connections in server mode', () => {
     await eventually(() =>
       expect(test.app.connections.manager.status('c1').state).toBe('disconnected')
     )
+  })
+
+  it('lets only read & write users change documents', async () => {
+    await bob.call(IPC.connections.connect, { connectionId: 'c1' })
+    await carol.call(IPC.connections.connect, { connectionId: 'c1' })
+    const ref = { connectionId: 'c1', database: 'shop', collection: 'edits' }
+    const id = { $numberInt: '7' }
+    expect(
+      await bob.invoke(IPC.documents.replace, {
+        ...ref,
+        replacements: [{ original: { _id: id }, document: { _id: id, n: { $numberInt: '1' } } }]
+      })
+    ).toMatchObject({ ok: false, error: { code: 'errors:auth.readOnlyAccess' } })
+
+    const inserted = await carol.call<InsertDocumentsResponse>(IPC.documents.insert, {
+      ...ref,
+      documents: [{ _id: id, n: { $numberLong: '20117' } }]
+    })
+    expect(inserted.insertedIds).toEqual([id])
   })
 
   it('revokes access live', async () => {
