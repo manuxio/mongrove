@@ -5,6 +5,7 @@ import type {
   InvokeRequest,
   InvokeResponse
 } from '@shared/ipc-contract'
+import type { CurrentUser } from '@shared/types/auth'
 import { IPC_ERROR_CODES, type IpcResult } from '@shared/types/ipc'
 import { IpcRequestError, invalidRequest, toIpcError } from './errors'
 import { isTrustedSenderUrl, type SenderTrust } from './sender'
@@ -17,6 +18,20 @@ export interface InvokeEventLike {
    * optional so tests of window-agnostic channels can omit it.
    */
   sender?: { id: number }
+  /**
+   * Server mode only (features/server-mode.md): who sent the request. Never set by Electron,
+   * so desktop handlers can ignore it.
+   */
+  user?: InvokeUserContext
+}
+
+/** Per-socket context of a server-mode request. */
+export interface InvokeUserContext {
+  user: CurrentUser
+  /** Server-side session id. Never log it. */
+  sessionId: string
+  /** The WebSocket the request came from (one per browser tab). */
+  socketId: number
 }
 
 /** Turns the untrusted IPC argument into a typed request, or throws an `IpcRequestError`. */
@@ -58,6 +73,24 @@ export type IpcLogger = (message: string, error: unknown) => void
 const defaultLogger: IpcLogger = (message, error) => console.error(message, error)
 
 /**
+ * Runs one invoke and returns its `IpcResult` envelope: `run` does the checks, validation and
+ * handler call; thrown errors become safe errors (only unexpected ones are logged). Shared by
+ * Electron's `ipcMain` listener and the server-mode WebSocket.
+ */
+export async function invokeSafely<T>(
+  channel: string,
+  run: () => T | Promise<T>,
+  log: IpcLogger = defaultLogger
+): Promise<IpcResult<T>> {
+  try {
+    return { ok: true, value: await run() }
+  } catch (error) {
+    if (!(error instanceof IpcRequestError)) log(`[ipc] ${channel} failed`, error)
+    return { ok: false, error: toIpcError(error) }
+  }
+}
+
+/**
  * Wraps a typed handler into the function passed to `ipcMain.handle`:
  * 1. rejects senders that are not Mongrove's own pages;
  * 2. validates the request;
@@ -70,17 +103,16 @@ export function createInvokeListener<C extends InvokeChannel>(
   trust: SenderTrust,
   log: IpcLogger = defaultLogger
 ): (event: InvokeEventLike, ...args: unknown[]) => Promise<IpcResult<InvokeResponse<C>>> {
-  return async (event, ...args) => {
-    try {
-      if (!isTrustedSenderUrl(event.senderFrame?.url, trust)) {
-        throw new IpcRequestError(IPC_ERROR_CODES.forbidden, 'Untrusted sender')
-      }
-      const request = validate(args[0])
-      const value = await handler(request, event)
-      return { ok: true, value }
-    } catch (error) {
-      if (!(error instanceof IpcRequestError)) log(`[ipc] ${channel} failed`, error)
-      return { ok: false, error: toIpcError(error) }
-    }
-  }
+  return (event, ...args) =>
+    invokeSafely(
+      channel,
+      async () => {
+        if (!isTrustedSenderUrl(event.senderFrame?.url, trust)) {
+          throw new IpcRequestError(IPC_ERROR_CODES.forbidden, 'Untrusted sender')
+        }
+        const request = validate(args[0])
+        return handler(request, event)
+      },
+      log
+    )
 }

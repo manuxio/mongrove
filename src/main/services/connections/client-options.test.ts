@@ -7,6 +7,7 @@ import {
   SERVER_SELECTION_TIMEOUT_MS,
   buildClientOptions,
   loadSeparateTlsKey,
+  materializeTlsFiles,
   tunnelTarget
 } from './client-options'
 
@@ -189,5 +190,39 @@ describe('buildClientOptions', () => {
     ]) {
       expect(buildClientOptions(c, secrets).uri).not.toContain('pw1')
     }
+  })
+})
+
+describe('materializeTlsFiles', () => {
+  const read = (path: string): Promise<Buffer> => Promise.resolve(Buffer.from(`content of ${path}`))
+  const tls = (patch: Partial<ConnectionConfig['tls']>): ConnectionConfig =>
+    config({
+      tls: {
+        enabled: true,
+        allowInvalidCertificates: false,
+        allowInvalidHostnames: false,
+        ...patch
+      }
+    })
+
+  it('replaces CA and combined certificate paths with their content', async () => {
+    const c = tls({ caFile: 'upload:ca', certificateFile: 'upload:cert' })
+    const { options } = buildClientOptions(c, { tlsKeyPassphrase: 'pp' })
+    await materializeTlsFiles(c, options, read)
+    expect(options.tlsCAFile).toBeUndefined()
+    expect(options.tlsCertificateKeyFile).toBeUndefined()
+    expect(options.tlsCertificateKeyFilePassword).toBeUndefined()
+    expect(String(options.ca)).toBe('content of upload:ca')
+    expect(String(options.cert)).toBe('content of upload:cert')
+    expect(String(options.key)).toBe('content of upload:cert')
+    expect(options.passphrase).toBe('pp')
+  })
+
+  it('loads a separate key file through the same reader', async () => {
+    const c = tls({ certificateFile: 'upload:cert', keyFile: 'upload:key' })
+    const { options } = buildClientOptions(c, {})
+    await materializeTlsFiles(c, options, read)
+    expect(String(options.cert)).toBe('content of upload:cert')
+    expect(String(options.key)).toBe('content of upload:key')
   })
 })
