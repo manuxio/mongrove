@@ -12,6 +12,7 @@ import { SharedConnections } from './connections/shared-connections'
 import type { ChannelPolicyTable } from './policy/channel-policy'
 import { connectionsFor, registerServerIpc } from './ipc/register-server-ipc'
 import { ServerRegistrar } from './ipc/server-registrar'
+import { McpSwitch } from './mcp/mcp-switch'
 import { aesGcmEncryptor } from './secrets/aes-gcm-encryptor'
 import { UploadStore } from './uploads/upload-store'
 import { UserDataRegistry } from './users/user-data'
@@ -38,6 +39,8 @@ export interface ServerApp {
   users: UserDataRegistry
   registrar: ServerRegistrar
   hub: SocketHub
+  /** The admin's MCP on/off switch. */
+  mcpSwitch: McpSwitch
   /**
    * Builds the `CurrentUser` of a signed-in subject: admin status and groups come from the
    * access store, so record the sign-in (and its claim groups) first.
@@ -56,7 +59,8 @@ export async function createServerApp(
   const store = new ConnectionStore(config.dataDir)
   const secrets = new SecretStore(config.dataDir, encryptor)
   const access = new AccessStore(config.dataDir, config.admins, config.adminGroups)
-  await Promise.all([store.load(), secrets.load(), access.load()])
+  const mcpSwitch = new McpSwitch(config.dataDir, config.mcp)
+  await Promise.all([store.load(), secrets.load(), access.load(), mcpSwitch.load()])
   const manager = new ConnectionManager({
     store,
     secrets,
@@ -192,6 +196,7 @@ export async function createServerApp(
     users,
     registrar,
     hub,
+    mcpSwitch,
     userFor(identity) {
       const user: CurrentUser = {
         sub: identity.sub,
