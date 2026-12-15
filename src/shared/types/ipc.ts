@@ -24,6 +24,12 @@ export const AUTH_ERROR_CODES = {
   sessionExpired: 'errors:auth.sessionExpired'
 } as const
 
+/** Errors of the Administration page (server mode). */
+export const ADMIN_ERROR_CODES = {
+  /** A provider name already belongs to another group. */
+  providerNameTaken: 'errors:admin.providerNameTaken'
+} as const
+
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[keyof typeof IPC_ERROR_CODES] | (string & {})
 
 /** A serialisable, safe error: no stack trace, no internal details. */

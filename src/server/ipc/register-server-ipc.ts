@@ -26,12 +26,15 @@ import {
   ACCESS_LEVELS,
   MAX_GROUP_DESCRIPTION_LENGTH,
   MAX_GROUP_NAME_LENGTH,
+  MAX_PROVIDER_NAMES_PER_GROUP,
+  MAX_PROVIDER_NAME_LENGTH,
   isGroupId,
   type AccessLevel,
   type AddUserRequest,
   type AssignmentSubject,
   type CurrentUser,
   type DeleteGroupRequest,
+  type LinkProviderNameRequest,
   type RemoveUserRequest,
   type SaveGroupRequest,
   type SetAssignmentRequest,
@@ -166,7 +169,32 @@ export function validateSaveGroupRequest(raw: unknown): SaveGroupRequest {
   if (description !== undefined && description.trim() !== '') {
     result.description = description.trim()
   }
+  if (request['providerNames'] !== undefined) {
+    const names = request['providerNames']
+    if (!Array.isArray(names)) throw invalidRequest('providerNames must be an array of strings')
+    const unique = [...new Set((names as unknown[]).map(providerName))]
+    if (unique.length > MAX_PROVIDER_NAMES_PER_GROUP) {
+      throw invalidRequest(`providerNames has at most ${MAX_PROVIDER_NAMES_PER_GROUP} entries`)
+    }
+    result.providerNames = unique
+  }
   return result
+}
+
+/** A provider name or sign-in value: trimmed, 1 to `MAX_PROVIDER_NAME_LENGTH` characters. */
+function providerName(value: unknown): string {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  if (trimmed === '' || trimmed.length > MAX_PROVIDER_NAME_LENGTH) {
+    throw invalidRequest(
+      `provider names must be non-empty strings of at most ${MAX_PROVIDER_NAME_LENGTH} characters`
+    )
+  }
+  return trimmed
+}
+
+export function validateLinkProviderNameRequest(raw: unknown): LinkProviderNameRequest {
+  const request = plainObjectRequest(raw)
+  return { value: providerName(request['value']), groupId: groupId(request, 'groupId') }
 }
 
 export function validateDeleteGroupRequest(raw: unknown): DeleteGroupRequest {
@@ -432,6 +460,11 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.admin.setGroupMembers,
     ({ id, members }) => access.setGroupMembers(id, members),
     validateSetGroupMembersRequest
+  )
+  registrar.handle(
+    IPC.admin.linkProviderName,
+    ({ value, groupId: id }) => access.linkProviderName(value, id),
+    validateLinkProviderNameRequest
   )
   registrar.handle(IPC.admin.uploadFile, (request) => uploads.save(request), validateUploadRequest)
 

@@ -381,6 +381,7 @@ describe('groups', () => {
         name: 'devs',
         managed: false,
         isAdminGroup: false,
+        providerNames: [],
         members: [],
         signInMembers: ['erin']
       }
@@ -404,6 +405,43 @@ describe('groups', () => {
     expect(dave.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
   })
 
+  it('linking a sign-in value to a group gives its users access live', async () => {
+    const dn = 'CN=Devs,OU=Groups,DC=example,DC=com'
+    const gina = await signIn(test.app, { sub: 'gina', name: 'Gina', isAdmin: false, groups: [dn] })
+    expect(gina.user.groups).toEqual([])
+    await alice.call(IPC.admin.setAssignment, { subject: devs, connectionId: 'c2', access: 'read' })
+    const before = await alice.call<AdminGroup[]>(IPC.admin.listGroups)
+    expect(before.find((g) => g.id === dn)).toMatchObject({
+      managed: false,
+      signInMembers: ['gina']
+    })
+    expect(
+      (await alice.call<KnownUser[]>(IPC.admin.listUsers)).find((u) => u.sub === 'gina')
+    ).toMatchObject({ lastSignInGroups: [dn], groups: [] })
+
+    gina.socket.frames.length = 0
+    const linked = await alice.call<AdminGroup>(IPC.admin.linkProviderName, {
+      value: dn,
+      groupId: 'devs'
+    })
+    expect(linked).toMatchObject({ id: 'devs', providerNames: [dn] })
+    expect(linked.signInMembers).toContain('gina')
+    expect(gina.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    expect(gina.user.groups).toEqual(['devs'])
+    expect(await listed(gina)).toEqual(['c2'])
+
+    // A provider name belongs to one group only.
+    await alice.call(IPC.admin.saveGroup, { id: 'ops', name: 'Ops' })
+    expect(
+      await alice.invoke(IPC.admin.linkProviderName, { value: dn, groupId: 'ops' })
+    ).toMatchObject({ ok: false, error: { code: 'errors:admin.providerNameTaken' } })
+
+    // Removing it through saveGroup takes the access away live.
+    await alice.call(IPC.admin.saveGroup, { id: 'devs', name: 'Developers', providerNames: [] })
+    expect(gina.user.groups).toEqual([])
+    expect(await listed(gina)).toEqual([])
+  })
+
   it('validates group requests', async () => {
     for (const [channel, request] of [
       [IPC.admin.saveGroup, { id: 'Not Valid', name: 'x' }],
@@ -411,6 +449,16 @@ describe('groups', () => {
       [IPC.admin.saveGroup, { id: 'ok', name: '' }],
       [IPC.admin.setGroupMembers, { id: 'devs', members: 'dave' }],
       [IPC.admin.setGroupMembers, { id: 'devs', members: ['nobody'] }],
+      [IPC.admin.saveGroup, { id: 'ok', name: 'x', providerNames: 'CN=x' }],
+      [IPC.admin.saveGroup, { id: 'ok', name: 'x', providerNames: ['  '] }],
+      [IPC.admin.saveGroup, { id: 'ok', name: 'x', providerNames: ['x'.repeat(257)] }],
+      [
+        IPC.admin.saveGroup,
+        { id: 'ok', name: 'x', providerNames: Array.from({ length: 51 }, (_, i) => `g${i}`) }
+      ],
+      [IPC.admin.linkProviderName, { value: '', groupId: 'devs' }],
+      [IPC.admin.linkProviderName, { value: 'x', groupId: 'Not Valid' }],
+      [IPC.admin.linkProviderName, { value: 'x', groupId: 'ghosts' }],
       [IPC.admin.setAssignment, { subject: { kind: 'team', id: 'x' }, connectionId: 'c1' }],
       [
         IPC.admin.setAssignment,

@@ -57,6 +57,9 @@
     "readOnlyAccess": "You have read-only access to this connection.",
     "sessionExpired": "Your session expired. Sign in again to continue."
   },
+  "admin": {
+    "providerNameTaken": "This provider name already belongs to another group. Remove it there first."
+  },
   "server": {
     "disconnected": "The connection to the server was lost. Try again.",
     "tooLarge": "The request is too large to send to the server."

@@ -9,7 +9,9 @@ import {
   indexAssignments,
   inheritedAccess,
   memberCount,
+  resolveSignInValues,
   sortGroups,
+  suggestGroupId,
   sortUsers,
   userCell,
   userSubject,
@@ -20,7 +22,15 @@ import {
 import { createAdminStore, groupSavingKey, savingKey, type AdminApi } from './store'
 
 function user(sub: string, name: string, extra: Partial<KnownUser> = {}): KnownUser {
-  return { sub, name, isAdmin: false, lastSignInAt: null, groups: [], ...extra }
+  return {
+    sub,
+    name,
+    isAdmin: false,
+    lastSignInAt: null,
+    groups: [],
+    lastSignInGroups: [],
+    ...extra
+  }
 }
 
 function group(id: string, name: string, extra: Partial<AdminGroup> = {}): AdminGroup {
@@ -29,6 +39,7 @@ function group(id: string, name: string, extra: Partial<AdminGroup> = {}): Admin
     name,
     managed: true,
     isAdminGroup: false,
+    providerNames: [],
     members: [],
     signInMembers: [],
     ...extra
@@ -47,7 +58,8 @@ const bob = user('bob-sub', 'Bob', {
   groups: [
     { id: 'dba', sources: ['signIn'] },
     { id: 'devs', sources: ['local'] }
-  ]
+  ],
+  lastSignInGroups: ['dba']
 })
 const root = user('root-sub', 'Zed Root', { isAdmin: true })
 const prod = connection('prod', 'Production', 'db1.internal')
@@ -214,6 +226,8 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     deleteGroup: () => Promise.resolve(),
     setGroupMembers: (request) =>
       Promise.resolve(group(request.id, request.id, { members: [...request.members].sort() })),
+    linkProviderName: (request) =>
+      Promise.resolve(group(request.groupId, request.groupId, { providerNames: [request.value] })),
     ...overrides
   }
 }
@@ -385,5 +399,131 @@ describe('admin store: groups', () => {
       { subject: DEVS, connectionId: 'prod', access: 'read' }
     ])
     expect(store.getState().users[1]?.groups).toEqual(bob.groups)
+  })
+})
+
+describe('sign-in values', () => {
+  const DN = 'CN=DBA,OU=Groups,DC=example,DC=com'
+
+  it('resolves values like the server: provider names first, then valid ids', () => {
+    const groups = [
+      group('dba', 'DBA', { providerNames: [DN] }),
+      group('ops', 'ops', { managed: false })
+    ]
+    expect(resolveSignInValues([DN, 'devs', 'ops', 'Domain Users'], groups)).toEqual([
+      { value: DN, groupId: 'dba', managed: true },
+      { value: 'devs', groupId: 'devs', managed: false },
+      { value: 'ops', groupId: 'ops', managed: false },
+      { value: 'Domain Users', groupId: null, managed: false }
+    ])
+  })
+
+  it('suggests a valid, unique group id', () => {
+    const none = new Set<string>()
+    expect(suggestGroupId(DN, none)).toBe('dba')
+    expect(suggestGroupId('/team/dba', none)).toBe('dba')
+    expect(suggestGroupId('Domain Users', none)).toBe('domain-users')
+    expect(suggestGroupId('Équipe Données', none)).toBe('equipe-donnees')
+    expect(suggestGroupId('5E1F2C3A-0000-4B5A', none)).toBe('5e1f2c3a-0000-4b5a')
+    expect(suggestGroupId('***', none)).toBe('group')
+    expect(suggestGroupId(DN, new Set(['dba', 'dba-2']))).toBe('dba-3')
+    expect(suggestGroupId('x'.repeat(100), new Set(['x'.repeat(64)]))).toBe(`${'x'.repeat(62)}-2`)
+  })
+})
+
+describe('admin store: provider names', () => {
+  const DN = 'CN=DBA,OU=Groups,DC=example,DC=com'
+  const carol = user('carol-sub', 'Carol', { lastSignInGroups: [DN] })
+  const fromSignIn = group(DN, DN, { managed: false, signInMembers: ['carol-sub'] })
+  const api = (overrides: Partial<AdminApi> = {}): AdminApi =>
+    fakeApi({
+      listUsers: () => Promise.resolve([alice, bob, carol]),
+      listGroups: () => Promise.resolve([dba, devs, fromSignIn]),
+      ...overrides
+    })
+
+  it('links a sign-in value to a group at once and keeps it when the server accepts', async () => {
+    const pending = deferred<AdminGroup>()
+    const linkProviderName = vi.fn(() => pending.promise)
+    const store = createAdminStore(() => api({ linkProviderName }))
+    await store.getState().load()
+    const done = store.getState().linkProviderName(DN, 'dba')
+    // Optimistic: the value leaves "From sign-in", Carol joins dba from sign-in.
+    expect(store.getState().groups.map((g) => g.id)).toEqual(['dba', 'devs'])
+    expect(store.getState().groups[0]).toMatchObject({
+      providerNames: [DN],
+      signInMembers: ['bob-sub', 'carol-sub']
+    })
+    expect(store.getState().users[2]?.groups).toEqual([{ id: 'dba', sources: ['signIn'] }])
+    expect(store.getState().saving[groupSavingKey('dba')]).toBe(true)
+    pending.finish({ ...dba, providerNames: [DN], signInMembers: ['bob-sub', 'carol-sub'] })
+    await done
+    expect(linkProviderName).toHaveBeenCalledWith({ value: DN, groupId: 'dba' })
+    expect(store.getState().groups.map((g) => g.id)).toEqual(['dba', 'devs'])
+    expect(store.getState().saving).toEqual({})
+    expect(store.getState().changeError).toBeNull()
+  })
+
+  it('rolls a refused link back and keeps the error', async () => {
+    const taken = { name: 'MongroveIpcError', code: 'errors:admin.providerNameTaken', message: 'x' }
+    const store = createAdminStore(() => api({ linkProviderName: () => rejectWith(taken) }))
+    await store.getState().load()
+    await store.getState().linkProviderName(DN, 'dba')
+    expect(store.getState().groups).toEqual([dba, devs, fromSignIn])
+    expect(store.getState().users[2]).toEqual(carol)
+    expect(store.getState().changeError).toBe(taken)
+    expect(store.getState().saving).toEqual({})
+  })
+
+  it('creates a group from a sign-in value, optimistically', async () => {
+    const pending = deferred<AdminGroup>()
+    const saveGroup = vi.fn(() => pending.promise)
+    const created = group('dba-team', 'DBA team', {
+      providerNames: [DN],
+      signInMembers: ['carol-sub']
+    })
+    const listGroups = vi
+      .fn<() => Promise<AdminGroup[]>>()
+      .mockResolvedValueOnce([dba, devs, fromSignIn])
+      .mockResolvedValue([dba, created, devs])
+    const store = createAdminStore(() => api({ saveGroup, listGroups }))
+    await store.getState().load()
+    const done = store
+      .getState()
+      .saveGroup({ id: 'dba-team', name: 'DBA team', providerNames: [DN] })
+    expect(store.getState().groups.map((g) => g.id)).toEqual(['dba', 'devs', 'dba-team'])
+    expect(store.getState().groups[2]).toMatchObject({
+      managed: true,
+      providerNames: [DN],
+      signInMembers: ['carol-sub']
+    })
+    expect(store.getState().users[2]?.groups).toEqual([{ id: 'dba-team', sources: ['signIn'] }])
+    pending.finish(created)
+    await done
+    // The server's resolution is taken afterwards.
+    expect(store.getState().groups.map((g) => g.id)).toEqual(['dba', 'dba-team', 'devs'])
+  })
+
+  it('rolls a refused create from a sign-in value back', async () => {
+    const store = createAdminStore(() => api({ saveGroup: () => rejectWith(forbidden) }))
+    await store.getState().load()
+    await expect(
+      store.getState().saveGroup({ id: 'dba-team', name: 'DBA team', providerNames: [DN] })
+    ).rejects.toBe(forbidden)
+    expect(store.getState().groups).toEqual([dba, devs, fromSignIn])
+    expect(store.getState().users[2]).toEqual(carol)
+    expect(store.getState().saving).toEqual({})
+  })
+
+  it('deleting a group lists its received provider names as "From sign-in" again', async () => {
+    const linked = { ...dba, providerNames: [DN], signInMembers: ['bob-sub', 'carol-sub'] }
+    const store = createAdminStore(() => api({ listGroups: () => Promise.resolve([linked, devs]) }))
+    await store.getState().load()
+    await store.getState().deleteGroup('dba')
+    expect(store.getState().groups).toEqual([
+      { ...dba, name: 'dba', managed: false, members: [], signInMembers: ['bob-sub'] },
+      devs,
+      fromSignIn
+    ])
   })
 })

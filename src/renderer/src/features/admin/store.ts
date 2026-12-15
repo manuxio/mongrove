@@ -6,6 +6,7 @@ import type {
   Assignment,
   AssignmentSubject,
   KnownUser,
+  LinkProviderNameRequest,
   SaveGroupRequest,
   SetAssignmentRequest,
   SetGroupMembersRequest
@@ -13,8 +14,10 @@ import type {
 import {
   groupSubject,
   subjectKey,
+  unlinkedEntries,
   userSubject,
   withAssignment,
+  withLinkedValues,
   withLocalMembers,
   withoutSubject
 } from './matrix'
@@ -30,6 +33,7 @@ export interface AdminApi {
   saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
   deleteGroup(id: string): Promise<void>
   setGroupMembers(request: SetGroupMembersRequest): Promise<AdminGroup>
+  linkProviderName(request: LinkProviderNameRequest): Promise<AdminGroup>
 }
 
 export interface AdminState {
@@ -53,14 +57,22 @@ export interface AdminState {
   addUser: (request: AddUserRequest) => Promise<KnownUser>
   removeUser: (sub: string) => Promise<void>
   /**
-   * Creates or edits a group. Optimistic: the list changes now and goes back if the server
-   * refuses (the error is rethrown for the dialog).
+   * Creates or edits a group, with its provider names. Optimistic: the list changes now
+   * (values that become provider names leave "From sign-in") and goes back if the server
+   * refuses (the error is rethrown for the dialog). Creating a group from a sign-in value is
+   * a save with that value as the first provider name.
    */
   saveGroup: (request: SaveGroupRequest) => Promise<AdminGroup>
   /** Optimistic: the group, its assignments and memberships go now, back on failure. */
   deleteGroup: (id: string) => Promise<void>
   /** Optimistic: replaces the local members now, back on failure (error in `changeError`). */
   setGroupMembers: (id: string, members: string[]) => Promise<void>
+  /**
+   * Links a sign-in value to a group (adds it to the group's provider names). Optimistic:
+   * the value leaves "From sign-in" and its users join the group now; everything goes back
+   * if the server refuses (error in `changeError`).
+   */
+  linkProviderName: (value: string, groupId: string) => Promise<void>
   clearChangeError: () => void
 }
 
@@ -96,6 +108,19 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
       try {
         const users = await api().listUsers()
         set({ users })
+      } catch {
+        // Kept as they are; the next load or change refreshes them.
+      }
+    }
+
+    /**
+     * Reloads users and groups quietly after provider names changed: removed names bring
+     * values back to "From sign-in", which only the server can tell exactly.
+     */
+    const refreshResolution = async (): Promise<void> => {
+      try {
+        const [users, groups] = await Promise.all([api().listUsers(), api().listGroups()])
+        set({ users, groups })
       } catch {
         // Kept as they are; the next load or change refreshes them.
       }
@@ -173,35 +198,93 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
 
       saveGroup: async (request) => {
         const key = groupSavingKey(request.id)
-        const previous = get().groups.find((g) => g.id === request.id)
+        const before = get()
+        const previous = before.groups.find((g) => g.id === request.id)
+        // An unmanaged entry with this id (a sign-in value) becomes the group.
+        const previousManaged = previous?.managed === true ? previous : undefined
+        const providerNames = request.providerNames ?? previousManaged?.providerNames ?? []
+        const added = providerNames.filter((n) => !previousManaged?.providerNames.includes(n))
+        const removed = (previousManaged?.providerNames ?? []).some(
+          (n) => !providerNames.includes(n)
+        )
         const draft: AdminGroup = {
           id: request.id,
           name: request.name,
           managed: true,
           isAdminGroup: previous?.isAdminGroup ?? false,
+          providerNames: [...providerNames].sort(),
           members: previous?.members ?? [],
           signInMembers: previous?.signInMembers ?? []
         }
         if (request.description !== undefined) draft.description = request.description
-        set((state) => ({
-          groups: upsertGroup(state.groups, draft),
-          saving: { ...state.saving, [key]: true },
-          changeError: null
-        }))
+        // Values that become provider names leave "From sign-in" (kept to restore them).
+        const taken = before.groups.filter(
+          (g) => !g.managed && g.id !== request.id && added.includes(g.id)
+        )
+        set((state) => {
+          const linked = withLinkedValues(
+            upsertGroup(state.groups, {
+              ...draft,
+              providerNames: draft.providerNames.filter((n) => !added.includes(n))
+            }),
+            state.users,
+            request.id,
+            added
+          )
+          return {
+            groups: linked.groups,
+            users: linked.users,
+            saving: { ...state.saving, [key]: true },
+            changeError: null
+          }
+        })
         try {
           const saved = await api().saveGroup(request)
           set((state) => ({ groups: upsertGroup(state.groups, saved) }))
+          if (added.length > 0 || removed) await refreshResolution()
           return saved
         } catch (error) {
-          set((state) => ({
-            groups: previous
+          set((state) => {
+            const groups = previous
               ? upsertGroup(state.groups, previous)
               : state.groups.filter((g) => g.id !== request.id)
-          }))
+            return {
+              groups: [...groups, ...taken.filter((t) => !groups.some((g) => g.id === t.id))],
+              users: added.length > 0 ? before.users : state.users
+            }
+          })
           throw error
         } finally {
           set((state) => ({ saving: withoutKey(state.saving, key) }))
         }
+      },
+
+      linkProviderName: async (value, groupId) => {
+        const key = groupSavingKey(groupId)
+        const before = get()
+        if (!before.groups.some((g) => g.id === groupId && g.managed)) return
+        const entry = before.groups.find((g) => g.id === value && !g.managed)
+        const target = before.groups.find((g) => g.id === groupId)
+        set((state) => ({
+          ...withLinkedValues(state.groups, state.users, groupId, [value]),
+          saving: { ...state.saving, [key]: true },
+          changeError: null
+        }))
+        try {
+          const saved = await api().linkProviderName({ value, groupId })
+          set((state) => ({ groups: upsertGroup(state.groups, saved) }))
+        } catch (error) {
+          set((state) => {
+            let groups = target ? upsertGroup(state.groups, target) : state.groups
+            if (entry && !groups.some((g) => g.id === entry.id)) groups = [...groups, entry]
+            return { groups, users: before.users, changeError: error }
+          })
+          return
+        } finally {
+          set((state) => ({ saving: withoutKey(state.saving, key) }))
+        }
+        // Admin status may follow from an admin group: take the server's view.
+        await refreshUsers()
       },
 
       deleteGroup: async (id) => {
@@ -210,17 +293,26 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
         const subject = groupSubject(id)
         set((state) => {
           // Members from sign-in keep the group in their claim: it is listed as unmanaged.
-          const groups =
+          // Its provider names that users received are listed as "From sign-in" again.
+          const remaining =
             group && group.signInMembers.length > 0
               ? upsertGroup(state.groups, {
                   id,
                   name: id,
                   managed: false,
                   isAdminGroup: group.isAdminGroup,
+                  providerNames: [],
                   members: [],
-                  signInMembers: group.signInMembers
+                  signInMembers: group.signInMembers.filter((sub) =>
+                    state.users.some((u) => u.sub === sub && u.lastSignInGroups.includes(id))
+                  )
                 })
               : state.groups.filter((g) => g.id !== id)
+          const groups = group
+            ? [...remaining, ...unlinkedEntries(group, state.users, remaining)].filter(
+                (g) => g.managed || g.signInMembers.length > 0
+              )
+            : remaining
           return {
             groups,
             assignments: withoutSubject(state.assignments, subject),
@@ -232,7 +324,12 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
           await api().deleteGroup(id)
         } catch (error) {
           set((state) => ({
-            groups: group ? upsertGroup(state.groups, group) : state.groups,
+            groups: group
+              ? upsertGroup(
+                  state.groups.filter((g) => g.managed || !group.providerNames.includes(g.id)),
+                  group
+                )
+              : state.groups,
             assignments: [
               ...state.assignments,
               ...before.assignments.filter((a) => a.subject.kind === 'group' && a.subject.id === id)

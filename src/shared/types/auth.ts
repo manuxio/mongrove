@@ -32,6 +32,60 @@ export function isGroupId(value: unknown): value is string {
   return typeof value === 'string' && GROUP_ID_PATTERN.test(value)
 }
 
+/** Longest provider name, and longest value kept from a sign-in's groups claim. */
+export const MAX_PROVIDER_NAME_LENGTH = 256
+/** Most provider names of one group. */
+export const MAX_PROVIDER_NAMES_PER_GROUP = 50
+/** Most values kept from one sign-in's groups claim. */
+export const MAX_SIGN_IN_GROUP_VALUES = 500
+
+/**
+ * The values of a sign-in's groups claim as they are kept: trimmed strings, without empty
+ * values, values over `MAX_PROVIDER_NAME_LENGTH` characters or duplicates, at most
+ * `MAX_SIGN_IN_GROUP_VALUES`, sorted. Anything that is not a string is dropped.
+ */
+export function normalizeSignInGroups(values: readonly unknown[] | undefined): string[] {
+  const kept = new Set<string>()
+  for (const value of values ?? []) {
+    if (typeof value !== 'string') continue
+    const trimmed = value.trim()
+    if (trimmed === '' || trimmed.length > MAX_PROVIDER_NAME_LENGTH) continue
+    kept.add(trimmed)
+    if (kept.size >= MAX_SIGN_IN_GROUP_VALUES) break
+  }
+  return [...kept].sort()
+}
+
+/** What a sign-in value is matched against: a group's id and its provider names. */
+export interface ResolvableGroup {
+  id: string
+  providerNames: readonly string[]
+}
+
+/** Provider name → group id (a provider name belongs to one group; the first one wins). */
+export function providerNameIndex(groups: Iterable<ResolvableGroup>): Map<string, string> {
+  const index = new Map<string, string>()
+  for (const group of groups) {
+    for (const name of group.providerNames) if (!index.has(name)) index.set(name, group.id)
+  }
+  return index
+}
+
+/**
+ * The Mongrove group id a value of the groups claim resolves to, or null when it counts for
+ * nothing (features/server-mode.md, "Groups from an OpenID Connect provider"):
+ * 1. the group that lists the value among its provider names (exact match);
+ * 2. otherwise, for compatibility, the value itself when it is a valid group id: the group
+ *    with that id, or a group nobody created yet (it still counts for
+ *    `MONGROVE_ADMIN_GROUPS`).
+ */
+export function resolveSignInGroup(
+  value: string,
+  index: ReadonlyMap<string, string>
+): string | null {
+  return index.get(value) ?? (isGroupId(value) ? value : null)
+}
+
 /**
  * Where a user's membership of a group comes from: added by an admin in Mongrove (`local`)
  * or the `groups` claim of their last sign-in (`signIn`).
@@ -44,18 +98,29 @@ export interface UserGroupRef {
   sources: GroupSource[]
 }
 
-/** A group created by an admin. The id is stable and matches the provider's group names. */
+/**
+ * A group created by an admin. The id is stable; the provider's group names (the values of
+ * the groups claim) map to it through its provider names, or by being equal to the id.
+ */
 export interface Group {
   id: string
   name: string
   description?: string
+  /**
+   * Exact values of the sign-in groups claim that mean this group (at most
+   * `MAX_PROVIDER_NAMES_PER_GROUP`, each at most `MAX_PROVIDER_NAME_LENGTH` characters). A
+   * provider name belongs to one group only.
+   */
+  providerNames: string[]
 }
 
 /** A group as the Administration page sees it. */
 export interface AdminGroup extends Group {
   /**
-   * true for groups created by an admin; false for groups only seen in sign-in claims
-   * (they still match assignments and admin groups, but cannot be edited until created).
+   * true for groups created by an admin; false for values of sign-in claims that match no
+   * group ("From sign-in": the id and name are the raw value, `providerNames` is empty).
+   * Such a value counts for `MONGROVE_ADMIN_GROUPS` only when it is a valid group id; an
+   * admin links it to a group or creates a group from it.
    */
   managed: boolean
   /** Listed in `MONGROVE_ADMIN_GROUPS`: its members are global admins. */
@@ -79,6 +144,11 @@ export interface KnownUser {
   lastSignInAt: string | null
   /** Effective groups, each with its sources, sorted by id. */
   groups: UserGroupRef[]
+  /**
+   * The raw values of the groups claim of the last sign-in (bounded, sorted), before they
+   * are resolved to groups; empty if the user never signed in or the claim was empty.
+   */
+  lastSignInGroups: string[]
 }
 
 /**
@@ -113,6 +183,17 @@ export interface SaveGroupRequest {
   id: string
   name: string
   description?: string
+  /**
+   * Replaces the group's provider names. Omitted: an existing group keeps its own, a new
+   * group has none.
+   */
+  providerNames?: string[]
+}
+
+/** Adds a value of a sign-in claim to a group's provider names. */
+export interface LinkProviderNameRequest {
+  value: string
+  groupId: string
 }
 
 /** Deletes a group with its assignments and local memberships. */

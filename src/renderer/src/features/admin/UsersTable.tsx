@@ -1,13 +1,15 @@
-import { useId, useState } from 'react'
+import { Fragment, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { KnownUser } from '@shared/types/auth'
 import { Badge } from '@renderer/components/ui/Badge'
 import { ConfirmDialog } from '@renderer/components/ui/ConfirmDialog'
 import { IconButton } from '@renderer/components/ui/IconButton'
-import { CloseIcon } from '@renderer/components/ui/icons'
+import { ChevronDownIcon, CloseIcon } from '@renderer/components/ui/icons'
+import { cx } from '@renderer/components/ui/cx'
 import { useFormat } from '@renderer/lib/i18n'
 import { useCurrentUser } from '@renderer/platform/mode'
 import { GroupBadges } from './GroupBadges'
+import { SignInDetails } from './SignInDetails'
 import { useAdminStore } from './store'
 
 const TH = 'px-3 py-2 text-left text-ui-sm font-semibold text-fg-muted'
@@ -27,6 +29,13 @@ export function UsersTable({
   const me = useCurrentUser()
   const removeUser = useAdminStore((state) => state.removeUser)
   const [removing, setRemoving] = useState<KnownUser | null>(null)
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const toggle = (sub: string): void =>
+    setExpanded((current) => {
+      const next = new Set(current)
+      if (!next.delete(sub)) next.add(sub)
+      return next
+    })
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-2">
@@ -63,39 +72,74 @@ export function UsersTable({
               </tr>
             </thead>
             <tbody>
-              {users.map((user) => (
-                <tr key={user.sub} className="border-b border-border last:border-b-0">
-                  <td className={TD}>
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="min-w-0 truncate font-medium select-text">
-                        {user.name || user.sub}
-                      </span>
-                      {user.isAdmin && <Badge tone="accent">{t('adminLabel')}</Badge>}
-                    </span>
-                  </td>
-                  <td className={`${TD} font-mono text-ui-sm break-all select-text`}>{user.sub}</td>
-                  <td className={`${TD} break-all select-text`}>{user.email ?? ''}</td>
-                  <td className={`${TD} min-w-32`}>
-                    <GroupBadges groups={user.groups} />
-                  </td>
-                  <td className={`${TD} whitespace-nowrap text-fg-muted`}>
-                    {user.lastSignInAt
-                      ? formatDateTime(new Date(user.lastSignInAt))
-                      : t('users.neverSignedIn')}
-                  </td>
-                  <td className={`${TD} w-10 text-right`}>
-                    {!user.isAdmin && user.sub !== me?.sub && (
-                      <IconButton
-                        size="sm"
-                        label={t('users.remove', { name: user.name || user.sub })}
-                        onClick={() => setRemoving(user)}
+              {users.map((user) => {
+                const open = expanded.has(user.sub)
+                const detailsId = `${id}-signin-${user.sub}`
+                return (
+                  <Fragment key={user.sub}>
+                    <tr className={cx('border-b border-border', !open && 'last:border-b-0')}>
+                      <td className={TD}>
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="min-w-0 truncate font-medium select-text">
+                            {user.name || user.sub}
+                          </span>
+                          {user.isAdmin && <Badge tone="accent">{t('adminLabel')}</Badge>}
+                        </span>
+                      </td>
+                      <td className={`${TD} font-mono text-ui-sm break-all select-text`}>
+                        {user.sub}
+                      </td>
+                      <td className={`${TD} break-all select-text`}>{user.email ?? ''}</td>
+                      <td className={`${TD} min-w-32`}>
+                        <GroupBadges groups={user.groups} />
+                      </td>
+                      <td className={`${TD} whitespace-nowrap text-fg-muted`}>
+                        {user.lastSignInAt ? (
+                          <span className="flex items-center gap-1">
+                            {formatDateTime(new Date(user.lastSignInAt))}
+                            <IconButton
+                              size="xs"
+                              label={t(open ? 'users.hideSignIn' : 'users.showSignIn', {
+                                name: user.name || user.sub
+                              })}
+                              aria-expanded={open}
+                              aria-controls={open ? detailsId : undefined}
+                              onClick={() => toggle(user.sub)}
+                            >
+                              <ChevronDownIcon
+                                className={cx('transition-transform', open && 'rotate-180')}
+                              />
+                            </IconButton>
+                          </span>
+                        ) : (
+                          t('users.neverSignedIn')
+                        )}
+                      </td>
+                      <td className={`${TD} w-10 text-right`}>
+                        {!user.isAdmin && user.sub !== me?.sub && (
+                          <IconButton
+                            size="sm"
+                            label={t('users.remove', { name: user.name || user.sub })}
+                            onClick={() => setRemoving(user)}
+                          >
+                            <CloseIcon />
+                          </IconButton>
+                        )}
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr
+                        id={detailsId}
+                        className="border-b border-border bg-surface-muted last:border-b-0"
                       >
-                        <CloseIcon />
-                      </IconButton>
+                        <td colSpan={6} className="px-3 py-3">
+                          <SignInDetails user={user} />
+                        </td>
+                      </tr>
                     )}
-                  </td>
-                </tr>
-              ))}
+                  </Fragment>
+                )
+              })}
             </tbody>
           </table>
         </div>

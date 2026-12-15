@@ -72,6 +72,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.admin.saveGroup]: 'admin',
   [IPC.admin.deleteGroup]: 'admin',
   [IPC.admin.setGroupMembers]: 'admin',
+  [IPC.admin.linkProviderName]: 'admin',
   [IPC.admin.uploadFile]: 'admin',
 
   [IPC.query.find]: read(byConnectionId),
