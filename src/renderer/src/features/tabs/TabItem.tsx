@@ -3,6 +3,7 @@ import { ContextMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { CloseIcon } from '../../app/icons'
 import { IconButton } from '../../components/ui/IconButton'
+import { MENU_CONTENT, MENU_ITEM } from '../../components/ui/menu'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useSavedConnection } from '../connections/store'
 import { tabElementId, tabPanelId } from './ids'
@@ -14,9 +15,6 @@ interface TabItemProps {
   tab: Tab
   active: boolean
 }
-
-const ITEM_CLASS =
-  'flex cursor-default select-none items-center rounded px-2 py-1.5 text-fg outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover'
 
 /**
  * One tab: env label, collection name, close button; top border in the connection colour.
@@ -85,16 +83,16 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
       <ContextMenu.Portal>
         <ContextMenu.Content
           aria-label={t('menu.label', { title: tab.collection })}
-          className="z-50 min-w-44 rounded-md border border-border bg-surface p-1 shadow-lg"
+          className={MENU_CONTENT}
         >
           <ContextMenu.Item
-            className={ITEM_CLASS}
+            className={MENU_ITEM}
             disabled={!canMove}
             onSelect={() => void moveTabToNewWindow(tab.id)}
           >
             {t('menu.moveToNewWindow')}
           </ContextMenu.Item>
-          <ContextMenu.Item className={ITEM_CLASS} onSelect={close}>
+          <ContextMenu.Item className={MENU_ITEM} onSelect={close}>
             {t('menu.close')}
           </ContextMenu.Item>
         </ContextMenu.Content>

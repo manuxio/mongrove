@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ConnectionState, SavedConnection } from '@shared/types/connection'
 import { connectionLabelParts } from '@shared/connections/label'
 import { ExpanderIcon } from '../../app/icons'
+import { Badge, StatusDot } from '../../components/ui/Badge'
 import { useFormat } from '../../lib/i18n'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useConnectionTag } from '../connections/useConnectionTag'
@@ -19,13 +20,6 @@ export const TREE_SIZES = [
 
 const INDENT = 14
 const PADDING = 8
-
-const STATE_DOT: Record<ConnectionState, string> = {
-  connected: 'bg-success',
-  connecting: 'bg-warning animate-pulse',
-  error: 'bg-danger',
-  disconnected: 'bg-fg-muted'
-}
 
 export interface TreeRowViewProps {
   row: TreeRow
@@ -71,15 +65,17 @@ function StatusRow({
   return (
     <div
       role="none"
-      className="flex h-full w-max min-w-full items-center gap-2 pr-2 whitespace-nowrap text-danger"
+      className="flex h-full w-full items-center gap-2 overflow-hidden pr-2 whitespace-nowrap text-danger"
       style={{ paddingLeft: indent }}
     >
-      <span role="alert">{t('loadError', { error: message })}</span>
+      <span role="alert" className="min-w-0 truncate">
+        {t('loadError', { error: message })}
+      </span>
       <button
         type="button"
         tabIndex={-1}
         onClick={() => onRetry(row.loadKey)}
-        className="rounded px-1.5 text-fg underline hover:bg-hover"
+        className="shrink-0 rounded-chip px-1.5 text-fg underline hover:bg-hover"
       >
         {t('retry')}
       </button>
@@ -133,8 +129,10 @@ function NodeRow({
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       style={{ paddingLeft: PADDING + depth * INDENT }}
-      className={`flex h-full w-max min-w-full cursor-default items-center gap-1.5 pr-3 whitespace-nowrap select-none ${
-        selected ? 'bg-accent-subtle text-accent-text' : 'hover:bg-hover'
+      className={`flex h-full w-full cursor-default items-center gap-1.5 overflow-hidden pr-3 whitespace-nowrap select-none ${
+        selected
+          ? 'bg-accent-subtle text-fg group-focus-visible:inset-ring-2 group-focus-visible:inset-ring-focus'
+          : 'hover:bg-hover'
       } ${disabled ? 'text-fg-muted' : ''}`}
     >
       {expandable ? (
@@ -154,10 +152,33 @@ function NodeRow({
   )
 }
 
+/** A node name: truncated last, with the full text as tooltip. */
+function Name({ value, className = '' }: { value: string; className?: string }): React.JSX.Element {
+  return (
+    <span title={value} className={`min-w-0 shrink truncate ${className}`}>
+      {value}
+    </span>
+  )
+}
+
+/** Secondary text (address, index key), relative to the tree text size. It only takes the space left by the name and badges, so it is truncated first. */
+function Detail({ value, mono = false }: { value: string; mono?: boolean }): React.JSX.Element {
+  return (
+    <span
+      title={value}
+      className={`min-w-0 flex-1 truncate text-[0.9em] text-fg-muted ${mono ? 'font-mono' : ''}`}
+    >
+      {value}
+    </span>
+  )
+}
+
 function Count({ value }: { value: number | undefined }): React.JSX.Element | null {
   const { formatNumber } = useFormat()
   if (value === undefined) return null
-  return <span className="ml-auto pl-3 text-fg-muted tabular-nums">{formatNumber(value)}</span>
+  return (
+    <span className="ml-auto shrink-0 pl-3 text-fg-muted tabular-nums">{formatNumber(value)}</span>
+  )
 }
 
 function NodeLabel({
@@ -178,30 +199,19 @@ function NodeLabel({
       const state = connectionState ?? 'disconnected'
       return (
         <>
-          <span
-            role="img"
-            aria-label={t(`state.${state}`)}
-            title={t(`state.${state}`)}
-            className={`size-2 shrink-0 rounded-full ${STATE_DOT[state]}`}
-          />
+          <StatusDot state={state} label={t(`state.${state}`)} />
           {/* Badge before the name so it stays visible in a narrow sidebar. */}
           {connection && (
             <EnvironmentBadge environment={connection.config.appearance.environment} />
           )}
-          <span className="font-semibold">{node.name}</span>
-          {parts?.address && (
-            <span className="font-mono text-[0.92em] text-fg-muted">{parts.address}</span>
-          )}
-          {connection && (
-            <span className="rounded border border-border px-1 text-[0.85em] text-fg-muted">
-              {tagOf(connection.config)}
-            </span>
-          )}
+          <Name value={node.name} className="font-semibold" />
+          {parts?.address && <Detail value={parts.address} mono />}
+          {connection && <Badge>{tagOf(connection.config)}</Badge>}
         </>
       )
     }
     case 'database':
-      return <span>{node.name}</span>
+      return <Name value={node.name} />
     case 'group':
       return (
         <>
@@ -212,16 +222,16 @@ function NodeLabel({
     case 'collection':
       return (
         <>
-          <span>{node.name}</span>
+          <Name value={node.name} />
           {node.collectionType !== 'collection' && (
-            <span className="text-[0.85em] text-fg-muted italic">
+            <span className="shrink-0 text-[0.9em] text-fg-muted italic">
               {t(`collectionType.${node.collectionType}`)}
             </span>
           )}
         </>
       )
     case 'bucket':
-      return <span>{node.name}</span>
+      return <Name value={node.name} />
     case 'indexes':
       return (
         <>
@@ -232,19 +242,14 @@ function NodeLabel({
     case 'index':
       return (
         <>
-          <span>{node.name}</span>
-          <span className="font-mono text-[0.9em] text-fg-muted">
-            {formatIndexKey(node.index.key)}
-          </span>
+          <Name value={node.name} />
+          <Detail value={formatIndexKey(node.index.key)} mono />
           {indexBadges(node.index).map((badge) => (
-            <span
-              key={badge.key}
-              className="rounded bg-surface-muted px-1 text-[0.85em] text-fg-muted"
-            >
+            <Badge key={badge.key}>
               {badge.key === 'ttl'
                 ? t('index.ttl', { seconds: badge.seconds })
                 : t(`index.${badge.key}`)}
-            </span>
+            </Badge>
           ))}
         </>
       )

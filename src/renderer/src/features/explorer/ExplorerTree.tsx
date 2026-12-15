@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
+import { MENU_CONTENT, MENU_ITEM, MENU_SEPARATOR } from '../../components/ui/menu'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { DatabaseIcon } from '../../components/ui/icons'
@@ -226,14 +227,16 @@ export function ExplorerTree(): React.JSX.Element {
           aria-activedescendant={selectedNode ? domIdOf(selectedNode.id) : undefined}
           onKeyDown={onKeyDown}
           onContextMenu={onContextMenu}
-          className={`h-full overflow-auto pb-2 focus-visible:outline-offset-[-2px] ${size.text}`}
+          // Keyboard focus shows on the selected row (TreeRowView); on the panel only when
+          // no row is selected.
+          className={`group h-full overflow-x-hidden overflow-y-auto pb-2 focus-visible:outline-offset-[-2px] ${selectedNode ? 'focus-visible:outline-none' : ''} ${size.text}`}
         >
           {rows.length === 0 && filter.trim() !== '' && (
             <p role="status" className="px-4 py-2 break-words text-fg-muted">
               {t('noMatches', { filter: filter.trim() })}
             </p>
           )}
-          <div className="relative w-max min-w-full" style={{ height: virtualizer.getTotalSize() }}>
+          <div className="relative w-full" style={{ height: virtualizer.getTotalSize() }}>
             {virtualizer.getVirtualItems().map((item) => {
               const row = rows[item.index]
               if (!row) return null
@@ -243,7 +246,7 @@ export function ExplorerTree(): React.JSX.Element {
                 <div
                   key={row.type === 'node' ? row.node.id : row.id}
                   role="none"
-                  className="absolute top-0 left-0 w-max min-w-full"
+                  className="absolute top-0 left-0 w-full"
                   style={{ height: size.height, transform: `translateY(${item.start}px)` }}
                 >
                   <TreeRowView
@@ -270,9 +273,6 @@ export function ExplorerTree(): React.JSX.Element {
   )
 }
 
-const ITEM =
-  'flex cursor-default items-center rounded px-2 py-1.5 outline-none data-[highlighted]:bg-hover data-[disabled]:opacity-50'
-
 function TreeContextMenu({
   node,
   onRefresh
@@ -282,18 +282,18 @@ function TreeContextMenu({
 }): React.JSX.Element {
   const { t } = useTranslation('explorer')
   return (
-    <ContextMenu.Content className="z-50 min-w-48 rounded-md border border-border bg-panel p-1 text-fg shadow-lg">
+    <ContextMenu.Content className={MENU_CONTENT}>
       {node.kind === 'collection' && (
-        <ContextMenu.Item className={`${ITEM} font-semibold`} onSelect={() => openCollection(node)}>
+        <ContextMenu.Item className={MENU_ITEM} onSelect={() => openCollection(node)}>
           {t('menu.open')}
         </ContextMenu.Item>
       )}
-      <ContextMenu.Item className={ITEM} onSelect={() => onRefresh(node)}>
+      <ContextMenu.Item className={MENU_ITEM} onSelect={() => onRefresh(node)}>
         {t('menu.refresh')}
       </ContextMenu.Item>
       {node.name !== '' && (
         <ContextMenu.Item
-          className={ITEM}
+          className={MENU_ITEM}
           onSelect={() => void navigator.clipboard.writeText(node.name).catch(() => undefined)}
         >
           {t('menu.copyName')}
@@ -301,9 +301,9 @@ function TreeContextMenu({
       )}
       {node.kind === 'connection' && (
         <>
-          <ContextMenu.Separator className="my-1 h-px bg-border" />
+          <ContextMenu.Separator className={MENU_SEPARATOR} />
           <ContextMenu.Item
-            className={ITEM}
+            className={MENU_ITEM}
             onSelect={() => void useConnectionsStore.getState().disconnect(node.connectionId)}
           >
             {t('menu.disconnect')}

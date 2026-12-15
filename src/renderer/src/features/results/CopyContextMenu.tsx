@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { ContextMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
+import { MENU_CONTENT, MENU_ITEM } from '../../components/ui/menu'
 import { copyText, shellText } from './value-display'
 
 /** What a right-click refers to: a value, the document containing it and its key. */
@@ -17,9 +18,6 @@ interface CopyContextMenuProps {
   children: ReactNode
 }
 
-const ITEM_CLASS =
-  'flex cursor-default select-none items-center rounded px-2 py-1.5 text-fg outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-hover'
-
 /**
  * Context menu of the data views: Copy value / Copy document / Copy key, in shell syntax.
  * One menu wraps the whole view; rows record the target before the menu opens.
@@ -30,12 +28,9 @@ export function CopyContextMenu({ target, children }: CopyContextMenuProps): Rea
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content
-          aria-label={t('copy.menuLabel')}
-          className="z-50 min-w-44 rounded-md border border-border bg-surface p-1 shadow-lg"
-        >
+        <ContextMenu.Content aria-label={t('copy.menuLabel')} className={MENU_CONTENT}>
           <ContextMenu.Item
-            className={ITEM_CLASS}
+            className={MENU_ITEM}
             disabled={!target}
             onSelect={() => {
               if (target) copyText(shellText(target.value))
@@ -44,7 +39,7 @@ export function CopyContextMenu({ target, children }: CopyContextMenuProps): Rea
             {t('copy.value')}
           </ContextMenu.Item>
           <ContextMenu.Item
-            className={ITEM_CLASS}
+            className={MENU_ITEM}
             disabled={!target}
             onSelect={() => {
               if (target) copyText(shellText(target.document))
@@ -53,7 +48,7 @@ export function CopyContextMenu({ target, children }: CopyContextMenuProps): Rea
             {t('copy.document')}
           </ContextMenu.Item>
           <ContextMenu.Item
-            className={ITEM_CLASS}
+            className={MENU_ITEM}
             disabled={target?.key == null}
             onSelect={() => {
               if (target?.key != null) copyText(target.key)

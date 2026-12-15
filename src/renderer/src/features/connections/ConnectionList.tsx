@@ -2,6 +2,7 @@ import { useMemo, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { connectionLabelParts } from '@shared/connections/label'
 import type { SavedConnection } from '@shared/types/connection'
+import { ColorSwatch, StatusDot } from '@renderer/components/ui/Badge'
 import { SearchField } from '@renderer/components/ui/SearchField'
 import { EnvironmentBadge } from './EnvironmentBadge'
 import { useConnectionsStore } from './store'
@@ -112,7 +113,7 @@ export function ConnectionList({
         aria-label={t('manager.listLabel')}
         aria-activedescendant={selectedId ? optionId(selectedId) : undefined}
         onKeyDown={onKeyDown}
-        className="min-h-0 flex-1 overflow-auto px-3 pb-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset"
+        className={`group min-h-0 flex-1 overflow-auto px-3 pb-3 focus:outline-none ${selectedId ? '' : 'focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-inset'}`}
       >
         {groups.length === 0 && (
           <p className="px-2 py-6 text-center text-fg-muted">
@@ -123,7 +124,7 @@ export function ConnectionList({
           <div key={group.name} role="group" aria-label={group.name || t('manager.ungrouped')}>
             <p
               aria-hidden="true"
-              className="px-2 pt-3 pb-1 text-ui-sm font-semibold tracking-wider break-words text-fg-muted uppercase"
+              className="px-2 pt-3 pb-1 text-ui-xs font-semibold tracking-wider break-words text-fg-muted uppercase"
             >
               {t('manager.groupHeading', {
                 name: group.name || t('manager.ungrouped'),
@@ -144,23 +145,14 @@ export function ConnectionList({
                   aria-selected={selected}
                   onClick={() => onSelect(config.id)}
                   onDoubleClick={() => onConnect(config.id)}
-                  className={`flex cursor-default items-center gap-2 rounded-md px-2 py-1.5 ${selected ? 'bg-accent-subtle text-accent-text' : 'hover:bg-hover'}`}
+                  className={`flex h-control cursor-default items-center gap-2 rounded-control px-2 ${selected ? 'bg-accent-subtle text-fg group-focus-visible:inset-ring-2 group-focus-visible:inset-ring-focus' : 'hover:bg-hover'}`}
                 >
+                  <ColorSwatch color={config.appearance.color} />
                   <EnvironmentBadge environment={config.appearance.environment} />
-                  {config.appearance.color && (
-                    <span
-                      aria-hidden="true"
-                      style={{ backgroundColor: config.appearance.color }}
-                      className="size-2.5 shrink-0 rounded-full"
-                    />
-                  )}
                   <span className="min-w-0 flex-1 truncate font-medium" title={config.name}>
                     {config.name}
                   </span>
-                  {open && <span className="sr-only">{t(`status.${state}`)}</span>}
-                  {open && (
-                    <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
-                  )}
+                  {open && state && <StatusDot state={state} label={t(`status.${state}`)} />}
                   <span className="max-w-[45%] shrink-0 truncate font-mono text-ui-sm text-fg-muted">
                     {address || tagOf(config)}
                   </span>
