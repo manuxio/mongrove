@@ -1,3 +1,6 @@
+import { useIsServerMode } from '@renderer/platform/mode'
+import { NoAccessState } from '../access/NoAccessState'
+import { useConnectionsStore } from '../connections/store'
 import { QueryTabView } from '../query/QueryTabView'
 import { tabElementId, tabPanelId } from './ids'
 import { useActiveTab } from './store'
@@ -10,6 +13,14 @@ import { TabsEmptyState } from './TabsEmptyState'
  */
 export function TabContent(): React.JSX.Element {
   const tab = useActiveTab()
+  const serverMode = useIsServerMode()
+  const lostAccess = useConnectionsStore(
+    (state) =>
+      serverMode &&
+      state.loaded &&
+      tab !== null &&
+      !state.saved.some((c) => c.config.id === tab.connectionId)
+  )
   if (!tab) return <TabsEmptyState />
 
   return (
@@ -21,7 +32,7 @@ export function TabContent(): React.JSX.Element {
     >
       <TabBreadcrumb tab={tab} />
       <div className="min-h-0 flex-1">
-        <QueryTabView key={tab.id} tab={tab} />
+        {lostAccess ? <NoAccessState /> : <QueryTabView key={tab.id} tab={tab} />}
       </div>
     </div>
   )

@@ -11,3 +11,6 @@ coverage/
 
 # Screenshot privati di riferimento (contengono dati reali): restano solo in locale
 docs/reference/
+
+# Server-mode configuration with the real secret key (see deploy/mongrove.env.example)
+deploy/mongrove.env

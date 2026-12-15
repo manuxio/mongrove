@@ -38,7 +38,9 @@
     "noMatches": "No connections match your search.",
     "hint": "Double-click a connection to connect.",
     "emptyTitle": "No connection selected",
-    "emptyMessage": "Create a connection or paste a connection string to get started."
+    "emptyMessage": "Create a connection or paste a connection string to get started.",
+    "noneAssignedTitle": "No connections assigned",
+    "noneAssignedMessage": "An administrator has not given you access to any connection yet."
   },
   "details": {
     "host": "Host",
@@ -185,7 +187,13 @@
     "clearedHint": "The stored value will be removed when you save."
   },
   "file": {
-    "browse": "Browse…"
+    "browse": "Browse…",
+    "upload": "Upload…",
+    "uploading": "Uploading…",
+    "uploaded": "Uploaded file",
+    "clear": "Clear",
+    "noFile": "No file",
+    "tooLarge": "The file is larger than 1 MiB."
   },
   "tls": {
     "enabled": "Use TLS",
@@ -254,5 +262,14 @@
     "save": "Save",
     "discard": "Discard",
     "cancel": "Cancel"
+  },
+  "access": {
+    "read": "Read only",
+    "readwrite": "Read & write",
+    "readHint": "You can browse and query this connection, but not change data.",
+    "readwriteHint": "You can browse, query and change data on this connection.",
+    "readOnlyTooltip": "You have read-only access to this connection",
+    "lostTitle": "You no longer have access to this connection",
+    "lostMessage": "An administrator removed your access. Close this tab, or ask for access again."
   }
 }

@@ -1,0 +1,218 @@
+import { IPC, type InvokeChannel } from '@shared/ipc-contract'
+import type { AccessLevel, CurrentUser } from '@shared/types/auth'
+import { AUTH_ERROR_CODES } from '@shared/types/ipc'
+import { MongoMemoryServer } from 'mongodb-memory-server'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { InvokeUserContext } from '../../main/ipc/handler'
+import { IpcRequestError } from '../../main/ipc/errors'
+import { ALICE, connectionConfig, createTestApp, type TestApp } from '../test-support'
+import {
+  CHANNEL_POLICY,
+  allInvokeChannels,
+  authorize,
+  isConnectionPolicy,
+  type ChannelPolicy
+} from './channel-policy'
+
+const CONNECTION_ID = 'c1'
+/** Port of the in-memory MongoDB, set before the matrix runs (requests read it lazily). */
+let mongoPort = 27017
+const query = { filter: '{}', projection: '', sort: '', skip: 0, limit: 0 }
+const tabs = [{ tab: { id: 't1' }, state: {} }]
+
+/** A valid request for every channel, so validation passes and the policy decides. */
+const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
+  [IPC.app.getInfo]: undefined,
+  [IPC.settings.get]: undefined,
+  [IPC.settings.set]: { theme: 'dark' },
+  [IPC.dialog.openFile]: { kind: 'pem' },
+  [IPC.connections.list]: undefined,
+  [IPC.connections.save]: { config: connectionConfig('new-conn', 27017), secrets: {} },
+  [IPC.connections.delete]: { connectionId: 'missing' },
+  [IPC.connections.duplicate]: { connectionId: 'missing' },
+  get [IPC.connections.test]() {
+    return { config: connectionConfig('t', mongoPort), secrets: {} }
+  },
+  [IPC.connections.connect]: { connectionId: CONNECTION_ID },
+  [IPC.connections.disconnect]: { connectionId: CONNECTION_ID },
+  [IPC.connections.statuses]: undefined,
+  [IPC.explorer.listDatabases]: { connectionId: CONNECTION_ID },
+  [IPC.explorer.databaseContents]: { connectionId: CONNECTION_ID, database: 'db' },
+  [IPC.explorer.listIndexes]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
+  [IPC.windows.current]: undefined,
+  [IPC.windows.open]: {},
+  [IPC.windows.tabMoved]: { sourceWindowId: 1, tabId: 't1' },
+  [IPC.session.load]: undefined,
+  [IPC.session.save]: { tabs, activeTabId: 't1', connectionIds: [] },
+  [IPC.session.recentTabs]: { connectionId: CONNECTION_ID },
+  [IPC.session.addRecentTabs]: { connectionId: CONNECTION_ID, tabs, activeTabId: null },
+  [IPC.session.clearRecentTabs]: { connectionId: CONNECTION_ID },
+  [IPC.admin.listUsers]: undefined,
+  [IPC.admin.addUser]: { sub: 'newcomer' },
+  [IPC.admin.removeUser]: { sub: 'ghost' },
+  [IPC.admin.listAssignments]: undefined,
+  [IPC.admin.setAssignment]: { sub: 'ghost', connectionId: CONNECTION_ID, access: 'read' },
+  [IPC.admin.uploadFile]: { kind: 'pem', name: 'ca.pem', contentBase64: 'QUJD' },
+  [IPC.query.find]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    query,
+    page: 0,
+    pageSize: 10
+  },
+  [IPC.query.count]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    query
+  },
+  [IPC.query.explain]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    query
+  },
+  [IPC.query.cancel]: { operationId: 'op' }
+}
+
+type Role = 'anonymous' | 'noAccess' | 'read' | 'readwrite' | 'admin'
+const ROLES: Role[] = ['anonymous', 'noAccess', 'read', 'readwrite', 'admin']
+const USERS: Record<Exclude<Role, 'anonymous'>, CurrentUser> = {
+  noAccess: { sub: 'dave', name: 'Dave', isAdmin: false },
+  read: { sub: 'bob', name: 'Bob', isAdmin: false },
+  readwrite: { sub: 'carol', name: 'Carol', isAdmin: false },
+  admin: ALICE
+}
+const ACCESS: Record<Role, AccessLevel | null> = {
+  anonymous: null,
+  noAccess: null,
+  read: 'read',
+  readwrite: 'readwrite',
+  admin: 'readwrite'
+}
+
+/** The auth error a role must get from a policy, or null when the call is allowed. */
+function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
+  if (policy === 'public') return null
+  if (role === 'anonymous') return AUTH_ERROR_CODES.unauthenticated
+  if (policy === 'user') return null
+  if (policy === 'denied') return AUTH_ERROR_CODES.forbidden
+  if (policy === 'admin') return role === 'admin' ? null : AUTH_ERROR_CODES.forbidden
+  const access = ACCESS[role]
+  if (access === null) return AUTH_ERROR_CODES.forbidden
+  if (policy.connection === 'write' && access === 'read') return AUTH_ERROR_CODES.readOnlyAccess
+  return null
+}
+
+describe('CHANNEL_POLICY', () => {
+  it('has exactly one policy per invoke channel', () => {
+    expect(Object.keys(CHANNEL_POLICY).sort()).toEqual(allInvokeChannels().sort())
+  })
+
+  it('keeps management, admin and file dialogs away from normal users', () => {
+    for (const channel of [
+      IPC.connections.save,
+      IPC.connections.delete,
+      IPC.connections.duplicate,
+      IPC.connections.test,
+      ...Object.values(IPC.admin)
+    ]) {
+      expect(CHANNEL_POLICY[channel], channel).toBe('admin')
+    }
+    expect(CHANNEL_POLICY[IPC.dialog.openFile]).toBe('denied')
+    for (const channel of [
+      IPC.connections.connect,
+      ...Object.values(IPC.explorer),
+      IPC.query.find,
+      IPC.query.count,
+      IPC.query.explain
+    ]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+    }
+  })
+})
+
+describe('authorize (write policy, not used by any channel yet)', () => {
+  const write: ChannelPolicy = {
+    connection: 'write',
+    connectionId: (request) => (request as { connectionId: string }).connectionId
+  }
+  const lookup = (user: CurrentUser): AccessLevel | null =>
+    user.isAdmin
+      ? 'readwrite'
+      : ACCESS[user.sub === 'bob' ? 'read' : user.sub === 'carol' ? 'readwrite' : 'noAccess']
+
+  it.each(ROLES)('%s', (role) => {
+    const user = role === 'anonymous' ? null : USERS[role]
+    const expected = expectedDenial(write, role)
+    let code: string | null = null
+    try {
+      authorize(write, user, { connectionId: CONNECTION_ID }, lookup)
+    } catch (error) {
+      code = (error as IpcRequestError).code
+    }
+    expect(code).toBe(expected)
+  })
+})
+
+describe('policy matrix through the ServerRegistrar', () => {
+  let test: TestApp
+  let mongo: MongoMemoryServer
+
+  beforeAll(async () => {
+    mongo = await MongoMemoryServer.create()
+    mongoPort = Number(new URL(mongo.getUri()).port)
+    test = await createTestApp()
+    const { app } = test
+    await app.connections.store.save(connectionConfig(CONNECTION_ID, mongoPort))
+    for (const user of Object.values(USERS)) await app.access.recordSignIn(user)
+    await app.access.setAssignment('bob', CONNECTION_ID, 'read')
+    await app.access.setAssignment('carol', CONNECTION_ID, 'readwrite')
+  })
+
+  afterAll(async () => {
+    await test.cleanup()
+    await mongo.stop()
+  })
+
+  it('registers a handler for every channel', () => {
+    expect(test.app.registrar.channels().sort()).toEqual(allInvokeChannels().sort())
+  })
+
+  const cases = allInvokeChannels().flatMap((channel) =>
+    ROLES.map((role) => [channel, role] as const)
+  )
+
+  it.each(cases)('%s as %s', async (channel, role) => {
+    const { app } = test
+    let context: InvokeUserContext | null = null
+    if (role !== 'anonymous') {
+      const user = USERS[role]
+      const session = app.sessions.create(user)
+      context = { user, sessionId: session.id, socketId: 0 }
+    }
+    const result = await app.registrar.invoke(channel, REQUESTS[channel], context)
+    const expected = expectedDenial(CHANNEL_POLICY[channel], role)
+    if (expected !== null) {
+      expect(result).toMatchObject({ ok: false, error: { code: expected } })
+    } else if (!result.ok) {
+      // Allowed: it may still fail (not connected, unknown id…), but never for auth reasons.
+      expect(result.error.code).not.toMatch(/^errors:auth\./)
+    }
+  })
+
+  it('refuses unknown channels and prototype keys', async () => {
+    const context = { user: ALICE, sessionId: 'x', socketId: 0 }
+    for (const channel of ['nope:nope', '__proto__', 'constructor', 'toString']) {
+      expect(await test.app.registrar.invoke(channel, undefined, context)).toMatchObject({
+        ok: false,
+        error: { code: 'errors:ipc.invalidRequest' }
+      })
+    }
+  })
+})

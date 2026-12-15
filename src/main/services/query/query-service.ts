@@ -167,6 +167,16 @@ export class QueryService {
     await this.killServerOperations(operation)
   }
 
+  /** Cancels every running operation, or only those of one connection (access revoked). */
+  async cancelAll(connectionId?: string): Promise<void> {
+    const ids = [...this.running.entries()]
+      .filter(
+        ([, operation]) => connectionId === undefined || operation.connectionId === connectionId
+      )
+      .map(([id]) => id)
+    await Promise.all(ids.map((id) => this.cancel(id)))
+  }
+
   /** Ids of the operations in progress (for diagnostics and tests). */
   runningOperations(): string[] {
     return [...this.running.keys()]

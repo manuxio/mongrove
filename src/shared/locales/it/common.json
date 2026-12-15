@@ -32,5 +32,9 @@
     "reload": "Ricarica la finestra",
     "panelTitle": "Si è verificato un problema in questo pannello",
     "details": "Dettagli"
+  },
+  "server": {
+    "reconnecting": "Riconnessione…",
+    "offline": "Server non raggiungibile, nuovo tentativo…"
   }
 }

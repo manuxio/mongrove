@@ -50,5 +50,15 @@
     "cancelled": "L’operazione è stata interrotta.",
     "timeout": "L’operazione ha superato il tempo massimo.",
     "server": "Il server ha restituito un errore."
+  },
+  "auth": {
+    "unauthenticated": "Non hai effettuato l'accesso. Accedi di nuovo per continuare.",
+    "forbidden": "Non hai i permessi per farlo.",
+    "readOnlyAccess": "Hai accesso in sola lettura a questa connessione.",
+    "sessionExpired": "La sessione è scaduta. Accedi di nuovo per continuare."
+  },
+  "server": {
+    "disconnected": "La connessione al server si è interrotta. Riprova.",
+    "tooLarge": "La richiesta è troppo grande per essere inviata al server."
   }
 }

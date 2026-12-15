@@ -35,6 +35,8 @@ export const broadcastToAllWindows: Broadcaster = (channel, payload) => {
 
 export function getAppInfo(): AppInfo {
   return {
+    mode: 'desktop',
+    user: null,
     version: app.getVersion(),
     platform: process.platform,
     systemLocale: app.getSystemLocale()

@@ -55,3 +55,37 @@ export function ExpanderIcon({
     </Svg>
   )
 }
+
+export function UserIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 3.6-7 8-7s8 3 8 7" />
+    </Svg>
+  )
+}
+
+export function ShieldIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6l-7-3Z" />
+    </Svg>
+  )
+}
+
+export function SignOutIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />
+    </Svg>
+  )
+}
+
+export function NewWindowIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="5" width="14" height="14" rx="2" />
+      <path d="M14 3h7v7M21 3l-8 8" />
+    </Svg>
+  )
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { newConnectionConfig } from '@shared/connections/defaults'
 import type {
@@ -11,6 +11,7 @@ import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { Dialog, DialogBody } from '@renderer/components/ui/Dialog'
 import { DatabaseIcon } from '@renderer/components/ui/icons'
 import { ErrorBoundary } from '@renderer/components/ui/ErrorBoundary'
+import { useCanManageConnections } from '../access/hooks'
 import { isDraftDirty, useAppearanceDraft } from './appearance-draft'
 import { ConnectionActions } from './ConnectionActions'
 import { ConnectionDetails } from './ConnectionDetails'
@@ -22,16 +23,42 @@ import { SafetyAppearance } from './SafetyAppearance'
 import { useConnectionsStore, useSavedConnection } from './store'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
 
+/** The pieces of the connection manager, laid out by its container. */
+export interface ConnectionManagerParts {
+  /** Paste URI and New connection (null when the user cannot manage connections). */
+  headerActions: ReactNode
+  /** List and detail pane, inside a flush DialogBody. */
+  body: ReactNode
+  /** Nested dialogs (edit, paste URI, unsaved changes): render them once, anywhere. */
+  dialogs: ReactNode
+  /** Runs `action` now, or after Save / Discard when the panel has unsaved changes. */
+  guard: (action: () => void) => void
+}
+
+export interface ConnectionManagerPanelProps {
+  /** Visible: enables the Ctrl/Cmd+S shortcut. */
+  active: boolean
+  /** A connection opened from the panel. */
+  onConnected: () => void
+  /** Opening a connection failed (its error is shown in the panel). */
+  onConnectFailed?: () => void
+  children: (parts: ConnectionManagerParts) => ReactNode
+}
+
 /**
- * Connection manager (mockup 12). Mounted once by the layout; visible while
- * `useConnectionsStore().managerOpen` is true.
+ * Connection manager (mockup 12): used by the Connections dialog and by the Administration
+ * page (server mode). Users who cannot manage connections (server mode, not admins) only
+ * see their assigned connections, with their access level, and can connect and disconnect.
  */
-export function ConnectionManager(): React.JSX.Element {
+export function ConnectionManagerPanel({
+  active,
+  onConnected,
+  onConnectFailed,
+  children
+}: ConnectionManagerPanelProps): React.JSX.Element {
   const { t } = useTranslation('connections')
   const errorText = useErrorText()
-  const open = useConnectionsStore((state) => state.managerOpen)
-  const closeManager = useConnectionsStore((state) => state.closeManager)
-  const openManager = useConnectionsStore((state) => state.openManager)
+  const canManage = useCanManageConnections()
   const init = useConnectionsStore((state) => state.init)
   const saved = useConnectionsStore((state) => state.saved)
 
@@ -70,7 +97,7 @@ export function ConnectionManager(): React.JSX.Element {
   // Ctrl/Cmd+S saves the Safety and appearance draft while the manager is open (it is
   // modal, so the focus is in it, or on the page body after a nested dialog closed).
   useEffect(() => {
-    if (!open) return
+    if (!active || !canManage) return
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 's') {
         return
@@ -80,7 +107,7 @@ export function ConnectionManager(): React.JSX.Element {
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
-  }, [open])
+  }, [active, canManage])
 
   const openEdit = (id: string): void => {
     const connection = useConnectionsStore.getState().saved.find((c) => c.config.id === id)
@@ -97,9 +124,9 @@ export function ConnectionManager(): React.JSX.Element {
     if (status?.state === 'error') {
       setChosenId(id)
       setConnectError({ id, text: errorText(status.error) })
-      openManager()
+      onConnectFailed?.()
     } else {
-      closeManager()
+      onConnected()
     }
   }
 
@@ -111,85 +138,81 @@ export function ConnectionManager(): React.JSX.Element {
     if (andConnect) void connect(connection.config.id)
   }
 
-  return (
+  const newConnection = (): void =>
+    guard(() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date())))
+
+  const headerActions = canManage ? (
     <>
-      <Dialog
-        open={open}
-        onOpenChange={(next) => (next ? openManager() : guard(closeManager))}
-        title={t('manager.title')}
-        closeLabel={t('manager.close')}
-        size="full"
-        layout="custom"
-        headerActions={
-          <>
-            <Button onClick={() => guard(() => setPasteOpen(true))}>{t('manager.pasteUri')}</Button>
-            <Button
-              variant="primary"
-              onClick={() =>
-                guard(() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date())))
-              }
+      <Button onClick={() => guard(() => setPasteOpen(true))}>{t('manager.pasteUri')}</Button>
+      <Button variant="primary" onClick={newConnection}>
+        {t('manager.newConnection')}
+      </Button>
+    </>
+  ) : null
+
+  const body = (
+    <DialogBody flush>
+      <div className="flex w-[22rem] max-w-[40%] shrink-0 flex-col border-r border-border">
+        <ConnectionList
+          search={search}
+          onSearchChange={setSearch}
+          selectedId={selectedId}
+          onSelect={(id) => {
+            if (id !== selectedId) guard(() => setChosenId(id))
+          }}
+          onConnect={(id) => guard(() => void connect(id))}
+        />
+        <p className="border-t border-border px-4 py-3 text-ui-sm break-words text-fg-muted">
+          {t('manager.hint')}
+        </p>
+      </div>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ErrorBoundary resetKey={selectedId}>
+          {selected ? (
+            <>
+              <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
+                <div className="flex flex-col gap-5">
+                  <ConnectionDetails connection={selected} />
+                  {canManage && <SafetyAppearance key={selected.config.id} connection={selected} />}
+                </div>
+              </div>
+              <ConnectionActions
+                connection={selected}
+                canManage={canManage}
+                connecting={connectingId === selected.config.id}
+                error={connectError?.id === selected.config.id ? connectError.text : null}
+                guard={guard}
+                onConnect={() => guard(() => void connect(selected.config.id))}
+                onEdit={() => guard(() => openEdit(selected.config.id))}
+                onDuplicated={(copy) => setChosenId(copy.config.id)}
+                onDeleted={() => setChosenId(null)}
+              />
+            </>
+          ) : canManage ? (
+            <EmptyState
+              icon={<DatabaseIcon />}
+              title={t('manager.emptyTitle')}
+              message={t('manager.emptyMessage')}
             >
-              {t('manager.newConnection')}
-            </Button>
-          </>
-        }
-      >
-        <DialogBody flush>
-          <div className="flex w-[22rem] max-w-[40%] shrink-0 flex-col border-r border-border">
-            <ConnectionList
-              search={search}
-              onSearchChange={setSearch}
-              selectedId={selectedId}
-              onSelect={(id) => {
-                if (id !== selectedId) guard(() => setChosenId(id))
-              }}
-              onConnect={(id) => guard(() => void connect(id))}
+              <Button variant="primary" onClick={newConnection}>
+                {t('manager.newConnection')}
+              </Button>
+            </EmptyState>
+          ) : (
+            <EmptyState
+              icon={<DatabaseIcon />}
+              title={t('manager.noneAssignedTitle')}
+              message={t('manager.noneAssignedMessage')}
             />
-            <p className="border-t border-border px-4 py-3 text-ui-sm break-words text-fg-muted">
-              {t('manager.hint')}
-            </p>
-          </div>
+          )}
+        </ErrorBoundary>
+      </div>
+    </DialogBody>
+  )
 
-          <div className="flex min-w-0 flex-1 flex-col">
-            <ErrorBoundary resetKey={selectedId}>
-              {selected ? (
-                <>
-                  <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
-                    <div className="flex flex-col gap-5">
-                      <ConnectionDetails connection={selected} />
-                      <SafetyAppearance key={selected.config.id} connection={selected} />
-                    </div>
-                  </div>
-                  <ConnectionActions
-                    connection={selected}
-                    connecting={connectingId === selected.config.id}
-                    error={connectError?.id === selected.config.id ? connectError.text : null}
-                    guard={guard}
-                    onConnect={() => guard(() => void connect(selected.config.id))}
-                    onEdit={() => guard(() => openEdit(selected.config.id))}
-                    onDuplicated={(copy) => setChosenId(copy.config.id)}
-                    onDeleted={() => setChosenId(null)}
-                  />
-                </>
-              ) : (
-                <EmptyState
-                  icon={<DatabaseIcon />}
-                  title={t('manager.emptyTitle')}
-                  message={t('manager.emptyMessage')}
-                >
-                  <Button
-                    variant="primary"
-                    onClick={() => openCreate(newConnectionConfig(crypto.randomUUID(), new Date()))}
-                  >
-                    {t('manager.newConnection')}
-                  </Button>
-                </EmptyState>
-              )}
-            </ErrorBoundary>
-          </div>
-        </DialogBody>
-      </Dialog>
-
+  const dialogs = (
+    <>
       <UnsavedChangesDialog
         open={pendingAction !== null}
         name={selected?.config.name ?? ''}
@@ -205,16 +228,54 @@ export function ConnectionManager(): React.JSX.Element {
         }}
         onCancel={() => setPendingAction(null)}
       />
-      <ConnectionDialog
-        target={dialogTarget}
-        onClose={() => setDialogTarget(null)}
-        onSaved={onSaved}
-      />
-      <PasteUriDialog
-        open={pasteOpen}
-        onOpenChange={setPasteOpen}
-        onParsed={(config, secrets) => openCreate(config, secrets)}
-      />
+      {canManage && (
+        <>
+          <ConnectionDialog
+            target={dialogTarget}
+            onClose={() => setDialogTarget(null)}
+            onSaved={onSaved}
+          />
+          <PasteUriDialog
+            open={pasteOpen}
+            onOpenChange={setPasteOpen}
+            onParsed={(config, secrets) => openCreate(config, secrets)}
+          />
+        </>
+      )}
     </>
+  )
+
+  return <>{children({ headerActions, body, dialogs, guard })}</>
+}
+
+/**
+ * The Connections dialog. Mounted once by the layout; visible while
+ * `useConnectionsStore().managerOpen` is true.
+ */
+export function ConnectionManager(): React.JSX.Element {
+  const { t } = useTranslation('connections')
+  const open = useConnectionsStore((state) => state.managerOpen)
+  const closeManager = useConnectionsStore((state) => state.closeManager)
+  const openManager = useConnectionsStore((state) => state.openManager)
+
+  return (
+    <ConnectionManagerPanel active={open} onConnected={closeManager} onConnectFailed={openManager}>
+      {({ headerActions, body, dialogs, guard }) => (
+        <>
+          <Dialog
+            open={open}
+            onOpenChange={(next) => (next ? openManager() : guard(closeManager))}
+            title={t('manager.title')}
+            closeLabel={t('manager.close')}
+            size="full"
+            layout="custom"
+            headerActions={headerActions}
+          >
+            {body}
+          </Dialog>
+          {dialogs}
+        </>
+      )}
+    </ConnectionManagerPanel>
   )
 }

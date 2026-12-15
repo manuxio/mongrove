@@ -46,6 +46,15 @@ import type {
   WindowSession
 } from './types/session'
 import type { AppInfo, Settings, SettingsPatch } from './types/settings'
+import type {
+  AddUserRequest,
+  Assignment,
+  KnownUser,
+  RemoveUserRequest,
+  SetAssignmentRequest,
+  UploadFileRequest,
+  UploadFileResponse
+} from './types/auth'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -118,6 +127,16 @@ export const IPC = {
     addRecentTabs: 'session:addRecentTabs',
     clearRecentTabs: 'session:clearRecentTabs'
   },
+  /** Server mode only, global admins only. */
+  admin: {
+    listUsers: 'admin:listUsers',
+    addUser: 'admin:addUser',
+    removeUser: 'admin:removeUser',
+    listAssignments: 'admin:listAssignments',
+    setAssignment: 'admin:setAssignment',
+    /** Uploads a TLS/SSH file; the returned ref replaces a local path in the config. */
+    uploadFile: 'admin:uploadFile'
+  },
   query: {
     find: 'query:find',
     count: 'query:count',
@@ -140,6 +159,13 @@ export const IPC_EVENTS = {
   app: {
     /** The app menu asks the focused window to open Settings. */
     openSettings: 'app:openSettings'
+  },
+  access: {
+    /**
+     * Server mode: the current user's assignments changed. The renderer reloads the
+     * connection list; tabs of connections no longer listed lose access.
+     */
+    changed: 'access:changed'
   },
   tabs: {
     /** The tab was moved to another window: remove it here without closing its state. */
@@ -184,6 +210,14 @@ export interface InvokeContract {
   [IPC.session.addRecentTabs]: { request: AddRecentTabsRequest; response: void }
   [IPC.session.clearRecentTabs]: { request: RecentTabsRequest; response: void }
 
+  [IPC.admin.listUsers]: { request: void; response: KnownUser[] }
+  [IPC.admin.addUser]: { request: AddUserRequest; response: KnownUser }
+  /** Removes a never-signed-in or former user and all their assignments. */
+  [IPC.admin.removeUser]: { request: RemoveUserRequest; response: void }
+  [IPC.admin.listAssignments]: { request: void; response: Assignment[] }
+  [IPC.admin.setAssignment]: { request: SetAssignmentRequest; response: void }
+  [IPC.admin.uploadFile]: { request: UploadFileRequest; response: UploadFileResponse }
+
   [IPC.query.find]: { request: FindRequest; response: FindResponse }
   [IPC.query.count]: { request: CountRequest; response: CountResponse }
   [IPC.query.explain]: { request: ExplainRequest; response: ExplainResponse }
@@ -197,6 +231,7 @@ export interface EventContract {
   [IPC_EVENTS.connections.changed]: SavedConnection[]
   [IPC_EVENTS.connections.status]: ConnectionStatus
   [IPC_EVENTS.tabs.removed]: TabRemovedEvent
+  [IPC_EVENTS.access.changed]: null
   [IPC_EVENTS.app.openSettings]: null
 }
 
@@ -253,6 +288,16 @@ export interface MongroveApi {
     recentTabs(connectionId: string): Promise<RecentConnectionTabs | null>
     addRecentTabs(request: AddRecentTabsRequest): Promise<void>
     clearRecentTabs(connectionId: string): Promise<void>
+  }
+  /** Server mode only; every call fails with `errors:auth.forbidden` for non-admins. */
+  admin: {
+    listUsers(): Promise<KnownUser[]>
+    addUser(request: AddUserRequest): Promise<KnownUser>
+    removeUser(sub: string): Promise<void>
+    listAssignments(): Promise<Assignment[]>
+    setAssignment(request: SetAssignmentRequest): Promise<void>
+    uploadFile(request: UploadFileRequest): Promise<UploadFileResponse>
+    onAccessChanged(callback: () => void): Unsubscribe
   }
   query: {
     find(request: FindRequest): Promise<FindResponse>

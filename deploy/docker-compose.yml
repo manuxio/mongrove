@@ -1,0 +1,51 @@
+# Mongrove in server mode with two demo MongoDB servers.
+#   cp deploy/mongrove.env.example deploy/mongrove.env   # then set MONGROVE_SECRET_KEY
+#   docker compose -f deploy/docker-compose.yml up --build
+# Open http://localhost:8080, sign in as alice (admin) and add the connections
+# mongo-ro:27017 and mongo-rw:27017 (see deploy/README.md).
+name: mongrove
+
+services:
+  mongrove:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: mongrove:local
+    env_file: mongrove.env
+    environment:
+      MONGROVE_PORT: '8080'
+      MONGROVE_DATA_DIR: /data
+    ports:
+      - '8080:8080'
+    volumes:
+      - mongrove-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      - mongo-ro
+      - mongo-rw
+    restart: unless-stopped
+
+  # Demo database meant to be assigned with read access.
+  mongo-ro:
+    image: mongo:8
+    volumes:
+      - mongo-ro-data:/data/db
+      - ./k8s/demo/seed.js:/docker-entrypoint-initdb.d/seed.js:ro
+    restart: unless-stopped
+
+  # Demo database meant to be assigned with read & write access.
+  mongo-rw:
+    image: mongo:8
+    volumes:
+      - mongo-rw-data:/data/db
+      - ./k8s/demo/seed.js:/docker-entrypoint-initdb.d/seed.js:ro
+    restart: unless-stopped
+
+volumes:
+  mongrove-data:
+  mongo-ro-data:
+  mongo-rw-data:

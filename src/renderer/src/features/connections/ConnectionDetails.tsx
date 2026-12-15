@@ -3,6 +3,9 @@ import { formatHostList } from '@shared/connections/hosts'
 import { connectionLabelParts } from '@shared/connections/label'
 import type { ConnectionConfig, SavedConnection } from '@shared/types/connection'
 import { useFormat } from '@renderer/lib/i18n'
+import { AccessBadge } from '../access/AccessBadge'
+import { useAccessContext } from '../access/hooks'
+import { accessBadgeLevel } from '../access/permissions'
 import { EnvironmentBadge } from './EnvironmentBadge'
 
 function useAddressRow(config: ConnectionConfig): { label: string; value: string } {
@@ -24,6 +27,7 @@ export function ConnectionDetails({
   const { formatDateTime } = useFormat()
   const { config } = connection
   const address = useAddressRow(config)
+  const accessLevel = accessBadgeLevel(useAccessContext(), connection)
 
   const auth =
     config.auth.mechanism === 'none'
@@ -61,6 +65,7 @@ export function ConnectionDetails({
       <div className="flex min-w-0 items-center gap-2">
         <EnvironmentBadge environment={config.appearance.environment} />
         <h3 className="min-w-0 text-base font-semibold break-words">{config.name}</h3>
+        <AccessBadge level={accessLevel} />
       </div>
       <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-1.5">
         {rows.map((row) => (

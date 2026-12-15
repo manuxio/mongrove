@@ -22,6 +22,8 @@ npm run lint
 npm test             # Vitest (uses mongodb-memory-server)
 npm run build        # production build
 npm run dist:win     # Windows installer (also dist:mac, dist:linux)
+npm run build:server # server mode: Node bundle (out/server) + browser build (out/web)
+npm run start:server # run the built server (needs MONGROVE_SECRET_KEY, MONGROVE_AUTH; see deploy/README.md)
 ```
 (Update these if the scripts in `package.json` change.)
 

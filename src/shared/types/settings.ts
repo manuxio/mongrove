@@ -1,3 +1,4 @@
+import type { CurrentUser } from './auth'
 import type { LanguageCode } from '../locales/languages'
 
 export type LanguageSetting = 'system' | LanguageCode
@@ -89,7 +90,13 @@ export const DEFAULT_SETTINGS: Settings = {
   reconnect: DEFAULT_RECONNECT_SETTINGS
 }
 
+/** Runtime: the Electron desktop app or the web server (features/server-mode.md). */
+export type AppMode = 'desktop' | 'server'
+
 export interface AppInfo {
+  mode: AppMode
+  /** Signed-in user in server mode; always null in the desktop app. */
+  user: CurrentUser | null
   version: string
   platform: string
   /** Locale reported by the OS, e.g. "it-IT". */

@@ -150,3 +150,32 @@ export async function loadSeparateTlsKey(
   options.cert = cert
   options.key = key
 }
+
+/**
+ * Replaces the TLS file paths of `options` with their content, read through `read` (server
+ * mode: files are uploads, not paths the driver could open). Mirrors what the driver does
+ * with the paths: the CA bundle becomes `ca`, a combined certificate+key file becomes both
+ * `cert` and `key`, a separate key file is loaded as `key`.
+ */
+export async function materializeTlsFiles(
+  config: ConnectionConfig,
+  options: MongoClientOptions,
+  read: (path: string) => Promise<Buffer>
+): Promise<void> {
+  if (!config.tls.enabled) return
+  if (options.tlsCAFile) {
+    options.ca = await read(options.tlsCAFile)
+    delete options.tlsCAFile
+  }
+  if (options.tlsCertificateKeyFile) {
+    const combined = await read(options.tlsCertificateKeyFile)
+    options.cert = combined
+    options.key = combined
+    if (options.tlsCertificateKeyFilePassword !== undefined) {
+      options.passphrase = options.tlsCertificateKeyFilePassword
+      delete options.tlsCertificateKeyFilePassword
+    }
+    delete options.tlsCertificateKeyFile
+  }
+  await loadSeparateTlsKey(config, options, read)
+}

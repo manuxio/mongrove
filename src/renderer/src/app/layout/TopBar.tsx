@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton } from '../../components/ui/IconButton'
 import { LogoIcon, MoonIcon, SunIcon } from '../../components/ui/icons'
+import { UserMenu } from '../../features/account/UserMenu'
 import { useSettingsDialog } from '../../features/settings/dialog-store'
 import { SettingsIcon } from '../../features/settings/SettingsIcon'
 
@@ -39,6 +40,7 @@ export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.J
       <IconButton label={t('settings:open')} onClick={() => openSettings()}>
         <SettingsIcon className="text-base" />
       </IconButton>
+      <UserMenu />
     </header>
   )
 }

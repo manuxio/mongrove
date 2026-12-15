@@ -1,0 +1,60 @@
+{
+  "title": "Amministrazione",
+  "close": "Chiudi l'amministrazione",
+  "sections": {
+    "label": "Sezioni dell'amministrazione",
+    "access": "Accessi",
+    "connections": "Connessioni"
+  },
+  "toolbar": "Strumenti degli accessi",
+  "search": "Cerca utenti e connessioni",
+  "loading": "Caricamento di utenti e accessi…",
+  "loadError": "Impossibile caricare utenti e accessi",
+  "retry": "Riprova",
+  "noMatchesTitle": "Nessun risultato",
+  "noMatchesMessage": "Nessun utente o connessione corrisponde alla ricerca.",
+  "changeError": "La modifica non è stata salvata: {error}",
+  "dismiss": "Chiudi",
+  "adminLabel": "Admin",
+  "levels": {
+    "none": "Nessuno",
+    "read": "Lettura",
+    "readwrite": "Lettura e scrittura"
+  },
+  "users": {
+    "title": "Utenti",
+    "name": "Nome",
+    "sub": "Soggetto (sub)",
+    "email": "Email",
+    "lastSignIn": "Ultimo accesso",
+    "actions": "Azioni",
+    "neverSignedIn": "Mai entrato",
+    "remove": "Rimuovi {name}",
+    "removeTitle": "Rimuovi utente",
+    "removeMessage": "Rimuovere {name} e tutti i suoi accessi? Potrà accedere di nuovo, ma non vedrà connessioni finché non gli verrà dato l'accesso.",
+    "removeConfirm": "Rimuovi utente",
+    "empty": "Ancora nessun utente. Gli utenti compaiono qui dopo il primo accesso o quando li aggiungi.",
+    "noMatches": "Nessun utente corrisponde alla ricerca."
+  },
+  "matrix": {
+    "title": "Accesso alle connessioni",
+    "hint": "Le modifiche vengono salvate subito e valgono immediatamente, anche per le sessioni aperte.",
+    "user": "Utente",
+    "adminAll": "Tutte le connessioni, lettura e scrittura",
+    "cellLabel": "Accesso di {user} a {connection}",
+    "noConnections": "Non ci sono ancora connessioni. Creane una nella sezione Connessioni.",
+    "noUsers": "Non ci sono ancora utenti."
+  },
+  "addUser": {
+    "open": "Aggiungi utente",
+    "title": "Aggiungi utente",
+    "message": "Aggiungi un utente prima del suo primo accesso, per dargli gli accessi in anticipo.",
+    "sub": "Soggetto (sub)",
+    "subHint": "L'identificativo che il provider di accesso usa per questo utente.",
+    "subRequired": "Inserisci il soggetto.",
+    "subExists": "Questo utente è già nell'elenco.",
+    "name": "Nome (facoltativo)",
+    "email": "Email (facoltativa)",
+    "confirm": "Aggiungi utente"
+  }
+}

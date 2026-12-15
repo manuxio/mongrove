@@ -8,10 +8,13 @@
   "include": [
     "electron.vite.config.ts",
     "vitest.config.ts",
+    "vite.web.config.ts",
+    "vite.server.config.ts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*",
     "tests/**/*",
-    "src/shared/**/*.test.ts"
+    "src/shared/**/*.test.ts",
+    "src/server/**/*"
   ]
 }

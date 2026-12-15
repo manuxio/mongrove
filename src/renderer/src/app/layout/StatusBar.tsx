@@ -1,10 +1,15 @@
 import { useTranslation } from 'react-i18next'
+import { SpinnerIcon } from '../../components/ui/icons'
 import { useOpenConnections } from '../../features/connections/store'
+import { useServerConnection } from '../../platform/server-connection'
 
 /** Bottom bar: global status on the left, connection summary on the right. */
 export function StatusBar(): React.JSX.Element {
-  const { t } = useTranslation('layout')
+  const { t } = useTranslation(['layout', 'common'])
   const openCount = useOpenConnections().length
+  // Server mode: the WebSocket to the server (always `connected` in the desktop app).
+  const socket = useServerConnection((state) => state.socket)
+  const down = socket === 'reconnecting' || socket === 'offline'
 
   return (
     <footer
@@ -12,7 +17,14 @@ export function StatusBar(): React.JSX.Element {
       data-workspace-part="status-bar"
       className="flex min-h-6 shrink-0 flex-wrap items-center justify-between gap-x-4 border-t border-border bg-chrome px-3 text-ui-sm text-fg-muted"
     >
-      <span role="status">{t('statusBar.ready')}</span>
+      <span role="status" className={down ? 'flex items-center gap-1.5 text-warning' : undefined}>
+        {down && <SpinnerIcon className="size-3" />}
+        {socket === 'reconnecting'
+          ? t('common:server.reconnecting')
+          : socket === 'offline'
+            ? t('common:server.offline')
+            : t('statusBar.ready')}
+      </span>
       <span>{t('statusBar.connections', { count: openCount })}</span>
     </footer>
   )

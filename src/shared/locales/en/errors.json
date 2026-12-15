@@ -50,5 +50,15 @@
     "cancelled": "The operation was stopped.",
     "timeout": "The operation took longer than the time limit.",
     "server": "The server returned an error."
+  },
+  "auth": {
+    "unauthenticated": "You are signed out. Sign in again to continue.",
+    "forbidden": "You don't have permission to do this.",
+    "readOnlyAccess": "You have read-only access to this connection.",
+    "sessionExpired": "Your session expired. Sign in again to continue."
+  },
+  "server": {
+    "disconnected": "The connection to the server was lost. Try again.",
+    "tooLarge": "The request is too large to send to the server."
   }
 }

@@ -85,7 +85,14 @@ export default defineConfig(
 
   // Node side: main process, preload, configuration files and scripts.
   {
-    files: ['src/main/**', 'src/preload/**', '*.{js,ts,cjs,mjs}', 'scripts/**', 'tests/**'],
+    files: [
+      'src/main/**',
+      'src/server/**',
+      'src/preload/**',
+      '*.{js,ts,cjs,mjs}',
+      'scripts/**',
+      'tests/**'
+    ],
     languageOptions: {
       globals: { ...globals.node }
     }

@@ -8,7 +8,12 @@ import type {
   TopologyKind
 } from '@shared/types/connection'
 import { IpcRequestError } from '../../ipc/errors'
-import { buildClientOptions, loadSeparateTlsKey, tunnelTarget } from './client-options'
+import {
+  buildClientOptions,
+  loadSeparateTlsKey,
+  materializeTlsFiles,
+  tunnelTarget
+} from './client-options'
 import type { ClientProvider } from './client-provider'
 import { CONNECTION_ERROR_CODES, mapConnectionError, scrubMessage } from './connection-errors'
 import type { ConnectionStore } from './connection-store'
@@ -26,6 +31,12 @@ export interface ConnectionManagerDeps {
   /** Injectable for tests. */
   openTunnel?: (options: SshTunnelOptions) => Promise<SshTunnel>
   createClient?: (uri: string, options: MongoClientOptions) => MongoClient
+  /**
+   * Reads the TLS and SSH files named in a configuration. When set (server mode, where they
+   * are `upload:` refs), every file is read through it and handed to the driver as content;
+   * when missing (desktop), paths are read from the local disk as before.
+   */
+  readFile?: (path: string) => Promise<Buffer>
 }
 
 export type StatusListener = (status: ConnectionStatus) => void
@@ -242,6 +253,7 @@ export class ConnectionManager implements ClientProvider {
           if (secrets.sshPassword !== undefined) tunnelOptions.password = secrets.sshPassword
         } else {
           if (config.ssh.privateKeyFile) tunnelOptions.privateKeyFile = config.ssh.privateKeyFile
+          if (this.deps.readFile) tunnelOptions.readKey = this.deps.readFile
           if (secrets.sshPassphrase !== undefined) tunnelOptions.passphrase = secrets.sshPassphrase
         }
         tunnel = await this.openTunnel(tunnelOptions)
@@ -251,7 +263,8 @@ export class ConnectionManager implements ClientProvider {
         secrets,
         tunnel ? { host: tunnel.localHost, port: tunnel.localPort } : undefined
       )
-      await loadSeparateTlsKey(config, options)
+      if (this.deps.readFile) await materializeTlsFiles(config, options, this.deps.readFile)
+      else await loadSeparateTlsKey(config, options)
       client = this.createClient(uri, options)
       await client.connect()
       const info = await probe(client)

@@ -89,6 +89,16 @@ const api: MongroveApi = {
     addRecentTabs: (request) => invoke(IPC.session.addRecentTabs, request),
     clearRecentTabs: (connectionId) => invoke(IPC.session.clearRecentTabs, { connectionId })
   },
+  // Server mode only: the desktop app registers no admin handlers, so these calls reject.
+  admin: {
+    listUsers: () => invoke(IPC.admin.listUsers),
+    addUser: (request) => invoke(IPC.admin.addUser, request),
+    removeUser: (sub) => invoke(IPC.admin.removeUser, { sub }),
+    listAssignments: () => invoke(IPC.admin.listAssignments),
+    setAssignment: (request) => invoke(IPC.admin.setAssignment, request),
+    uploadFile: (request) => invoke(IPC.admin.uploadFile, request),
+    onAccessChanged: (callback) => subscribe(IPC_EVENTS.access.changed, () => callback())
+  },
   query: {
     find: (request) => invoke(IPC.query.find, request),
     count: (request) => invoke(IPC.query.count, request),

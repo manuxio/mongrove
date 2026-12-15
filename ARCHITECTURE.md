@@ -72,6 +72,20 @@ src/
     storage/                 # JSON persistence + safeStorage
   preload/
     index.ts                 # contextBridge
+  server/                    # server mode (features/server-mode.md), Node only, no Electron
+    main.ts                  # entry: config from the environment, graceful shutdown
+    app.ts                   # wires the services, per-user events, live revocation
+    config.ts                # MONGROVE_* variables, validated at start
+    http/                    # HTTP server, static web renderer, security headers
+    ws/                      # WebSocket endpoint (/api/ws) and the socket hub (event routing)
+    auth/                    # AuthProvider, mock provider + sign-in page, in-memory sessions
+    policy/                  # CHANNEL_POLICY: one authorization policy per invoke channel
+    ipc/                     # ServerRegistrar (IpcRegistrar) and the server-mode handlers
+    access/                  # access.json: known users and assignments
+    connections/             # shared MongoClients with per-user state, filtered views
+    uploads/                 # encrypted TLS/SSH uploads (upload:<id> refs)
+    secrets/                 # AES-256-GCM Encryptor
+    users/                   # per-user settings, window sessions (browser tabs), recent tabs
   shared/
     types/                   # types shared by main and renderer (DTOs, IPC contract)
       settings.ts            # settings types
@@ -103,6 +117,10 @@ src/
         settings/            # Settings window
       components/ui/         # base components (Radix UI + Tailwind), see features/ui-consistency.md
       lib/
+deploy/                      # server mode: docker-compose, Kubernetes (kustomize), README
+Dockerfile                   # server-mode image (multi-stage, non-root)
+vite.server.config.ts        # server bundle (npm run build:server → out/server)
+vite.web.config.ts           # browser build of the renderer (→ out/web)
 docs/mockups/                # UI mockups (PNG)
 docs/reference/              # private reference material (local only, excluded from git)
 ```
@@ -137,3 +155,18 @@ docs/reference/              # private reference material (local only, excluded 
     in `app/styles.css`; screens are built from the base components in `components/ui/`
     (Button, Field, Dialog, Badge, Toolbar, EmptyState, …) and never restyle them with
     colour overrides. The rules are in `features/ui-consistency.md`.
+
+### Two runtimes: desktop and server
+
+Mongrove runs either as the Electron desktop app or as a Node web server for
+docker-compose / Kubernetes (`features/server-mode.md`). The services in
+`src/main/services/` are Electron-free and shared by both. The IPC contract
+(`src/shared/ipc-contract.ts`) is the single API surface:
+
+- In Electron it is carried by `ipcMain` / the preload.
+- In server mode it is carried by one WebSocket (`src/shared/server-protocol.ts`). The
+  renderer gets the same `MongroveApi` from `createWebApi()`.
+
+In server mode every channel has an authorization policy (public, user, admin,
+connection read, connection write). The policy is enforced on the server before the
+handler runs.

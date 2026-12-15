@@ -10,7 +10,7 @@ import {
   type SaveConnectionRequest,
   type TestConnectionRequest
 } from '@shared/ipc-contract'
-import type { SavedConnection } from '@shared/types/connection'
+import type { ConnectionTestResult, SavedConnection } from '@shared/types/connection'
 import type { ConnectionManager } from '../services/connections/connection-manager'
 import type { ConnectionStore } from '../services/connections/connection-store'
 import type { SecretStore } from '../services/secrets/secret-store'
@@ -54,31 +54,36 @@ export function validateConnectionIdRequest(raw: unknown): ConnectionIdRequest {
   return { connectionId: id }
 }
 
+export interface ConnectionOpsDeps {
+  store: ConnectionStore
+  secrets: SecretStore
+  manager: ConnectionManager
+  now?: () => Date
+}
+
 /**
- * Registers the `connections:*` handlers and wires `connections:changed` / `connections:status`.
- * Returns a function that removes the event wiring. Payloads never contain secret values, only
- * `SecretFlags`.
+ * Connection management (save, delete, duplicate, test), shared by the desktop IPC and the
+ * server, which adds its own authorization and events around them. Results never contain
+ * secret values, only `SecretFlags`.
  */
-export function registerConnectionsIpc(
-  registrar: IpcRegistrar,
-  deps: ConnectionsIpcDeps
-): () => void {
+export function createConnectionOps(deps: ConnectionOpsDeps): {
+  saved: (id: string) => SavedConnection
+  list: () => SavedConnection[]
+  save: (request: SaveConnectionRequest) => Promise<SavedConnection>
+  remove: (connectionId: string) => Promise<void>
+  duplicate: (connectionId: string) => Promise<SavedConnection>
+  test: (request: TestConnectionRequest) => Promise<ConnectionTestResult>
+} {
   const { store, secrets, manager } = deps
   const now = deps.now ?? (() => new Date())
-
   const saved = (id: string): SavedConnection => ({
     config: store.require(id),
     secrets: secrets.flags(id)
   })
-  const list = (): SavedConnection[] =>
-    store.list().map((config) => ({ config, secrets: secrets.flags(config.id) }))
-  const broadcastList = (): void => deps.broadcast(IPC_EVENTS.connections.changed, list())
-
-  registrar.handle(IPC.connections.list, list, noRequest)
-
-  registrar.handle(
-    IPC.connections.save,
-    async ({ config, secrets: patch }) => {
+  return {
+    saved,
+    list: () => store.list().map((config) => ({ config, secrets: secrets.flags(config.id) })),
+    async save({ config, secrets: patch }) {
       const existing = store.get(config.id)
       // Fields owned by main are kept from the stored copy.
       if (existing) {
@@ -93,22 +98,12 @@ export function registerConnectionsIpc(
       await store.save(config)
       return saved(config.id)
     },
-    validateSaveRequest
-  )
-
-  registrar.handle(
-    IPC.connections.delete,
-    async ({ connectionId }) => {
+    async remove(connectionId) {
       await manager.disconnect(connectionId)
       await secrets.delete(connectionId)
       await store.delete(connectionId)
     },
-    validateConnectionIdRequest
-  )
-
-  registrar.handle(
-    IPC.connections.duplicate,
-    async ({ connectionId }) => {
+    async duplicate(connectionId) {
       store.require(connectionId)
       const copy = await store.duplicate(connectionId, now())
       try {
@@ -117,18 +112,43 @@ export function registerConnectionsIpc(
         await store.delete(copy.id).catch(() => undefined)
         throw error
       }
+      return saved(copy.id)
+    },
+    test: ({ config, secrets: patch }) => manager.test(config, patch)
+  }
+}
+
+/**
+ * Registers the `connections:*` handlers and wires `connections:changed` / `connections:status`.
+ * Returns a function that removes the event wiring. Payloads never contain secret values, only
+ * `SecretFlags`.
+ */
+export function registerConnectionsIpc(
+  registrar: IpcRegistrar,
+  deps: ConnectionsIpcDeps
+): () => void {
+  const { store, manager } = deps
+  const ops = createConnectionOps(deps)
+  const broadcastList = (): void => deps.broadcast(IPC_EVENTS.connections.changed, ops.list())
+
+  registrar.handle(IPC.connections.list, ops.list, noRequest)
+  registrar.handle(IPC.connections.save, ops.save, validateSaveRequest)
+  registrar.handle(
+    IPC.connections.delete,
+    ({ connectionId }) => ops.remove(connectionId),
+    validateConnectionIdRequest
+  )
+  registrar.handle(
+    IPC.connections.duplicate,
+    async ({ connectionId }) => {
+      const copy = await ops.duplicate(connectionId)
       // The store already broadcast before the secrets were copied: send the flags too.
       broadcastList()
-      return saved(copy.id)
+      return copy
     },
     validateConnectionIdRequest
   )
-
-  registrar.handle(
-    IPC.connections.test,
-    ({ config, secrets: patch }) => manager.test(config, patch),
-    validateTestRequest
-  )
+  registrar.handle(IPC.connections.test, ops.test, validateTestRequest)
 
   registrar.handle(
     IPC.connections.connect,

@@ -1,0 +1,17 @@
+.git
+.github
+.claude
+.vscode
+node_modules
+out
+dist
+release
+coverage
+docs
+deploy
+build
+*.log
+.env
+.env.*
+**/*.test.ts
+**/*.test.tsx

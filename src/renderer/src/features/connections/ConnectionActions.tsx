@@ -11,6 +11,8 @@ import { SpinnerIcon } from '@renderer/components/ui/icons'
 
 export interface ConnectionActionsProps {
   connection: SavedConnection
+  /** Delete, Duplicate and Edit are offered (false for non-admins in server mode). */
+  canManage?: boolean
   connecting: boolean
   /** Translated error of the last connection attempt. */
   error: string | null
@@ -25,6 +27,7 @@ export interface ConnectionActionsProps {
 /** Bottom bar of the manager's detail pane: Delete…, Duplicate, Edit, Connect/Disconnect. */
 export function ConnectionActions({
   connection,
+  canManage = true,
   connecting,
   error,
   guard,
@@ -66,19 +69,25 @@ export function ConnectionActions({
     <DialogFooter
       start={
         <>
-          <Button variant="danger-ghost" onClick={() => setDeleteOpen(true)}>
-            {t('actions.delete')}
-          </Button>
+          {canManage && (
+            <Button variant="danger-ghost" onClick={() => setDeleteOpen(true)}>
+              {t('actions.delete')}
+            </Button>
+          )}
           <div role="status" aria-live="polite" className="min-w-0 flex-1">
             {shownError && <InlineStatus tone="danger">{shownError}</InlineStatus>}
           </div>
         </>
       }
     >
-      <Button onClick={() => guard(() => void duplicate())} disabled={busy}>
-        {t('actions.duplicate')}
-      </Button>
-      <Button onClick={onEdit}>{t('actions.edit')}</Button>
+      {canManage && (
+        <>
+          <Button onClick={() => guard(() => void duplicate())} disabled={busy}>
+            {t('actions.duplicate')}
+          </Button>
+          <Button onClick={onEdit}>{t('actions.edit')}</Button>
+        </>
+      )}
       {isOpen && !connecting ? (
         <Button onClick={() => void disconnect(config.id)}>{t('actions.disconnect')}</Button>
       ) : (

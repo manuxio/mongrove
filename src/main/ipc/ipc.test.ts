@@ -210,7 +210,13 @@ describe('registerIpcWith', () => {
     const settingsService = new SettingsService(dir)
     await settingsService.load()
     const broadcast = vi.fn()
-    const info: AppInfo = { version: '1.2.3', platform: 'linux', systemLocale: 'it-IT' }
+    const info: AppInfo = {
+      mode: 'desktop',
+      user: null,
+      version: '1.2.3',
+      platform: 'linux',
+      systemLocale: 'it-IT'
+    }
     const dispose = registerIpcWith({
       registrar,
       broadcast,
