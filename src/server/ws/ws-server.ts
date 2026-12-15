@@ -130,6 +130,7 @@ export function createWebSocketEndpoint(
       user: session.user,
       locale: localeFromAcceptLanguage(request.headers['accept-language']),
       windowId: undefined,
+      lastActiveAt: Date.now(),
       send,
       close: (code, reason) => ws.close(code, reason)
     }
@@ -152,6 +153,7 @@ export function createWebSocketEndpoint(
       const frame = parseClientFrame(text)
       if (frame === 'invalidJson') return ws.close(CLOSE_INVALID_PAYLOAD, 'Invalid JSON')
       if (frame === null) return ws.close(CLOSE_POLICY_VIOLATION, 'Invalid frame')
+      client.lastActiveAt = Date.now()
       const current = app.sessions.touch(session.id)
       if (!current) {
         send({
@@ -194,6 +196,7 @@ export function createWebSocketEndpoint(
 
     ws.on('close', () => {
       app.hub.remove(client.id)
+      app.onSocketClosed(client.id)
       void ready
         .then((data) => {
           if (client.windowId !== undefined) data.detach(client.windowId)

@@ -11,6 +11,11 @@ export interface ClientSocket {
   readonly locale: string
   /** The window (browser tab session) this socket is attached to, once known. */
   windowId: number | undefined
+  /**
+   * When the tab last sent a frame (ms since epoch): write confirmations go to the user's
+   * most recently active tab. Set at connection time.
+   */
+  lastActiveAt?: number
   send(frame: ServerFrame): void
   close(code: number, reason: string): void
 }
@@ -50,6 +55,21 @@ export class SocketHub {
 
   get size(): number {
     return this.sockets.size
+  }
+
+  /** The user's socket that sent a frame last (write confirmations go there). */
+  mostRecentOf(sub: string): ClientSocket | undefined {
+    let best: ClientSocket | undefined
+    for (const socket of this.sockets.values()) {
+      if (socket.user.sub !== sub) continue
+      if (!best || (socket.lastActiveAt ?? 0) >= (best.lastActiveAt ?? 0)) best = socket
+    }
+    return best
+  }
+
+  /** Sends an event to one socket. */
+  sendTo<E extends EventChannel>(socketId: number, channel: E, payload: EventPayload<E>): void {
+    this.sockets.get(socketId)?.send({ type: 'event', channel, payload })
   }
 
   /** Sends an event to every socket of one user. */

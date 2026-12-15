@@ -79,6 +79,7 @@ export class FakeSocket implements ClientSocket {
   readonly frames: ServerFrame[] = []
   closed: { code: number; reason: string } | undefined
   windowId: number | undefined = undefined
+  lastActiveAt: number | undefined = undefined
   readonly locale = 'en-US'
 
   constructor(

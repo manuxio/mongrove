@@ -85,7 +85,23 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     operationId: 'op',
     query
   },
-  [IPC.query.cancel]: { operationId: 'op' }
+  [IPC.query.cancel]: { operationId: 'op' },
+  [IPC.mcp.status]: undefined,
+  [IPC.mcp.listTokens]: undefined,
+  [IPC.mcp.createToken]: { name: 'Laptop', expiresInDays: 30, connectionIds: null, readOnly: true },
+  [IPC.mcp.revokeToken]: { id: 'missing' },
+  [IPC.mcp.listGrants]: undefined,
+  [IPC.mcp.revokeGrant]: { id: 'missing' },
+  [IPC.mcp.answerConfirmation]: { id: 'missing', decision: 'deny', trust: false },
+  [IPC.mcp.setEnabled]: { enabled: false },
+  [IPC.mcp.setConnectionSettings]: {
+    connectionId: CONNECTION_ID,
+    settings: { level: 'read', databases: { mode: 'selected', names: ['db'] }, confirmWrites: true }
+  },
+  [IPC.mcp.connectionDatabases]: { connectionId: CONNECTION_ID },
+  [IPC.mcp.listAllCredentials]: undefined,
+  [IPC.mcp.adminRevoke]: { kind: 'token', id: 'missing' },
+  [IPC.mcp.listActivity]: { limit: 10 }
 }
 
 /**
@@ -145,7 +161,13 @@ describe('CHANNEL_POLICY', () => {
       IPC.connections.delete,
       IPC.connections.duplicate,
       IPC.connections.test,
-      ...Object.values(IPC.admin)
+      ...Object.values(IPC.admin),
+      IPC.mcp.setEnabled,
+      IPC.mcp.setConnectionSettings,
+      IPC.mcp.connectionDatabases,
+      IPC.mcp.listAllCredentials,
+      IPC.mcp.adminRevoke,
+      IPC.mcp.listActivity
     ]) {
       expect(CHANNEL_POLICY[channel], channel).toBe('admin')
     }
