@@ -24,7 +24,7 @@ export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.J
     >
       <div className="flex shrink-0 items-center gap-2">
         <LogoIcon className="text-xl text-accent" />
-        <span className="text-[0.9375rem] font-bold">{t('appName')}</span>
+        <span className="text-ui-lg font-bold">{t('appName')}</span>
       </div>
       <div
         role="toolbar"

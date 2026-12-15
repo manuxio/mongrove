@@ -12,9 +12,9 @@ import type { TreeNode, TreeRow } from './tree-model'
 
 /** Font size class and row height (px) for each tree text size (aA button). */
 export const TREE_SIZES = [
-  { text: 'text-[0.75rem]', height: 24 },
-  { text: 'text-[0.8125rem]', height: 28 },
-  { text: 'text-[0.9375rem]', height: 32 }
+  { text: 'text-ui-sm', height: 24 },
+  { text: 'text-ui', height: 28 },
+  { text: 'text-ui-lg', height: 32 }
 ] as const
 
 const INDENT = 14

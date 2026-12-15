@@ -20,7 +20,7 @@ export const CHROME_THEMES = {
   },
   dark: {
     panel: '#14181b',
-    texts: ['#e6e9ec', '#9aa4ae', '#f2877e', '#f0b45b', '#4cc38a']
+    texts: ['#e6e9ec', '#9aa4ae', '#ff7066', '#f0b45b', '#4cc38a']
   }
 } as const
 
@@ -111,7 +111,7 @@ export function maxSafeStrength(tintHex: string, theme: ChromeTheme, upToPercent
  * The strength (0..1) to use for a colour in each theme: the requested percentage, lowered
  * when that theme would drop below 4.5:1. Zero for an invalid colour. The light theme has
  * less headroom (its darkest muted/status texts start at 5.65:1 on the plain chrome, the
- * dark theme's at 7.05:1), so it is capped lower.
+ * dark theme's at 6.60:1), so it is capped lower.
  */
 export function tintStrengthsFor(
   tintHex: string,
