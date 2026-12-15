@@ -9,6 +9,7 @@ import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { Textarea } from '@renderer/components/ui/Input'
 import { secretsToPatch } from './draft'
 import { useErrorText } from './error-text'
+import { randomId } from '@renderer/lib/random-id'
 
 export interface PasteUriDialogProps {
   open: boolean
@@ -54,7 +55,7 @@ function PasteUriForm({
     }
     const config: ConnectionConfig = {
       ...result.config,
-      id: crypto.randomUUID(),
+      id: randomId(),
       createdAt: new Date().toISOString()
     }
     onOpenChange(false)

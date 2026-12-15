@@ -1,7 +1,7 @@
 /**
  * Query operations of a tab: find, background count, explain, stop. They call `window.api`
  * and record the outcome in the per-tab store. Every call gets a fresh operation id
- * (`crypto.randomUUID()`); responses of superseded calls are ignored by the reducers.
+ * (`randomId()`); responses of superseded calls are ignored by the reducers.
  */
 import { fromIpc } from '@shared/bson-serialize'
 import { parseShellField } from '@shared/query/parse-shell'
@@ -27,6 +27,7 @@ import {
   type QueryTabState
 } from './state'
 import { getQueryTab, updateQueryTab } from './store'
+import { randomId } from '@renderer/lib/random-id'
 
 export type ShellFieldName = 'filter' | 'projection' | 'sort'
 export const SHELL_FIELDS: readonly ShellFieldName[] = ['filter', 'projection', 'sort']
@@ -89,7 +90,7 @@ export async function runFind(
   options: { countAfter?: boolean } = {}
 ): Promise<void> {
   supersede(tabId, 'find')
-  const operationId = crypto.randomUUID()
+  const operationId = randomId()
   updateQueryTab(tabId, (state) => startFind(state, operationId, { query, page, pageSize }))
   try {
     const response = await window.api.query.find({
@@ -118,7 +119,7 @@ export async function runFind(
     if (!applied || !options.countAfter) return
     if (page === 0 && !response.hasMore) {
       // The whole result fits in the first page: the count is known without asking.
-      const countId = crypto.randomUUID()
+      const countId = randomId()
       supersede(tabId, 'count')
       updateQueryTab(tabId, (state) =>
         completeCount(startCount(state, countId, query), countId, documents.length, 0)
@@ -140,7 +141,7 @@ export async function runCount(
   query: QueryText
 ): Promise<void> {
   supersede(tabId, 'count')
-  const operationId = crypto.randomUUID()
+  const operationId = randomId()
   updateQueryTab(tabId, (state) => startCount(state, operationId, query))
   try {
     const response = await window.api.query.count({
@@ -165,7 +166,7 @@ export async function runExplain(
   query: QueryText
 ): Promise<void> {
   supersede(tabId, 'explain')
-  const operationId = crypto.randomUUID()
+  const operationId = randomId()
   updateQueryTab(tabId, (state) => startExplain(state, operationId, query))
   try {
     const response = await window.api.query.explain({

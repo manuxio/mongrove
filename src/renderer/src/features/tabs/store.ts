@@ -17,6 +17,7 @@ import {
   setTabReadOnly
 } from './tabs-logic'
 import type { QueryTab, Tab } from './types'
+import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
   tabs: Tab[]
@@ -53,7 +54,7 @@ export interface TabsState {
 }
 
 export function newTabId(): string {
-  return `tab-${crypto.randomUUID()}`
+  return `tab-${randomId()}`
 }
 
 export const useTabsStore = create<TabsState>()((set, get) => ({

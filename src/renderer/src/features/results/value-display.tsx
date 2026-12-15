@@ -11,6 +11,7 @@ import {
   type BsonType,
   type ValueTone
 } from './bson-types'
+import { copyText as writeClipboard } from '@renderer/lib/clipboard'
 
 /**
  * Syntax colours by value type (mockups 01 and 02): theme tokens `--mg-syntax-*` in
@@ -77,7 +78,7 @@ export function shellText(value: unknown): string {
 }
 
 export function copyText(text: string): void {
-  navigator.clipboard.writeText(text).catch(() => {
+  writeClipboard(text).catch(() => {
     // Clipboard access can be refused (window not focused); nothing else to do.
   })
 }

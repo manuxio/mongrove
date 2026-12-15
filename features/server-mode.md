@@ -335,3 +335,5 @@ These complete the sections above; the renderer relies on them.
   added "Server implementation details" (@manuxio)
 - 2026-12-15 — web renderer: window key, session-end detection, transport errors and the
   Administration dialog described in the implementation notes (@manuxio)
+- 2026-12-15 — the browser renderer works over plain HTTP too: no secure-context-only APIs
+  (`crypto.randomUUID`, `navigator.clipboard`), enforced by an ESLint rule (@manuxio)
