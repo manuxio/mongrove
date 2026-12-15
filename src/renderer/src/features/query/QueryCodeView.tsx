@@ -4,6 +4,7 @@ import { buildFindShellCode } from '@shared/query/shell-code'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { QueryText } from '@shared/types/query'
 import { Button } from '@renderer/components/ui/Button'
+import { CodeBlock } from '@renderer/components/ui/CodeBlock'
 import { CopyIcon } from '../results/icons'
 import { copyText } from '../results/value-display'
 import { parseCountField, type QueryFields } from './state'
@@ -36,13 +37,9 @@ export function QueryCodeView({ target, fields }: QueryCodeViewProps): React.JSX
           {t('code.copy')}
         </Button>
       </div>
-      <pre
-        tabIndex={0}
-        aria-label={t('code.label')}
-        className="min-h-0 flex-1 overflow-auto rounded-md border border-border bg-surface-muted p-3 font-mono break-all whitespace-pre-wrap text-fg select-text"
-      >
+      <CodeBlock label={t('code.label')} fill>
         {code}
-      </pre>
+      </CodeBlock>
     </div>
   )
 }

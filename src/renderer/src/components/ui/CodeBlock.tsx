@@ -1,0 +1,30 @@
+import type { ReactNode } from 'react'
+import { cx } from './cx'
+
+/**
+ * Read-only code or server message: monospaced, bordered, selectable, scrolls when long.
+ * `fill` makes it take the remaining height of a flex column (Query code).
+ */
+export function CodeBlock({
+  children,
+  label,
+  fill = false
+}: {
+  children: ReactNode
+  /** Accessible name; also makes the block focusable so it can be scrolled by keyboard. */
+  label?: string
+  fill?: boolean
+}): React.JSX.Element {
+  return (
+    <pre
+      tabIndex={label ? 0 : undefined}
+      aria-label={label}
+      className={cx(
+        'w-full overflow-auto rounded-control border border-border bg-surface-muted px-3 py-2 text-left font-mono break-words whitespace-pre-wrap text-fg select-text',
+        fill ? 'min-h-0 flex-1' : 'max-h-40'
+      )}
+    >
+      {children}
+    </pre>
+  )
+}

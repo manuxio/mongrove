@@ -7,6 +7,7 @@ import { DialogFooter } from '@renderer/components/ui/Dialog'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { useErrorText } from './error-text'
 import { useConnectionsStore } from './store'
+import { SpinnerIcon } from '@renderer/components/ui/icons'
 
 export interface ConnectionActionsProps {
   connection: SavedConnection
@@ -82,6 +83,7 @@ export function ConnectionActions({
         <Button onClick={() => void disconnect(config.id)}>{t('actions.disconnect')}</Button>
       ) : (
         <Button variant="primary" onClick={onConnect} disabled={connecting}>
+          {connecting && <SpinnerIcon className="size-3.5" />}
           {connecting ? t('actions.connecting') : t('actions.connect')}
         </Button>
       )}

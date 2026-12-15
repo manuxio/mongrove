@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { ExplainSummary } from '@shared/types/query'
 import { Button } from '@renderer/components/ui/Button'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
+import { InfoIcon } from '@renderer/components/ui/icons'
 import { useFormat } from '@renderer/lib/i18n'
 import { AlertIcon } from '../results/icons'
 import type { TreeRoot } from '../results/tree-model'
@@ -52,7 +53,11 @@ export function ExplainView({ controller }: { controller: QueryController }): Re
   }
   if (!explainState.result) {
     return (
-      <EmptyState title={t('explain.idleTitle')} message={t('explain.idleMessage')}>
+      <EmptyState
+        icon={<InfoIcon />}
+        title={t('explain.idleTitle')}
+        message={t('explain.idleMessage')}
+      >
         <Button variant="primary" onClick={explain} disabled={!controller.validation.valid}>
           {t('explain.run')}
         </Button>

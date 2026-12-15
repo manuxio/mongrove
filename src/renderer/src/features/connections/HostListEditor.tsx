@@ -6,6 +6,7 @@ import { IconButton } from '@renderer/components/ui/IconButton'
 import { TextField } from '@renderer/components/ui/TextField'
 import type { ValidationErrors } from './draft'
 import { parsePort } from './port'
+import { FieldError } from '@renderer/components/ui/Field'
 
 export interface HostListEditorProps {
   hosts: HostPort[]
@@ -53,7 +54,7 @@ export function HostListEditor({
               label={t('general.removeMember', { index: index + 1 })}
               onClick={() => onChange(hosts.filter((_, i) => i !== index))}
               disabled={hosts.length <= 1}
-              className={hostError || portError ? 'mb-6' : 'mb-0.5'}
+              className={hostError || portError ? 'mb-6' : undefined}
             >
               <svg
                 width="1em"
@@ -72,7 +73,7 @@ export function HostListEditor({
           </div>
         )
       })}
-      {errors.hosts && <p className="text-ui-sm text-danger">{t(errors.hosts)}</p>}
+      {errors.hosts && <FieldError>{t(errors.hosts)}</FieldError>}
       <div>
         <Button
           size="sm"
