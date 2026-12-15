@@ -16,10 +16,15 @@ import { useOperationErrorText, type QueryController } from './use-query-control
 interface ResultViewProps {
   controller: QueryController
   readOnly: boolean
+  lockedByAccess?: boolean
 }
 
 /** The "Result" tab: toolbar, then the documents or the state of the query (mockup 14). */
-export function ResultView({ controller, readOnly }: ResultViewProps): React.JSX.Element {
+export function ResultView({
+  controller,
+  readOnly,
+  lockedByAccess = false
+}: ResultViewProps): React.JSX.Element {
   const { t } = useTranslation('results')
   const { state, update } = controller
   const { find, count } = state
@@ -104,6 +109,7 @@ export function ResultView({ controller, readOnly }: ResultViewProps): React.JSX
       <ResultToolbar
         state={state}
         readOnly={readOnly}
+        lockedByAccess={lockedByAccess}
         onRefresh={controller.refresh}
         onGoToPage={controller.goToPage}
         onPageSizeChange={controller.setPageSize}

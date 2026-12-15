@@ -6,6 +6,7 @@ import { IconButton } from '../../components/ui/IconButton'
 import { MENU_CONTENT, MENU_ITEM, MENU_LABEL, MENU_SEPARATOR } from '../../components/ui/menu'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useConnectionsStore } from '../connections/store'
+import { useIsServerMode } from '@renderer/platform/mode'
 import { useTabsStore } from './store'
 import { moveTabToNewWindow } from './transfer'
 
@@ -16,6 +17,8 @@ export function TabListMenu(): React.JSX.Element {
   const activeTabId = useTabsStore((s) => s.activeTabId)
   const activateTab = useTabsStore((s) => s.activateTab)
   const saved = useConnectionsStore((s) => s.saved)
+  // Browser tabs cannot exchange tabs (server mode).
+  const canMoveOut = !useIsServerMode()
   const label = t('allTabsCount', { count: tabs.length })
 
   return (
@@ -63,16 +66,20 @@ export function TabListMenu(): React.JSX.Element {
               )
             })}
           </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator className={MENU_SEPARATOR} />
-          <DropdownMenu.Item
-            disabled={!activeTabId || tabs.length < 2}
-            onSelect={() => {
-              if (activeTabId) void moveTabToNewWindow(activeTabId)
-            }}
-            className={MENU_ITEM}
-          >
-            {t('moveActiveToNewWindow')}
-          </DropdownMenu.Item>
+          {canMoveOut && (
+            <>
+              <DropdownMenu.Separator className={MENU_SEPARATOR} />
+              <DropdownMenu.Item
+                disabled={!activeTabId || tabs.length < 2}
+                onSelect={() => {
+                  if (activeTabId) void moveTabToNewWindow(activeTabId)
+                }}
+                className={MENU_ITEM}
+              >
+                {t('moveActiveToNewWindow')}
+              </DropdownMenu.Item>
+            </>
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

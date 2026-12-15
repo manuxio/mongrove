@@ -56,5 +56,9 @@
     "forbidden": "You don't have permission to do this.",
     "readOnlyAccess": "You have read-only access to this connection.",
     "sessionExpired": "Your session expired. Sign in again to continue."
+  },
+  "server": {
+    "disconnected": "The connection to the server was lost. Try again.",
+    "tooLarge": "The request is too large to send to the server."
   }
 }

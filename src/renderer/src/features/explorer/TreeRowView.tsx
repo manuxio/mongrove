@@ -5,6 +5,9 @@ import { connectionLabelParts } from '@shared/connections/label'
 import { ExpanderIcon } from '../../app/icons'
 import { Badge, StatusDot } from '../../components/ui/Badge'
 import { useFormat } from '../../lib/i18n'
+import { AccessBadge } from '../access/AccessBadge'
+import { useAccessContext } from '../access/hooks'
+import { accessBadgeLevel } from '../access/permissions'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useConnectionTag } from '../connections/useConnectionTag'
 import { useErrorText } from './errors'
@@ -192,6 +195,7 @@ function NodeLabel({
 }): React.JSX.Element {
   const { t } = useTranslation('explorer')
   const tagOf = useConnectionTag()
+  const access = useAccessContext()
 
   switch (node.kind) {
     case 'connection': {
@@ -207,6 +211,7 @@ function NodeLabel({
           <Name value={node.name} className="font-semibold" />
           {parts?.address && <Detail value={parts.address} mono />}
           {connection && <Badge>{tagOf(connection.config)}</Badge>}
+          {connection && <AccessBadge level={accessBadgeLevel(access, connection)} />}
         </>
       )
     }

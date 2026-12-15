@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { canWrite } from '../access/permissions'
+import { useAccessContext } from '../access/hooks'
 import { useSavedConnection } from '../connections/store'
 import type { QueryTab } from '../tabs/types'
 import { QueryFieldsForm } from './QueryFieldsForm'
@@ -21,6 +23,9 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
   const { state, update, validation } = controller
   const connection = useSavedConnection(tab.connectionId)
   const running = runningOperations(state).length > 0
+  const access = useAccessContext()
+  // Read-only access locks the tab whatever its own lock says.
+  const writable = canWrite(access, connection)
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const runShortcut =
@@ -59,7 +64,11 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
         validation={validation}
         onChange={controller.setFields}
       />
-      <ResultPanel controller={controller} readOnly={tab.readOnly} />
+      <ResultPanel
+        controller={controller}
+        readOnly={tab.readOnly || !writable}
+        lockedByAccess={!writable}
+      />
     </div>
   )
 }

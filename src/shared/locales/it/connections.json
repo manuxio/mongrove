@@ -38,7 +38,9 @@
     "noMatches": "Nessuna connessione corrisponde alla ricerca.",
     "hint": "Fai doppio clic su una connessione per connetterti.",
     "emptyTitle": "Nessuna connessione selezionata",
-    "emptyMessage": "Crea una connessione o incolla una stringa di connessione per iniziare."
+    "emptyMessage": "Crea una connessione o incolla una stringa di connessione per iniziare.",
+    "noneAssignedTitle": "Nessuna connessione assegnata",
+    "noneAssignedMessage": "Un amministratore non ti ha ancora dato accesso a nessuna connessione."
   },
   "details": {
     "host": "Host",
@@ -185,7 +187,13 @@
     "clearedHint": "Il valore salvato verrà rimosso quando salvi."
   },
   "file": {
-    "browse": "Sfoglia…"
+    "browse": "Sfoglia…",
+    "upload": "Carica…",
+    "uploading": "Caricamento…",
+    "uploaded": "File caricato",
+    "clear": "Rimuovi",
+    "noFile": "Nessun file",
+    "tooLarge": "Il file supera 1 MiB."
   },
   "tls": {
     "enabled": "Usa TLS",
@@ -254,5 +262,14 @@
     "save": "Salva",
     "discard": "Scarta",
     "cancel": "Annulla"
+  },
+  "access": {
+    "read": "Sola lettura",
+    "readwrite": "Lettura e scrittura",
+    "readHint": "Puoi esplorare e interrogare questa connessione, ma non modificare i dati.",
+    "readwriteHint": "Puoi esplorare, interrogare e modificare i dati di questa connessione.",
+    "readOnlyTooltip": "Hai accesso in sola lettura a questa connessione",
+    "lostTitle": "Non hai più accesso a questa connessione",
+    "lostMessage": "Un amministratore ha rimosso il tuo accesso. Chiudi questa scheda o chiedi di nuovo l'accesso."
   }
 }

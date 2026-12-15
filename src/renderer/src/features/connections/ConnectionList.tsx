@@ -4,6 +4,9 @@ import { connectionLabelParts } from '@shared/connections/label'
 import type { SavedConnection } from '@shared/types/connection'
 import { ColorSwatch, StatusDot } from '@renderer/components/ui/Badge'
 import { SearchField } from '@renderer/components/ui/SearchField'
+import { AccessBadge } from '../access/AccessBadge'
+import { useAccessContext } from '../access/hooks'
+import { accessBadgeLevel } from '../access/permissions'
 import { EnvironmentBadge } from './EnvironmentBadge'
 import { useConnectionsStore } from './store'
 import { useConnectionTag } from './useConnectionTag'
@@ -71,6 +74,7 @@ export function ConnectionList({
   const saved = useConnectionsStore((state) => state.saved)
   const statuses = useConnectionsStore((state) => state.statuses)
   const tagOf = useConnectionTag()
+  const access = useAccessContext()
   const query = search.trim().toLowerCase()
   const groups = useMemo(
     () => groupConnections(saved, query, i18n.resolvedLanguage ?? i18n.language),
@@ -137,6 +141,7 @@ export function ConnectionList({
               const selected = config.id === selectedId
               const state = statuses[config.id]?.state
               const open = state === 'connected' || state === 'connecting'
+              const accessLevel = accessBadgeLevel(access, connection)
               return (
                 <div
                   key={config.id}
@@ -153,7 +158,10 @@ export function ConnectionList({
                     {config.name}
                   </span>
                   {open && state && <StatusDot state={state} label={t(`status.${state}`)} />}
-                  <span className="max-w-[45%] shrink-0 truncate font-mono text-ui-sm text-fg-muted">
+                  <AccessBadge level={accessLevel} />
+                  <span
+                    className={`${accessLevel ? 'max-w-[30%]' : 'max-w-[45%]'} shrink-0 truncate font-mono text-ui-sm text-fg-muted`}
+                  >
                     {address || tagOf(config)}
                   </span>
                 </div>

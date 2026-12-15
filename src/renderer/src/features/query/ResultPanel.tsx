@@ -16,10 +16,16 @@ function isResultTab(value: string): value is ResultTab {
 interface ResultPanelProps {
   controller: QueryController
   readOnly: boolean
+  /** Locked because the user has read-only access to the connection (server mode). */
+  lockedByAccess?: boolean
 }
 
 /** Result / Query code / Explain, with "Took N ms" (§4, mockups 01 and 02). */
-export function ResultPanel({ controller, readOnly }: ResultPanelProps): React.JSX.Element {
+export function ResultPanel({
+  controller,
+  readOnly,
+  lockedByAccess = false
+}: ResultPanelProps): React.JSX.Element {
   const { t } = useTranslation('results')
   const { state, update } = controller
   // Only for the result on screen: not while a query runs, not after it failed.
@@ -53,7 +59,7 @@ export function ResultPanel({ controller, readOnly }: ResultPanelProps): React.J
         )}
       </div>
       <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
-        <ResultView controller={controller} readOnly={readOnly} />
+        <ResultView controller={controller} readOnly={readOnly} lockedByAccess={lockedByAccess} />
       </Tabs.Content>
       <Tabs.Content value="code" className="min-h-0 flex-1 focus-visible:outline-none">
         <QueryCodeView target={controller.target} fields={state.fields} />

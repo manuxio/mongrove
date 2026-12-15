@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { TabSnapshot } from '@shared/types/session'
+import { canWrite } from '../access/permissions'
 import { useConnectionsStore } from '../connections/store'
+import { isServerMode, useAppMode } from '@renderer/platform/mode'
 import { restoreFromSnapshot, toSnapshotState } from '../query/store'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
@@ -66,7 +68,10 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
       connectionId: ref.connectionId,
       database: ref.database,
       collection: ref.collection,
-      readOnly: saved?.config.appearance.readOnlyByDefault ?? false
+      // Read-only access locks the tab whatever the connection's own default.
+      readOnly:
+        (saved?.config.appearance.readOnlyByDefault ?? false) ||
+        !canWrite(useAppMode.getState(), saved)
     }
     set((state) => addTab(state, tab))
     return tab.id
@@ -157,6 +162,9 @@ export function startTabsConnectionSync(onClosing?: ConnectionTabsClosing): () =
     const closed = disconnectedConnections(previous, state.statuses)
     previous = state.statuses
     for (const id of closed) {
+      // Server mode: a connection the user lost access to keeps its tabs, which show that
+      // access was lost (TabContent) instead of disappearing.
+      if (isServerMode() && !state.saved.some((c) => c.config.id === id)) continue
       const tabs = useTabsStore.getState()
       const own = tabs.tabs.filter((t) => t.connectionId === id)
       if (own.length > 0 && onClosing) {
