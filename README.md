@@ -1,11 +1,12 @@
 # Mongrove
 
 [![License: Apache-2.0](https://img.shields.io/github/license/manuxio/mongrove)](LICENSE)
-[![Status: design phase](https://img.shields.io/badge/status-design%20phase-orange)](ROADMAP.md)
+[![Status: in development](https://img.shields.io/badge/status-in%20development-orange)](ROADMAP.md)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)](#requirements)
 [![MCP server built-in](https://img.shields.io/badge/MCP-built--in-6E56CF)](features/mcp-server.md)
 [![i18n: en | it](https://img.shields.io/badge/i18n-en%20%7C%20it-blue)](CONTRIBUTING.md#translations)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/manuxio)
 
 [![Electron](https://img.shields.io/badge/Electron-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -16,7 +17,7 @@ Open-source desktop client for MongoDB with a built-in MCP server (Windows, macO
 
 The name: Mongo + mangrove, a tree with tangled roots, like the tree view of your data, and green like MongoDB.
 
-Status: **design phase**. The specification, roadmap and UI mockups are ready; the code has not been written yet.
+Status: **in development**. Phases 0 and 1 of the [roadmap](ROADMAP.md) are done (connections, explorer, query tabs, windows and settings); no release has been published yet.
 
 ![Querying a collection, tree view](docs/mockups/01-query-tree.png)
 
@@ -57,6 +58,10 @@ All screens: [docs/mockups/](docs/mockups/).
 ## Requirements
 
 - Node.js 20 or later
+
+## Support
+
+Mongrove is free and open source. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/manuxio).
 
 ## Licence
 
