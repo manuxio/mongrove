@@ -10,7 +10,7 @@ import { useConnectionsStore } from '../connections/store'
 import { useErrorText } from '../connections/error-text'
 import { AccessMatrix } from './AccessMatrix'
 import { AddUserDialog } from './AddUserDialog'
-import { filterAccess, sortUsers } from './matrix'
+import { filterAccess, sortGroups, sortUsers } from './matrix'
 import { useAdminStore } from './store'
 import { UsersTable } from './UsersTable'
 
@@ -18,7 +18,7 @@ import { UsersTable } from './UsersTable'
 export function AccessSection(): React.JSX.Element {
   const { t, i18n } = useTranslation('admin')
   const errorText = useErrorText()
-  const { users, assignments, status, loadError, changeError, load, clearChangeError } =
+  const { users, groups, assignments, status, loadError, changeError, load, clearChangeError } =
     useAdminStore()
   const connections = useConnectionsStore((state) => state.saved)
   const [search, setSearch] = useState('')
@@ -33,8 +33,8 @@ export function AccessSection(): React.JSX.Element {
   const locale = i18n.resolvedLanguage ?? i18n.language
   const sorted = useMemo(() => sortUsers(users, locale), [users, locale])
   const filtered = useMemo(
-    () => filterAccess(sorted, connections, search),
-    [sorted, connections, search]
+    () => filterAccess(sorted, sortGroups(groups, locale), connections, search),
+    [sorted, groups, locale, connections, search]
   )
 
   let content: React.JSX.Element
@@ -51,7 +51,7 @@ export function AccessSection(): React.JSX.Element {
         <Button onClick={() => void load()}>{t('retry')}</Button>
       </EmptyState>
     )
-  } else if (search.trim() && filtered.rows.length === 0) {
+  } else if (search.trim() && filtered.rows.length === 0 && filtered.groupRows.length === 0) {
     content = (
       <EmptyState
         icon={<SearchIcon />}
@@ -63,7 +63,12 @@ export function AccessSection(): React.JSX.Element {
     content = (
       <div className="flex flex-col gap-6 px-5 py-4">
         <UsersTable users={filtered.users} searching={search.trim() !== ''} />
-        <AccessMatrix rows={filtered.rows} columns={filtered.columns} assignments={assignments} />
+        <AccessMatrix
+          rows={filtered.rows}
+          groupRows={filtered.groupRows}
+          columns={filtered.columns}
+          assignments={assignments}
+        />
       </div>
     )
   }

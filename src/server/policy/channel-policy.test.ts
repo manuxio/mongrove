@@ -51,7 +51,15 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.admin.addUser]: { sub: 'newcomer' },
   [IPC.admin.removeUser]: { sub: 'ghost' },
   [IPC.admin.listAssignments]: undefined,
-  [IPC.admin.setAssignment]: { sub: 'ghost', connectionId: CONNECTION_ID, access: 'read' },
+  [IPC.admin.setAssignment]: {
+    subject: { kind: 'user', sub: 'ghost' },
+    connectionId: CONNECTION_ID,
+    access: 'read'
+  },
+  [IPC.admin.listGroups]: undefined,
+  [IPC.admin.saveGroup]: { id: 'newgroup', name: 'New group' },
+  [IPC.admin.deleteGroup]: { id: 'ghosts' },
+  [IPC.admin.setGroupMembers]: { id: 'ghosts', members: [] },
   [IPC.admin.uploadFile]: { kind: 'pem', name: 'ca.pem', contentBase64: 'QUJD' },
   [IPC.query.find]: {
     connectionId: CONNECTION_ID,
@@ -79,12 +87,26 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.query.cancel]: { operationId: 'op' }
 }
 
-type Role = 'anonymous' | 'noAccess' | 'read' | 'readwrite' | 'admin'
-const ROLES: Role[] = ['anonymous', 'noAccess', 'read', 'readwrite', 'admin']
+/**
+ * `groupRead` reads only through a group (the `groups` claim of their sign-in);
+ * `groupAdmin` is an admin only through `MONGROVE_ADMIN_GROUPS`.
+ */
+type Role = 'anonymous' | 'noAccess' | 'read' | 'readwrite' | 'groupRead' | 'groupAdmin' | 'admin'
+const ROLES: Role[] = [
+  'anonymous',
+  'noAccess',
+  'read',
+  'readwrite',
+  'groupRead',
+  'groupAdmin',
+  'admin'
+]
 const USERS: Record<Exclude<Role, 'anonymous'>, CurrentUser> = {
   noAccess: { sub: 'dave', name: 'Dave', isAdmin: false },
   read: { sub: 'bob', name: 'Bob', isAdmin: false },
   readwrite: { sub: 'carol', name: 'Carol', isAdmin: false },
+  groupRead: { sub: 'erin', name: 'Erin', isAdmin: false, groups: ['readers'] },
+  groupAdmin: { sub: 'frank', name: 'Frank', isAdmin: false, groups: ['ops'] },
   admin: ALICE
 }
 const ACCESS: Record<Role, AccessLevel | null> = {
@@ -92,8 +114,11 @@ const ACCESS: Record<Role, AccessLevel | null> = {
   noAccess: null,
   read: 'read',
   readwrite: 'readwrite',
+  groupRead: 'read',
+  groupAdmin: 'readwrite',
   admin: 'readwrite'
 }
+const isAdminRole = (role: Role): boolean => role === 'admin' || role === 'groupAdmin'
 
 /** The auth error a role must get from a policy, or null when the call is allowed. */
 function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
@@ -101,7 +126,7 @@ function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
   if (role === 'anonymous') return AUTH_ERROR_CODES.unauthenticated
   if (policy === 'user') return null
   if (policy === 'denied') return AUTH_ERROR_CODES.forbidden
-  if (policy === 'admin') return role === 'admin' ? null : AUTH_ERROR_CODES.forbidden
+  if (policy === 'admin') return isAdminRole(role) ? null : AUTH_ERROR_CODES.forbidden
   const access = ACCESS[role]
   if (access === null) return AUTH_ERROR_CODES.forbidden
   if (policy.connection === 'write' && access === 'read') return AUTH_ERROR_CODES.readOnlyAccess
@@ -142,10 +167,12 @@ describe('authorize (write policy, not used by any channel yet)', () => {
     connection: 'write',
     connectionId: (request) => (request as { connectionId: string }).connectionId
   }
-  const lookup = (user: CurrentUser): AccessLevel | null =>
-    user.isAdmin
-      ? 'readwrite'
-      : ACCESS[user.sub === 'bob' ? 'read' : user.sub === 'carol' ? 'readwrite' : 'noAccess']
+  const lookup = (user: CurrentUser): AccessLevel | null => {
+    const role = (Object.keys(USERS) as Exclude<Role, 'anonymous'>[]).find(
+      (r) => USERS[r].sub === user.sub
+    )
+    return role ? ACCESS[role] : null
+  }
 
   it.each(ROLES)('%s', (role) => {
     const user = role === 'anonymous' ? null : USERS[role]
@@ -167,12 +194,14 @@ describe('policy matrix through the ServerRegistrar', () => {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create()
     mongoPort = Number(new URL(mongo.getUri()).port)
-    test = await createTestApp()
+    test = await createTestApp({ adminGroups: new Set(['ops']) })
     const { app } = test
     await app.connections.store.save(connectionConfig(CONNECTION_ID, mongoPort))
     for (const user of Object.values(USERS)) await app.access.recordSignIn(user)
     await app.access.setAssignment('bob', CONNECTION_ID, 'read')
     await app.access.setAssignment('carol', CONNECTION_ID, 'readwrite')
+    await app.access.saveGroup({ id: 'readers', name: 'Readers' })
+    await app.access.setAssignment({ kind: 'group', id: 'readers' }, CONNECTION_ID, 'read')
   })
 
   afterAll(async () => {
@@ -192,9 +221,10 @@ describe('policy matrix through the ServerRegistrar', () => {
     const { app } = test
     let context: InvokeUserContext | null = null
     if (role !== 'anonymous') {
-      const user = USERS[role]
-      const session = app.sessions.create(user)
-      context = { user, sessionId: session.id, socketId: 0 }
+      // As the HTTP sign-in does: admin status and groups come from the access store.
+      const user = app.userFor(USERS[role])
+      const session = app.sessions.create(user, USERS[role].groups ?? [])
+      context = { user: session.user, sessionId: session.id, socketId: 0 }
     }
     const result = await app.registrar.invoke(channel, REQUESTS[channel], context)
     const expected = expectedDenial(CHANNEL_POLICY[channel], role)

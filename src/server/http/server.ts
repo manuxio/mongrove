@@ -30,7 +30,7 @@ export interface RunningServer {
 export function createAuthProvider(app: ServerApp): AuthProvider {
   switch (app.config.auth) {
     case 'mock':
-      return new MockAuthProvider(app.config.mockUsers, app.config.admins)
+      return new MockAuthProvider(app.config.mockUsers, app.config.admins, app.config.adminGroups)
   }
 }
 
@@ -99,6 +99,7 @@ export function createRequestHandler(
       language: languageFromAcceptLanguage(request.headers['accept-language']),
       users: app.config.mockUsers,
       admins: app.config.admins,
+      adminGroups: app.config.adminGroups,
       next: '/',
       error: 'badOrigin'
     })
@@ -134,11 +135,12 @@ export function createRequestHandler(
       }
       const identity = await provider.complete({ request, response, language, next })
       if (!identity) return
+      // The claim groups are recorded first: they decide admin status and access.
+      await app.access.recordSignIn(identity)
       const user = app.userFor(identity)
-      await app.access.recordSignIn(user)
       // A new id on every sign-in (no session fixation); the previous session ends.
       app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
-      const session = app.sessions.create(user)
+      const session = app.sessions.create(user, identity.groups ?? [])
       response.setHeader(
         'Set-Cookie',
         sessionCookie(app, session.id, Math.floor(SESSION_ABSOLUTE_MS / 1000))

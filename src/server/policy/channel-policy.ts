@@ -68,6 +68,10 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.admin.removeUser]: 'admin',
   [IPC.admin.listAssignments]: 'admin',
   [IPC.admin.setAssignment]: 'admin',
+  [IPC.admin.listGroups]: 'admin',
+  [IPC.admin.saveGroup]: 'admin',
+  [IPC.admin.deleteGroup]: 'admin',
+  [IPC.admin.setGroupMembers]: 'admin',
   [IPC.admin.uploadFile]: 'admin',
 
   [IPC.query.find]: read(byConnectionId),

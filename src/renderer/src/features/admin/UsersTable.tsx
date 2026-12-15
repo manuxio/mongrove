@@ -7,6 +7,7 @@ import { IconButton } from '@renderer/components/ui/IconButton'
 import { CloseIcon } from '@renderer/components/ui/icons'
 import { useFormat } from '@renderer/lib/i18n'
 import { useCurrentUser } from '@renderer/platform/mode'
+import { GroupBadges } from './GroupBadges'
 import { useAdminStore } from './store'
 
 const TH = 'px-3 py-2 text-left text-ui-sm font-semibold text-fg-muted'
@@ -51,6 +52,9 @@ export function UsersTable({
                   {t('users.email')}
                 </th>
                 <th scope="col" className={TH}>
+                  {t('users.groups')}
+                </th>
+                <th scope="col" className={TH}>
                   {t('users.lastSignIn')}
                 </th>
                 <th scope="col" className={TH}>
@@ -71,6 +75,9 @@ export function UsersTable({
                   </td>
                   <td className={`${TD} font-mono text-ui-sm break-all select-text`}>{user.sub}</td>
                   <td className={`${TD} break-all select-text`}>{user.email ?? ''}</td>
+                  <td className={`${TD} min-w-32`}>
+                    <GroupBadges groups={user.groups} />
+                  </td>
                   <td className={`${TD} whitespace-nowrap text-fg-muted`}>
                     {user.lastSignInAt
                       ? formatDateTime(new Date(user.lastSignInAt))

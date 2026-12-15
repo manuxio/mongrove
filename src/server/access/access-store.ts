@@ -1,47 +1,93 @@
 import {
   ACCESS_LEVELS,
+  MAX_GROUP_DESCRIPTION_LENGTH,
+  MAX_GROUP_NAME_LENGTH,
+  isGroupId,
+  maxAccess,
+  sameSubject,
   type AccessLevel,
+  type AdminGroup,
   type Assignment,
-  type CurrentUser,
-  type KnownUser
+  type AssignmentSubject,
+  type GroupSource,
+  type KnownUser,
+  type SaveGroupRequest,
+  type UserGroupRef
 } from '@shared/types/auth'
 import { invalidRequest } from '../../main/ipc/errors'
 import { JsonStore } from '../../main/storage/json-store'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH } from '../config'
 
 export const ACCESS_FILE = 'access.json'
+const MAX_CONNECTION_ID_LENGTH = 1024
 
 interface StoredUser {
   sub: string
   name: string
   email?: string
   lastSignInAt: string | null
+  /** The `groups` claim of the last sign-in (valid group ids only). */
+  lastSeenGroups: string[]
 }
 
+interface StoredGroup {
+  id: string
+  name: string
+  description?: string
+  /** Local members (`sub` values), added by an admin. */
+  members: string[]
+}
+
+/** Version 2 added groups and assignment subjects; version 1 files are migrated on load. */
 interface AccessFile {
-  version: 1
+  version: 2
   users: StoredUser[]
+  groups: StoredGroup[]
   assignments: Assignment[]
 }
 
-/** Called after a change with the subs whose access changed. */
+/** Who signed in: the provider's identity, with the `groups` claim if any. */
+export interface SignInIdentity {
+  sub: string
+  name: string
+  email?: string
+  groups?: readonly string[]
+}
+
+/** Called after a change with the subs whose effective access (or admin status) changed. */
 export type AccessListener = (affectedSubs: ReadonlySet<string>) => void
 
+/** Keeps the valid group ids of a claim, without duplicates, sorted. */
+export function normalizeClaimGroups(groups: readonly unknown[] | undefined): string[] {
+  return [...new Set((groups ?? []).filter(isGroupId))].sort()
+}
+
+const sortStrings = (values: Iterable<string>): string[] => [...new Set(values)].sort()
+
 /**
- * Known users and their assignments to connections, persisted in `<dataDir>/access.json`.
- * Admins come from the configuration (`MONGROVE_ADMINS`): they are listed with `isAdmin`,
- * have read & write access everywhere and cannot be assigned or removed here.
+ * Known users, groups and assignments to connections, persisted in `<dataDir>/access.json`
+ * (features/server-mode.md, "Groups").
+ *
+ * - A user's groups are the union of their local memberships and the `groups` claim of
+ *   their last sign-in.
+ * - A user's effective access to a connection is the highest of their own assignment and
+ *   the assignments of their groups.
+ * - Admins are the subs of `MONGROVE_ADMINS` plus the members of `MONGROVE_ADMIN_GROUPS`
+ *   (from either source): they have read & write access everywhere. Configured admin subs
+ *   cannot be assigned or removed here.
  */
 export class AccessStore {
   private readonly store: JsonStore
   private users = new Map<string, StoredUser>()
+  private groups = new Map<string, StoredGroup>()
   private assignments: Assignment[] = []
   private readonly listeners = new Set<AccessListener>()
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(
     dataDir: string,
-    private readonly admins: ReadonlySet<string>
+    private readonly admins: ReadonlySet<string>,
+    private readonly adminGroups: ReadonlySet<string> = new Set()
   ) {
     this.store = new JsonStore(dataDir)
   }
@@ -50,19 +96,55 @@ export class AccessStore {
     const raw = await this.store.read(ACCESS_FILE, null)
     const parsed = parseFile(raw)
     this.users = new Map(parsed.users.map((user) => [user.sub, user]))
+    this.groups = new Map(parsed.groups.map((group) => [group.id, group]))
     this.assignments = parsed.assignments
   }
 
-  isAdmin(sub: string): boolean {
+  /** Listed in `MONGROVE_ADMINS`: not editable from the Administration page. */
+  isConfiguredAdmin(sub: string): boolean {
     return this.admins.has(sub)
   }
 
-  /** The user's access to a connection: admins have read & write everywhere; null = none. */
+  /** A configured admin, or a member (local or from sign-in) of an admin group. */
+  isAdmin(sub: string): boolean {
+    if (this.admins.has(sub)) return true
+    if (this.adminGroups.size === 0) return false
+    return this.groupsOf(sub).some((id) => this.adminGroups.has(id))
+  }
+
+  /** The user's effective groups (local membership + last sign-in claim), sorted. */
+  groupsOf(sub: string): string[] {
+    return this.groupRefsOf(sub).map((ref) => ref.id)
+  }
+
+  /** The user's groups with the source(s) of each membership, sorted by id. */
+  groupRefsOf(sub: string): UserGroupRef[] {
+    const sources = new Map<string, GroupSource[]>()
+    for (const group of this.groups.values()) {
+      if (group.members.includes(sub)) sources.set(group.id, ['local'])
+    }
+    for (const id of this.users.get(sub)?.lastSeenGroups ?? []) {
+      sources.set(id, [...(sources.get(id) ?? []), 'signIn'])
+    }
+    return [...sources.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([id, from]) => ({ id, sources: from }))
+  }
+
+  /**
+   * The user's effective access to a connection: read & write for admins, otherwise the
+   * highest of the user's own assignment and those of their groups; null = none.
+   */
   accessFor(sub: string, connectionId: string): AccessLevel | null {
     if (this.isAdmin(sub)) return 'readwrite'
-    return (
-      this.assignments.find((a) => a.sub === sub && a.connectionId === connectionId)?.access ?? null
-    )
+    const groups = new Set(this.groupsOf(sub))
+    let access: AccessLevel | null = null
+    for (const a of this.assignments) {
+      if (a.connectionId !== connectionId) continue
+      const applies = a.subject.kind === 'user' ? a.subject.sub === sub : groups.has(a.subject.id)
+      if (applies) access = maxAccess(access, a.access)
+    }
+    return access
   }
 
   /** Every known user plus every configured admin (admins first-class, never editable). */
@@ -73,13 +155,22 @@ export class AccessStore {
         sub: user.sub,
         name: user.name,
         isAdmin: this.isAdmin(user.sub),
-        lastSignInAt: user.lastSignInAt
+        lastSignInAt: user.lastSignInAt,
+        groups: this.groupRefsOf(user.sub)
       }
       if (user.email !== undefined) known.email = user.email
       result.push(known)
     }
     for (const sub of this.admins) {
-      if (!this.users.has(sub)) result.push({ sub, name: sub, isAdmin: true, lastSignInAt: null })
+      if (!this.users.has(sub)) {
+        result.push({
+          sub,
+          name: sub,
+          isAdmin: true,
+          lastSignInAt: null,
+          groups: this.groupRefsOf(sub)
+        })
+      }
     }
     return result.sort((a, b) => a.sub.localeCompare(b.sub))
   }
@@ -88,82 +179,181 @@ export class AccessStore {
     return this.listUsers().find((user) => user.sub === sub)
   }
 
-  listAssignments(): Assignment[] {
-    return this.assignments.map((a) => ({ ...a }))
+  /**
+   * Managed groups, plus the groups seen only in sign-in claims (`managed: false`, named by
+   * their id), sorted by id.
+   */
+  listGroups(): AdminGroup[] {
+    const signIn = new Map<string, string[]>()
+    for (const user of this.users.values()) {
+      for (const id of user.lastSeenGroups) signIn.set(id, [...(signIn.get(id) ?? []), user.sub])
+    }
+    const result: AdminGroup[] = []
+    for (const group of this.groups.values()) {
+      const view: AdminGroup = {
+        id: group.id,
+        name: group.name,
+        managed: true,
+        isAdminGroup: this.adminGroups.has(group.id),
+        members: sortStrings(group.members),
+        signInMembers: sortStrings(signIn.get(group.id) ?? [])
+      }
+      if (group.description !== undefined) view.description = group.description
+      result.push(view)
+    }
+    for (const [id, subs] of signIn) {
+      if (this.groups.has(id)) continue
+      result.push({
+        id,
+        name: id,
+        managed: false,
+        isAdminGroup: this.adminGroups.has(id),
+        members: [],
+        signInMembers: sortStrings(subs)
+      })
+    }
+    return result.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
   }
 
-  /** Records a sign-in: adds the user or refreshes their name, email and last sign-in. */
-  recordSignIn(user: CurrentUser, now: Date = new Date()): Promise<void> {
+  getGroup(id: string): AdminGroup | undefined {
+    return this.listGroups().find((group) => group.id === id)
+  }
+
+  listAssignments(): Assignment[] {
+    return this.assignments.map((a) => ({ ...a, subject: { ...a.subject } }))
+  }
+
+  /**
+   * Records a sign-in: adds the user or refreshes their name, email, last sign-in and the
+   * groups of their claim.
+   */
+  recordSignIn(identity: SignInIdentity, now: Date = new Date()): Promise<void> {
     return this.mutate(() => {
-      const stored: StoredUser = { sub: user.sub, name: user.name, lastSignInAt: now.toISOString() }
-      if (user.email !== undefined) stored.email = user.email
-      this.users.set(user.sub, stored)
-      return new Set<string>()
-    }).then(() => undefined)
+      const stored: StoredUser = {
+        sub: identity.sub,
+        name: identity.name,
+        lastSignInAt: now.toISOString(),
+        lastSeenGroups: normalizeClaimGroups(identity.groups)
+      }
+      if (identity.email !== undefined) stored.email = identity.email
+      this.users.set(identity.sub, stored)
+    })
   }
 
   /** Adds a user before their first sign-in (or updates name/email of a known one). */
   async addUser(sub: string, name?: string, email?: string): Promise<KnownUser> {
-    if (this.isAdmin(sub)) throw invalidRequest('Admins are defined by configuration')
+    if (this.isConfiguredAdmin(sub)) throw invalidRequest('Admins are defined by configuration')
     await this.mutate(() => {
       const existing = this.users.get(sub)
       const stored: StoredUser = {
         sub,
         name: name ?? existing?.name ?? sub,
-        lastSignInAt: existing?.lastSignInAt ?? null
+        lastSignInAt: existing?.lastSignInAt ?? null,
+        lastSeenGroups: existing?.lastSeenGroups ?? []
       }
       const mail = email ?? existing?.email
       if (mail !== undefined) stored.email = mail
       this.users.set(sub, stored)
-      return new Set<string>()
     })
     const user = this.getUser(sub)
     if (!user) throw new Error('User not stored')
     return user
   }
 
-  /** Removes a user and all their assignments. */
+  /**
+   * Removes a user with their assignments, local memberships and recorded sign-in groups
+   * (these come back at the next sign-in).
+   */
   removeUser(sub: string): Promise<void> {
-    if (this.isAdmin(sub)) {
+    if (this.isConfiguredAdmin(sub)) {
       return Promise.reject(invalidRequest('Admins are defined by configuration'))
     }
     return this.mutate(() => {
       if (!this.users.has(sub)) throw invalidRequest('Unknown user')
       this.users.delete(sub)
-      const before = this.assignments.length
-      this.assignments = this.assignments.filter((a) => a.sub !== sub)
-      return new Set(before === this.assignments.length ? [] : [sub])
-    }).then(() => undefined)
+      this.assignments = this.assignments.filter(
+        (a) => !(a.subject.kind === 'user' && a.subject.sub === sub)
+      )
+      this.groups = new Map(
+        [...this.groups].map(([id, group]) => [
+          id,
+          { ...group, members: group.members.filter((member) => member !== sub) }
+        ])
+      )
+    })
   }
 
-  /** Sets (access) or removes (null) one assignment. The user must be known, not an admin. */
-  setAssignment(sub: string, connectionId: string, access: AccessLevel | null): Promise<void> {
-    if (this.isAdmin(sub)) {
+  /**
+   * Sets (access) or removes (null) one assignment. A user must be known and not a
+   * configured admin; a group must be a managed group. A plain string is a user's `sub`.
+   */
+  setAssignment(
+    subject: AssignmentSubject | string,
+    connectionId: string,
+    access: AccessLevel | null
+  ): Promise<void> {
+    const target: AssignmentSubject =
+      typeof subject === 'string' ? { kind: 'user', sub: subject } : subject
+    if (target.kind === 'user' && this.isConfiguredAdmin(target.sub)) {
       return Promise.reject(invalidRequest('Admins have access to every connection'))
     }
     return this.mutate(() => {
-      if (!this.users.has(sub)) throw invalidRequest('Unknown user')
-      const index = this.assignments.findIndex(
-        (a) => a.sub === sub && a.connectionId === connectionId
+      if (target.kind === 'user' && !this.users.has(target.sub)) {
+        throw invalidRequest('Unknown user')
+      }
+      if (target.kind === 'group' && !this.groups.has(target.id)) {
+        throw invalidRequest('Unknown group')
+      }
+      const next = this.assignments.filter(
+        (a) => !(a.connectionId === connectionId && sameSubject(a.subject, target))
       )
-      const previous = index === -1 ? null : (this.assignments[index]?.access ?? null)
-      if (previous === access) return new Set<string>()
-      const next = this.assignments.filter((_, i) => i !== index)
-      if (access !== null) next.push({ sub, connectionId, access })
+      if (access !== null) next.push({ subject: { ...target }, connectionId, access })
       this.assignments = next
-      return new Set([sub])
-    }).then(() => undefined)
+    })
+  }
+
+  /** Creates a group (unknown id) or renames / describes an existing one. */
+  async saveGroup(request: SaveGroupRequest): Promise<AdminGroup> {
+    await this.mutate(() => {
+      const existing = this.groups.get(request.id)
+      const group: StoredGroup = {
+        id: request.id,
+        name: request.name,
+        members: existing?.members ?? []
+      }
+      if (request.description !== undefined) group.description = request.description
+      this.groups.set(request.id, group)
+    })
+    return this.requireGroup(request.id)
+  }
+
+  /** Deletes a managed group with its assignments and local memberships. */
+  deleteGroup(id: string): Promise<void> {
+    return this.mutate(() => {
+      if (!this.groups.delete(id)) throw invalidRequest('Unknown group')
+      this.assignments = this.assignments.filter(
+        (a) => !(a.subject.kind === 'group' && a.subject.id === id)
+      )
+    })
+  }
+
+  /** Replaces the local members of a managed group. Every member must be a known user. */
+  async setGroupMembers(id: string, members: readonly string[]): Promise<AdminGroup> {
+    await this.mutate(() => {
+      const group = this.groups.get(id)
+      if (!group) throw invalidRequest('Unknown group')
+      const known = new Set([...this.users.keys(), ...this.admins])
+      if (members.some((sub) => !known.has(sub))) throw invalidRequest('Unknown user')
+      this.groups.set(id, { ...group, members: sortStrings(members) })
+    })
+    return this.requireGroup(id)
   }
 
   /** Drops every assignment of a deleted connection. */
   removeConnection(connectionId: string): Promise<void> {
     return this.mutate(() => {
-      const affected = new Set(
-        this.assignments.filter((a) => a.connectionId === connectionId).map((a) => a.sub)
-      )
       this.assignments = this.assignments.filter((a) => a.connectionId !== connectionId)
-      return affected
-    }).then(() => undefined)
+    })
   }
 
   onChange(listener: AccessListener): () => void {
@@ -173,30 +363,76 @@ export class AccessStore {
     }
   }
 
+  private requireGroup(id: string): AdminGroup {
+    const group = this.getGroup(id)
+    if (!group) throw new Error('Group not stored')
+    return group
+  }
+
+  /** Subs whose access may be anything but "nothing". */
+  private relevantSubs(): Set<string> {
+    const subs = new Set<string>([...this.users.keys(), ...this.admins])
+    for (const group of this.groups.values()) group.members.forEach((sub) => subs.add(sub))
+    for (const a of this.assignments) if (a.subject.kind === 'user') subs.add(a.subject.sub)
+    return subs
+  }
+
+  /**
+   * What a user's sessions depend on: admin status, groups and the non-null access to each
+   * connection referenced by an assignment (any other connection is "none" for non-admins).
+   */
+  private signature(sub: string): string {
+    const admin = this.isAdmin(sub)
+    const levels: [string, AccessLevel][] = []
+    if (!admin) {
+      for (const id of sortStrings(this.assignments.map((a) => a.connectionId))) {
+        const access = this.accessFor(sub, id)
+        if (access !== null) levels.push([id, access])
+      }
+    }
+    return JSON.stringify([admin, this.groupsOf(sub), levels])
+  }
+
+  private signatures(): Map<string, string> {
+    const result = new Map<string, string>()
+    for (const sub of this.relevantSubs()) result.set(sub, this.signature(sub))
+    return result
+  }
+
   /**
    * Applies a change and persists it; on a write failure the previous state is restored.
-   * Listeners are told which users' access changed.
+   * Listeners are told whose effective access, groups or admin status changed (compared
+   * before and after, so every kind of change is covered the same way).
    */
-  private mutate(change: () => Set<string>): Promise<Set<string>> {
-    const run = async (): Promise<Set<string>> => {
+  private mutate(change: () => void): Promise<void> {
+    const run = async (): Promise<void> => {
       const users = new Map(this.users)
+      const groups = new Map(this.groups)
       const assignments = this.assignments
       let affected: Set<string>
       try {
-        affected = change()
+        const before = this.signatures()
+        change()
+        const after = this.signatures()
+        const nobody = JSON.stringify([false, [], []])
+        affected = new Set<string>()
+        for (const sub of new Set([...before.keys(), ...after.keys()])) {
+          if ((before.get(sub) ?? nobody) !== (after.get(sub) ?? nobody)) affected.add(sub)
+        }
         const file: AccessFile = {
-          version: 1,
+          version: 2,
           users: [...this.users.values()],
+          groups: [...this.groups.values()],
           assignments: this.assignments
         }
         await this.store.write(ACCESS_FILE, file)
       } catch (error) {
         this.users = users
+        this.groups = groups
         this.assignments = assignments
         throw error
       }
       if (affected.size > 0) this.emit(affected)
-      return affected
     }
     const result = this.queue.catch(() => undefined).then(run)
     this.queue = result
@@ -218,11 +454,36 @@ function validString(value: unknown, max: number): value is string {
   return typeof value === 'string' && value !== '' && value.length <= max
 }
 
-function parseFile(raw: unknown): { users: StoredUser[]; assignments: Assignment[] } {
+function parseSubject(o: Record<string, unknown>): AssignmentSubject | null {
+  // Version 1: `{ sub, connectionId, access }`.
+  if (o['subject'] === undefined) {
+    return validString(o['sub'], MAX_SUB_LENGTH) ? { kind: 'user', sub: o['sub'] } : null
+  }
+  const subject = (o['subject'] ?? {}) as Record<string, unknown>
+  if (subject['kind'] === 'user' && validString(subject['sub'], MAX_SUB_LENGTH)) {
+    return { kind: 'user', sub: subject['sub'] }
+  }
+  if (subject['kind'] === 'group' && isGroupId(subject['id'])) {
+    return { kind: 'group', id: subject['id'] }
+  }
+  return null
+}
+
+/**
+ * Reads `access.json`, dropping invalid entries. Version 1 files (users and user-only
+ * assignments `{ sub, connectionId, access }`) are migrated: their assignments get a user
+ * subject and there are no groups yet.
+ */
+export function parseFile(raw: unknown): {
+  users: StoredUser[]
+  groups: StoredGroup[]
+  assignments: Assignment[]
+} {
   const users: StoredUser[] = []
+  const groups: StoredGroup[] = []
   const assignments: Assignment[] = []
-  if (typeof raw !== 'object' || raw === null) return { users, assignments }
-  const file = raw as { users?: unknown; assignments?: unknown }
+  if (typeof raw !== 'object' || raw === null) return { users, groups, assignments }
+  const file = raw as { users?: unknown; groups?: unknown; assignments?: unknown }
   const seen = new Set<string>()
   if (Array.isArray(file.users)) {
     for (const entry of file.users as unknown[]) {
@@ -231,22 +492,52 @@ function parseFile(raw: unknown): { users: StoredUser[]; assignments: Assignment
       const user: StoredUser = {
         sub: o['sub'],
         name: validString(o['name'], MAX_NAME_LENGTH) ? o['name'] : o['sub'],
-        lastSignInAt: typeof o['lastSignInAt'] === 'string' ? o['lastSignInAt'] : null
+        lastSignInAt: typeof o['lastSignInAt'] === 'string' ? o['lastSignInAt'] : null,
+        lastSeenGroups: Array.isArray(o['lastSeenGroups'])
+          ? normalizeClaimGroups(o['lastSeenGroups'] as unknown[])
+          : []
       }
       if (validString(o['email'], MAX_EMAIL_LENGTH)) user.email = o['email']
       seen.add(user.sub)
       users.push(user)
     }
   }
+  if (Array.isArray(file.groups)) {
+    for (const entry of file.groups as unknown[]) {
+      const o = (entry ?? {}) as Record<string, unknown>
+      const id = o['id']
+      if (!isGroupId(id) || groups.some((g) => g.id === id)) continue
+      const members = Array.isArray(o['members'])
+        ? sortStrings(
+            (o['members'] as unknown[]).filter((m): m is string => validString(m, MAX_SUB_LENGTH))
+          )
+        : []
+      const group: StoredGroup = {
+        id,
+        name: validString(o['name'], MAX_GROUP_NAME_LENGTH) ? o['name'] : id,
+        members
+      }
+      if (validString(o['description'], MAX_GROUP_DESCRIPTION_LENGTH)) {
+        group.description = o['description']
+      }
+      groups.push(group)
+    }
+  }
   if (Array.isArray(file.assignments)) {
     for (const entry of file.assignments as unknown[]) {
       const o = (entry ?? {}) as Record<string, unknown>
-      const { sub, connectionId, access } = o
-      if (!validString(sub, MAX_SUB_LENGTH) || !validString(connectionId, 1024)) continue
+      const { connectionId, access } = o
+      const subject = parseSubject(o)
+      if (subject === null || !validString(connectionId, MAX_CONNECTION_ID_LENGTH)) continue
       if (!(ACCESS_LEVELS as readonly unknown[]).includes(access)) continue
-      if (assignments.some((a) => a.sub === sub && a.connectionId === connectionId)) continue
-      assignments.push({ sub, connectionId, access: access as AccessLevel })
+      if (subject.kind === 'group' && !groups.some((g) => g.id === subject.id)) continue
+      if (
+        assignments.some((a) => a.connectionId === connectionId && sameSubject(a.subject, subject))
+      ) {
+        continue
+      }
+      assignments.push({ subject, connectionId, access: access as AccessLevel })
     }
   }
-  return { users, assignments }
+  return { users, groups, assignments }
 }

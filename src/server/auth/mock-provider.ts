@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import type { LanguageCode } from '@shared/locales/languages'
+import { isGroupId, MAX_GROUP_ID_LENGTH } from '@shared/types/auth'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH, type MockUser } from '../config'
 import { BodyTooLargeError, RETURN_TO_PARAM, readBody } from '../http/request'
 import { PAGE_CSP, setSecurityHeaders } from '../http/security-headers'
@@ -24,10 +25,30 @@ export interface LoginPageOptions {
   language: LanguageCode
   users: readonly MockUser[]
   admins: ReadonlySet<string>
+  /** Admin groups: test users in one of them are labelled as admins too. */
+  adminGroups?: ReadonlySet<string>
   next: string
   error?: LoginPageError
   /** Values to put back in the free form after an error. */
-  values?: { sub?: string; name?: string; email?: string }
+  values?: { sub?: string; name?: string; email?: string; groups?: string }
+}
+
+/** Longest accepted "Groups" field (comma-separated ids). */
+export const MAX_GROUPS_FIELD_LENGTH = 32 * (MAX_GROUP_ID_LENGTH + 2)
+
+/**
+ * Parses the comma-separated "Groups" field of the free form: undefined when empty, null
+ * when an entry is not a group id.
+ */
+export function parseGroupsField(value: string | undefined): string[] | null | undefined {
+  if (value === undefined) return undefined
+  const ids = value
+    .split(',')
+    .map((id) => id.trim())
+    .filter((id) => id !== '')
+  if (ids.length === 0) return undefined
+  if (!ids.every((id) => isGroupId(id))) return null
+  return [...new Set(ids)].sort()
 }
 
 const STYLE = `
@@ -61,6 +82,7 @@ input { width: 100%; font: inherit; padding: 7px 10px; border: 1px solid var(--l
   border-radius: 6px; padding: 8px 16px; font-weight: 600; }
 .error { color: var(--err); margin: 0 0 12px; }
 .empty { color: var(--muted); }
+.hint { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
 `
 
 /** The mock sign-in page: self-contained HTML, no script (CSP `default-src 'none'`). */
@@ -76,10 +98,16 @@ export function renderLoginPage(options: LoginPageOptions): string {
 
   const users = options.users
     .map((user) => {
-      const admin = options.admins.has(user.sub)
-        ? `<span class="badge">${text('login.admin')}</span>`
-        : ''
-      const meta = escapeHtml(user.email ? `${user.sub} · ${user.email}` : user.sub)
+      const isAdmin =
+        options.admins.has(user.sub) ||
+        (user.groups ?? []).some((id) => options.adminGroups?.has(id) === true)
+      const admin = isAdmin ? `<span class="badge">${text('login.admin')}</span>` : ''
+      const parts = [user.sub]
+      if (user.email) parts.push(user.email)
+      if (user.groups && user.groups.length > 0) {
+        parts.push(t('login.userGroups', { groups: user.groups.join(', ') }))
+      }
+      const meta = escapeHtml(parts.join(' · '))
       return `<form class="user" method="post" action="${action}">
   <input type="hidden" name="sub" value="${escapeHtml(user.sub)}">
   <button type="submit">${admin}${escapeHtml(user.name)}<span class="meta">${meta}</span></button>
@@ -117,6 +145,9 @@ ${users || `<p class="empty">${text('login.noTestUsers')}</p>`}
 <input id="name" name="name" maxlength="${MAX_NAME_LENGTH}" autocomplete="name" value="${escapeHtml(values.name ?? '')}">
 <label for="email">${text('login.email')}</label>
 <input id="email" name="email" type="email" maxlength="${MAX_EMAIL_LENGTH}" autocomplete="email" value="${escapeHtml(values.email ?? '')}">
+<label for="groups">${text('login.groups')}</label>
+<input id="groups" name="groups" maxlength="${MAX_GROUPS_FIELD_LENGTH}" autocomplete="off" spellcheck="false" aria-describedby="groups-hint" value="${escapeHtml(values.groups ?? '')}">
+<p class="hint" id="groups-hint">${text('login.groupsHint')}</p>
 <button class="submit" type="submit">${text('login.submit')}</button>
 </form>
 </div>
@@ -155,11 +186,18 @@ export class MockAuthProvider implements AuthProvider {
 
   constructor(
     private readonly users: readonly MockUser[],
-    private readonly admins: ReadonlySet<string>
+    private readonly admins: ReadonlySet<string>,
+    private readonly adminGroups: ReadonlySet<string> = new Set()
   ) {}
 
   start({ response, language, next }: AuthRequest): Promise<void> {
-    sendLoginPage(response, 200, { language, users: this.users, admins: this.admins, next })
+    sendLoginPage(response, 200, {
+      language,
+      users: this.users,
+      admins: this.admins,
+      adminGroups: this.adminGroups,
+      next
+    })
     return Promise.resolve()
   }
 
@@ -173,6 +211,7 @@ export class MockAuthProvider implements AuthProvider {
         language,
         users: this.users,
         admins: this.admins,
+        adminGroups: this.adminGroups,
         next,
         error
       }
@@ -191,17 +230,23 @@ export class MockAuthProvider implements AuthProvider {
     const sub = field(form, 'sub', MAX_SUB_LENGTH)
     const name = field(form, 'name', MAX_NAME_LENGTH)
     const email = field(form, 'email', MAX_EMAIL_LENGTH)
-    if (!sub || name === null || email === null) {
+    const groupsText = field(form, 'groups', MAX_GROUPS_FIELD_LENGTH)
+    const groups = groupsText === null ? null : parseGroupsField(groupsText)
+    if (!sub || name === null || email === null || groups === null) {
       const values: LoginPageOptions['values'] = {}
       if (sub) values.sub = sub
       if (name) values.name = name
       if (email) values.email = email
+      if (groupsText) values.groups = groupsText
       return page(400, 'invalid', values)
     }
     const known = this.users.find((user) => user.sub === sub)
     const identity: AuthIdentity = { sub, name: name ?? known?.name ?? sub }
     const mail = email ?? known?.email
     if (mail !== undefined) identity.email = mail
+    // The free field wins over the configured claim of a test user.
+    const claim = groups ?? known?.groups
+    if (claim !== undefined && claim.length > 0) identity.groups = [...claim]
     return identity
   }
 }

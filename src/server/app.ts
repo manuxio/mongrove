@@ -38,7 +38,10 @@ export interface ServerApp {
   users: UserDataRegistry
   registrar: ServerRegistrar
   hub: SocketHub
-  /** Builds the `CurrentUser` of a signed-in subject (admins from the configuration). */
+  /**
+   * Builds the `CurrentUser` of a signed-in subject: admin status and groups come from the
+   * access store, so record the sign-in (and its claim groups) first.
+   */
   userFor(identity: { sub: string; name: string; email?: string }): CurrentUser
   /** Stops timers, writes pending data and closes every MongoDB client. */
   close(): Promise<void>
@@ -52,7 +55,7 @@ export async function createServerApp(
   const uploads = new UploadStore(config.dataDir, encryptor)
   const store = new ConnectionStore(config.dataDir)
   const secrets = new SecretStore(config.dataDir, encryptor)
-  const access = new AccessStore(config.dataDir, config.admins)
+  const access = new AccessStore(config.dataDir, config.admins, config.adminGroups)
   await Promise.all([store.load(), secrets.load(), access.load()])
   const manager = new ConnectionManager({
     store,
@@ -108,8 +111,7 @@ export async function createServerApp(
 
   const registrar = new ServerRegistrar({
     ...(options.policies ? { policies: options.policies } : {}),
-    accessOf: (user, connectionId) =>
-      user.isAdmin ? 'readwrite' : access.accessFor(user.sub, connectionId)
+    accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId)
   })
   registerServerIpc(registrar, {
     version: SERVER_VERSION,
@@ -124,6 +126,38 @@ export async function createServerApp(
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId)
   })
 
+  /**
+   * Re-evaluates one user's live sessions after their access changed: refreshes their admin
+   * status and groups, sends the new connection list, then revokes the connections they
+   * lost (disconnect, cancelled operations) and tells them with `access:changed`. The list
+   * goes first, so the renderer already knows the connection is gone when it sees the
+   * disconnect, and keeps its tabs open with the "no access" state.
+   */
+  const refreshUser = (sub: string): void => {
+    const isAdmin = access.isAdmin(sub)
+    const groups = access.groupsOf(sub)
+    const users = new Set<CurrentUser>(sessions.sessionsOf(sub).map((s) => s.user))
+    for (const socket of hub.all()) if (socket.user.sub === sub) users.add(socket.user)
+    for (const user of users) {
+      user.isAdmin = isAdmin
+      user.groups = [...groups]
+    }
+    const [user] = users
+    if (user) {
+      hub.sendToUser(
+        sub,
+        IPC_EVENTS.connections.changed,
+        connectionsFor(user, { access, connections })
+      )
+    }
+    for (const connectionId of shared.connectionsOf(sub)) {
+      if (access.accessFor(sub, connectionId) !== null) continue
+      void cancelWhere((s) => s === sub, connectionId)
+      shared.revoke(sub, connectionId)
+    }
+    hub.sendToUser(sub, IPC_EVENTS.access.changed, null)
+  }
+
   const unsubscribers = [
     // Each socket gets the list filtered for its own user.
     store.onChange((configs) => {
@@ -133,25 +167,10 @@ export async function createServerApp(
       const ids = configs.map((c) => c.id)
       void users.loaded().then((all) => all.forEach((data) => data.sessions.retainRecentTabs(ids)))
     }),
-    // Live revocation: users who lost access leave the connection right away.
+    // Live updates: every change of someone's effective access (assignments, groups,
+    // memberships, user removal) re-evaluates their sessions.
     access.onChange((affected) => {
-      for (const sub of affected) {
-        for (const connectionId of shared.connectionsOf(sub)) {
-          if (access.accessFor(sub, connectionId) !== null) continue
-          void cancelWhere((s) => s === sub, connectionId)
-          shared.revoke(sub, connectionId)
-        }
-        hub.sendToUser(sub, IPC_EVENTS.access.changed, null)
-        const sockets = hub.all().filter((socket) => socket.user.sub === sub)
-        const user = sockets[0]?.user
-        if (user) {
-          hub.sendToUser(
-            sub,
-            IPC_EVENTS.connections.changed,
-            connectionsFor(user, { access, connections })
-          )
-        }
-      }
+      for (const sub of affected) refreshUser(sub)
     }),
     // A session that ends (sign-out, expiry) loses its sockets and its running operations.
     sessions.onEnd((session, reason) => {
@@ -177,7 +196,8 @@ export async function createServerApp(
       const user: CurrentUser = {
         sub: identity.sub,
         name: identity.name,
-        isAdmin: config.admins.has(identity.sub)
+        isAdmin: access.isAdmin(identity.sub),
+        groups: access.groupsOf(identity.sub)
       }
       if (identity.email !== undefined) user.email = identity.email
       return user

@@ -10,7 +10,13 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/
 export interface Session {
   /** 256-bit random id, base64url. Never log it. */
   id: string
+  /**
+   * The signed-in user. `isAdmin` and `groups` are kept up to date when access changes
+   * (sockets share this object).
+   */
   user: CurrentUser
+  /** The `groups` claim received at sign-in (also recorded on the known user). */
+  claimGroups: string[]
   createdAt: number
   lastSeenAt: number
 }
@@ -55,10 +61,16 @@ export class SessionStore {
     this.sweeper = undefined
   }
 
-  create(user: CurrentUser): Session {
+  create(user: CurrentUser, claimGroups: readonly string[] = []): Session {
     const id = randomBytes(32).toString('base64url')
     const at = this.now()
-    const session: Session = { id, user: { ...user }, createdAt: at, lastSeenAt: at }
+    const session: Session = {
+      id,
+      user: { ...user, ...(user.groups ? { groups: [...user.groups] } : {}) },
+      claimGroups: [...claimGroups],
+      createdAt: at,
+      lastSeenAt: at
+    }
     this.sessions.set(id, session)
     return session
   }

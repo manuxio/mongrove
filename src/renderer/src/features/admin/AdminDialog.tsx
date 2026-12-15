@@ -6,10 +6,12 @@ import { ConnectionManagerPanel } from '../connections/ConnectionManager'
 import { useCanAdminister } from '../access/hooks'
 import { AccessSection } from './AccessSection'
 import { ADMIN_SECTIONS, useAdminDialog } from './dialog-store'
+import { GroupsSection } from './GroupsSection'
 
 /**
- * Administration (server mode, admins): Access (users and the access matrix) and
- * Connections (the full connection manager). Opened from the user menu.
+ * Administration (server mode, admins): Access (users and the access matrix), Groups
+ * (groups and their members) and Connections (the full connection manager). Opened from the
+ * user menu.
  */
 export function AdminDialog(): React.JSX.Element | null {
   const { t } = useTranslation('admin')
@@ -54,6 +56,14 @@ export function AdminDialog(): React.JSX.Element | null {
               >
                 <ErrorBoundary>
                   <AccessSection />
+                </ErrorBoundary>
+              </Tabs.Content>
+              <Tabs.Content
+                value="groups"
+                className="flex min-h-0 flex-1 flex-col focus-visible:outline-none"
+              >
+                <ErrorBoundary>
+                  <GroupsSection />
                 </ErrorBoundary>
               </Tabs.Content>
               <Tabs.Content
