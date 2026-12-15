@@ -40,6 +40,7 @@ See `features/server-mode.md`.
 - [x] Web renderer: WebSocket `MongroveApi`, sign-in redirect, user menu, reconnecting state
 - [x] Administration page: connections and access matrix
 - [x] Dockerfile, docker-compose with demo MongoDB, Kubernetes manifests (kustomize)
+- [ ] MCP in server mode: `/mcp` endpoint, OAuth 2.1 (built-in authorization server for the mock provider), personal access tokens, confirmation in the browser (see `features/mcp-server.md`)
 - [ ] Real OIDC provider (authorization code + PKCE)
 
 ## Phase 2 — Editing and productivity
