@@ -14,6 +14,12 @@ export interface ConnectionsState {
   loaded: boolean
   /** Idempotent: loads the list and statuses and subscribes to main's events. */
   init: () => Promise<void>
+  /**
+   * Loads the list and statuses again (server mode: access changed, or the socket
+   * reconnected and events may have been missed). Statuses of connections no longer listed
+   * are kept, so their tabs stay (and show that access was lost) instead of closing.
+   */
+  reload: () => Promise<void>
   /** Never rejects: a failure is recorded as an `error` status (see `statuses[id].error`). */
   /** Opens a connection. Listeners of `onConnectedHere` are told unless `silent`. */
   connect: (id: string, options?: ConnectOptions) => Promise<void>
@@ -102,6 +108,24 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
       throw error
     })
     return initPromise
+  },
+
+  reload: async () => {
+    const api = window.api.connections
+    const [saved, statuses] = await Promise.all([api.list(), api.statuses()])
+    set((state) => {
+      const listed = new Set(saved.map((c) => c.config.id))
+      let next = { statuses: state.statuses, openOrder: state.openOrder }
+      const reported = new Set(statuses.map((s) => s.connectionId))
+      for (const status of statuses) next = withStatus(next, status)
+      // A listed connection the server no longer reports is closed.
+      for (const [id, status] of Object.entries(next.statuses)) {
+        if (listed.has(id) && !reported.has(id) && isOpenState(status)) {
+          next = withStatus(next, { connectionId: id, state: 'disconnected' })
+        }
+      }
+      return { saved: saved.map(normalizeSavedConnection), loaded: true, ...next }
+    })
   },
 
   connect: async (id, options) => {

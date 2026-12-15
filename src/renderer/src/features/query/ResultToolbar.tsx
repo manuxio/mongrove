@@ -21,6 +21,8 @@ import { knownTotal, PAGE_SIZES, sameQuery, type QueryTabState, type ViewMode } 
 interface ResultToolbarProps {
   state: QueryTabState
   readOnly: boolean
+  /** Read-only access (server mode): the lock cannot be lifted. */
+  lockedByAccess?: boolean
   onRefresh: () => void
   onGoToPage: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
@@ -33,6 +35,7 @@ interface ResultToolbarProps {
 export function ResultToolbar({
   state,
   readOnly,
+  lockedByAccess = false,
   onRefresh,
   onGoToPage,
   onPageSizeChange,
@@ -155,7 +158,13 @@ export function ResultToolbar({
         />
         <span
           role="status"
-          title={readOnly ? t('toolbar.readOnlyTooltip') : t('toolbar.editableTooltip')}
+          title={
+            lockedByAccess
+              ? t('connections:access.readOnlyTooltip')
+              : readOnly
+                ? t('toolbar.readOnlyTooltip')
+                : t('toolbar.editableTooltip')
+          }
           className={`inline-flex h-control items-center gap-1.5 px-1.5 ${readOnly ? 'text-fg-muted' : 'text-warning'}`}
         >
           {readOnly ? <LockIcon className="size-3.5" /> : <UnlockIcon className="size-3.5" />}

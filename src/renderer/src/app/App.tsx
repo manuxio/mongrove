@@ -1,4 +1,6 @@
 import { ErrorBoundary } from '../components/ui/ErrorBoundary'
+import { SessionEndedNotice } from '../features/account/SessionEndedNotice'
+import { AdminDialog } from '../features/admin/AdminDialog'
 import { ConnectionManager } from '../features/connections/ConnectionManager'
 import { RestoreTabsDialog } from '../features/session/RestoreTabsDialog'
 import { SettingsDialog } from '../features/settings/SettingsDialog'
@@ -15,6 +17,8 @@ export function App(): React.JSX.Element {
       <ConnectionManager />
       <RestoreTabsDialog />
       <SettingsDialog />
+      <AdminDialog />
+      <SessionEndedNotice />
     </ErrorBoundary>
   )
 }

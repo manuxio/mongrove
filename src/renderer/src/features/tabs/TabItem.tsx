@@ -7,6 +7,7 @@ import { MENU_CONTENT, MENU_ITEM } from '../../components/ui/menu'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useSavedConnection } from '../connections/store'
 import { tabElementId, tabPanelId } from './ids'
+import { useIsServerMode } from '@renderer/platform/mode'
 import { useTabsStore } from './store'
 import { beginTabDrag, endTabDrag, moveTabToNewWindow } from './transfer'
 import type { Tab } from './types'
@@ -33,6 +34,8 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
 
   const close = (): void => useTabsStore.getState().closeTab(tab.id)
   const canMove = useTabsStore((s) => s.tabs.length > 1)
+  // Browser tabs cannot exchange tabs (server mode): no "Move to a new window".
+  const canMoveOut = !useIsServerMode()
 
   const onMouseDown = (e: MouseEvent): void => {
     // Middle button: no auto-scroll, the tab closes on aux-click.
@@ -85,13 +88,15 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
           aria-label={t('menu.label', { title: tab.collection })}
           className={MENU_CONTENT}
         >
-          <ContextMenu.Item
-            className={MENU_ITEM}
-            disabled={!canMove}
-            onSelect={() => void moveTabToNewWindow(tab.id)}
-          >
-            {t('menu.moveToNewWindow')}
-          </ContextMenu.Item>
+          {canMoveOut && (
+            <ContextMenu.Item
+              className={MENU_ITEM}
+              disabled={!canMove}
+              onSelect={() => void moveTabToNewWindow(tab.id)}
+            >
+              {t('menu.moveToNewWindow')}
+            </ContextMenu.Item>
+          )}
           <ContextMenu.Item className={MENU_ITEM} onSelect={close}>
             {t('menu.close')}
           </ContextMenu.Item>

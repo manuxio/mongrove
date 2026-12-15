@@ -1,0 +1,60 @@
+{
+  "title": "Administration",
+  "close": "Close administration",
+  "sections": {
+    "label": "Administration sections",
+    "access": "Access",
+    "connections": "Connections"
+  },
+  "toolbar": "Access tools",
+  "search": "Search users and connections",
+  "loading": "Loading users and access…",
+  "loadError": "Users and access could not be loaded",
+  "retry": "Retry",
+  "noMatchesTitle": "No matches",
+  "noMatchesMessage": "No user or connection matches your search.",
+  "changeError": "The change was not saved: {error}",
+  "dismiss": "Dismiss",
+  "adminLabel": "Admin",
+  "levels": {
+    "none": "None",
+    "read": "Read",
+    "readwrite": "Read & write"
+  },
+  "users": {
+    "title": "Users",
+    "name": "Name",
+    "sub": "Subject (sub)",
+    "email": "Email",
+    "lastSignIn": "Last sign-in",
+    "actions": "Actions",
+    "neverSignedIn": "Never signed in",
+    "remove": "Remove {name}",
+    "removeTitle": "Remove user",
+    "removeMessage": "Remove {name} and all their access? They can sign in again, but will see no connections until access is granted.",
+    "removeConfirm": "Remove user",
+    "empty": "No users yet. Users appear here after their first sign-in, or when you add them.",
+    "noMatches": "No user matches your search."
+  },
+  "matrix": {
+    "title": "Access to connections",
+    "hint": "Changes are saved immediately and apply at once, also to open sessions.",
+    "user": "User",
+    "adminAll": "All connections, read & write",
+    "cellLabel": "Access of {user} to {connection}",
+    "noConnections": "There are no connections yet. Create one in the Connections section.",
+    "noUsers": "There are no users yet."
+  },
+  "addUser": {
+    "open": "Add user",
+    "title": "Add user",
+    "message": "Add a user before their first sign-in, so you can give them access in advance.",
+    "sub": "Subject (sub)",
+    "subHint": "The identifier your sign-in provider uses for this user.",
+    "subRequired": "Enter the subject.",
+    "subExists": "This user is already listed.",
+    "name": "Name (optional)",
+    "email": "Email (optional)",
+    "confirm": "Add user"
+  }
+}

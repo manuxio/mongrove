@@ -1,4 +1,6 @@
 import { useEffect } from 'react'
+import { isServerMode } from '../platform/mode'
+import { serverSocket } from '../platform/install'
 import { useConnectionsStore } from '../features/connections/store'
 import { useWorkspaceColor } from '../features/environment/useWorkspaceColor'
 import { startExplorerConnectionSync } from '../features/explorer/store'
@@ -37,7 +39,9 @@ export function useAppSync(): void {
     })
     const stopSession = startSession()
     const stopTransfer = startTabTransfer()
+    const stopServer = isServerMode() ? startServerSync() : () => undefined
     return () => {
+      stopServer()
       stopSession()
       stopTransfer()
       stopOffer()
@@ -49,4 +53,26 @@ export function useAppSync(): void {
 
   useWorkspaceColor()
   useTabShortcuts()
+}
+
+/**
+ * Server mode: reloads the connection list when the user's access changes (tabs of a
+ * connection no longer listed then show that access was lost), and after the socket
+ * reconnects (events sent while it was down were missed).
+ */
+function startServerSync(): () => void {
+  const reload = (): void => {
+    useConnectionsStore
+      .getState()
+      .reload()
+      .catch(() => {
+        // Kept as it is; the next change or reconnect tries again.
+      })
+  }
+  const stopAccess = window.api.admin.onAccessChanged(reload)
+  const stopReconnected = serverSocket()?.onReconnected(reload) ?? (() => undefined)
+  return () => {
+    stopAccess()
+    stopReconnected()
+  }
 }

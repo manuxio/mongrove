@@ -32,5 +32,9 @@
     "reload": "Reload window",
     "panelTitle": "Something went wrong in this panel",
     "details": "Details"
+  },
+  "server": {
+    "reconnecting": "Reconnecting…",
+    "offline": "Server unreachable, retrying…"
   }
 }

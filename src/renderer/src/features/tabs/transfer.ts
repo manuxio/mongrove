@@ -4,6 +4,7 @@
  * a drop tells main (`windows.tabMoved`), and main tells the source window to drop the tab
  * (`tabs:removed`). A tab dropped outside every window opens a new window.
  */
+import { isServerMode } from '@renderer/platform/mode'
 import { useConnectionsStore } from '../connections/store'
 import { isOutsideWindow, parseDraggedTab, TAB_DRAG_TYPE, type DraggedTab } from './snapshot'
 import { snapshotTab, useTabsStore } from './store'
@@ -44,7 +45,8 @@ export function beginTabDrag(tabId: string, dataTransfer: DataTransfer): boolean
   if (!snapshot) return false
   localDragTabId = tabId
   dataTransfer.effectAllowed = 'move'
-  if (windowId !== null) {
+  // Server mode: browser tabs cannot exchange tabs, so the drag only reorders.
+  if (windowId !== null && !isServerMode()) {
     const payload: DraggedTab = { sourceWindowId: windowId, snapshot }
     dataTransfer.setData(TAB_DRAG_TYPE, JSON.stringify(payload))
   } else {
@@ -60,6 +62,7 @@ export function beginTabDrag(tabId: string, dataTransfer: DataTransfer): boolean
  */
 export function endTabDrag(tabId: string, event: DragEvent | React.DragEvent): void {
   localDragTabId = null
+  if (isServerMode()) return
   if (event.dataTransfer?.dropEffect !== 'none') return
   const outside = isOutsideWindow(
     { screenX: event.screenX, screenY: event.screenY },
@@ -108,6 +111,7 @@ export async function moveTabToNewWindow(
  * from another window.
  */
 export function acceptDroppedTab(data: string, index: number): boolean {
+  if (isServerMode()) return false
   const dragged = parseDraggedTab(data)
   if (!dragged || dragged.sourceWindowId === windowId) return false
   const originalId = dragged.snapshot.tab.id
