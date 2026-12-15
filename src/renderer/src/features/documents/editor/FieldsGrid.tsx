@@ -242,7 +242,7 @@ function NotEditableValue({ value }: { value: unknown }): React.JSX.Element {
   )
 }
 
-/** The key being renamed: Enter or blur confirms (when valid), Escape cancels. */
+/** The key being renamed: Enter, Tab or blur confirm (when valid), Escape cancels. */
 function KeyEditor({
   document,
   path,
@@ -277,8 +277,11 @@ function KeyEditor({
   }
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Enter') {
+    if (event.key === 'Enter' || (event.key === 'Tab' && !event.altKey && !event.ctrlKey)) {
+      // Tab only ends the rename (like Enter); it never moves the focus out of the field,
+      // so the dialog keeps the focus.
       event.preventDefault()
+      event.stopPropagation()
       confirm()
     } else if (event.key === 'Escape') {
       event.preventDefault()
