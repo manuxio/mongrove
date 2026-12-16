@@ -51,12 +51,19 @@ editing brackets. `$out` and `$merge` write data, so running them by mistake is 
 
 Toolbar on top, then three columns, then the result panel.
 
+The columns and the result are resizable: drag the splitters between the columns (stage list,
+stage editor, preview) and the one above the result, or focus one and use the arrow keys
+(Shift for larger steps, Home / End). The stage editor keeps at least 240 px and the result
+at least 192 px. Sizes are kept in localStorage and shared by every aggregation tab.
+
 1. **Stage list** (left).
    - Each row has an enable checkbox, the operator, and the stage name or a one-line
      summary of its body. A red dot marks a stage that does not parse.
    - Each row has *Move up* / *Move down* buttons and can be dragged to a new position.
    - Each row has a context menu: enable/disable, move up/down, duplicate, delete.
    - Keyboard: ↑/↓ select, Alt+↑/↓ move, Delete removes the selected stage.
+   - Deleting a stage (Delete button, Delete key or the context menu) always asks for
+     confirmation first, naming the stage number, operator and label.
    - **Add stage** opens the operator menu. The new stage is inserted after the selected one
      and filled with the operator's template.
 2. **Stage editor** (middle).
@@ -83,6 +90,15 @@ Toolbar on top, then three columns, then the result panel.
 - Query history toggle.
 - **Copy** (shell syntax or JSON).
 - **Paste**.
+- **Options** popover, with a badge counting the options changed from the defaults:
+  - `allowDiskUse` switch (on by default);
+  - `collation`: a document in shell syntax, e.g. `{ locale: "en", strength: 2 }`;
+  - `hint`: an index name (`status_1`, quoted or not) or a key pattern (`{ status: 1 }`);
+  - `let`: a variables document the stages read as `$$name` (MongoDB 5.0+);
+  - `bypassDocumentValidation` switch, sent only with `$out` / `$merge` runs;
+  - **Reset to defaults**.
+  The text fields are validated as you type. An invalid option blocks Run and previews and
+  marks the button. Empty = not sent.
 - Read preference and timeout (maxTimeMS) selectors, as in the query tab.
 
 ### Result panel
@@ -98,10 +114,16 @@ Three tabs:
 
 ### Load, save, copy and paste
 
-- **Save pipeline** asks for a name and stores every stage (including disabled ones) with
-  its name in the saved-queries library, scoped to the collection.
-- **Load pipeline** lists the pipelines saved for this collection and replaces the current
-  stages.
+- **Save pipeline** asks for a name and an optional multi-line **Description**, and stores
+  every stage (including disabled ones) with its name, plus the Options, in the saved-queries
+  library, scoped to the collection or global. When the name matches an existing pipeline
+  (the "will be replaced" hint), the description is prefilled from it until the user types
+  one.
+- **Load pipeline** lists the pipelines saved for this collection, then the global ones; each
+  shows its description (muted, up to two lines; the full text on hover) and the search also
+  matches it. **Edit description** opens an inline text area with *Save* / *Cancel*; saving
+  writes the pipeline again by id with its name, scope, stages and Options unchanged.
+  Loading replaces the current stages and Options.
 - **Copy** puts the enabled stages on the clipboard as a shell array or as relaxed
   Extended JSON.
 - **Paste** opens a dialog with a code field. It accepts a shell or JSON array of stages, or
@@ -133,7 +155,11 @@ Three tabs:
   completion is off.
 - Limits: 500 stages; each body up to the query text limit; previews up to 100 documents.
 - All operations use the query-service operation ids and are cancellable (`killOp` on the
-  server). They respect the tab's timeout and read preference. `allowDiskUse` is on.
+  server). They respect the tab's timeout, read preference and Options (`allowDiskUse`,
+  `collation`, `hint`, `let`). Main parses the option texts again with the same safe parser
+  as the stages and refuses invalid ones (`aggregation:errors.invalidOptions`).
+- The Options are kept with the tab (session restore, dragged tabs), saved with a pipeline
+  and applied again when it is loaded. Query code includes them.
 
 ## Translations
 
@@ -162,8 +188,11 @@ placeholders, and language names in the code view.
 - Stage bodies are parsed with `ejson-shell-parser` (no `eval`). Documents travel as
   canonical EJSON, so every BSON type is preserved.
 - Saved pipelines live in the existing `saved-queries.json` under a new `pipelines` list
-  (`{ id, name, ref, stages: [{ operator, body, enabled, name }] }`). Older files without the
-  list load with an empty list. Deleting a saved item removes it from either list.
+  (`{ id, name, ref, description, stages: [{ operator, body, enabled, name }], options? }`).
+  Older files without the list load with an empty list; pipelines saved without
+  `description` / `options` load with an empty description and the default Options.
+  Descriptions are up to 2,000 characters; the option texts share the stage body limit.
+  Deleting a saved item removes it from either list.
 - No minimum server version beyond the stages used (`$merge` needs MongoDB 4.2).
 
 ## Implementation notes
@@ -218,3 +247,7 @@ placeholders, and language names in the code view.
 
 - 2026-12-16 — first version (@manuxio)
 - 2026-12-16 — the stage editor wraps long lines (@manuxio)
+- 2026-12-16 — Options popover: allowDiskUse, collation, hint, let, bypassDocumentValidation (@manuxio)
+- 2026-12-16 — saved pipelines keep a description (editable from Load pipeline) and the Options (@manuxio)
+- 2026-12-16 — resizable columns and result panel (@manuxio)
+- 2026-12-16 — deleting a stage asks for confirmation (@manuxio)

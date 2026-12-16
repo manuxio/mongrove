@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { buildAggregateGoCode } from './go'
-import { comments, simple, target, typed, withInvalid } from './test-helpers'
+import {
+  allOptions,
+  comments,
+  diskOnly,
+  hintDocument,
+  noOptions,
+  simple,
+  target,
+  typed,
+  withInvalid
+} from './test-helpers'
 
 describe('buildAggregateGoCode', () => {
   it('builds a mongo.Pipeline and runs it with Aggregate', () => {
@@ -55,5 +65,51 @@ describe('buildAggregateGoCode', () => {
 
   it('prints an empty pipeline', () => {
     expect(buildAggregateGoCode(target, [], comments)).toContain('\tpipeline := mongo.Pipeline{}\n')
+  })
+
+  describe('options', () => {
+    const plain = buildAggregateGoCode(target, simple, comments)
+
+    it('leaves the code unchanged without options to write', () => {
+      expect(buildAggregateGoCode(target, simple, comments, undefined)).toBe(plain)
+      expect(buildAggregateGoCode(target, simple, comments, noOptions)).toBe(plain)
+    })
+
+    it('writes allowDiskUse alone', () => {
+      expect(buildAggregateGoCode(target, simple, comments, diskOnly)).toContain(
+        [
+          '\topts := options.Aggregate().SetAllowDiskUse(true)',
+          '',
+          '\tcursor, err := collection.Aggregate(ctx, pipeline, opts)'
+        ].join('\n')
+      )
+    })
+
+    it('writes every option with its BSON types', () => {
+      const program = buildAggregateGoCode(target, simple, comments, allOptions)
+      expect(program).toContain('\t"time"\n')
+      expect(program).toContain(
+        [
+          '\tcollation := &options.Collation{Locale: "en", Strength: 2}',
+          '\tvariables := bson.D{',
+          '\t\t{Key: "since", Value: bson.NewDateTimeFromTime(time.Date(2024, time.January, 2, 3, 4, 5, 0, time.UTC))},',
+          '\t}',
+          '\topts := options.Aggregate().',
+          '\t\tSetAllowDiskUse(true).',
+          '\t\tSetCollation(collation).',
+          '\t\tSetHint("status_1").',
+          '\t\tSetLet(variables).',
+          '\t\tSetBypassDocumentValidation(true)'
+        ].join('\n')
+      )
+    })
+
+    it('writes a key-pattern hint as a bson.D', () => {
+      const program = buildAggregateGoCode(target, simple, comments, hintDocument)
+      expect(program).toContain(
+        '\thint := bson.D{{Key: "status", Value: 1}, {Key: "at", Value: -1}}'
+      )
+      expect(program).toContain('\t\tSetHint(hint).\n')
+    })
   })
 })

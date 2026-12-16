@@ -10,8 +10,10 @@
 import { isWriteOperator, stageTemplate } from '@shared/aggregation/operators'
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import {
+  DEFAULT_AGGREGATION_OPTIONS,
   MAX_PIPELINE_STAGES,
   PREVIEW_SIZES,
+  type AggregationOptionsText,
   type PipelineStageText
 } from '@shared/types/aggregation'
 import type { SavedPipelineStage } from '@shared/types/library'
@@ -103,6 +105,8 @@ export interface AggregationTabState {
   readPreference: ReadPreferenceMode | null
   /** Timeout in ms as typed; empty = connection default. */
   timeoutMs: string
+  /** Options panel (allowDiskUse, collation, hint, let, bypassDocumentValidation). */
+  options: AggregationOptionsText
   previewSize: number
   previewSide: PreviewSide
   pageSize: number
@@ -132,6 +136,7 @@ export function createAggregationTabState(
     selectedStageId: null,
     readPreference: null,
     timeoutMs: '',
+    options: { ...DEFAULT_AGGREGATION_OPTIONS },
     previewSize: DEFAULT_PREVIEW_SIZE,
     previewSide: 'output',
     pageSize: defaults.pageSize ?? DEFAULT_PAGE_SIZE,
@@ -226,9 +231,24 @@ export function previewPlan(
 export function previewKey(
   stages: readonly PipelineStageText[],
   limit: number,
-  options: { readPreference: ReadPreferenceMode | null; timeoutMs: string }
+  options: {
+    readPreference: ReadPreferenceMode | null
+    timeoutMs: string
+    options?: AggregationOptionsText
+  }
 ): string {
-  return JSON.stringify([stages, limit, options.readPreference, options.timeoutMs])
+  const { collation, hint, allowDiskUse } = options.options ?? DEFAULT_AGGREGATION_OPTIONS
+  const variables = (options.options ?? DEFAULT_AGGREGATION_OPTIONS).let
+  return JSON.stringify([
+    stages,
+    limit,
+    options.readPreference,
+    options.timeoutMs,
+    allowDiskUse,
+    collation,
+    hint,
+    variables
+  ])
 }
 
 export function selectedStage(state: AggregationTabState): StageState | null {
@@ -453,6 +473,7 @@ export interface AggregationTabSnapshot {
   selectedStageIndex: number
   readPreference: ReadPreferenceMode | null
   timeoutMs: string
+  options: AggregationOptionsText
   previewSize: number
   previewSide: PreviewSide
   pageSize: number
@@ -469,6 +490,7 @@ export function toAggregationTabSnapshot(state: AggregationTabState): Aggregatio
     selectedStageIndex: state.stages.findIndex((stage) => stage.id === state.selectedStageId),
     readPreference: state.readPreference,
     timeoutMs: state.timeoutMs,
+    options: { ...state.options },
     previewSize: state.previewSize,
     previewSide: state.previewSide,
     pageSize: state.pageSize,
@@ -487,6 +509,23 @@ function text(value: unknown, max = MAX_TEXT_LENGTH): string {
 
 function oneOf<T extends string | number>(allowed: readonly T[], value: unknown, fallback: T): T {
   return allowed.find((item) => item === value) ?? fallback
+}
+
+/** Options from a snapshot or a saved pipeline; missing or invalid fields keep the default. */
+export function optionsFrom(value: unknown): AggregationOptionsText {
+  const defaults = DEFAULT_AGGREGATION_OPTIONS
+  if (!isRecord(value)) return { ...defaults }
+  const flag = (field: 'allowDiskUse' | 'bypassDocumentValidation'): boolean => {
+    const raw = value[field]
+    return typeof raw === 'boolean' ? raw : defaults[field]
+  }
+  return {
+    allowDiskUse: flag('allowDiskUse'),
+    collation: text(value['collation']),
+    hint: text(value['hint']),
+    let: text(value['let']),
+    bypassDocumentValidation: flag('bypassDocumentValidation')
+  }
 }
 
 function parseStage(value: unknown): StageState | null {
@@ -519,6 +558,7 @@ export function fromAggregationTabSnapshot(value: unknown): AggregationTabState 
     selectedStageId: selected?.id ?? stages[0]?.id ?? null,
     readPreference: READ_PREFERENCE_MODES.find((mode) => mode === value['readPreference']) ?? null,
     timeoutMs: text(value['timeoutMs'], 20),
+    options: optionsFrom(value['options']),
     previewSize: oneOf(PREVIEW_SIZES, value['previewSize'], DEFAULT_PREVIEW_SIZE),
     previewSide: oneOf<PreviewSide>(['input', 'output'], value['previewSide'], 'output'),
     pageSize: oneOf(PAGE_SIZES, value['pageSize'], DEFAULT_PAGE_SIZE),

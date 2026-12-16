@@ -87,6 +87,7 @@ See `features/server-mode.md`.
 
 ## Phase 5 — Import/Export and GridFS
 - [ ] Export JSON / NDJSON / CSV / BSON (collection, several collections, database)
+- [ ] Export results from every result view (query, aggregation, SmartShell) in the same formats
 - [ ] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
 - [ ] Jobs with progress and cancel
 - [ ] GridFS tab: list, search, download, preview and audio playback

@@ -2,7 +2,12 @@ import { Decimal128, Int32, ObjectId, type Document } from 'mongodb'
 import { fromIpc } from '@shared/bson-serialize'
 import { AGGREGATION_ERROR_CODES } from '@shared/aggregation/error-codes'
 import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
-import type { AggregationRequestBase, PipelineStageText } from '@shared/types/aggregation'
+import {
+  DEFAULT_AGGREGATION_OPTIONS,
+  type AggregationOptionsText,
+  type AggregationRequestBase,
+  type PipelineStageText
+} from '@shared/types/aggregation'
 import { IPC_ERROR_CODES } from '@shared/types/ipc'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -189,6 +194,87 @@ describe('AggregationService.write', () => {
     } finally {
       env.provider.config = testConnectionConfig()
     }
+  })
+})
+
+const withOptions = (changes: Partial<AggregationOptionsText>): AggregationOptionsText => ({
+  ...DEFAULT_AGGREGATION_OPTIONS,
+  ...changes
+})
+
+describe('AggregationService options', () => {
+  beforeAll(async () => {
+    await env.client
+      .db(DB)
+      .collection('names')
+      .insertMany([{ name: 'alpha' }, { name: 'Alpha' }, { name: 'beta' }])
+    await env.client.db(DB).collection('names').createIndex({ name: 1 }, { name: 'name_1' })
+  })
+
+  it('applies the collation', async () => {
+    const stages = [match('{ name: "alpha" }')]
+    const plain = await service.aggregate({ ...base(stages, 'names'), page: 0, pageSize: 10 })
+    expect(fromIpc<unknown[]>(plain.documents)).toHaveLength(1)
+    const insensitive = await service.aggregate({
+      ...base(stages, 'names'),
+      options: withOptions({ collation: '{ locale: "en", strength: 2 }' }),
+      page: 0,
+      pageSize: 10
+    })
+    expect(fromIpc<unknown[]>(insensitive.documents)).toHaveLength(2)
+  })
+
+  it('passes let variables to the stages', async () => {
+    const stages = [match('{ $expr: { $eq: ["$name", "$$wanted"] } }')]
+    const result = await service.preview({
+      ...base(stages, 'names'),
+      options: withOptions({ let: '{ wanted: "beta" }' }),
+      limit: 5
+    })
+    expect(fromIpc<Array<{ name: string }>>(result.documents).map((d) => d.name)).toEqual(['beta'])
+  })
+
+  it('uses the hint (by name or key pattern) and reports a missing index', async () => {
+    const stages = [match('{ name: "beta" }')]
+    for (const hint of ['name_1', '"name_1"', '{ name: 1 }']) {
+      const result = await service.count({
+        ...base(stages, 'names'),
+        options: withOptions({ hint })
+      })
+      expect(result.count).toBe(1)
+    }
+    await expect(
+      service.count({ ...base(stages, 'names'), options: withOptions({ hint: 'missing_1' }) })
+    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.server })
+  })
+
+  it('refuses options that do not parse', async () => {
+    await expect(
+      service.aggregate({
+        ...base([match('{}')], 'names'),
+        options: withOptions({ collation: '{ locale: ' }),
+        page: 0,
+        pageSize: 10
+      })
+    ).rejects.toMatchObject({ code: AGGREGATION_ERROR_CODES.invalidOptions })
+    await expect(
+      service.count({ ...base([match('{}')], 'names'), options: withOptions({ let: '5' }) })
+    ).rejects.toMatchObject({ code: AGGREGATION_ERROR_CODES.invalidOptions })
+  })
+
+  it('bypasses document validation of the $out target only when asked', async () => {
+    await env.client.db(DB).createCollection('validated', {
+      validator: { required: { $exists: true } }
+    })
+    const stages = [match('{ name: "beta" }'), { operator: '$merge', body: '"validated"' }]
+    await expect(service.write(base(stages, 'names'))).rejects.toMatchObject({
+      code: QUERY_ERROR_CODES.server
+    })
+    await service.write({
+      ...base(stages, 'names'),
+      options: withOptions({ bypassDocumentValidation: true })
+    })
+    expect(await env.client.db(DB).collection('validated').countDocuments()).toBe(1)
   })
 })
 

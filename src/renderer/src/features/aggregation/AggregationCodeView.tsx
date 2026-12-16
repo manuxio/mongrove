@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { buildAggregateCode, type AggregateCodeComments } from '@shared/aggregation/code'
+import { parseAggregationOptions } from '@shared/aggregation/options'
 import { Button } from '@renderer/components/ui/Button'
 import { CodeBlock } from '@renderer/components/ui/CodeBlock'
 import { NativeSelect } from '@renderer/components/ui/Select'
@@ -24,7 +25,7 @@ export function AggregationCodeView({
   const language = useQueryCodeLanguage((state) => state.language)
   const setLanguage = useQueryCodeLanguage((state) => state.setLanguage)
   const languageName = LANGUAGE_OPTIONS.find((option) => option.value === language)?.label ?? ''
-  const { stages } = controller.state
+  const { stages, options } = controller.state
   const { target } = controller
 
   const code = useMemo(() => {
@@ -32,8 +33,16 @@ export function AggregationCodeView({
       connectionString: t('code.comment.connectionString'),
       invalidStage: (number, operator) => ta('code.invalidStage', { number, operator })
     }
-    return buildAggregateCode(language, target, enabledStages(stages), comments)
-  }, [language, target, stages, t, ta])
+    // Options that do not parse are left out (the Options button shows the error).
+    const parsed = parseAggregationOptions(options)
+    return buildAggregateCode(
+      language,
+      target,
+      enabledStages(stages),
+      comments,
+      parsed.ok ? parsed.value : undefined
+    )
+  }, [language, target, stages, options, t, ta])
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">

@@ -1,3 +1,4 @@
+import type { AggregationOptionsText } from './aggregation'
 import type { QueryText } from './query'
 
 /**
@@ -49,7 +50,11 @@ export interface SavedPipeline {
   scope: SavedQueryScope
   database: string | null
   collection: string | null
+  /** Free text typed by the user; empty = none (files written before it load as ''). */
+  description: string
   stages: SavedPipelineStage[]
+  /** The editor's Options panel when saved; absent = `DEFAULT_AGGREGATION_OPTIONS`. */
+  options?: AggregationOptionsText
   createdAt: string
   updatedAt: string
 }
@@ -63,7 +68,8 @@ export interface Library {
 
 /**
  * `library:savePipeline`. With `id`, updates that pipeline. Without, replaces the pipeline
- * with the same name in the same scope (and collection), or creates a new one.
+ * with the same name in the same scope (and collection), or creates a new one. The whole
+ * pipeline is written: to change only the description, resend the rest unchanged.
  */
 export interface SavePipelineRequest {
   id?: string
@@ -71,12 +77,20 @@ export interface SavePipelineRequest {
   scope: SavedQueryScope
   database: string | null
   collection: string | null
+  /** Absent = keep the description of the pipeline replaced ('' for a new one). */
+  description?: string
   stages: SavedPipelineStage[]
+  /** Absent = no options stored (the defaults apply when loaded). */
+  options?: AggregationOptionsText
 }
 
 export const MAX_SAVED_PIPELINE_STAGES = 500
-/** Longest stage body kept in a saved pipeline. */
+/**
+ * Longest stage body kept in a saved pipeline; also the bound of the collation, hint and
+ * `let` fields of its options.
+ */
 export const MAX_SAVED_STAGE_BODY_LENGTH = 100_000
+export const MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH = 2000
 
 /**
  * `library:save`. With `id`, updates that query. Without, replaces the query with the same

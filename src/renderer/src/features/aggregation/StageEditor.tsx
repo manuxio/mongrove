@@ -11,14 +11,7 @@ import { NativeSelect, type SelectOption } from '@renderer/components/ui/Select'
 import { useFieldCompletion } from '../autocomplete/use-field-completion'
 import { useParseErrorText } from '../query/ShellField'
 import { PlusIcon } from '../../app/icons'
-import {
-  addStage,
-  changeOperator,
-  createStage,
-  removeStage,
-  updateStage,
-  type StageState
-} from './state'
+import { addStage, changeOperator, createStage, updateStage, type StageState } from './state'
 import type { AggregationController } from './use-aggregation-controller'
 
 /** Operator of the first stage added to an empty pipeline. */
@@ -192,7 +185,7 @@ function StageEditorBody({
             {t('editor.rename')}
           </Button>
         )}
-        <Button variant="danger-ghost" onClick={() => update((s) => removeStage(s, stage.id))}>
+        <Button variant="danger-ghost" onClick={() => controller.requestDeleteStage(stage.id)}>
           {t('editor.delete')}
         </Button>
       </header>

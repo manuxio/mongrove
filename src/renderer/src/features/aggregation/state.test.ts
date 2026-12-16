@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stageTemplate } from '@shared/aggregation/operators'
+import { DEFAULT_AGGREGATION_OPTIONS } from '@shared/types/aggregation'
 import { queryToStages } from './open'
 import {
   addStage,
@@ -110,6 +111,11 @@ describe('previewPlan', () => {
     const options = { readPreference: null, timeoutMs: '' }
     expect(previewKey(stages, 3, options)).toBe(previewKey([...stages], 3, options))
     expect(previewKey(stages, 3, options)).not.toBe(previewKey(stages, 5, options))
+    const collated = {
+      ...options,
+      options: { ...DEFAULT_AGGREGATION_OPTIONS, collation: '{ locale: "en" }' }
+    }
+    expect(previewKey(stages, 3, collated)).not.toBe(previewKey(stages, 3, options))
   })
 })
 
@@ -181,7 +187,13 @@ describe('snapshots', () => {
     let state = withStages('$match', '$limit')
     const limit = state.stages[1]?.id ?? ''
     state = updateStage(state, limit, { enabled: false, name: 'Top 20', body: '20' })
-    state = { ...state, selectedStageId: limit, previewSize: 10, previewSide: 'input' }
+    state = {
+      ...state,
+      selectedStageId: limit,
+      previewSize: 10,
+      previewSide: 'input',
+      options: { ...DEFAULT_AGGREGATION_OPTIONS, allowDiskUse: false, hint: 'status_1' }
+    }
     const snapshot = JSON.parse(JSON.stringify(toAggregationTabSnapshot(state))) as unknown
     const restored = fromAggregationTabSnapshot(snapshot)
     expect(
@@ -196,6 +208,7 @@ describe('snapshots', () => {
     )
     expect(restored.selectedStageId).toBe(restored.stages[1]?.id)
     expect(restored).toMatchObject({ previewSize: 10, previewSide: 'input', run: { result: null } })
+    expect(restored.options).toEqual(state.options)
   })
 
   it('drops invalid values one by one', () => {
@@ -210,6 +223,11 @@ describe('snapshots', () => {
     expect(restored.previewSize).toBe(3)
     expect(restored.readPreference).toBeNull()
     expect(fromAggregationTabSnapshot(null).stages).toEqual([])
+    // Snapshots from before the Options panel keep the defaults.
+    expect(restored.options).toEqual(DEFAULT_AGGREGATION_OPTIONS)
+    expect(
+      fromAggregationTabSnapshot({ options: { allowDiskUse: 'no', collation: 5 } }).options
+    ).toEqual(DEFAULT_AGGREGATION_OPTIONS)
   })
 })
 

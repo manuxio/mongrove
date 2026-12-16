@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { buildAggregateRustCode } from './rust'
-import { comments, invalid, simple, target, typed, withInvalid } from './test-helpers'
+import {
+  allOptions,
+  comments,
+  diskOnly,
+  hintDocument,
+  invalid,
+  noOptions,
+  simple,
+  target,
+  typed,
+  withInvalid
+} from './test-helpers'
 
 describe('buildAggregateRustCode', () => {
   it('prints a complete program for a simple pipeline', () => {
@@ -69,5 +80,60 @@ describe('buildAggregateRustCode', () => {
         '    ];'
       ].join('\n')
     )
+  })
+
+  describe('options', () => {
+    const plain = buildAggregateRustCode(target, simple, comments)
+
+    it('leaves the code unchanged without options to write', () => {
+      expect(buildAggregateRustCode(target, simple, comments, undefined)).toBe(plain)
+      expect(buildAggregateRustCode(target, simple, comments, noOptions)).toBe(plain)
+    })
+
+    it('writes allowDiskUse alone', () => {
+      const program = buildAggregateRustCode(target, simple, comments, diskOnly)
+      expect(program).toContain(
+        '    let mut cursor = collection.aggregate(pipeline).allow_disk_use(true).await?;'
+      )
+      expect(program).not.toContain('mongodb::options')
+    })
+
+    it('writes every option with its BSON types', () => {
+      const program = buildAggregateRustCode(target, simple, comments, allOptions)
+      expect(program).toContain(
+        [
+          'use mongodb::bson::{doc, from_document, DateTime, Document};',
+          'use mongodb::options::{Collation, Hint};',
+          'use mongodb::Client;'
+        ].join('\n')
+      )
+      expect(program).toContain(
+        [
+          '    let collation: Collation = from_document(doc! {',
+          '        "locale": "en",',
+          '        "strength": 2',
+          '    })?;',
+          '    let hint = Hint::Name("status_1".to_string());',
+          '    let variables = doc! {',
+          '        "since": DateTime::from_millis(1704164645000) /* 2024-01-02T03:04:05.000Z */',
+          '    };',
+          '',
+          '    let mut cursor = collection',
+          '        .aggregate(pipeline)',
+          '        .allow_disk_use(true)',
+          '        .collation(collation)',
+          '        .hint(hint)',
+          '        .let_vars(variables)',
+          '        .bypass_document_validation(true)',
+          '        .await?;'
+        ].join('\n')
+      )
+    })
+
+    it('writes a key-pattern hint as Hint::Keys', () => {
+      expect(buildAggregateRustCode(target, simple, comments, hintDocument)).toContain(
+        '    let hint = Hint::Keys(doc! { "status": 1, "at": -1 });'
+      )
+    })
   })
 })

@@ -69,6 +69,7 @@ export function toAggregationSnapshotState(tabId: string): JsonValue {
   const snapshot = toAggregationTabSnapshot(getAggregationTab(tabId))
   return {
     ...snapshot,
+    options: { ...snapshot.options },
     stages: snapshot.stages.map((stage) => ({ ...stage }))
   }
 }

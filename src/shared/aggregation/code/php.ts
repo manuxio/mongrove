@@ -5,13 +5,21 @@
  */
 import { commentText, printNode } from '../../query/code/common'
 import { PhpConverter, phpString, STYLE } from '../../query/code/php'
-import type { AggregateCodeComments, CodeTarget, ParsedCodeStage } from './common'
+import type { ParsedAggregationOptions } from '../options'
+import {
+  aggregateCodeOptions,
+  aggregateOptionsDocument,
+  type AggregateCodeComments,
+  type CodeTarget,
+  type ParsedCodeStage
+} from './common'
 import { printStageList } from './print'
 
 export function buildAggregatePhpCode(
   target: CodeTarget,
   stages: ParsedCodeStage[],
-  comments: AggregateCodeComments
+  comments: AggregateCodeComments,
+  options?: ParsedAggregationOptions
 ): string {
   const converter = new PhpConverter()
   const pipeline = printStageList(
@@ -20,6 +28,14 @@ export function buildAggregatePhpCode(
     { open: '[', close: ']', indent: '', step: '    ', comment: '//', trailingComma: true },
     (value, inner) => printNode(converter.document(value, 0), STYLE, 1, inner.length)
   )
+  const list = aggregateCodeOptions(options)
+  const optionLines: string[] = []
+  if (list.length > 0) {
+    const head = '$options = '
+    const node = converter.document(aggregateOptionsDocument(list), 0, true)
+    optionLines.push(`${head}${printNode(node, STYLE, 0, head.length)};`)
+  }
+  const args = list.length > 0 ? '$pipeline, $options' : '$pipeline'
 
   const uses = [...[...converter.bson].map((name) => `MongoDB\\BSON\\${name}`), 'MongoDB\\Client']
   return [
@@ -34,8 +50,9 @@ export function buildAggregatePhpCode(
     `$collection = $client->selectCollection(${phpString(target.database)}, ${phpString(target.collection)});`,
     '',
     `$pipeline = ${pipeline};`,
+    ...optionLines,
     '',
-    '$cursor = $collection->aggregate($pipeline);',
+    `$cursor = $collection->aggregate(${args});`,
     'foreach ($cursor as $document) {',
     '    var_dump($document);',
     '}',

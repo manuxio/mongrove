@@ -3,15 +3,22 @@
  * `Vec<Document>` of `doc!` stages, run with `collection.aggregate(pipeline).await?`. Values
  * keep their BSON type like the find generator (`src/shared/query/code/rust.ts`).
  */
-import { commentText, printChain, printNode } from '../../query/code/common'
+import { commentText, printChain, printNode, wrapNode } from '../../query/code/common'
 import { bsonUse, RustConverter, rustString, STYLE } from '../../query/code/rust'
-import type { AggregateCodeComments, CodeTarget, ParsedCodeStage } from './common'
+import type { ParsedAggregationOptions } from '../options'
+import {
+  aggregateCodeOptions,
+  type AggregateCodeComments,
+  type CodeTarget,
+  type ParsedCodeStage
+} from './common'
 import { printStageList } from './print'
 
 export function buildAggregateRustCode(
   target: CodeTarget,
   stages: ParsedCodeStage[],
-  comments: AggregateCodeComments
+  comments: AggregateCodeComments,
+  options?: ParsedAggregationOptions
 ): string {
   const converter = new RustConverter()
   const indent = ' '.repeat(STYLE.indent)
@@ -36,8 +43,68 @@ export function buildAggregateRustCode(
     { ...chainStyle, column: collectionHead.length + 1 }
   )
 
+  // Options are setters on the `aggregate` action; documents are declared first.
+  const optionLines: string[] = []
+  const calls: string[] = []
+  const driverUses = new Set<string>()
+  const declare = (
+    name: string,
+    open: string,
+    value: Record<string, unknown>,
+    close = ''
+  ): void => {
+    const head = `${indent}let ${name} = `
+    const node = wrapNode('', converter.document(value, 0, open), close)
+    optionLines.push(`${head}${printNode(node, STYLE, 1, head.length)};`)
+  }
+  for (const option of aggregateCodeOptions(options)) {
+    switch (option.name) {
+      case 'allowDiskUse':
+        calls.push('allow_disk_use(true)')
+        break
+      case 'bypassDocumentValidation':
+        calls.push('bypass_document_validation(true)')
+        break
+      case 'collation':
+        // `Collation` has no constructor from a document: deserialize it.
+        driverUses.add('Collation')
+        converter.bson.add('from_document')
+        declare('collation: Collation', 'from_document(doc! {', option.value, ')?')
+        calls.push('collation(collation)')
+        break
+      case 'hint':
+        driverUses.add('Hint')
+        if (typeof option.value === 'string') {
+          optionLines.push(
+            `${indent}let hint = Hint::Name(${rustString(option.value)}.to_string());`
+          )
+        } else {
+          declare('hint', 'Hint::Keys(doc! {', option.value, ')')
+        }
+        calls.push('hint(hint)')
+        break
+      case 'let':
+        declare('variables', 'doc! {', option.value)
+        calls.push('let_vars(variables)')
+        break
+    }
+  }
+  const cursorHead = `${indent}let mut cursor = `
+  const cursor =
+    calls.length === 0
+      ? 'collection.aggregate(pipeline).await?'
+      : printChain('collection', ['aggregate(pipeline)', ...calls, 'await?'], {
+          ...chainStyle,
+          column: cursorHead.length + 1
+        })
+  const uses = [...driverUses].sort()
+  const driverUse: string[] = []
+  if (uses.length === 1) driverUse.push(`use mongodb::options::${uses[0] ?? ''};`)
+  else if (uses.length > 1) driverUse.push(`use mongodb::options::{${uses.join(', ')}};`)
+
   return [
     bsonUse([...converter.bson]),
+    ...driverUse,
     'use mongodb::Client;',
     '',
     '#[tokio::main]',
@@ -47,8 +114,9 @@ export function buildAggregateRustCode(
     `${collectionHead}${collection};`,
     '',
     `${indent}${declaration} = ${pipeline};`,
+    ...optionLines,
     '',
-    `${indent}let mut cursor = collection.aggregate(pipeline).await?;`,
+    `${cursorHead}${cursor};`,
     `${indent}while cursor.advance().await? {`,
     `${indent}${indent}println!("{}", cursor.deserialize_current()?);`,
     `${indent}}`,

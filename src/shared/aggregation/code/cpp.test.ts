@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { buildAggregateCppCode } from './cpp'
-import { comments, simple, stage, target, typed, withInvalid } from './test-helpers'
+import {
+  allOptions,
+  comments,
+  diskOnly,
+  hintDocument,
+  noOptions,
+  simple,
+  stage,
+  target,
+  typed,
+  withInvalid
+} from './test-helpers'
 
 describe('buildAggregateCppCode', () => {
   it('appends one stage per statement and runs the pipeline', () => {
@@ -76,5 +87,49 @@ describe('buildAggregateCppCode', () => {
     const program = buildAggregateCppCode(target, [], comments)
     expect(program).toContain('    mongocxx::pipeline pipeline{};\n\n    for (auto&& document')
     expect(program).not.toContain('append_stage')
+  })
+
+  describe('options', () => {
+    const plain = buildAggregateCppCode(target, simple, comments)
+
+    it('leaves the code unchanged without options to write', () => {
+      expect(buildAggregateCppCode(target, simple, comments, undefined)).toBe(plain)
+      expect(buildAggregateCppCode(target, simple, comments, noOptions)).toBe(plain)
+    })
+
+    it('writes allowDiskUse alone', () => {
+      const program = buildAggregateCppCode(target, simple, comments, diskOnly)
+      expect(program).toContain('#include <mongocxx/options/aggregate.hpp>')
+      expect(program).not.toContain('mongocxx/hint.hpp')
+      expect(program).toContain(
+        [
+          '    mongocxx::options::aggregate opts{};',
+          '    opts.allow_disk_use(true);',
+          '',
+          '    for (auto&& document : collection.aggregate(pipeline, opts)) {'
+        ].join('\n')
+      )
+    })
+
+    it('writes every option with its BSON types', () => {
+      const program = buildAggregateCppCode(target, simple, comments, allOptions)
+      expect(program).toContain('#include <chrono>')
+      expect(program).toContain('#include <mongocxx/hint.hpp>')
+      expect(program).toContain(
+        [
+          '    mongocxx::options::aggregate opts{};',
+          '    opts.allow_disk_use(true);',
+          '    opts.collation(make_document(kvp("locale", "en"), kvp("strength", 2)));',
+          '    opts.hint(mongocxx::hint{"status_1"});',
+          '    opts.let(make_document(',
+          '        kvp("since", bsoncxx::types::b_date{std::chrono::milliseconds{1704164645000}} /* 2024-01-02T03:04:05.000Z */)',
+          '    ));',
+          '    opts.bypass_document_validation(true);'
+        ].join('\n')
+      )
+      expect(buildAggregateCppCode(target, simple, comments, hintDocument)).toContain(
+        '    opts.hint(mongocxx::hint{make_document(kvp("status", 1), kvp("at", -1))});'
+      )
+    })
   })
 })

@@ -40,11 +40,13 @@ export function StagePreview({
     ? previewPlan(state.stages, state.selectedStageId, state.previewSide)
     : null
   const runnable = plan?.kind === 'run' ? plan.stages : null
-  const valid = runnable !== null && parsePipeline(runnable).ok
+  const valid =
+    runnable !== null && parsePipeline(runnable).ok && controller.validation.optionsValid
   const key = runnable
     ? previewKey(runnable, state.previewSize, {
         readPreference: state.readPreference,
-        timeoutMs: state.timeoutMs
+        timeoutMs: state.timeoutMs,
+        options: state.options
       })
     : null
   const current = key !== null && preview.key === key

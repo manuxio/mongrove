@@ -8,6 +8,7 @@ import {
   type AggregateRequest,
   type AggregateWriteRequest,
   type AggregationCancelRequest,
+  type AggregationOptionsText,
   type AggregationRequestBase,
   type PipelineStageText,
   type StagePreviewRequest
@@ -51,6 +52,29 @@ function validateStage(raw: unknown): PipelineStageText {
   return { operator, body }
 }
 
+function validateOptions(raw: unknown): AggregationOptionsText {
+  const options = plainObjectRequest(raw)
+  const flag = (field: string): boolean => {
+    const value = options[field]
+    if (typeof value !== 'boolean') throw invalidRequest(`options.${field} must be a boolean`)
+    return value
+  }
+  const text = (field: string): string => {
+    const value = options[field]
+    if (typeof value !== 'string' || value.length > MAX_QUERY_TEXT_LENGTH) {
+      throw invalidRequest(`options.${field} must be a string`)
+    }
+    return value
+  }
+  return {
+    allowDiskUse: flag('allowDiskUse'),
+    collation: text('collation'),
+    hint: text('hint'),
+    let: text('let'),
+    bypassDocumentValidation: flag('bypassDocumentValidation')
+  }
+}
+
 function validateBase(raw: unknown): AggregationRequestBase {
   const request = plainObjectRequest(raw)
   const stages = request.stages
@@ -71,6 +95,7 @@ function validateBase(raw: unknown): AggregationRequestBase {
   if (request.maxTimeMS !== undefined) {
     base.maxTimeMS = integer(request, 'maxTimeMS', 0, Number.MAX_SAFE_INTEGER)
   }
+  if (request.options !== undefined) base.options = validateOptions(request.options)
   return base
 }
 
