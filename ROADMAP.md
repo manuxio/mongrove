@@ -89,6 +89,8 @@ See `features/server-mode.md`.
 - [x] Export JSON / NDJSON / CSV / BSON (collection, several collections, database)
 - [x] Export results from every result view (query, aggregation, SmartShell) in the same formats
 - [x] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
+- [x] Excel (.xlsx) export
+- [x] Compression choice (none / gzip / zip) for exports, ZIP64, import from a zip file
 - [x] Jobs with progress and cancel
 - [x] GridFS tab: list, search, download, preview and audio playback
 
@@ -118,7 +120,7 @@ See `features/server-mode.md`.
 - [x] Settings still to add: history limit, fonts, density, copy format
 - [x] UI consistency: design tokens, base components and bundled fonts (see features/ui-consistency.md)
 - [x] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
-- [ ] Installers for Windows, macOS, Linux
-- [ ] Release workflow: tag → build on the three systems → GitHub Release
-- [ ] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
+- [x] Installers for Windows, macOS, Linux (see docs/releasing.md)
+- [x] Release workflow: tag → build on the three systems → GitHub Release
+- [x] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
 - [x] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues), logo, splash screen and About credits (see features/branding.md)

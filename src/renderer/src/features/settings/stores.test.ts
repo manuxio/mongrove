@@ -25,7 +25,8 @@ describe('useSettingsStore', () => {
       ...patch,
       query: { ...stored.query, ...patch.query },
       reconnect: { ...stored.reconnect, ...patch.reconnect },
-      shell: { ...stored.shell, ...patch.shell }
+      shell: { ...stored.shell, ...patch.shell },
+      updates: { ...stored.updates, ...patch.updates }
     }
     return Promise.resolve(stored)
   })

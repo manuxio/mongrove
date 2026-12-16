@@ -1,7 +1,7 @@
 /** Electron-free part of the dialog IPC (also used by the server for validation). */
 import type { FileFilter } from 'electron'
 import { IPC, type FileKind, type OpenFileRequest } from '@shared/ipc-contract'
-import type { DataFormat, SaveFileRequest } from '@shared/types/import-export'
+import type { ExportFormat, SaveFileRequest } from '@shared/types/import-export'
 import { invalidRequest } from './errors'
 import { noRequest, plainObjectRequest, type IpcRegistrar } from './handler'
 import { validateSaveFileRequest } from './import-export'
@@ -38,7 +38,7 @@ export function fileFilters(kind: FileKind): FileFilter[] {
     ]
   }
   if (kind === 'data') {
-    const extensions = ['json', 'ndjson', 'jsonl', 'csv', 'tsv', 'txt', 'bson', 'gz']
+    const extensions = ['json', 'ndjson', 'jsonl', 'csv', 'tsv', 'txt', 'bson', 'gz', 'zip']
     return [
       { name: extensions.map((e) => `*.${e}`).join(', '), extensions },
       { name: '*.*', extensions: ['*'] }
@@ -54,13 +54,15 @@ export function fileFilters(kind: FileKind): FileFilter[] {
 }
 
 /** Save-dialog filters of an export format (names are the extension lists). */
-export function saveFilters(format: DataFormat | 'zip'): FileFilter[] {
-  const extensions =
+export function saveFilters(format: ExportFormat | 'zip'): FileFilter[] {
+  const base =
     format === 'ndjson' ? ['ndjson', 'jsonl'] : format === 'csv' ? ['csv', 'tsv', 'txt'] : [format]
+  // Zip archives and Excel workbooks are never gzipped.
+  const extensions = format === 'zip' || format === 'xlsx' ? base : [...base, 'gz']
   return [
     {
-      name: [...extensions, 'gz'].map((e) => `*.${e}`).join(', '),
-      extensions: [...extensions, 'gz']
+      name: extensions.map((e) => `*.${e}`).join(', '),
+      extensions
     },
     { name: '*.*', extensions: ['*'] }
   ]

@@ -145,6 +145,10 @@ Scope: single collection, several collections, whole database.
 | JSON Lines / NDJSON | ✔ | ✔ | one document per line |
 | CSV | ✔ | ✔ | choice of fields, delimiter, header row, flattening of sub-documents |
 | BSON (mongodump compatible) | ✔ | ✔ | `.bson` + `.metadata.json` (indexes), optional gzip |
+| Excel (`.xlsx`) | ✔ | — | typed cells (numbers, booleans, dates), header row, a new sheet past Excel's row limit |
+
+Every export format can be compressed with gzip or put in a zip file; imports read gzipped
+files and a file inside a zip.
 
 - Export: optional query/projection, field selection, preview.
 - **Every result view can be exported** (query tab, aggregation editor, SmartShell output) in all the export formats above: the whole result is streamed again from the server with the same query or pipeline and options, not only the page on screen; "export this page only" is also offered.

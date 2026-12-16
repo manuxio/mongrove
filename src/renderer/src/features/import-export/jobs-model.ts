@@ -81,6 +81,8 @@ export function outcomeTone(job: JobInfo): 'success' | 'warning' | 'danger' | 'n
     case 'failed':
       return 'danger'
     case 'done':
-      return (job.result?.failed ?? 0) > 0 ? 'warning' : 'success'
+      return (job.result?.failed ?? 0) > 0 || (job.result?.truncatedCells ?? 0) > 0
+        ? 'warning'
+        : 'success'
   }
 }

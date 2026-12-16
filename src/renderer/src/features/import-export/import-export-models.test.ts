@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Int32, ObjectId } from 'bson'
-import { fromIpc } from '@shared/bson-serialize'
+import { fromIpc, toIpc } from '@shared/bson-serialize'
 import type { JobInfo } from '@shared/types/import-export'
 import type { SampledField } from '@shared/types/schema-sample'
 import { csvFieldsFromSample } from './csv-fields'
@@ -12,11 +12,21 @@ import {
   initialDraft,
   isMultiFile,
   safeFileName,
+  saveDialogFormat,
   stepComplete,
   toggleIn,
+  withFormat,
   type ExportInit
 } from './export-model'
-import { buildImportRequest, importBlocker, initialImportDraft, parseKeys } from './import-model'
+import {
+  buildImportPreviewRequest,
+  buildImportRequest,
+  importBlocker,
+  initialImportDraft,
+  parseKeys,
+  withEntry,
+  withPreviewEntries
+} from './import-model'
 import {
   applyJobChange,
   durationParts,
@@ -147,10 +157,32 @@ describe('export model', () => {
     expect(buildExportRequest(init, draft, true)?.target).toEqual({ kind: 'download' })
     expect(buildExportRequest(init, draft, false)).toBeNull()
     expect(
-      defaultFileName(init, { ...draft, format: 'csv', options: { ...draft.options, gzip: true } })
+      defaultFileName(init, {
+        ...draft,
+        format: 'csv',
+        options: { ...draft.options, compression: 'gzip' }
+      })
     ).toBe('db-shell.csv.gz')
     expect(safeFileName('a:b/c?')).toBe('a_b_c_')
     expect(safeFileName('..')).toBe('export')
+  })
+
+  it('names Excel and zipped exports; Excel drops gzip', () => {
+    const init: ExportInit = { origin: 'tree', connectionId: 'c', database: 'db', collection: 'a' }
+    const draft = initialDraft(init)
+    const gz = { ...draft, options: { ...draft.options, compression: 'gzip' as const } }
+    const excel = withFormat(gz, 'xlsx')
+    expect(excel.options.compression).toBe('none')
+    expect(defaultFileName(init, excel)).toBe('a.xlsx')
+    expect(saveDialogFormat(init, excel)).toBe('xlsx')
+    expect(withFormat(gz, 'csv').options.compression).toBe('gzip')
+    const zipped = { ...excel, options: { ...excel.options, compression: 'zip' as const } }
+    expect(defaultFileName(init, zipped)).toBe('a.zip')
+    expect(saveDialogFormat(init, zipped)).toBe('zip')
+    expect(buildExportRequest(init, { ...zipped, path: 'C:/a.zip' }, false)?.target).toEqual({
+      kind: 'file',
+      path: 'C:/a.zip'
+    })
   })
 
   it('toggles keeping the given order', () => {
@@ -184,6 +216,32 @@ describe('import model', () => {
       options: { mode: 'dropInsert', restoreIndexes: false }
     })
     expect(buildImportRequest('c', typed, false)).not.toHaveProperty('confirmName')
+  })
+})
+
+describe('zip imports', () => {
+  const zip = { ref: { kind: 'path' as const, path: 'C:/x/dump.zip' }, name: 'dump.zip' }
+  const base = { ...initialImportDraft({ connectionId: 'c', database: 'db' }), file: zip }
+  const response = { documents: toIpc([]), fields: [] }
+
+  it('takes the entries and the entry read from the preview', () => {
+    const several = withPreviewEntries(base, { ...response, entries: ['a.csv', 'b.bson'] })
+    expect(several.entries).toEqual(['a.csv', 'b.bson'])
+    expect(
+      importBlocker({ ...several, collection: 'x' }, { locked: false, typedConfirmation: false })
+    ).toBe('noEntry')
+    const chosen = withEntry(several, 'b.bson')
+    expect(chosen).toMatchObject({ entry: 'b.bson', format: 'bson' })
+    expect(buildImportPreviewRequest(chosen)?.entry).toBe('b.bson')
+    expect(buildImportRequest('c', { ...chosen, collection: 'x' }, false)?.entry).toBe('b.bson')
+
+    const single = withPreviewEntries(base, { ...response, entries: ['a.csv'], entry: 'a.csv' })
+    expect(single).toMatchObject({ entry: 'a.csv', format: 'csv' })
+    // The same answer again changes nothing (no preview loop).
+    expect(withPreviewEntries(single, { ...response, entries: ['a.csv'], entry: 'a.csv' })).toBe(
+      single
+    )
+    expect(withPreviewEntries(base, response)).toBe(base)
   })
 })
 

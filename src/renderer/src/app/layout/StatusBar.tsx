@@ -3,6 +3,7 @@ import { SpinnerIcon } from '../../components/ui/icons'
 import { useOpenConnections } from '../../features/connections/store'
 import { JobsIndicator } from '../../features/import-export/JobsIndicator'
 import { McpStatusItem } from '../../features/mcp/desktop/McpStatusItem'
+import { UpdateNotice } from '../../features/updates/UpdateNotice'
 import { useServerConnection } from '../../platform/server-connection'
 import { useCollectionCount } from './use-collection-count'
 
@@ -31,6 +32,7 @@ export function StatusBar(): React.JSX.Element {
               : t('statusBar.ready')}
         </span>
         <JobsIndicator />
+        <UpdateNotice />
       </span>
       <span className="flex items-center gap-4">
         {collection && collection.count !== null && (

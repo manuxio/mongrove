@@ -28,7 +28,10 @@ export type OutputPlan =
   | { kind: 'file'; path: string }
   /** `<path>/<database>/<collection>.<ext>` */
   | { kind: 'folder'; path: string }
-  /** One zip file with the folder layout (gzip is not applied inside). */
+  /**
+   * One zip file with the folder layout (several collections), or with the file(s) of one
+   * collection at its root (zip compression); gzip is not applied inside.
+   */
   | { kind: 'zip'; path: string }
 
 export interface PreparedOutput {
@@ -48,6 +51,8 @@ export interface OutputLayout {
   multiFile: boolean
   /** One namespace with a companion file (BSON metadata). */
   companions: boolean
+  /** Zip compression: the file(s) go in a zip archive. */
+  zip: boolean
   /** Name of a single file (`orders.json.gz`). */
   fileName: string
   /** Base name of a zip (`orders` → `orders.zip`). */
@@ -102,7 +107,10 @@ export class DesktopFilePorts implements FilePorts {
         if (layout.multiFile)
           throw invalidRequest('Several collections need a folder or a zip file')
         if (!this.grants.allows(target.path, 'write')) throw notAllowed()
-        return Promise.resolve({ plan: target, displayName: basename(target.path) })
+        return Promise.resolve({
+          plan: layout.zip ? { kind: 'zip', path: target.path } : target,
+          displayName: basename(target.path)
+        })
       case 'zip':
         if (!this.grants.allows(target.path, 'write')) throw notAllowed()
         return Promise.resolve({ plan: target, displayName: basename(target.path) })

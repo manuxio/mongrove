@@ -256,7 +256,13 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.importExport.previewImport]: 'user',
   [IPC.jobs.list]: 'user',
   [IPC.jobs.cancel]: 'user',
-  [IPC.jobs.dismiss]: 'user'
+  [IPC.jobs.dismiss]: 'user',
+
+  // Update check (features/update-check.md): desktop only; the server's administrator
+  // updates the server, and users must not make it contact GitHub.
+  [IPC.updates.status]: 'denied',
+  [IPC.updates.check]: 'denied',
+  [IPC.updates.skip]: 'denied'
 }
 
 /** Looks up a user's access to a connection (null = none). */

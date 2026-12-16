@@ -112,7 +112,7 @@ export function HistoryPanel(): React.JSX.Element {
     <aside
       aria-labelledby="history-panel-title"
       data-workspace-part="history"
-      className="flex w-[min(28rem,45vw)] shrink-0 flex-col border-l border-border bg-surface"
+      className="flex w-[min(28rem,45vw)] shrink-0 flex-col border-l border-border bg-surface max-[75rem]:absolute max-[75rem]:inset-y-0 max-[75rem]:right-0 max-[75rem]:z-30 max-[75rem]:w-[min(28rem,90vw)] max-[75rem]:shadow-lg"
     >
       <div className="flex items-center gap-2 border-b border-border py-2 pr-2 pl-4">
         <h2 id="history-panel-title" className="min-w-0 flex-1 text-title font-semibold">

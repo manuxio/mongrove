@@ -35,7 +35,8 @@ export function AppShell({ theme }: AppShellProps): React.JSX.Element {
           </>
         }
       />
-      <div className="flex min-h-0 flex-1">
+      {/* relative: below 1200 px the history panel floats over the main area. */}
+      <div className="relative flex min-h-0 flex-1">
         <Sidebar width={sidebarWidth} />
         <Splitter
           value={sidebarWidth}

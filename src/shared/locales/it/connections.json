@@ -125,6 +125,7 @@
     "label": "Stringa di connessione",
     "placeholder": "mongodb://host:27017 oppure mongodb+srv://cluster.example.net",
     "hint": "Un'eventuale password nella stringa viene spostata nel portachiavi di sistema e non viene salvata nella connessione.",
+    "hintServer": "Un'eventuale password nella stringa viene spostata nell'archivio cifrato dei segreti del server e non viene salvata nella connessione.",
     "invalid": "Questa non è una stringa di connessione valida.",
     "continue": "Continua"
   },
@@ -163,6 +164,7 @@
     "replicaSetName": "Nome del replica set",
     "uri": "Stringa di connessione",
     "uriHint": "mongodb:// oppure mongodb+srv://. Un'eventuale password nella stringa viene spostata nel portachiavi di sistema.",
+    "uriHintServer": "mongodb:// oppure mongodb+srv://. Un'eventuale password nella stringa viene spostata nell'archivio cifrato dei segreti del server.",
     "group": "Gruppo",
     "groupHint": "Facoltativo. Le connessioni dello stesso gruppo vengono elencate insieme."
   },
@@ -217,7 +219,8 @@
     "privateKeyFile": "File della chiave privata",
     "passphrase": "Passphrase",
     "password": "Password SSH",
-    "note": "Password e passphrase sono cifrate con il portachiavi di sistema. La porta locale del tunnel viene scelta automaticamente."
+    "note": "Password e passphrase sono cifrate con il portachiavi di sistema. La porta locale del tunnel viene scelta automaticamente.",
+    "noteServer": "Password e passphrase sono salvate cifrate sul server. La porta locale del tunnel viene scelta automaticamente."
   },
   "advanced": {
     "readPreference": "Preferenza di lettura",

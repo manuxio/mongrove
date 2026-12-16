@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useIsServerMode } from '@renderer/platform/mode'
 import { DEFAULT_MONGO_PORT } from '@shared/connections/defaults'
 import type { ConnectionKind } from '@shared/types/connection'
 import { Field } from '@renderer/components/ui/Field'
@@ -14,6 +15,7 @@ const KINDS: readonly ConnectionKind[] = ['direct', 'replicaSet', 'uri']
 
 export function GeneralTab({ config, onChange, errors }: ConnectionTabProps): React.JSX.Element {
   const { t } = useTranslation('connections')
+  const serverMode = useIsServerMode()
   const groupsId = useId()
   const saved = useConnectionsStore((state) => state.saved)
   const groups = useMemo(
@@ -100,7 +102,7 @@ export function GeneralTab({ config, onChange, errors }: ConnectionTabProps): Re
       {config.kind === 'uri' && (
         <TextField
           label={t('general.uri')}
-          hint={t('general.uriHint')}
+          hint={t(serverMode ? 'general.uriHintServer' : 'general.uriHint')}
           value={config.uri ?? ''}
           onChange={(event) => onChange((c) => ({ ...c, uri: event.target.value }))}
           error={err(errors.uri)}

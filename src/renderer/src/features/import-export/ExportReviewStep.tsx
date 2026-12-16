@@ -37,10 +37,12 @@ export function ExportReviewStep({
   if (draft.format === 'json' || draft.format === 'ndjson') {
     rows.push([t('format.ejsonMode'), t(`format.${draft.options.ejson}`)])
   }
-  if (draft.format === 'csv' && draft.options.fields.length > 0) {
+  if ((draft.format === 'csv' || draft.format === 'xlsx') && draft.options.fields.length > 0) {
     rows.push([t('review.fields'), draft.options.fields.join(', ')])
   }
-  if (draft.options.gzip) rows.push([t('format.gzip'), t('review.yes')])
+  if (draft.options.compression !== 'none') {
+    rows.push([t('format.compression'), t(`format.compressions.${draft.options.compression}`)])
+  }
 
   return (
     <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-2">

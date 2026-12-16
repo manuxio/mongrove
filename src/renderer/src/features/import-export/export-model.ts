@@ -7,8 +7,9 @@ import type { AggregationOptionsText, PipelineStageText } from '@shared/types/ag
 import type { ReadPreferenceMode } from '@shared/types/connection'
 import {
   DEFAULT_EXPORT_OPTIONS,
+  compressionsFor,
   extensionOf,
-  type DataFormat,
+  type ExportFormat,
   type ExportOptions,
   type ExportPreviewRequest,
   type ExportRequest,
@@ -63,7 +64,7 @@ export interface ExportDraft {
   /** Tree origin with one collection: optional query (shell syntax). */
   query: QueryText
   scope: ResultScope
-  format: DataFormat
+  format: ExportFormat
   options: ExportOptions
   multiTarget: MultiTarget
   /** Desktop: the chosen file or folder. */
@@ -183,10 +184,15 @@ function readPreferenceOf(init: ExportInit): { readPreference?: ReadPreferenceMo
     : {}
 }
 
-/** The options actually sent: CSV fields only when the source has one collection. */
+/** Formats with a column list (CSV and Excel). */
+export function hasColumns(format: ExportFormat): boolean {
+  return format === 'csv' || format === 'xlsx'
+}
+
+/** The options actually sent: CSV / Excel fields only when the source has one collection. */
 function effectiveOptions(init: ExportInit, draft: ExportDraft): ExportOptions {
   const fields =
-    draft.format === 'csv' && singleCollection(init, draft) && draft.scope === 'all'
+    hasColumns(draft.format) && singleCollection(init, draft) && draft.scope === 'all'
       ? draft.options.fields
       : []
   return { ...draft.options, fields }
@@ -241,13 +247,24 @@ export function safeFileName(name: string): string {
   return cleaned === '' || cleaned === '.' || cleaned === '..' ? 'export' : cleaned
 }
 
+/** True when the single file of the export is put in a zip archive. */
+export function isZipped(init: ExportInit, draft: ExportDraft): boolean {
+  return !isMultiFile(init, draft) && draft.options.compression === 'zip'
+}
+
 /** Suggested name of the file (or zip) chosen in the save dialog. */
 export function defaultFileName(init: ExportInit, draft: ExportDraft): string {
-  const gz = draft.options.gzip ? '.gz' : ''
   if (isMultiFile(init, draft)) return `${safeFileName(draft.database)}.zip`
   const single = singleCollection(init, draft)
-  const base = single ? single.collection : `${draft.database}-${SHELL_COLLECTION}`
-  return `${safeFileName(base)}.${extensionOf(draft.format)}${gz}`
+  const base = safeFileName(single ? single.collection : `${draft.database}-${SHELL_COLLECTION}`)
+  if (draft.options.compression === 'zip') return `${base}.zip`
+  const gz = draft.options.compression === 'gzip' ? '.gz' : ''
+  return `${base}.${extensionOf(draft.format)}${gz}`
+}
+
+/** Filter of the save dialog: a zip, or the format's own extension. */
+export function saveDialogFormat(init: ExportInit, draft: ExportDraft): ExportFormat | 'zip' {
+  return isMultiFile(init, draft) || isZipped(init, draft) ? 'zip' : draft.format
 }
 
 /** Whether the step can be left with Next (and the export run at the end). */
@@ -270,9 +287,15 @@ export function stepComplete(
   }
 }
 
-/** Changing what the file looks like invalidates a chosen file name only on desktop single files. */
-export function withFormat(draft: ExportDraft, format: DataFormat): ExportDraft {
-  return { ...draft, format, path: null }
+/**
+ * Changing what the file looks like invalidates a chosen file name only on desktop single
+ * files. A compression the new format does not offer (gzip for Excel) becomes none.
+ */
+export function withFormat(draft: ExportDraft, format: ExportFormat): ExportDraft {
+  const compression = compressionsFor(format).includes(draft.options.compression)
+    ? draft.options.compression
+    : 'none'
+  return { ...draft, format, options: { ...draft.options, compression }, path: null }
 }
 
 /** Toggles a value in a list, keeping the order of `all`. */

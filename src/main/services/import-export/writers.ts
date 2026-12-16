@@ -1,18 +1,34 @@
 /**
  * Document writers of the export formats (features/import-export.md): JSON array, NDJSON,
- * CSV and BSON. Each writes to a `ChunkSink`; documents must be read with the type-preserving
+ * CSV, BSON and Excel (`xlsx-writer.ts`). Each writes to a `ChunkSink`; documents must be read with the type-preserving
  * options (Int32 / Double wrappers, BSON regexes) so that canonical EJSON and BSON are exact.
  */
 import { BSON, EJSON, type Document } from 'bson'
 import { stringify } from 'csv-stringify/sync'
-import type { DataFormat, ExportOptions } from '@shared/types/import-export'
+import type { ExportFormat, ExportOptions } from '@shared/types/import-export'
 import { cellText, collectPaths, valueAtPath } from './csv-values'
 import type { ChunkSink } from './sinks'
+import { XlsxWriter, type XlsxLimits } from './xlsx-writer'
+
+/** What a writer reports at the end (Excel: worksheets and cut cells). */
+export interface WriterSummary {
+  sheets: number
+  truncatedCells: number
+}
 
 export interface DocumentWriter {
   write(document: Document): Promise<void>
   /** Writes what is left (closing bracket, buffered CSV rows); does not close the sink. */
   end(): Promise<void>
+  summary?(): WriterSummary
+}
+
+/** What a writer needs besides the options. */
+export interface WriterContext {
+  /** Excel: the collection, base of the worksheet names. */
+  sheetName?: string
+  /** Excel: lowered limits (tests). */
+  xlsxLimits?: XlsxLimits
 }
 
 /** Documents used to find the CSV columns when no field list is given. */
@@ -132,9 +148,10 @@ class CsvWriter implements DocumentWriter {
 }
 
 export function createWriter(
-  format: DataFormat,
+  format: ExportFormat,
   options: ExportOptions,
-  sink: ChunkSink
+  sink: ChunkSink,
+  context: WriterContext = {}
 ): DocumentWriter {
   switch (format) {
     case 'json':
@@ -145,6 +162,8 @@ export function createWriter(
       return new CsvWriter(sink, options)
     case 'bson':
       return new BsonWriter(sink)
+    case 'xlsx':
+      return new XlsxWriter(sink, options, context.sheetName ?? 'Sheet', context.xlsxLimits)
   }
 }
 

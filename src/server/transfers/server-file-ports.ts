@@ -1,7 +1,7 @@
 /**
  * `FilePorts` of server mode (features/import-export.md): imports read the user's own
- * uploads; exports write a temporary file (a zip when there are several files) that becomes
- * a download of the same user.
+ * uploads; exports write a temporary file (a zip when there are several files or zip
+ * compression is chosen) that becomes a download of the same user.
  */
 import { rm } from 'node:fs/promises'
 import {
@@ -38,7 +38,7 @@ export class ServerFilePorts implements FilePorts {
       throw notSupported('Exports are downloaded in server mode')
     }
     const path = this.transfers.outputPath()
-    const zip = layout.multiFile || layout.companions
+    const zip = layout.multiFile || layout.companions || layout.zip
     const fileName = zip ? `${layout.baseName}.zip` : layout.fileName
     let token: string | undefined
     return Promise.resolve({

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useIsServerMode } from '@renderer/platform/mode'
 import { parseConnectionUri } from '@shared/connections/uri'
 import type { ConnectionConfig, ConnectionSecretsPatch } from '@shared/types/connection'
 import { Button } from '@renderer/components/ui/Button'
@@ -43,6 +44,7 @@ function PasteUriForm({
   onParsed
 }: Omit<PasteUriDialogProps, 'open'>): React.JSX.Element {
   const { t } = useTranslation('connections')
+  const serverMode = useIsServerMode()
   const errorText = useErrorText()
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -66,7 +68,10 @@ function PasteUriForm({
     <DialogForm onSubmit={submit}>
       <DialogBody>
         <div className="flex flex-col gap-3">
-          <Field label={t('pasteUri.label')} hint={t('pasteUri.hint')}>
+          <Field
+            label={t('pasteUri.label')}
+            hint={t(serverMode ? 'pasteUri.hintServer' : 'pasteUri.hint')}
+          >
             {(ids) => (
               <Textarea
                 id={ids.id}
