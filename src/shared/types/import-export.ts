@@ -11,8 +11,22 @@ import type { AggregationOptionsText, PipelineStageText } from './aggregation'
 import type { ReadPreferenceMode } from './connection'
 import type { QueryText } from './query'
 
+/** Formats that can be imported (and exported). */
 export const DATA_FORMATS = ['json', 'ndjson', 'csv', 'bson'] as const
 export type DataFormat = (typeof DATA_FORMATS)[number]
+
+/** Formats that can be exported: the data formats plus Excel workbooks (export only). */
+export const EXPORT_FORMATS = [...DATA_FORMATS, 'xlsx'] as const
+export type ExportFormat = (typeof EXPORT_FORMATS)[number]
+
+/** Compression of exported files: none, gzip (`.gz`) or a zip archive (`.zip`). */
+export const COMPRESSIONS = ['none', 'gzip', 'zip'] as const
+export type Compression = (typeof COMPRESSIONS)[number]
+
+/** Compressions offered for a format: an Excel workbook is already a zip, so no gzip. */
+export function compressionsFor(format: ExportFormat): readonly Compression[] {
+  return format === 'xlsx' ? ['none', 'zip'] : COMPRESSIONS
+}
 
 /** Extended JSON flavour of JSON / NDJSON exports. */
 export const EJSON_MODES = ['relaxed', 'canonical'] as const
@@ -25,8 +39,11 @@ export type CsvDelimiter = (typeof CSV_DELIMITERS)[number]
 export const CSV_DATE_FORMATS = ['iso', 'epochMillis'] as const
 export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number]
 
-/** Largest number of fields of a CSV export. */
+/** Largest number of fields of a CSV or Excel export. */
 export const MAX_CSV_FIELDS = 2000
+/** Most characters of an Excel cell: longer texts are cut (features/import-export.md). */
+export const EXCEL_MAX_CELL_CHARS = 32_767
+
 /** Largest number of namespaces of one export. */
 export const MAX_EXPORT_NAMESPACES = 2000
 /** Largest number of documents of a "this page only" export. */
@@ -37,18 +54,21 @@ export interface ExportOptions {
   ejson: EjsonMode
   /** JSON array: indent by 2 spaces. */
   pretty: boolean
-  /** CSV: dotted field paths, in order; empty = taken from the first documents. */
+  /** CSV / Excel: dotted field paths, in order; empty = taken from the first documents. */
   fields: string[]
   delimiter: CsvDelimiter
   /** CSV: first row with the field names. */
   header: boolean
-  /** CSV: sub-documents as dotted columns (otherwise one JSON cell). */
+  /** CSV / Excel: sub-documents as dotted columns (otherwise one JSON cell). */
   flatten: boolean
   dates: CsvDateFormat
   /** BSON: also write `<collection>.metadata.json` (indexes and options). */
   metadata: boolean
-  /** Every format: gzip each file (`.gz`). */
-  gzip: boolean
+  /**
+   * `gzip`: each file gzipped (`.gz`); `zip`: the file(s) in one zip archive. Excel
+   * workbooks: `none` or `zip` only.
+   */
+  compression: Compression
 }
 
 export const DEFAULT_EXPORT_OPTIONS: Readonly<ExportOptions> = {
@@ -60,7 +80,7 @@ export const DEFAULT_EXPORT_OPTIONS: Readonly<ExportOptions> = {
   flatten: true,
   dates: 'iso',
   metadata: true,
-  gzip: false
+  compression: 'none'
 }
 
 export interface Namespace {
@@ -100,7 +120,7 @@ export type ExportTarget =
 export interface ExportRequest {
   connectionId: string
   source: ExportSource
-  format: DataFormat
+  format: ExportFormat
   options: ExportOptions
   target: ExportTarget
   readPreference?: ReadPreferenceMode
@@ -109,13 +129,16 @@ export interface ExportRequest {
 export interface ExportPreviewRequest {
   connectionId: string
   source: ExportSource
-  format: DataFormat
+  format: ExportFormat
   options: ExportOptions
   readPreference?: ReadPreferenceMode
 }
 
 export interface ExportPreviewResponse {
-  /** The first documents in the chosen format (BSON: canonical Extended JSON of the first). */
+  /**
+   * The first documents in the chosen format (BSON: canonical Extended JSON of the first;
+   * Excel: the cells as tab-separated text).
+   */
   text: string
   /** Number of documents in the preview. */
   documents: number
@@ -175,6 +198,8 @@ export interface ImportRequest {
    * `<name>.metadata.json[.gz]` next to the file is used.
    */
   metadataFile?: FileRef
+  /** A zip file: the entry to import (needed when the zip holds several importable files). */
+  entry?: string
   format: DataFormat
   options: ImportOptions
   /** `dropInsert` on connections with typed confirmation: the collection name. */
@@ -183,6 +208,8 @@ export interface ImportRequest {
 
 export interface ImportPreviewRequest {
   file: FileRef
+  /** A zip file: the entry to read. */
+  entry?: string
   format: DataFormat
   options: ImportParseOptions
 }
@@ -198,6 +225,10 @@ export interface ImportPreviewResponse {
   error?: JobDocumentError
   /** File size in bytes, when known. */
   size?: number
+  /** A zip file: its importable entries (supported extensions), in archive order. */
+  entries?: string[]
+  /** A zip file: the entry read for the preview (absent when one must be chosen). */
+  entry?: string
 }
 
 export interface StartJobResponse {
@@ -269,12 +300,17 @@ export interface JobResult {
   indexErrors?: string[]
   /** Server mode export: the download. */
   download?: JobDownload
+  /** Excel export: worksheets written (more than one when a sheet is full). */
+  sheets?: number
+  /** Excel export: cells cut to Excel's limit of 32,767 characters. */
+  truncatedCells?: number
 }
 
 export interface JobInfo {
   id: string
   kind: JobKind
-  format: DataFormat
+  /** Imports use the data formats only. */
+  format: ExportFormat
   connectionId: string
   /** Namespaces involved (`database.collection`), at most 20; `namespaceCount` is the total. */
   namespaces: string[]
@@ -311,7 +347,7 @@ export interface SaveFileRequest {
   /** Suggested file name (no folder). */
   defaultName: string
   /** Filter of the dialog. */
-  format: DataFormat | 'zip'
+  format: ExportFormat | 'zip'
 }
 
 /** Error codes (i18n keys, namespace `errors`). */
@@ -339,8 +375,14 @@ export const IMPORT_EXPORT_ERROR_CODES = {
   notSupported: 'errors:importExport.notSupported',
   /** The job was cancelled. */
   cancelled: 'errors:importExport.cancelled',
-  /** The zip would exceed 4 GiB per file or 65 535 files. */
-  zipTooLarge: 'errors:importExport.zipTooLarge'
+  /** A zip to import holds no file of a supported format. */
+  zipNoEntry: 'errors:importExport.zipNoEntry',
+  /** A zip to import holds several files: one must be chosen. */
+  zipEntryRequired: 'errors:importExport.zipEntryRequired',
+  /** The chosen entry is not in the zip (or is encrypted / uses an unknown compression). */
+  zipEntryUnreadable: 'errors:importExport.zipEntryUnreadable',
+  /** An Excel export with more columns than a worksheet holds (16,384). */
+  tooManyColumns: 'errors:importExport.tooManyColumns'
 } as const
 
 /** Format from a file name (`.json`, `.ndjson`, `.jsonl`, `.csv`, `.tsv`, `.bson`, +`.gz`). */
@@ -354,15 +396,15 @@ export function formatFromFileName(name: string): DataFormat | null {
 }
 
 /** File extension of a format (without the dot and without `.gz`). */
-export function extensionOf(format: DataFormat): string {
-  return format === 'ndjson' ? 'ndjson' : format
+export function extensionOf(format: ExportFormat): string {
+  return format
 }
 
 /** Collection name suggested for an imported file: its base name without extensions. */
 export function collectionNameFromFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? name
   return base
-    .replace(/\.gz$/i, '')
+    .replace(/\.(gz|zip)$/i, '')
     .replace(/\.metadata\.json$/i, '')
     .replace(/\.(json|ndjson|jsonl|csv|tsv|txt|bson)$/i, '')
 }

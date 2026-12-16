@@ -127,6 +127,9 @@
     "tooManyJobs": "Too many jobs are running. Wait for one to finish.",
     "notSupported": "Not available here.",
     "cancelled": "Cancelled.",
-    "zipTooLarge": "The zip file would be too large (4 GiB per file, 65,535 files)."
+    "zipNoEntry": "The zip holds no JSON, NDJSON, CSV or BSON file.",
+    "zipEntryRequired": "The zip holds several files: choose the one to import.",
+    "zipEntryUnreadable": "This file of the zip cannot be read (missing, encrypted or with an unknown compression).",
+    "tooManyColumns": "Too many columns for an Excel sheet (16,384 at most): choose fewer fields."
   }
 }

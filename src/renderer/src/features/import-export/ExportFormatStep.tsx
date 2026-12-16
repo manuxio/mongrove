@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import {
-  DATA_FORMATS,
+  EXPORT_FORMATS,
+  compressionsFor,
+  type Compression,
   type CsvDateFormat,
   type CsvDelimiter,
-  type DataFormat,
   type EjsonMode,
+  type ExportFormat,
   type ExportOptions
 } from '@shared/types/import-export'
 import { cx } from '@renderer/components/ui/cx'
@@ -13,7 +15,13 @@ import { Select } from '@renderer/components/ui/Select'
 import { Switch } from '@renderer/components/ui/Switch'
 import { CsvFieldList } from './CsvFieldList'
 import { ExportPreview } from './ExportPreview'
-import { singleCollection, withFormat, type ExportDraft, type ExportInit } from './export-model'
+import {
+  hasColumns,
+  singleCollection,
+  withFormat,
+  type ExportDraft,
+  type ExportInit
+} from './export-model'
 
 /** Delimiter options of the CSV selects (export and import), labels by key. */
 export const DELIMITER_KEYS: Record<CsvDelimiter, string> = {
@@ -38,16 +46,16 @@ export function ExportFormatStep({
     onChange({
       ...draft,
       options: { ...draft.options, ...patch },
-      // The suggested file name changes with gzip: choose the file again.
-      path: 'gzip' in patch ? null : draft.path
+      // The suggested file name changes with the compression: choose the file again.
+      path: 'compression' in patch ? null : draft.path
     })
   const single = singleCollection(init, draft)
-  const showFields = draft.format === 'csv' && single !== null && draft.scope === 'all'
+  const showFields = hasColumns(draft.format) && single !== null && draft.scope === 'all'
 
   return (
     <div className="flex flex-col gap-4">
-      <div role="radiogroup" aria-label={t('format.label')} className="grid grid-cols-4 gap-2">
-        {DATA_FORMATS.map((format) => (
+      <div role="radiogroup" aria-label={t('format.label')} className="grid grid-cols-5 gap-2">
+        {EXPORT_FORMATS.map((format) => (
           <FormatCard
             key={format}
             format={format}
@@ -72,7 +80,7 @@ export function ExportFormatStep({
           <ExportPreview init={init} draft={draft} />
         </div>
       </div>
-      {draft.format === 'csv' && !showFields && (
+      {hasColumns(draft.format) && !showFields && (
         <p className="text-fg-muted">{t('format.fieldsAuto')}</p>
       )}
     </div>
@@ -84,7 +92,7 @@ function FormatCard({
   selected,
   onSelect
 }: {
-  format: DataFormat
+  format: ExportFormat
   selected: boolean
   onSelect: () => void
 }): React.JSX.Element {
@@ -111,7 +119,7 @@ function FormatOptions({
   options,
   onChange
 }: {
-  format: DataFormat
+  format: ExportFormat
   options: ExportOptions
   onChange: (patch: Partial<ExportOptions>) => void
 }): React.JSX.Element {
@@ -174,6 +182,16 @@ function FormatOptions({
           />
         </>
       )}
+      {format === 'xlsx' && (
+        <>
+          <Switch
+            checked={options.flatten}
+            onCheckedChange={(flatten) => onChange({ flatten, fields: [] })}
+            label={t('format.flatten')}
+          />
+          <p className="col-span-2 text-ui-sm text-fg-muted">{t('format.xlsxHint')}</p>
+        </>
+      )}
       {format === 'bson' && (
         <Switch
           checked={options.metadata}
@@ -182,11 +200,21 @@ function FormatOptions({
           description={t('format.metadataHint')}
         />
       )}
-      <Switch
-        checked={options.gzip}
-        onCheckedChange={(gzip) => onChange({ gzip })}
-        label={t('format.gzip')}
-      />
+      <div className="col-span-2 flex flex-col gap-1">
+        <span className="text-ui-sm text-fg-muted">{t('format.compression')}</span>
+        <SegmentedControl<Compression>
+          ariaLabel={t('format.compression')}
+          value={options.compression}
+          onChange={(compression) => onChange({ compression })}
+          options={compressionsFor(format).map((value) => ({
+            value,
+            label: t(`format.compressions.${value}`)
+          }))}
+        />
+        {format === 'xlsx' && (
+          <span className="text-ui-sm text-fg-muted">{t('format.xlsxNoGzip')}</span>
+        )}
+      </div>
     </div>
   )
 }

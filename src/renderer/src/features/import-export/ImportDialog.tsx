@@ -23,13 +23,18 @@ import {
   buildImportRequest,
   importBlocker,
   initialImportDraft,
+  withEntry,
+  withPreviewEntries,
   type ChosenFile,
   type ImportDraft
 } from './import-model'
 import { useJobsStore } from './jobs-store'
 import { ModeSwitch } from './ModeSwitch'
 
-/** Import a JSON / NDJSON / CSV / BSON file into a collection (features/import-export.md). */
+/**
+ * Import a JSON / NDJSON / CSV / BSON file (or one of them in a zip) into a collection
+ * (features/import-export.md).
+ */
 export function ImportDialog({
   dialog,
   onClose
@@ -58,6 +63,8 @@ export function ImportDialog({
         file,
         format,
         metadataFile: null,
+        entry: null,
+        entries: [],
         // A collection opened from the tree keeps its name.
         collection: init.collection ?? (collectionNameFromFileName(file.name) || d.collection),
         options: {
@@ -115,6 +122,17 @@ export function ImportDialog({
             file={draft.file}
             onChange={chooseFile}
           />
+          {draft.entries.length > 1 && (
+            <Select<string>
+              label={t('import.zipEntry')}
+              value={draft.entry ?? ''}
+              onChange={(entry) => setDraft((d) => withEntry(d, entry))}
+              options={[
+                ...(draft.entry === null ? [{ value: '', label: t('import.zipEntryChoose') }] : []),
+                ...draft.entries.map((entry) => ({ value: entry, label: entry }))
+              ]}
+            />
+          )}
           <div className="grid grid-cols-3 gap-3">
             <Select<DataFormat>
               label={t('import.format')}
@@ -165,7 +183,10 @@ export function ImportDialog({
           </section>
         )}
         <ImportModeFields draft={draft} onChange={setDraft} typedConfirmation={typedConfirmation} />
-        <ImportPreview draft={draft} />
+        <ImportPreview
+          draft={draft}
+          onFields={(response) => setDraft((d) => withPreviewEntries(d, response))}
+        />
         {locked && (
           <InlineStatus tone="warning">
             {init.tabReadOnly !== undefined

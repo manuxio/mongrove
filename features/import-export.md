@@ -1,5 +1,5 @@
 ---
-title: Import and export (JSON, NDJSON, CSV, BSON) with background jobs
+title: Import and export (JSON, NDJSON, CSV, BSON, Excel) with background jobs
 slug: import-export
 status: implemented
 area: import-export
@@ -11,14 +11,15 @@ pr:
 superseded_by:
 ---
 
-# Import and export (JSON, NDJSON, CSV, BSON) with background jobs
+# Import and export (JSON, NDJSON, CSV, BSON, Excel) with background jobs
 
 ## Summary
 
 Export a collection (optionally filtered by a query), several collections, whole databases
-or any result view (query tab, aggregation editor, SmartShell) to JSON, NDJSON, CSV or
-mongodump-compatible BSON; import JSON, NDJSON, CSV and BSON files into a collection with
-insert, upsert or drop-and-insert modes. Every transfer runs as a background **job** with
+or any result view (query tab, aggregation editor, SmartShell) to JSON, NDJSON, CSV,
+mongodump-compatible BSON or Excel workbooks (`.xlsx`), optionally compressed with gzip or
+in a zip file; import JSON, NDJSON, CSV and BSON files (also gzipped, or inside a zip file)
+into a collection with insert, upsert or drop-and-insert modes. Every transfer runs as a background **job** with
 progress, rate, ETA and cancel (PROJECT.md §8, mockup `docs/mockups/09-export.png`).
 
 ## Problem
@@ -59,9 +60,9 @@ of documents).
      server and streamed, not only the page on screen) or *This page only* (the documents
      on screen). SmartShell results export the documents shown (running the code again
      could have side effects).
-2. **Format and fields**: four cards — *JSON array* (Extended JSON, one file), *JSON Lines*
+2. **Format and fields**: five cards — *JSON array* (Extended JSON, one file), *JSON Lines*
    (one document per line), *CSV* (for Excel and reports), *BSON* (mongorestore
-   compatible).
+   compatible), *Excel* (workbook, `.xlsx`; export only).
    - JSON / JSON Lines: *Extended JSON mode* — **Relaxed** (readable numbers and dates,
      default) or **Canonical** (every BSON type explicit, exact round trip); *Pretty print*
      (JSON array only).
@@ -69,16 +70,26 @@ of documents).
      all checked; sub-document fields as dotted paths (`caller.number`) when **Flatten
      subdocuments** is on, arrays always one cell. **Delimiter** (comma, semicolon, tab,
      pipe), **Header row**, **Dates** (ISO 8601 UTC or epoch milliseconds).
+   - Excel: the same **field list** as CSV and **Flatten subdocuments**; a hint says which
+     types become Excel values and that a full sheet continues on a new one. CSV's
+     *Delimiter*, *Header row* and *Dates* do not apply (a header row is always written,
+     dates are Excel dates).
    - BSON: *Write metadata* (`<collection>.metadata.json` with indexes and options).
-   - Every format: *Compress (gzip)*.
+   - Every format: **Compression** — *None* (default), *gzip (.gz)* or *zip (.zip)*. Excel
+     offers *None* and *zip* only (a workbook is already a zip file; a hint says so), and
+     switching to Excel turns a chosen gzip into *None*.
    - A **Preview** of the first three documents in the chosen format, produced by the same
      writer that runs the export.
 3. **Destination**
    - Desktop: one file (save dialog) for a single source; for several collections either a
      **folder** (`<folder>/<database>/<collection>.<ext>`, the mongodump layout) or a
-     **zip file** with the same layout.
+     **zip file** with the same layout. With *zip* compression a single source is saved as
+     `<collection>.zip` holding `<collection>.<ext>` (and, for BSON with metadata,
+     `<collection>.metadata.json` next to it); several collections always go to the zip
+     file or folder chosen above, and gzip with several files keeps one `.gz` per file
+     (none inside a zip file).
    - Server mode: the result is prepared on the server and **downloaded** by the browser
-     (a zip when the export has more than one file).
+     (a zip when the export has more than one file or zip compression is chosen).
 4. **Review and run**: a summary; *Export* starts the job and closes the dialog. The footer
    says *Large exports run in the background; you can keep working.*
 
@@ -87,7 +98,12 @@ of documents).
 - **File**: desktop: *Choose file…* (open dialog); server mode: a file picker that uploads
   the file to the server with an upload progress bar. The format is detected from the
   extension (`.json`, `.ndjson` / `.jsonl`, `.csv` / `.tsv`, `.bson`, each optionally
-  `.gz`) and can be changed. BSON: an optional metadata file (desktop: found automatically
+  `.gz`) and can be changed.
+- **Zip files** (`.zip`, detected by content like gzip): the zip's importable entries are
+  those with one of the extensions above (not `.metadata.json`, folders or `__MACOSX/`). One
+  entry is imported at once: when there is only one it is used; with several, a *File in
+  the zip* select lists them and *Import* stays disabled until one is chosen. The entry's
+  name gives the format. BSON: an optional metadata file (desktop: found automatically
   next to the `.bson` file; server mode: a second picker) to restore the indexes.
 - **Target**: database and collection (prefilled from the clicked node; a new name creates
   the collection).
@@ -100,7 +116,8 @@ of documents).
   **Drop collection, then insert** (danger).
 - **On error**: *Continue* (default; failed documents are listed) or *Stop at the first
   error*.
-- A **preview** of the first five documents as they will be inserted (with their types).
+- A **preview** of the first five documents as they will be inserted (with their types);
+  for a zip with several files it asks to choose one first.
 - *Import* starts the job.
 
 ### Jobs
@@ -110,8 +127,9 @@ of documents).
   the **Jobs popover**: one row per job, newest first, with kind and format, the source or
   target, a progress bar (determinate when the total is known), documents, bytes, rate and
   ETA, and *Cancel*. Finished rows show the outcome (documents written, inserted / upserted /
-  failed, files), the first document errors (*Show errors*), *Download* (server mode) and
-  *Dismiss*. *Clear finished* removes every finished row.
+  failed, files; Excel: the number of sheets when more than one and the cells cut to
+  32,767 characters, shown as a warning), the first document errors (*Show errors*),
+  *Download* (server mode) and *Dismiss*. *Clear finished* removes every finished row.
 - A **notification** appears at the bottom right when a job finishes (done, failed or
   cancelled), with *Show* (opens the popover) and, in server mode for exports, *Download*.
 - Several jobs can run at the same time; the interface stays responsive.
@@ -138,6 +156,35 @@ of documents).
   JSON text. Quoting follows RFC 4180 (cells with the delimiter, quotes or line breaks are
   quoted). With no field list (results of a pipeline or a shell), fields are taken from the
   first 100 documents, in order of appearance. Files are UTF-8 without a BOM.
+- **Excel values** (one row per document, the columns chosen as for CSV — the field list,
+  or the paths of the first 100 documents in order of appearance, flattened or not):
+  - `Int32` and `Double` are numbers (`NaN` and infinities are text: Excel has none).
+  - `Long` and `Decimal128` are numbers only when Excel keeps them unchanged: at most 15
+    significant digits (Excel's precision) inside the range of normal doubles; otherwise
+    they are **text** with their exact decimal value (`9007199254740993`), never a rounded
+    number.
+  - Booleans are Excel booleans; `null` and missing fields are empty cells.
+  - Dates are Excel dates (serial numbers, format `yyyy-mm-dd hh:mm:ss.000`) of the **UTC**
+    date and time (Excel has no time zones; the value shown is the UTC wall clock). Dates
+    Excel cannot show (before 1900-03-01, after 9999-12-31, or invalid) are ISO 8601 text.
+  - Strings, `ObjectId`, UUID / other binaries, regular expressions, arrays,
+    sub-documents (when not flattened) and the remaining types are text, exactly as in
+    CSV.
+  - Header row: the field paths, **bold**, **frozen** (the view scrolls under it), with an
+    **autofilter** over the sheet's data. Column widths are estimated from the header and
+    the first 100 documents (8 to 60 characters).
+  - Worksheets are named after the collection (`[]:*?/\` become `_`, at most 31
+    characters; `shell` for SmartShell results).
+- **Excel limits**:
+  - **Rows**: a sheet holds 1,048,576 rows with the header; the export then continues on
+    a new sheet `<collection> (2)`, `<collection> (3)`… each with the header again.
+  - **Columns**: more than 16,384 columns (a sheet's maximum) fail the export at once with
+    *Too many columns for an Excel sheet* — the columns are known after the first 100
+    documents, so nothing long is wasted, and no data is dropped silently.
+  - **Cells**: a text longer than 32,767 characters (Excel's limit) is cut and ends with
+    `…`; the job counts these cells and shows the number as a warning.
+- **Compression**: gzip compresses each file (`.gz`); zip writes the file(s) of the export
+  into one zip archive (deflate). Gzip is never applied inside a zip.
 - **BSON**: documents concatenated as written by `mongodump`; metadata file
   `{ "indexes": […], "options": {…}, "collectionName": "…", "type": "collection" | "view" }`
   in canonical Extended JSON. Gzip names the files `.bson.gz` / `.metadata.json.gz`.
@@ -149,6 +196,15 @@ of documents).
   `Int32` (or `Long` when larger). NDJSON reads one document per non-empty line. BSON reads
   length-prefixed documents (a document longer than 16 MiB + 16 KiB or shorter than 5 bytes
   ends the import with *Invalid BSON file*). Gzip is detected from the content.
+- **Zip import**: the file is a zip when it starts with a zip signature (whatever its
+  name). The central directory is read, then the chosen entry is streamed and inflated on
+  the fly (CRC and sizes checked; an entry named `.gz` is gunzipped too); nothing is
+  extracted to disk or loaded whole. Progress counts the entry's inflated bytes against its
+  size. A BSON entry with *Restore indexes* uses the metadata file chosen, or else the
+  `<name>.metadata.json[.gz]` entry next to it in the same zip. Encrypted entries and
+  compressions other than stored / deflate are refused (*This file of the zip cannot be
+  read*). Server mode keeps the upload size limit (`MONGROVE_MAX_IMPORT_BYTES`) of the zip
+  file itself.
 - **Errors per document**: a document that cannot be parsed or written is reported with its
   number (1-based) and, for line-based formats, its line; MongoDB's own message is kept.
   The first 100 errors are kept, the rest only counted. *Stop at the first error*
@@ -172,8 +228,9 @@ of documents).
 
 New namespace `importExport` (dialogs, jobs popover, notifications, menu and palette
 labels) and error codes under `errors:importExport.*`. Format names (JSON, NDJSON, CSV,
-BSON), Extended JSON, file extensions, database, collection and field names are not
-translated.
+BSON, Excel), Extended JSON, gzip, zip, file extensions, database, collection and field
+names are not translated. Excel worksheet names are the collection's (not translated); the
+cut-cell mark is `…`.
 
 ## Safety
 
@@ -196,8 +253,14 @@ translated.
 
 - **BSON types**: JSON / NDJSON in canonical mode and BSON keep every type exactly (round
   trip tested: ObjectId, Int32, Long, Double, Decimal128, Date, Binary / UUID, regular
-  expression, Timestamp, MinKey, MaxKey, nested arrays and documents). Relaxed mode and CSV
-  are lossy by design (numbers become JSON numbers; CSV is text).
+  expression, Timestamp, MinKey, MaxKey, nested arrays and documents). Relaxed mode, CSV
+  and Excel are lossy by design (numbers become JSON numbers; CSV is text; Excel keeps
+  numbers, booleans and dates and writes the other types as text). Excel never rounds a
+  `Long` or `Decimal128`: values Excel cannot hold exactly are text.
+- Excel files are SpreadsheetML (Office Open XML) workbooks, read by Excel, LibreOffice,
+  Google Sheets and other spreadsheet programs. Excel files are export only.
+- Zip files use ZIP64 records when needed (an entry, the archive or an offset past 4 GiB,
+  or more than 65,534 entries), which current zip tools and spreadsheet programs read.
 - The BSON export is readable by `mongorestore`; `mongodump` output is importable.
 - No new settings, no new files in the app data folder. Server mode stores temporary files
   in `<data dir>/transfers/` (emptied at start).
@@ -207,8 +270,10 @@ translated.
 ## Implementation notes
 
 - `src/main/services/import-export/`: format writers (`writers/`), readers (`readers/`),
-  CSV value formatting and type inference, a small streaming zip writer (stored + deflate,
-  data descriptors; no new dependency), `ExportService`, `ImportService`, and the
+  CSV value formatting and type inference, a small streaming zip writer (deflate, data
+  descriptors, ZIP64 when needed; no dependency; its thresholds can be lowered in tests),
+  the Excel writer (`xlsx-writer.ts`, `xlsx-values.ts`), the zip reader of imports
+  (`zip-reader.ts`), `ExportService`, `ImportService`, and the
   `JobManager` (jobs registry: ids, owners, throttled progress events every 250 ms, cancel
   through `AbortController`, finished-job retention).
 - IPC: `importExport:*` (export, import, previewExport, previewImport), `jobs:*` (list,
@@ -223,11 +288,35 @@ translated.
 - Renderer: `features/import-export/` (export and import dialogs, jobs store, status-bar
   indicator, popover, notifications, menu items).
 - Uses `csv-parse` (import) and `csv-stringify` (export), already dependencies.
+- **Excel writer**: written in Mongrove on top of the zip writer, without a dependency. It
+  streams SpreadsheetML: `[Content_Types].xml` (worksheets are the default `.xml` type, so
+  the number of sheets need not be known first), styles, then each worksheet as a deflated
+  zip entry written row by row with inline strings (no shared-strings table in memory),
+  then `xl/workbook.xml` and its relationships. Text is XML-escaped and characters XML 1.0
+  forbids are written as OOXML `_xHHHH_` escapes. `exceljs` (the usual choice) was
+  rejected: last release 4.4.0 in October 2023, `npm audit` reports 8 vulnerabilities in
+  its tree (2 high, through `unzipper`, `archiver`, `uuid`), it pulls about 480 packages,
+  and its streaming writer does not wait for the output to drain. Other streaming writers
+  either depend on the same vulnerable `archiver` or lack styles, frozen panes and
+  autofilters.
+- **Zip reader**: `yauzl` 3.4.0 (MIT, no audit findings, one small dependency): reads the
+  central directory (ZIP64 included) and streams one entry with CRC and size checks.
+- IPC: no new channel. `ExportOptions.compression` (`none` / `gzip` / `zip`) replaced the
+  boolean `gzip` (main still reads `gzip: true` / `false` from an older client as
+  `gzip` / `none`; the dialog's options are not stored anywhere, so there is nothing else
+  to migrate). `ImportRequest.entry` and `ImportPreviewRequest.entry` choose a zip entry;
+  `ImportPreviewResponse.entries` / `entry` list them. `JobResult.sheets` and
+  `truncatedCells` report Excel exports.
 
 ## Tests
 
-- Unit tests against `mongodb-memory-server`: every format round trip with all BSON types,
-  CSV formatting and type inference, upsert and drop modes with typed confirmation, stop /
+- Unit tests against `mongodb-memory-server`: every format round trip with all BSON types
+  (also gzipped and zipped), CSV formatting and type inference, Excel cells (types, dates,
+  digits, escapes, names), Excel workbooks read back with an independent zip reader and a
+  strict XML parser (header style, frozen row, autofilter, widths, sheet split and cell
+  cut with lowered limits, too many columns, cancel), ZIP64 with lowered thresholds
+  checked with `yauzl` and Windows' `bsdtar`, zip imports (one entry, a chosen entry,
+  BSON indexes from the same zip), upsert and drop modes with typed confirmation, stop /
   continue on errors, restore indexes, cancel in the middle of a 50 000-document export and
   import, gzip, zip layout; the job manager (throttling, ownership, limits); path grants;
   server routes (authentication, owner checks, size limit, CSRF, expiry).
@@ -246,3 +335,6 @@ translated.
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — Excel (`.xlsx`) export: typed cells, header, sheet split and cell limit
+- 2026-12-16 — Compression choice (none / gzip / zip) for every format, ZIP64 in the zip
+  writer, import of a file inside a zip

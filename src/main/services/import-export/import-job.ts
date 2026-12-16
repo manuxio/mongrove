@@ -29,6 +29,7 @@ import { valueAtPath } from './csv-values'
 import { isFileSystemError, yieldToEventLoop } from './export-job'
 import { JobFailure, type JobContext } from './job-manager'
 import { readDocuments, type ReadItem, type ReaderInfo } from './readers'
+import { chooseEntry, isZipFile, openEntryStream, openZip } from './zip-reader'
 
 export const IMPORT_BATCH_DOCUMENTS = 1000
 export const IMPORT_BATCH_BYTES = 8 * 1024 * 1024
@@ -48,39 +49,94 @@ async function isGzip(path: string): Promise<boolean> {
   }
 }
 
-/** The file as a byte stream (gunzipped when it starts with the gzip magic number). */
-export async function openInput(
-  path: string,
-  counter: ByteCounter,
-  signal?: AbortSignal
-): Promise<Readable> {
-  const gzip = await isGzip(path)
-  const raw = createReadStream(path, {
-    highWaterMark: 256 * 1024,
-    ...(signal ? { signal } : {})
-  })
-  const count = new Transform({
+function counting(counter: ByteCounter): Transform {
+  return new Transform({
     transform(chunk: Buffer, _encoding, callback) {
       counter.bytes += chunk.length
       callback(null, chunk)
     }
   })
-  const ignore = (): void => undefined
-  return gzip ? pipeline(raw, count, createGunzip(), ignore) : pipeline(raw, count, ignore)
 }
 
-/** Reads a (possibly gzipped) metadata file and returns its index descriptions. */
-export async function readIndexMetadata(path: string): Promise<Document[]> {
-  let bytes = await readFile(path)
-  if (bytes[0] === 0x1f && bytes[1] === 0x8b) bytes = gunzipSync(bytes)
+/** Where the bytes come from: the file itself, or one entry of a zip file. */
+export interface InputSource {
+  path: string
+  /** Zip files: the entry to read (default: the only importable one). */
+  entry?: string
+}
+
+export interface OpenedInput {
+  stream: Readable
+  /** Zip files: the entry read and its inflated size (progress counts inflated bytes). */
+  zip?: { entry: string; size: number }
+}
+
+/**
+ * The file as a byte stream: a zip's entry is inflated (and gunzipped when named `.gz`),
+ * a file starting with the gzip magic number is gunzipped. The counter counts the bytes
+ * read from the file, or the inflated bytes of the zip entry.
+ */
+export async function openInput(
+  source: InputSource,
+  counter: ByteCounter,
+  signal?: AbortSignal
+): Promise<OpenedInput> {
+  const ignore = (): void => undefined
+  if (await isZipFile(source.path)) {
+    const zip = await openZip(source.path)
+    let raw: Readable
+    let entryName: string
+    let size: number
+    try {
+      const entry = chooseEntry(zip, source.entry)
+      entryName = entry.fileName
+      size = entry.uncompressedSize
+      raw = await openEntryStream(zip, entry)
+    } catch (error) {
+      zip.close()
+      throw error
+    }
+    if (signal) {
+      const abort = (): void => {
+        raw.destroy(new Error('Aborted'))
+      }
+      if (signal.aborted) abort()
+      else signal.addEventListener('abort', abort, { once: true })
+    }
+    const stream = /\.gz$/i.test(entryName)
+      ? pipeline(raw, counting(counter), createGunzip(), ignore)
+      : pipeline(raw, counting(counter), ignore)
+    return { stream, zip: { entry: entryName, size } }
+  }
+  const gzip = await isGzip(source.path)
+  const raw = createReadStream(source.path, {
+    highWaterMark: 256 * 1024,
+    ...(signal ? { signal } : {})
+  })
+  const count = counting(counter)
+  return {
+    stream: gzip ? pipeline(raw, count, createGunzip(), ignore) : pipeline(raw, count, ignore)
+  }
+}
+
+/** Index descriptions of a (possibly gzipped) metadata file's bytes. */
+export function indexesOfMetadata(raw: Buffer): Document[] {
+  const bytes = raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw
   const metadata = EJSON.parse(bytes.toString('utf8'), { relaxed: false }) as Document
   const indexes: unknown = metadata['indexes']
   return Array.isArray(indexes) ? (indexes as Document[]) : []
 }
 
+/** Reads a (possibly gzipped) metadata file and returns its index descriptions. */
+export async function readIndexMetadata(path: string): Promise<Document[]> {
+  return indexesOfMetadata(await readFile(path))
+}
+
 export interface ImportJobInput {
   collection: Collection
   path: string
+  /** Zip files: the entry to import. */
+  entry?: string
   totalBytes: number
   format: DataFormat
   options: ImportOptions
@@ -293,7 +349,13 @@ export async function runImport(input: ImportJobInput, context: JobContext): Pro
   }
 
   try {
-    stream = await openInput(input.path, counter, context.signal)
+    const opened = await openInput(
+      { path: input.path, ...(input.entry !== undefined ? { entry: input.entry } : {}) },
+      counter,
+      context.signal
+    )
+    stream = opened.stream
+    if (opened.zip) context.progress({ totalBytes: opened.zip.size })
     const parse: ImportParseOptions = options
     const info: ReaderInfo = {}
     // A file that cannot be read further (truncated BSON, broken CSV) still gets the

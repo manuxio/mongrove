@@ -1,5 +1,5 @@
 /** File names of exported namespaces (features/import-export.md, "File names"). */
-import { extensionOf, type DataFormat, type Namespace } from '@shared/types/import-export'
+import { extensionOf, type ExportFormat, type Namespace } from '@shared/types/import-export'
 
 // eslint-disable-next-line no-control-regex -- control characters are what it removes
 const UNSAFE = /[<>:"/\\|?*\u0000-\u001f]/g
@@ -26,7 +26,7 @@ export interface NamespaceFiles {
  */
 export function namespaceFileNames(
   namespaces: readonly Namespace[],
-  format: DataFormat,
+  format: ExportFormat,
   gzip: boolean
 ): NamespaceFiles[] {
   const used = new Set<string>()

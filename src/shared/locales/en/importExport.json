@@ -79,13 +79,15 @@
       "json": "JSON array",
       "ndjson": "JSON Lines",
       "csv": "CSV",
-      "bson": "BSON"
+      "bson": "BSON",
+      "xlsx": "Excel"
     },
     "descriptions": {
       "json": "Extended JSON, one file",
       "ndjson": "One document per line",
       "csv": "For Excel and reports",
-      "bson": "mongorestore compatible"
+      "bson": "mongorestore compatible",
+      "xlsx": "Workbook (.xlsx)"
     },
     "options": "Options",
     "ejsonMode": "Extended JSON mode",
@@ -102,7 +104,14 @@
     "flatten": "Flatten subdocuments",
     "metadata": "Write metadata",
     "metadataHint": "A .metadata.json file with the indexes and options of each collection.",
-    "gzip": "Compress (gzip)",
+    "compression": "Compression",
+    "compressions": {
+      "none": "None",
+      "gzip": "gzip (.gz)",
+      "zip": "zip (.zip)"
+    },
+    "xlsxNoGzip": "An Excel workbook is already compressed, so gzip is not offered.",
+    "xlsxHint": "Numbers, booleans and dates (UTC) become Excel values; other types are text. A sheet holds 1,048,576 rows: larger exports continue on a new sheet.",
     "fieldsAuto": "The columns are taken from the first documents."
   },
   "delimiters": {
@@ -127,6 +136,7 @@
   "destination": {
     "download": "The file is prepared on the server, then your browser downloads it.",
     "downloadZip": "The files are prepared on the server in a zip file, then your browser downloads it.",
+    "downloadZipped": "The file is prepared on the server in a zip file, then your browser downloads it.",
     "layoutLabel": "Destination type",
     "folder": "Folder",
     "zip": "Zip file",
@@ -134,7 +144,9 @@
     "chooseFile": "Choose file…",
     "chooseFolder": "Choose folder…",
     "none": "Nothing chosen yet",
-    "metadataNext": "The metadata file is written next to the BSON file."
+    "metadataNext": "The metadata file is written next to the BSON file.",
+    "metadataInZip": "The metadata file is written in the zip, next to the BSON file.",
+    "zipped": "The file is written inside a zip file."
   },
   "review": {
     "format": "Format",
@@ -155,6 +167,8 @@
     "format": "Format",
     "database": "Database",
     "collection": "Collection",
+    "zipEntry": "File in the zip",
+    "zipEntryChoose": "Choose a file…",
     "csvOptions": "CSV options",
     "types": "Types",
     "typesInfer": "Detect types",
@@ -206,7 +220,8 @@
   },
   "importPreview": {
     "label": "Preview of the first documents",
-    "empty": "No documents found."
+    "empty": "No documents found.",
+    "chooseEntry": "The zip holds several files: choose the one to import."
   },
   "jobs": {
     "title": "Jobs",
@@ -228,6 +243,8 @@
     "failedPlain": "Failed.",
     "cancelled": "Cancelled after {count, plural, one {# document} other {# documents}}.",
     "exported": "{count, plural, one {# document} other {# documents}} exported to {files, plural, one {# file} other {# files}}.",
+    "sheets": "Written on {count, plural, one {# sheet} other {# sheets}}.",
+    "truncatedCells": "{count, plural, one {# cell was} other {# cells were}} cut to {limit} characters.",
     "imported": "{inserted, number} inserted, {upserted, number} upserted, {modified, number} replaced, {failed, number} failed.",
     "indexErrors": "{count, plural, one {# index} other {# indexes}} could not be created.",
     "documentError": "Document {index, number}: {message}",
