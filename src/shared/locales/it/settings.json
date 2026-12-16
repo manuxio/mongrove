@@ -6,6 +6,7 @@
     "appearance": "Aspetto",
     "queries": "Query e risultati",
     "connections": "Connessioni",
+    "shell": "SmartShell",
     "about": "Informazioni su Mongrove"
   },
   "language": {
@@ -98,6 +99,15 @@
       "ask": "Chiedi",
       "always": "Sempre",
       "never": "Mai"
+    }
+  },
+  "shell": {
+    "lockedTimeLimit": {
+      "label": "Limite di tempo sulle connessioni bloccate",
+      "hint": "Si applica a ogni operazione di una shell bloccata in sola lettura che non imposta il proprio maxTimeMS.",
+      "none": "Nessun limite",
+      "seconds": "{count, plural, one {# secondo} other {# secondi}}",
+      "minutes": "{count, plural, one {# minuto} other {# minuti}}"
     }
   },
   "about": {

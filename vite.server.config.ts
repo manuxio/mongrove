@@ -14,12 +14,23 @@ export default defineConfig({
   define: { __MONGROVE_VERSION__: JSON.stringify(pkg.version) },
   publicDir: false,
   build: {
-    ssr: resolve(import.meta.dirname, 'src/server/main.ts'),
+    ssr: true,
     outDir: 'out/server',
     emptyOutDir: true,
     target: 'node24',
     sourcemap: true,
     minify: false,
-    rollupOptions: { output: { format: 'es', entryFileNames: 'main.js' } }
+    rollupOptions: {
+      // The server and the SmartShell worker process it forks (features/smartshell.md).
+      input: {
+        main: resolve(import.meta.dirname, 'src/server/main.ts'),
+        'shell-worker': resolve(import.meta.dirname, 'src/main/services/shell/worker-entry.ts')
+      },
+      output: {
+        format: 'es',
+        entryFileNames: '[name].js',
+        chunkFileNames: 'chunks/[name]-[hash].js'
+      }
+    }
   }
 })

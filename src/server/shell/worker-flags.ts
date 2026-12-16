@@ -1,0 +1,61 @@
+/**
+ * Node flags of the SmartShell worker in server mode (features/smartshell.md, "Safety").
+ *
+ * The worker runs user code, which can always reach `process` (for example through
+ * `db.constructor.constructor("return process")()`). Node's permission model limits what that
+ * code can do: it may read only the app's own code (the built server and node_modules), so
+ * the data folder (secrets, users, settings) and the rest of the disk are out of reach; it
+ * may not write files, start processes or worker threads, or load native addons. Network
+ * access is not restricted by Node 24 (the worker must reach MongoDB anyway).
+ *
+ * Optional native dependencies of the driver (kerberos, os-dns-native, client-side
+ * encryption…) fail to load and are skipped; system CA stores are not read, so TLS trusts
+ * Node's bundled root certificates plus the CA given in the connection.
+ */
+import { existsSync } from 'node:fs'
+import { dirname, join, posix, resolve, win32 } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+export const SHELL_WORKER_HEAP_MB = 512
+
+/**
+ * The app root: the nearest folder above this file that holds a package.json (`/app` when
+ * built into `/app/out/server`), or two levels up when none is found.
+ */
+export function defaultAppDir(from: string = dirname(fileURLToPath(import.meta.url))): string {
+  let dir = from
+  for (;;) {
+    if (existsSync(join(dir, 'package.json'))) return dir
+    const parent = dirname(dir)
+    if (parent === dir) return resolve(from, '..', '..')
+    dir = parent
+  }
+}
+
+/**
+ * Windows: the permission checks compare paths case-sensitively, and the drive letter of the
+ * worker's module paths follows the script path it was started with (`c:` or `C:`).
+ */
+function driveVariants(path: string, platform: NodeJS.Platform): string[] {
+  const match = /^([a-zA-Z]):/.exec(path)
+  if (platform !== 'win32' || !match) return [path]
+  const rest = path.slice(1)
+  return [match[1]!.toUpperCase() + rest, match[1]!.toLowerCase() + rest]
+}
+
+export function shellWorkerExecArgv(
+  appDir: string = defaultAppDir(),
+  platform: NodeJS.Platform = process.platform
+): string[] {
+  const path = platform === 'win32' ? win32 : posix
+  const root = path.resolve(appDir)
+  // A folder grants read access to everything below it.
+  const readable = [path.join(root, 'out', 'server'), path.join(root, 'node_modules')]
+  return [
+    `--max-old-space-size=${SHELL_WORKER_HEAP_MB}`,
+    '--permission',
+    ...readable
+      .flatMap((dir) => driveVariants(dir, platform))
+      .map((dir) => `--allow-fs-read=${dir}`)
+  ]
+}

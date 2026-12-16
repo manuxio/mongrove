@@ -1,4 +1,7 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { join } from 'node:path'
+import { app, BrowserWindow, ipcMain, webContents } from 'electron'
+import { IPC_EVENTS } from '@shared/ipc-contract'
+import type { ShellOutputEvent } from '@shared/types/shell'
 import type { AppInfo } from '@shared/types/settings'
 import { createConnectionServices, type ConnectionServices } from '../services/connections'
 import { DatabaseAdminService } from '../services/database-admin/database-admin-service'
@@ -14,11 +17,15 @@ import { SessionService } from '../services/session/session-service'
 import { HistoryService } from '../services/history/history-service'
 import { LibraryService } from '../services/library/library-service'
 import { SettingsService } from '../services/settings/settings-service'
+import { mongoshRuntimeVersion } from '../services/shell/runtime-version'
+import { ShellService } from '../services/shell/shell-service'
+import { utilityLauncher } from '../services/shell/utility-launcher'
 import { WindowManager } from '../windows/window-manager'
 import { electronShowOpenDialog } from './dialog'
 import { createInvokeListener, type Broadcaster, type IpcRegistrar } from './handler'
 import { registerIpcWith } from './register'
 import type { SenderTrust } from './sender'
+import { shellWindowKey, webContentsIdOf, type ShellIpcDependencies } from './shell'
 
 export type { SenderTrust } from './sender'
 
@@ -65,6 +72,7 @@ export interface RegisterIpcOptions {
   windowManager: WindowManager
   sessionService: SessionService
   historyLibrary?: { history: HistoryService; library: LibraryService }
+  shell?: ShellIpcDependencies
   trust: SenderTrust
 }
 
@@ -98,6 +106,8 @@ export interface MainProcessServices {
   connections: ConnectionServices
   windowManager: WindowManager
   sessionService: SessionService
+  /** SmartShell sessions; close them all on quit. */
+  shellService: ShellService
   /** Removes event wiring (call on quit if needed). */
   dispose: () => void
 }
@@ -154,6 +164,7 @@ export async function setupMainProcess(
   const stopRetaining = connections.store.onChange(() =>
     sessionService.retainRecentTabs(connectionIds())
   )
+  const shellService = createDesktopShellService(settingsService, connections)
   const windowManager = new WindowManager({
     preloadPath: options.preloadPath,
     rendererDir: options.rendererDir,
@@ -174,11 +185,66 @@ export async function setupMainProcess(
     windowManager,
     sessionService,
     historyLibrary: { history: historyService, library: libraryService },
+    shell: { shell: shellService, onStarted: (_owner, event) => watchShellOwner(event.sender?.id) },
     trust: { rendererDir: options.rendererDir, devServerUrl: options.devServerUrl }
   })
+  const stopShellWiring = [
+    // Guards follow the settings (time limit of locked shells, page size of new workers).
+    settingsService.onChange(() => shellService.refreshGuards()),
+    // A shell cannot outlive its connection.
+    connections.manager.onStatus((status) => {
+      if (status.state === 'disconnected' || status.state === 'error') {
+        shellService.closeConnection(status.connectionId)
+      }
+    })
+  ]
+  const watchedOwners = new Set<number>()
+  /** Closes a window's shells when its page goes away (closed, reloaded or crashed). */
+  const watchShellOwner = (id: number | undefined): void => {
+    if (id === undefined || watchedOwners.has(id)) return
+    const contents = webContents.fromId(id)
+    if (!contents || contents.isDestroyed()) return
+    watchedOwners.add(id)
+    const close = (): void => shellService.closeOwner(shellWindowKey(id))
+    contents.once('destroyed', () => {
+      watchedOwners.delete(id)
+      close()
+    })
+    contents.on('render-process-gone', close)
+    contents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) close()
+    })
+  }
   const dispose = (): void => {
     stopRetaining()
+    stopShellWiring.forEach((stop) => stop())
     disposeIpc()
   }
-  return { settingsService, connections, windowManager, sessionService, dispose }
+  return { settingsService, connections, windowManager, sessionService, shellService, dispose }
+}
+
+/** Sends a shell event to the webContents that owns the session, and to nobody else. */
+function sendShellOutput(ownerKey: string, event: ShellOutputEvent): void {
+  const id = webContentsIdOf(ownerKey)
+  const contents = id === undefined ? undefined : webContents.fromId(id)
+  if (contents && !contents.isDestroyed()) contents.send(IPC_EVENTS.shell.output, event)
+}
+
+/** SmartShell in the desktop app: one Electron utility process per shell tab. */
+function createDesktopShellService(
+  settingsService: SettingsService,
+  connections: ConnectionServices
+): ShellService {
+  const runtimeVersion = mongoshRuntimeVersion()
+  return new ShellService({
+    // Built next to the main bundle (out/main/shell-worker.js).
+    launch: utilityLauncher(join(__dirname, 'shell-worker.js'), runtimeVersion),
+    clientSettings: (connectionId, appName) =>
+      connections.manager.separateClientSettings(connectionId, appName),
+    batchSize: () => settingsService.get().query.pageSize,
+    lockedTimeLimitMs: () => settingsService.get().shell.lockedTimeLimitMs,
+    allowNewConnections: true,
+    emit: sendShellOutput,
+    runtimeVersion
+  })
 }

@@ -44,7 +44,7 @@ function start(): void {
       preloadPath: join(__dirname, '../preload/index.cjs'),
       devServerUrl: !app.isPackaged ? devServerUrl : undefined
     })
-    const { settingsService, connections, sessionService } = services
+    const { settingsService, connections, sessionService, shellService } = services
     const windows = services.windowManager
     windowManager = windows
 
@@ -76,6 +76,8 @@ function start(): void {
       // Freeze and write the session first: closing the connections makes the windows drop
       // their tabs, which must not reach the saved session.
       sessionService.freeze()
+      // Shell workers are child processes: end them before the connections close.
+      shellService.closeAll()
       void sessionService
         .flush()
         .catch(() => undefined)
