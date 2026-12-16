@@ -1,7 +1,7 @@
 ---
 title: Server mode (Docker / Kubernetes)
 slug: server-mode
-status: accepted
+status: implemented
 area: other
 authors: ["@manuxio"]
 created: 2026-12-15
@@ -17,7 +17,8 @@ superseded_by:
 
 Mongrove can also run as a web application: a Node server, packaged as a container for
 docker-compose or Kubernetes, serves the same interface to the browser and makes every
-MongoDB connection itself. Users sign in with OAuth2 (simulated for now). Global admins
+MongoDB connection itself. Users sign in with OpenID Connect (or a simulated sign-in for
+development and demos). Global admins
 manage the connections and assign them to users, or to groups of users, with read or read
 & write access.
 
@@ -37,7 +38,12 @@ Today the only option is to give each person the connection string.
 
 - Opening the server's URL without a session redirects to the sign-in flow
   (`/auth/login`).
-- With the **simulated provider** (the only one for now), the sign-in page lists the
+- With an **OpenID Connect provider** (`MONGROVE_AUTH=oidc`), `/auth/login` redirects to
+  the provider's sign-in page; the provider sends the browser back to `/auth/callback`.
+  If the sign-in fails, Mongrove shows a short page with the reason (refused by the
+  provider, expired or already used, cannot be verified, provider unreachable) and a
+  **Try again** button that keeps the return path.
+- With the **simulated provider** (`MONGROVE_AUTH=mock`), the sign-in page lists the
   configured test users (with their groups) and also accepts a free `sub`, display name,
   email and a comma-separated **Groups** field (semicolon-separated when a value contains
   commas, such as an LDAP DN). A banner says "Simulated sign-in — not for production".
@@ -57,8 +63,9 @@ Today the only option is to give each person the connection string.
   it. This covers "Unlock editing", document edits, paste, import, drops, `$out` and
   `$merge`. The connection's own "read-only by default" setting still applies on top for
   read & write users.
-- With **read & write** access, everything the connection allows is available,
-  including SmartShell (Phase 4).
+- With **read & write** access, everything the connection allows is available.
+- **SmartShell** is offered only to users an admin granted it to, directly or through a
+  group (see "SmartShell permission" below); without it the SmartShell entries are hidden.
 - Settings (language, theme, accent, query defaults…) are per user and stored on the
   server.
 - The tab session is per user and per browser tab. Recent tabs of a disconnected
@@ -78,7 +85,8 @@ page with three sections.
    - **Users table.** It lists every `sub` that has signed in at least once, plus any
      `sub` an admin adds by hand before that user's first sign-in. Each row shows the
      `sub`, name and email, the user's **groups** as badges (accent: added in Mongrove;
-     neutral: from sign-in; the tooltip says which), and last sign-in.
+     neutral: from sign-in; the tooltip says which), the **SmartShell** permission and
+     last sign-in.
    - **Access matrix.** A **Groups** section on top and a **Users** section below, one
      row each, one column per connection. Each cell is **None**, **Read** or **Read &
      write**. Changes are saved immediately and apply live:
@@ -93,6 +101,25 @@ page with three sections.
      write" in the matrix.
 3. **Groups** (see "Groups" below): the list of groups with member count and source
    badges, and the selected group's details and members.
+
+### SmartShell permission
+
+SmartShell runs user code on the server (features/smartshell.md, rule 6), so an admin
+decides who may use it:
+
+- nobody has it by default; global admins always have it;
+- **Users table**: a SmartShell switch per user (the user's own grant). Admins show it on
+  and disabled ("Always (admin)"); a user who has it through a group shows "Through a
+  group" next to the switch;
+- **Groups**: a managed group's details have a SmartShell section with a switch; the
+  group's members (local or from sign-in) get the permission;
+- granting asks to confirm a warning: "SmartShell runs code on the server. This user will
+  be able to do on the databases whatever the connection's MongoDB user allows: Mongrove's
+  access levels and locks are not a guarantee." (for a group: "The members of this
+  group…"); revoking applies at once, without a confirmation;
+- a change applies live like access changes: the user's sessions get the new permission
+  (`CurrentUser.canUseShell`, read again on `access:changed`) and, when it is revoked,
+  their open shells are closed at once.
 
 ### Groups
 
@@ -133,10 +160,9 @@ Access can be given to a group instead of to each user.
 
 ### Groups from an OpenID Connect provider
 
-> **Status.** The claim settings below (`MONGROVE_OIDC_GROUPS_*`) apply when the OIDC
-> provider is implemented (Phase 1b, "Real OIDC provider"). **Provider names**, the
-> resolution of claim values, the "From sign-in" list and the last sign-in details are
-> implemented now, and work with the mock provider.
+> **Status.** Implemented. The claim settings (`MONGROVE_OIDC_GROUPS_*`) apply to the OIDC
+> provider; provider names, the resolution of claim values, the "From sign-in" list and
+> the last sign-in details work with both providers.
 
 Identity providers send group membership in very different ways. Mongrove reads one claim,
 turns it into a list of strings, normalises them, and matches them against the provider
@@ -166,7 +192,7 @@ names of its groups.
 - a **single string**, split by `MONGROVE_OIDC_GROUPS_SEPARATOR`: `auto` (default: commas,
   semicolons and whitespace) or a fixed separator;
 - an **array of objects**, with `MONGROVE_OIDC_GROUPS_FIELD` naming the property that holds
-  the group name.
+  the group name (default `name`).
 
 Values are trimmed; empty values and duplicates are dropped. Values of any other type are
 ignored, with a warning in the server log that does not contain the values.
@@ -179,7 +205,9 @@ ignored, with a warning in the server log that does not contain the values.
   common name of an LDAP DN, `^CN=([^,]+)`; the last segment of a Keycloak group path,
   `([^/]+)$`.
 - At most **500 values** are kept per sign-in; values longer than **256 characters** are
-  dropped.
+  dropped (after the pattern, so a long DN whose common name is short is kept).
+- Order: values are trimmed, passed through the pattern, then the case rule; a value is
+  dropped if it ends up empty.
 
 #### 4. Provider names (implemented now)
 
@@ -210,7 +238,8 @@ ignored, with a warning in the server log that does not contain the values.
 #### 5. Edge cases
 
 - **Azure AD overage:** a user in more than 200 groups gets `_claim_names` /
-  `_claim_sources` instead of `groups` in the token, and Mongrove then sees no groups.
+  `_claim_sources` instead of `groups` in the token, and Mongrove then sees no groups (the
+  server log says so at sign-in).
   Configure the app registration to emit "Groups assigned to the
   application". Calling Microsoft Graph to fetch the groups is out of scope.
 - **Keycloak "Full group path"** produces values like `/team/dba`: use
@@ -241,10 +270,10 @@ ignored, with a warning in the server log that does not contain the values.
 
 ### Authentication
 
-- **OAuth2 / OIDC is the target.** Behind it sits an `AuthProvider` interface. Two
-  providers are planned:
-  - `mock`: implemented now.
-  - `oidc`: authorization code + PKCE, later.
+- **OpenID Connect.** Behind sign-in sits an `AuthProvider` interface with two providers:
+  - `oidc`: a real OpenID Connect provider, authorization code + PKCE (see "OpenID Connect
+    provider" below);
+  - `mock`: simulated sign-in for development and demos.
 - **Mock provider:**
   - It is enabled only with `MONGROVE_AUTH=mock`. The server logs a warning at start and
     shows the banner described above.
@@ -255,7 +284,7 @@ ignored, with a warning in the server log that does not contain the values.
     following the `MONGROVE_OIDC_GROUPS_*` settings instead.
   - It issues the same session as the real flow, so the rest of the server is identical.
 - **Sessions:**
-  - Server-side sessions with a random 256-bit id in the cookie `mongrove_sid`. The
+  - The same for both providers. Server-side sessions with a random 256-bit id in the cookie `mongrove_sid`. The
     cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when
     `MONGROVE_COOKIE_SECURE=true` (the default when `MONGROVE_PUBLIC_URL` is https).
   - Idle timeout 8 h, absolute 24 h.
@@ -267,6 +296,76 @@ ignored, with a warning in the server log that does not contain the values.
   sign-in).
 - **Claim groups:** the claim values of the latest sign-in replace the user's previous
   ones, for all their sessions (access is decided per user).
+
+### OpenID Connect provider
+
+`MONGROVE_AUTH=oidc` (implemented with `openid-client`).
+
+- **Discovery:** the provider's metadata comes from
+  `<MONGROVE_OIDC_ISSUER>/.well-known/openid-configuration`, read in the background at start
+  and cached. If the provider is unreachable, sign-ins show "cannot be reached" and the
+  discovery is tried again (at most every 5 seconds). Every request to the provider times
+  out after 10 seconds.
+- **Client:** `MONGROVE_OIDC_CLIENT_ID`, plus a secret from `MONGROVE_OIDC_CLIENT_SECRET` or
+  from the file named by `MONGROVE_OIDC_CLIENT_SECRET_FILE` (a mounted Kubernetes Secret).
+  Without a secret the client is public (PKCE only). Token endpoint authentication: `auto`
+  (`client_secret_basic` when the provider lists it or lists nothing, else
+  `client_secret_post`), or forced with `MONGROVE_OIDC_TOKEN_AUTH_METHOD`.
+- **Redirect URIs** are derived from `MONGROVE_PUBLIC_URL`: `/auth/callback` (sign-in) and
+  `/auth/signed-out` (after signing out at the provider). Both must be registered at the
+  provider.
+- **Flow:** `GET /auth/login` creates a pending sign-in (random `state`, `nonce` and PKCE
+  `code_verifier`, S256 challenge) and redirects to the authorization endpoint with
+  `response_type=code` and the scopes of `MONGROVE_OIDC_SCOPES` (default
+  `openid profile email`; `openid` is required).
+  - The pending sign-in lives in memory for 10 minutes (at most 10,000; the oldest go
+    first), keyed by `state` and bound to the browser by an HttpOnly cookie
+    `mongrove_oidc` (`Path=/auth`, `SameSite=Lax`, `Secure` like the session cookie). The
+    cookie value is reused, so sign-ins started in two tabs both complete.
+  - `GET /auth/callback` takes the pending sign-in out (it is used once, even on failure),
+    checks the binding cookie, then exchanges the code (with the `code_verifier`) and
+    validates the ID token: signature against the provider's JWKS, `iss`, `aud`, `exp`,
+    `iat` not in the future, `nonce`, and the `iss` authorization response parameter when
+    the provider supports it. `MONGROVE_OIDC_CLOCK_TOLERANCE` (default 30 s, at most
+    600 s) is the accepted clock difference.
+  - An `error` from the provider (e.g. `access_denied`) shows the "refused" page; only the
+    error code is logged.
+- **Profile:** `sub` from the ID token (at most 256 characters, otherwise the sign-in
+  fails). The name is the first of `name`, `preferred_username`, `email` and `sub`; the
+  email is `email`. UserInfo values win over the ID token's.
+- **UserInfo** is called, when the provider has the endpoint, if the groups are read from
+  it (`MONGROVE_OIDC_GROUPS_SOURCE` `userinfo` or `both`) or the ID token lacks a name or an
+  email. Its `sub` must match. If the call fails the sign-in fails: signing in without the
+  groups would silently change the user's access.
+- **Groups:** see "Groups from an OpenID Connect provider". The groups are read from the ID
+  token and/or UserInfo only, never from the access token (which is meant for the
+  provider's APIs, not for Mongrove).
+- **Tokens kept:** the ID token stays with the session, in memory only, as the
+  `id_token_hint` of the provider sign-out. Access and refresh tokens are dropped after
+  the sign-in: Mongrove never calls the provider's APIs for the user, and sessions have
+  their own lifetime (8 h idle, 24 h absolute), after which the user signs in again
+  (silently when the provider's session is still open).
+- **Sign-out:** `POST /auth/logout` ends Mongrove's session, then:
+  - `MONGROVE_OIDC_LOGOUT=provider` (default) and the provider has an
+    `end_session_endpoint`: RP-initiated logout with `id_token_hint`, `client_id` and
+    `post_logout_redirect_uri=<public URL>/auth/signed-out`. It is a small page that
+    navigates there on its own (`<meta http-equiv="refresh">` plus a **Continue** link),
+    not a redirect: browsers apply the sign-out form's `form-action 'self'` to the
+    redirects of the submission too;
+  - otherwise (or with `local`): a redirect to `/auth/signed-out`, "You signed out of
+    Mongrove" with a **Sign in** button. Not straight to `/auth/login`, which would sign
+    the user back in at once through the provider's session.
+- **Logs** contain the issuer, the client id, `sub` values, error codes and validation
+  messages; never the client secret, codes, tokens or claim values.
+- **Start-up checks:** `MONGROVE_OIDC_ISSUER` (https; plain http only on loopback or with
+  `MONGROVE_OIDC_ALLOW_HTTP=true`, with a warning) and `MONGROVE_OIDC_CLIENT_ID` are
+  required; every other OIDC variable is validated too (enumerations, the scopes, the
+  tolerance, the pattern compiles and has exactly one capture group, not both secret
+  variables). The server lists every problem and does not start.
+- **MCP:** the MCP authorization server stays Mongrove's own (see `features/mcp-server.md`);
+  it sends a user without a session through this sign-in. Right after an OIDC sign-in the
+  consent page is shown even for a client the user already allowed (the browser comes
+  from the provider's pages).
 
 ### Transport
 
@@ -293,15 +392,20 @@ ignored, with a warning in the server log that does not contain the values.
   - `user`: settings, session, current user
   - `admin`: connection management, access management, MCP administration
   - `connection:read`: explorer, find, count, explain
-  - `connection:write`: future write channels and SmartShell
+  - `connection:write`: document, index and collection changes, bulk changes, `$out` /
+    `$merge`
+  - `shell`: the SmartShell permission (a live lookup in the access store); `shell:start`
+    also needs read access to the connection (a read user gets the read-only guard)
 - **Enforcement:** policies are enforced on the server before the handler runs. The UI
   hiding things is a convenience, not the protection.
 - **Live re-evaluation:** every change that may alter someone's effective access —
   assignments, group memberships, group deletion, user removal, a new sign-in claim — is
-  compared before and after for every known user. Each affected user's live sessions get
-  their admin status and groups refreshed, then, in this order: the new connection list,
-  the revocation of connections they lost (disconnect with `reason: 'accessRevoked'`,
-  running operations cancelled) and `access:changed`. Sessions that gained access get the
+  compared before and after for every known user (admin status, groups, SmartShell
+  permission and access levels). Each affected user's live sessions get their admin
+  status, groups and SmartShell permission refreshed, then, in this order: the new
+  connection list, the revocation of connections they lost (disconnect with
+  `reason: 'accessRevoked'`, running operations cancelled), the closing of their shells
+  that lost the SmartShell permission or the connection, and `access:changed`. Sessions that gained access get the
   list and `access:changed` only. The renderer reloads the user and the connections on
   `access:changed`.
 - **Filtered responses:** `connections.list` returns only assigned connections, without
@@ -331,18 +435,27 @@ ignored, with a warning in the server log that does not contain the values.
 | `MONGROVE_EXTRA_ORIGINS` | Comma-separated aliases (http(s) URLs without a path) where the same server is also reached; accepted by the Origin checks (sign-in, sign-out, WebSocket, OAuth consent) and listed in the CSP `connect-src` (default empty) |
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`) |
 | `MONGROVE_SECRET_KEY` | AES-256 key for connection secrets (required) |
-| `MONGROVE_AUTH` | `mock` (only option for now) |
+| `MONGROVE_AUTH` | `oidc` (OpenID Connect) or `mock` (simulated sign-in) |
 | `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`) |
 | `MONGROVE_ADMINS` | Comma-separated admin `sub` values |
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids whose members are admins (default empty) |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` |
 | `MONGROVE_TRUST_PROXY` | `true` when behind an ingress, to read `X-Forwarded-*` |
-| `MONGROVE_OIDC_GROUPS_CLAIM` | (OIDC, later) Claim with the groups: exact name, then dotted path (default `groups`) |
-| `MONGROVE_OIDC_GROUPS_SOURCE` | (OIDC, later) `id_token`, `userinfo` or `both` (default `both`, merged) |
-| `MONGROVE_OIDC_GROUPS_SEPARATOR` | (OIDC, later) For a single-string claim: `auto` (commas, semicolons, whitespace; default) or a fixed separator |
-| `MONGROVE_OIDC_GROUPS_FIELD` | (OIDC, later) For an array of objects: the property with the group name |
-| `MONGROVE_OIDC_GROUPS_CASE` | (OIDC, later) `preserve` (default) or `lower` |
-| `MONGROVE_OIDC_GROUPS_PATTERN` | (OIDC, later) Regular expression with one capture group that extracts the name; non-matching values are ignored |
+| `MONGROVE_OIDC_ISSUER` | (OIDC, required) Issuer URL, https (http only on loopback or with `MONGROVE_OIDC_ALLOW_HTTP`) |
+| `MONGROVE_OIDC_CLIENT_ID` | (OIDC, required) Client id |
+| `MONGROVE_OIDC_CLIENT_SECRET` | (OIDC) Client secret; omit for a public client |
+| `MONGROVE_OIDC_CLIENT_SECRET_FILE` | (OIDC) File with the client secret, instead of the variable |
+| `MONGROVE_OIDC_TOKEN_AUTH_METHOD` | (OIDC) `auto` (default), `client_secret_basic`, `client_secret_post` or `none` |
+| `MONGROVE_OIDC_SCOPES` | (OIDC) Space- or comma-separated scopes, must include `openid` (default `openid profile email`) |
+| `MONGROVE_OIDC_LOGOUT` | (OIDC) `provider` (default: RP-initiated logout when supported) or `local` |
+| `MONGROVE_OIDC_CLOCK_TOLERANCE` | (OIDC) Accepted clock difference in seconds, 0–600 (default 30) |
+| `MONGROVE_OIDC_ALLOW_HTTP` | (OIDC) `true` to accept a plain-http issuer outside loopback (default `false`) |
+| `MONGROVE_OIDC_GROUPS_CLAIM` | (OIDC) Claim with the groups: exact name, then dotted path (default `groups`) |
+| `MONGROVE_OIDC_GROUPS_SOURCE` | (OIDC) `id_token`, `userinfo` or `both` (default `both`, merged) |
+| `MONGROVE_OIDC_GROUPS_SEPARATOR` | (OIDC) For a single-string claim: `auto` (commas, semicolons, whitespace; default) or a fixed separator |
+| `MONGROVE_OIDC_GROUPS_FIELD` | (OIDC) For an array of objects: the property with the group name (default `name`) |
+| `MONGROVE_OIDC_GROUPS_CASE` | (OIDC) `preserve` (default) or `lower` |
+| `MONGROVE_OIDC_GROUPS_PATTERN` | (OIDC) Regular expression with one capture group that extracts the name; non-matching values are ignored |
 | `MONGROVE_MCP` | `on` / `off`: initial state of the MCP switch (see `features/mcp-server.md`) |
 
 ### Health
@@ -369,6 +482,9 @@ New keys:
 - `connections`: access labels Read only / Read & write, "You no longer have access to
   this connection"
 - `errors:auth.*`: `unauthenticated`, `forbidden`, `readOnlyAccess`, `sessionExpired`
+- `auth:oidc.*`: the OpenID Connect sign-in error page (`denied`, `expired`, `invalid`,
+  `unavailable`, `badOrigin`, "Try again"), the "You signed out" page and the "Signing
+  out…" page
 - `common`: reconnecting
 
 All keys are in English and Italian. `sub` values, user names and emails are shown as
@@ -382,9 +498,10 @@ they are.
 - **Secrets:** secrets never leave the server. Responses to non-admins carry no
   credentials, and neither does any response to admins: secrets are write-only, as in the
   desktop app. Logs never contain secrets or session ids.
-- **Code execution:** SmartShell runs user code on the server for read & write users
-  (Phase 4). It runs in an isolated worker with time and memory limits, and only against
-  the user's own connections.
+- **Code execution:** SmartShell runs user code on the server, only for users granted the
+  SmartShell permission (and admins). It runs in an isolated worker process with a memory
+  limit, under Node's permission model, and only against the user's own connections; see
+  features/smartshell.md, rule 6, for what limits a granted user.
 - **CSRF:** the WebSocket checks the Origin. The HTTP endpoints that change state (sign
   in, sign out, uploads) require POST with a same-origin check.
 - **Security headers:** the same CSP as the desktop app, plus `X-Content-Type-Options`,
@@ -396,13 +513,14 @@ All data lives in the data folder (a persistent volume):
 
 - `connections.json`, `secrets.json` (encrypted)
 - `access.json`: known users (with the raw claim values of their last sign-in,
-  `lastSignInGroups`), groups with their provider names and local members, and
-  assignments. Version 3. Older files are migrated on load and written as version 3 at the
-  next change:
+  `lastSignInGroups`), groups with their provider names and local members, the SmartShell
+  grants (`smartShell: true` on users and groups) and assignments. Version 4. Older files
+  are migrated on load and written as version 4 at the next change:
   - version 1 (user-only assignments `{ sub, connectionId, access }`): assignments become
     `{ subject: { kind: 'user', sub }, connectionId, access }`;
   - version 2: groups get `providerNames: []`, and the recorded claim groups
-    (`lastSeenGroups`, valid ids only) become `lastSignInGroups`.
+    (`lastSeenGroups`, valid ids only) become `lastSignInGroups`;
+  - versions 1 to 3: nobody has the SmartShell grant.
 - `users/<sha256(sub)>/settings.json`, `users/<sha256(sub)>/session.json`
 - MCP (`features/mcp-server.md`): `mcp.json` (admin switch), `mcp-credentials.json` (OAuth
   clients, grants, token hashes, personal token hashes) and `mcp-activity.jsonl` (activity
@@ -456,7 +574,9 @@ These complete the sections above; the renderer relies on them.
 - **Sign-in redirect:** pages without a session redirect (302) to
   `/auth/login?returnTo=<path+query+hash>`. After sign-in the server redirects (303) to
   `returnTo` when it is a local path (starts with `/`, not `//`), otherwise to `/`.
-  `POST /auth/logout` (no body, same-origin) redirects to `/auth/login`.
+  `POST /auth/logout` (no body, same-origin) redirects to `/auth/login` with the mock
+  provider; with OIDC see "OpenID Connect provider" above (`/auth/callback`,
+  `/auth/signed-out`).
 - **Browser tabs:** the socket URL may carry `?window=<key>`
   (`SERVER_WS_WINDOW_PARAM`), a random key the tab keeps in `sessionStorage`. The tab keeps
   its window session across reloads; a new tab takes over the most recently closed one, as
@@ -495,6 +615,14 @@ These complete the sections above; the renderer relies on them.
     membership, live re-evaluation on membership, assignment, group deletion and user
     removal;
   - the mock provider's groups (configuration and sign-in form, any strings);
+  - OpenID Connect, through the real HTTP server and a fake provider over HTTP (discovery,
+    JWKS, login page, token endpoint checking PKCE and the client, signed ID tokens,
+    UserInfo, end session; `src/server/auth/fake-oidc-provider.ts`): the full code + PKCE
+    flow, client authentication methods, state mismatch and replay, a foreign browser,
+    wrong nonce, expired, future, wrong audience or issuer and unknown-key tokens, clock
+    tolerance, provider refusal, unreachable provider, RP-initiated and local sign-out,
+    the MCP authorization flow with OIDC sign-in; the groups claim (location, formats,
+    pattern, case, limits) and the `MONGROVE_OIDC_*` validation;
   - provider names: resolution through a provider name and through a value equal to an
     id, unmatched values listed raw and giving nothing, uniqueness across groups and the
     limits, the migration of version 2 files, live re-evaluation when provider names
@@ -525,8 +653,6 @@ These complete the sections above; the renderer relies on them.
 
 ## Open questions
 
-- Real OIDC provider settings (issuer, client, scopes). The groups claim is specified in
-  "Groups from an OpenID Connect provider".
 - More than one replica: an external session store and sticky routing for WebSockets.
 
 ## Changelog
@@ -551,3 +677,13 @@ These complete the sections above; the renderer relies on them.
   `features/mcp-server.md`) (@manuxio)
 - 2026-12-16 — `MONGROVE_EXTRA_ORIGINS`: aliases of the public URL (e.g. a second ingress
   host) pass the Origin checks and the CSP (@manuxio)
+- 2026-12-16 — SmartShell permission: per-user and per-group grant in Users and Groups
+  (with the warning confirmation), `admin:setShellGrant`, the `shell` channel policy,
+  `CurrentUser.canUseShell`, revocation closes open shells; `access.json` version 4
+  (@manuxio)
+- 2026-12-16 — OpenID Connect provider (`MONGROVE_AUTH=oidc`): authorization code + PKCE
+  with `state` and `nonce`, ID token validation with clock tolerance, UserInfo, the
+  `MONGROVE_OIDC_GROUPS_*` claim settings, RP-initiated logout and the "You signed out"
+  page, sign-in error pages; the MCP authorization flow signs users in through it. Added
+  "OpenID Connect provider" and the `MONGROVE_OIDC_*` variables; status implemented
+  (@manuxio)

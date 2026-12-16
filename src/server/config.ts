@@ -4,14 +4,25 @@
  * start on any of them. Error messages never contain the secret key.
  */
 
+import { readFileSync } from 'node:fs'
+import { SERVER_HTTP } from '@shared/server-protocol'
 import {
   GROUP_ID_PATTERN,
   MAX_PROVIDER_NAME_LENGTH,
   MAX_SIGN_IN_GROUP_VALUES,
   normalizeSignInGroups
 } from '@shared/types/auth'
+import {
+  DEFAULT_OIDC_GROUPS,
+  OIDC_GROUPS_CASES,
+  OIDC_GROUPS_SOURCES,
+  captureGroupCount,
+  type OidcGroupsCase,
+  type OidcGroupsSettings,
+  type OidcGroupsSource
+} from './auth/oidc-groups'
 
-export const AUTH_PROVIDERS = ['mock'] as const
+export const AUTH_PROVIDERS = ['mock', 'oidc'] as const
 export type AuthProviderName = (typeof AUTH_PROVIDERS)[number]
 
 export interface MockUser {
@@ -23,6 +34,45 @@ export interface MockUser {
    * groups like a real provider's values.
    */
   groups?: string[]
+}
+
+/** Path of the OpenID Connect redirect URI (`<MONGROVE_PUBLIC_URL>/auth/callback`). */
+export const OIDC_CALLBACK_PATH = SERVER_HTTP.callback
+/** Where the provider sends the browser back after signing out (`/auth/signed-out`). */
+export const OIDC_SIGNED_OUT_PATH = SERVER_HTTP.signedOut
+
+export const OIDC_TOKEN_AUTH_METHODS = [
+  'auto',
+  'client_secret_basic',
+  'client_secret_post',
+  'none'
+] as const
+export type OidcTokenAuthMethod = (typeof OIDC_TOKEN_AUTH_METHODS)[number]
+
+/** `MONGROVE_AUTH=oidc` settings (features/server-mode.md, "OpenID Connect provider"). */
+export interface OidcConfig {
+  /** `MONGROVE_OIDC_ISSUER`, as configured (discovery appends `/.well-known/…`). */
+  issuer: string
+  clientId: string
+  /**
+   * From `MONGROVE_OIDC_CLIENT_SECRET` or the file of `MONGROVE_OIDC_CLIENT_SECRET_FILE`;
+   * undefined for a public client. Never log it.
+   */
+  clientSecret?: string
+  tokenAuthMethod: OidcTokenAuthMethod
+  /** Always contains `openid`. */
+  scopes: string[]
+  /** `<public URL>/auth/callback`. */
+  redirectUri: string
+  /** `<public URL>/auth/signed-out`. */
+  postLogoutRedirectUri: string
+  /** `provider`: RP-initiated logout when the provider supports it; `local`: Mongrove only. */
+  logout: 'provider' | 'local'
+  /** Accepted clock difference for the ID token's `exp` / `iat` / `nbf`, in seconds. */
+  clockToleranceSeconds: number
+  /** Plain-HTTP issuer allowed (loopback, or `MONGROVE_OIDC_ALLOW_HTTP=true`). */
+  allowHttp: boolean
+  groups: OidcGroupsSettings
 }
 
 export interface ServerConfig {
@@ -40,6 +90,8 @@ export interface ServerConfig {
   /** AES-256 key (32 bytes). Never log it. */
   secretKey: Buffer
   auth: AuthProviderName
+  /** Present when `auth` is `oidc`. */
+  oidc?: OidcConfig
   mockUsers: MockUser[]
   admins: ReadonlySet<string>
   /** Group ids whose members (local or from sign-in) are global admins. */
@@ -65,6 +117,9 @@ export const DEFAULT_DATA_DIR = '/data'
 export const MAX_SUB_LENGTH = 256
 export const MAX_NAME_LENGTH = 256
 export const MAX_EMAIL_LENGTH = 320
+export const DEFAULT_OIDC_SCOPES = ['openid', 'profile', 'email']
+export const DEFAULT_OIDC_CLOCK_TOLERANCE = 30
+export const MAX_OIDC_CLOCK_TOLERANCE = 600
 
 type Env = Readonly<Record<string, string | undefined>>
 
@@ -208,8 +263,191 @@ function parseExtraOrigins(env: Env, problems: string[]): string[] {
   return origins
 }
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+function oneOf<T extends string>(
+  env: Env,
+  name: string,
+  allowed: readonly T[],
+  fallback: T,
+  problems: string[]
+): T {
+  const raw = env[name]?.trim()
+  if (raw === undefined || raw === '') return fallback
+  if ((allowed as readonly string[]).includes(raw)) return raw as T
+  problems.push(`${name} must be one of: ${allowed.join(', ')}`)
+  return fallback
+}
+
+/** The groups-claim settings (`MONGROVE_OIDC_GROUPS_*`). */
+function parseOidcGroups(env: Env, problems: string[]): OidcGroupsSettings {
+  const claim = env['MONGROVE_OIDC_GROUPS_CLAIM']?.trim() || DEFAULT_OIDC_GROUPS.claim
+  const source = oneOf<OidcGroupsSource>(
+    env,
+    'MONGROVE_OIDC_GROUPS_SOURCE',
+    OIDC_GROUPS_SOURCES,
+    DEFAULT_OIDC_GROUPS.source,
+    problems
+  )
+  // The separator is used as it is (not trimmed): a single space is a valid separator.
+  const separatorRaw = env['MONGROVE_OIDC_GROUPS_SEPARATOR']
+  const separator =
+    separatorRaw === undefined || separatorRaw === '' ? DEFAULT_OIDC_GROUPS.separator : separatorRaw
+  const field = env['MONGROVE_OIDC_GROUPS_FIELD']?.trim() || DEFAULT_OIDC_GROUPS.field
+  const groupsCase = oneOf<OidcGroupsCase>(
+    env,
+    'MONGROVE_OIDC_GROUPS_CASE',
+    OIDC_GROUPS_CASES,
+    DEFAULT_OIDC_GROUPS.case,
+    problems
+  )
+  const settings: OidcGroupsSettings = { claim, source, separator, field, case: groupsCase }
+  const patternRaw = env['MONGROVE_OIDC_GROUPS_PATTERN']?.trim()
+  if (patternRaw) {
+    try {
+      const pattern = new RegExp(patternRaw)
+      if (captureGroupCount(patternRaw) !== 1) {
+        problems.push(
+          'MONGROVE_OIDC_GROUPS_PATTERN must have exactly one capture group, e.g. ^CN=([^,]+)'
+        )
+      } else {
+        settings.pattern = pattern
+      }
+    } catch {
+      problems.push('MONGROVE_OIDC_GROUPS_PATTERN is not a valid regular expression')
+    }
+  }
+  return settings
+}
+
+function parseOidc(
+  env: Env,
+  publicUrl: URL,
+  problems: string[],
+  readFile: (path: string) => string
+): OidcConfig {
+  const allowHttpFlag = parseBoolean(env, 'MONGROVE_OIDC_ALLOW_HTTP', false, problems)
+  const issuerRaw = env['MONGROVE_OIDC_ISSUER']?.trim()
+  let issuer = ''
+  let allowHttp = false
+  if (!issuerRaw) {
+    problems.push(
+      'MONGROVE_OIDC_ISSUER is required with MONGROVE_AUTH=oidc, e.g. https://login.example.com/realms/main'
+    )
+  } else {
+    try {
+      const url = new URL(issuerRaw)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('scheme')
+      if (url.username || url.password || url.search || url.hash) throw new Error('extra parts')
+      if (url.protocol === 'http:') {
+        allowHttp = LOOPBACK_HOSTS.has(url.hostname) || allowHttpFlag
+        if (!allowHttp) {
+          problems.push(
+            'MONGROVE_OIDC_ISSUER must be https:// (plain http only on localhost, or with ' +
+              'MONGROVE_OIDC_ALLOW_HTTP=true on a trusted network)'
+          )
+        }
+      }
+      issuer = issuerRaw
+    } catch {
+      problems.push('MONGROVE_OIDC_ISSUER must be an https:// URL without query or fragment')
+    }
+  }
+
+  const clientId = env['MONGROVE_OIDC_CLIENT_ID']?.trim() ?? ''
+  if (clientId === '') problems.push('MONGROVE_OIDC_CLIENT_ID is required with MONGROVE_AUTH=oidc')
+
+  // The secret comes from the environment or from a file (a mounted Kubernetes Secret).
+  // Error messages never contain it.
+  const secretRaw = env['MONGROVE_OIDC_CLIENT_SECRET']?.trim()
+  const secretFile = env['MONGROVE_OIDC_CLIENT_SECRET_FILE']?.trim()
+  let clientSecret: string | undefined
+  if (secretRaw && secretFile) {
+    problems.push(
+      'Set either MONGROVE_OIDC_CLIENT_SECRET or MONGROVE_OIDC_CLIENT_SECRET_FILE, not both'
+    )
+  } else if (secretRaw) {
+    clientSecret = secretRaw
+  } else if (secretFile) {
+    try {
+      clientSecret = readFile(secretFile).trim()
+      if (clientSecret === '') {
+        problems.push(`MONGROVE_OIDC_CLIENT_SECRET_FILE: the file ${secretFile} is empty`)
+        clientSecret = undefined
+      }
+    } catch {
+      problems.push(`MONGROVE_OIDC_CLIENT_SECRET_FILE: cannot read the file ${secretFile}`)
+    }
+  }
+
+  const tokenAuthMethod = oneOf<OidcTokenAuthMethod>(
+    env,
+    'MONGROVE_OIDC_TOKEN_AUTH_METHOD',
+    OIDC_TOKEN_AUTH_METHODS,
+    'auto',
+    problems
+  )
+  if (
+    (tokenAuthMethod === 'client_secret_basic' || tokenAuthMethod === 'client_secret_post') &&
+    secretRaw === undefined &&
+    secretFile === undefined
+  ) {
+    problems.push(`MONGROVE_OIDC_TOKEN_AUTH_METHOD=${tokenAuthMethod} needs a client secret`)
+  }
+
+  const scopesRaw = env['MONGROVE_OIDC_SCOPES']?.trim()
+  const scopes = scopesRaw
+    ? [...new Set(scopesRaw.split(/[\s,]+/).filter((scope) => scope !== ''))]
+    : [...DEFAULT_OIDC_SCOPES]
+  if (!scopes.includes('openid')) {
+    problems.push('MONGROVE_OIDC_SCOPES must include "openid"')
+  }
+
+  const logout = oneOf(
+    env,
+    'MONGROVE_OIDC_LOGOUT',
+    ['provider', 'local'] as const,
+    'provider',
+    problems
+  )
+
+  let clockToleranceSeconds = DEFAULT_OIDC_CLOCK_TOLERANCE
+  const toleranceRaw = env['MONGROVE_OIDC_CLOCK_TOLERANCE']?.trim()
+  if (toleranceRaw) {
+    const value = Number(toleranceRaw)
+    if (!/^\d+$/.test(toleranceRaw) || value > MAX_OIDC_CLOCK_TOLERANCE) {
+      problems.push(
+        `MONGROVE_OIDC_CLOCK_TOLERANCE must be a number of seconds between 0 and ${MAX_OIDC_CLOCK_TOLERANCE}`
+      )
+    } else {
+      clockToleranceSeconds = value
+    }
+  }
+
+  const config: OidcConfig = {
+    issuer,
+    clientId,
+    tokenAuthMethod,
+    scopes,
+    redirectUri: `${publicUrl.origin}${OIDC_CALLBACK_PATH}`,
+    postLogoutRedirectUri: `${publicUrl.origin}${OIDC_SIGNED_OUT_PATH}`,
+    logout,
+    clockToleranceSeconds,
+    allowHttp,
+    groups: parseOidcGroups(env, problems)
+  }
+  if (clientSecret !== undefined) config.clientSecret = clientSecret
+  return config
+}
+
+export interface ConfigDefaults {
+  staticDir: string
+  /** Reads `MONGROVE_OIDC_CLIENT_SECRET_FILE` (tests replace it). */
+  readFile?: (path: string) => string
+}
+
 /** Reads and validates the configuration. Throws a `ConfigError` listing every problem. */
-export function loadConfig(env: Env, defaults: { staticDir: string }): ServerConfig {
+export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
   const problems: string[] = []
   const port = parsePort(env, problems)
   const publicUrl = parsePublicUrl(env, port, problems)
@@ -228,6 +466,15 @@ export function loadConfig(env: Env, defaults: { staticDir: string }): ServerCon
     auth = authRaw as AuthProviderName
   }
 
+  const oidc =
+    auth === 'oidc'
+      ? parseOidc(
+          env,
+          publicUrl,
+          problems,
+          defaults.readFile ?? ((path) => readFileSync(path, 'utf8'))
+        )
+      : undefined
   const mockUsers = parseMockUsers(env['MONGROVE_MOCK_USERS'], problems)
   const admins = new Set(
     (env['MONGROVE_ADMINS'] ?? '')
@@ -271,6 +518,7 @@ export function loadConfig(env: Env, defaults: { staticDir: string }): ServerCon
     dataDir,
     secretKey,
     auth,
+    ...(oidc ? { oidc } : {}),
     mockUsers,
     admins,
     adminGroups,

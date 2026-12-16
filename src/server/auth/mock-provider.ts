@@ -5,7 +5,7 @@ import { MAX_PROVIDER_NAME_LENGTH, MAX_SIGN_IN_GROUP_VALUES } from '@shared/type
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH, type MockUser } from '../config'
 import { BodyTooLargeError, RETURN_TO_PARAM, readBody } from '../http/request'
 import { PAGE_CSP, setSecurityHeaders } from '../http/security-headers'
-import type { AuthIdentity, AuthProvider, AuthRequest } from './auth-provider'
+import type { AuthIdentity, AuthProvider, AuthRequest, SignInResult } from './auth-provider'
 import { serverI18n } from './language'
 
 const MAX_FORM_BYTES = 16 * 1024
@@ -40,8 +40,9 @@ export const MAX_GROUPS_FIELD_LENGTH = 8 * 1024
  * Parses the "Groups" field of the free form into the simulated claim values: separated by
  * commas, or by semicolons when there is one (so a value can contain commas, like an LDAP
  * DN). Values are any strings, passed on as they are (trimmed, without duplicates).
- * Undefined when empty, null when a value is too long or there are too many. The real OIDC
- * provider will parse its claim following the `MONGROVE_OIDC_GROUPS_*` settings instead.
+ * Undefined when empty, null when a value is too long or there are too many. The OIDC
+ * provider parses its claim following the `MONGROVE_OIDC_GROUPS_*` settings instead
+ * (`oidc-groups.ts`).
  */
 export function parseGroupsField(value: string | undefined): string[] | null | undefined {
   if (value === undefined) return undefined
@@ -213,7 +214,18 @@ export class MockAuthProvider implements AuthProvider {
     return Promise.resolve()
   }
 
-  async complete({ request, response, language, next }: AuthRequest): Promise<AuthIdentity | null> {
+  refuse(response: ServerResponse, language: LanguageCode): void {
+    sendLoginPage(response, 403, {
+      language,
+      users: this.users,
+      admins: this.admins,
+      adminGroups: this.adminGroups,
+      next: '/',
+      error: 'badOrigin'
+    })
+  }
+
+  async complete({ request, response, language, next }: AuthRequest): Promise<SignInResult | null> {
     const page = (
       status: number,
       error: LoginPageError,
@@ -259,6 +271,6 @@ export class MockAuthProvider implements AuthProvider {
     // The free field wins over the configured claim of a test user.
     const claim = groups ?? known?.groups
     if (claim !== undefined && claim.length > 0) identity.groups = [...claim]
-    return identity
+    return { identity, next }
   }
 }

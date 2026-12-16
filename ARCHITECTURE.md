@@ -87,7 +87,9 @@ src/
     config.ts                # MONGROVE_* variables, validated at start
     http/                    # HTTP server, static web renderer, security headers
     ws/                      # WebSocket endpoint (/api/ws) and the socket hub (event routing)
-    auth/                    # AuthProvider, mock provider + sign-in page, in-memory sessions
+    auth/                    # AuthProvider: OpenID Connect (openid-client, code + PKCE,
+                             # groups claim settings) and mock provider; sign-in pages,
+                             # in-memory sessions
     policy/                  # CHANNEL_POLICY: one authorization policy per invoke channel
     ipc/                     # ServerRegistrar (IpcRegistrar) and the server-mode handlers
     access/                  # access.json: known users and assignments
@@ -97,7 +99,8 @@ src/
     users/                   # per-user settings, window sessions (browser tabs), recent tabs
     mcp/                     # /mcp endpoint (Streamable HTTP), admin switch, write
                              # confirmations in the browser, activity log, mcp:* channels
-      auth/                  # OAuth 2.1 authorization server (mock provider), personal
+      auth/                  # OAuth 2.1 authorization server (sign-in delegated to the
+                             # configured provider), personal
                              # access tokens, consent page; hashes only
   shared/
     types/                   # types shared by main and renderer (DTOs, IPC contract)

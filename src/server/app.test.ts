@@ -406,7 +406,8 @@ describe('groups', () => {
         isAdminGroup: false,
         providerNames: [],
         members: [],
-        signInMembers: ['erin']
+        signInMembers: ['erin'],
+        smartShell: false
       }
     ])
     expect(

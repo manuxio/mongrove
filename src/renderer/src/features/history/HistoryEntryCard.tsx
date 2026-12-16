@@ -19,6 +19,8 @@ import { NoteDialog } from './NoteDialog'
 import { QueryTextLine } from './QueryTextLine'
 import { activeQueryTab, loadIntoTab, openInNewTab, openQuery } from './reopen'
 import { openPipelineFromHistory } from '../aggregation/open'
+import { useCanUseShell } from '../access/hooks'
+import { openShellFromHistory } from '../shell/open'
 
 const TYPE_TONES: Partial<Record<HistoryEntry['type'], BadgeTone>> = {
   find: 'accent',
@@ -69,6 +71,9 @@ export function HistoryEntryCard({ entry, showWhere }: HistoryEntryCardProps): R
   const canOpen = ref !== null && query !== null
   // An aggregate entry reopens in an aggregation editor (features/aggregation-editor.md).
   const pipelineText = entry.type === 'aggregate' && ref !== null ? entry.text : null
+  // A shell entry reopens in a SmartShell tab, not run (features/smartshell.md).
+  const canUseShell = useCanUseShell()
+  const shellText = entry.type === 'shell' && canUseShell ? entry.text : null
   const current = activeQueryTab()
   const otherConnections = openConnections.filter((c) => c.config.id !== entry.connectionId)
 
@@ -136,6 +141,15 @@ export function HistoryEntryCard({ entry, showWhere }: HistoryEntryCardProps): R
               size="sm"
               onClick={() => void openPipelineFromHistory(ref, pipelineText)}
               title={t('aggregation:history.openTooltip')}
+            >
+              {t('entry.open')}
+            </Button>
+          )}
+          {shellText && (
+            <Button
+              size="sm"
+              onClick={() => void openShellFromHistory(entry)}
+              title={t('shell:history.openTooltip')}
             >
               {t('entry.open')}
             </Button>

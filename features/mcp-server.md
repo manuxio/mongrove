@@ -177,14 +177,20 @@ Two kinds of token are accepted.
      Protected Resource Metadata (RFC 9728) at `/.well-known/oauth-protected-resource`,
      which names the authorization server.
    - **Which authorization server:**
-     - With a real OIDC provider (later), it is the company identity provider. Mongrove
-       validates its access tokens: signature from JWKS, `iss`, `exp`, and the audience equal
-       to Mongrove's MCP resource URL (resource indicators, RFC 8707).
-     - With the **mock provider**, Mongrove runs a minimal built-in authorization server.
+     - Mongrove runs a minimal built-in authorization server, with either sign-in provider.
        It provides authorization server metadata (RFC 8414), dynamic client registration
-       (RFC 7591), the authorization code flow with PKCE (S256 only), the same simulated
-       sign-in page, and short-lived access tokens (1 h) plus rotating refresh tokens. All
-       of it is stored server-side, as hashes only.
+       (RFC 7591), the authorization code flow with PKCE (S256 only), and short-lived access
+       tokens (1 h) plus rotating refresh tokens. All of it is stored server-side, as hashes
+       only.
+     - **User authentication is delegated** to the configured sign-in: the simulated page
+       with the mock provider, the company identity provider with `MONGROVE_AUTH=oidc`
+       (`features/server-mode.md`, "OpenID Connect provider"). A user without a Mongrove
+       session goes through that sign-in, then sees the consent page.
+     - *Not chosen:* making the company identity provider the MCP authorization server
+       (Mongrove validating its access tokens). It would need dynamic client registration
+       and resource indicators (RFC 8707) at the provider, which most corporate providers do
+       not offer to arbitrary MCP clients, and it would lose Mongrove's own consent page,
+       client list and revocation.
    - **Consent and revocation.** The first time a client gets a token for a user, the user
      sees a consent page: client name and the user's own access summary. They allow or deny.
      Allowed clients are listed in **user menu › MCP › Connected clients** and can be revoked.
@@ -236,7 +242,7 @@ logs a warning when MCP is enabled and `MONGROVE_PUBLIC_URL` is not https.
 | Variable | Meaning |
 |---|---|
 | `MONGROVE_MCP` | `on` / `off`, the initial state of the admin switch (default `off`) |
-| `MONGROVE_OIDC_*` | Later: issuer, audience and client settings of the real provider |
+| `MONGROVE_AUTH`, `MONGROVE_OIDC_*` | The sign-in used by the OAuth flow (see `features/server-mode.md`) |
 
 ## Safety
 
@@ -457,6 +463,9 @@ Decisions where this file was silent or could not be followed:
   endpoint, OAuth 2.1 authorization server, personal access tokens, confirmation in the
   browser, activity log, Administration › MCP and user menu › MCP. Desktop transports and
   settings page still to do; see "Server mode implementation" (@manuxio)
+- 2026-12-16 — server mode: the built-in authorization server is used with the OpenID
+  Connect provider too, delegating user sign-in to it (instead of the provider acting as
+  the authorization server) (@manuxio)
 - 2026-12-16 — desktop implemented: Streamable HTTP on 127.0.0.1 with a bearer token,
   stdio launcher (Node mode) over a local socket, Settings › MCP server, client approval,
   pause, limits, status bar item, confirmations in the app, activity in the query history,

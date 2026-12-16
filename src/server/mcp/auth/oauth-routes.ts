@@ -1,6 +1,7 @@
 /**
- * The built-in OAuth 2.1 authorization server of server mode with the mock provider
- * (features/mcp-server.md, "Authentication"), and the protected resource metadata of the
+ * The built-in OAuth 2.1 authorization server of server mode (features/mcp-server.md,
+ * "Authentication"): users sign in through the configured provider (simulated, or OpenID
+ * Connect), then consent here. Also the protected resource metadata of the
  * MCP endpoint:
  * - `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728)
  * - `GET /.well-known/oauth-authorization-server` (RFC 8414)
@@ -416,7 +417,15 @@ async function handleAuthorizeGet(
   // Consent is asked once per user and client: a live grant skips it. Not right after the
   // sign-in form, though: browsers check the sign-in page's `form-action 'self'` against
   // the whole redirect chain, so the redirect to the client must come from the consent form.
-  if (ctx.credentials.findGrant(sub, check.params.clientId) && !cameFromSignIn(request)) {
+  // After an OpenID Connect sign-in the browser comes from the identity provider's pages,
+  // whose CSP we do not know: the session's flag asks for the consent form once.
+  const afterOidcSignIn = session.consentAfterSignIn === true
+  delete session.consentAfterSignIn
+  if (
+    ctx.credentials.findGrant(sub, check.params.clientId) &&
+    !cameFromSignIn(request) &&
+    !afterOidcSignIn
+  ) {
     return redirectWithCode(ctx, response, sub, check.params)
   }
   const requestId = ctx.credentials.createPendingAuthorization(session.id, check.params)

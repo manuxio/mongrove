@@ -10,6 +10,7 @@ import { useOperationErrorText } from '../query/use-query-controller'
 import type { ShellTab } from '../tabs/types'
 import { LazyShellEditor } from './editor/LazyShellEditor'
 import { DestructiveConfirmDialog } from './DestructiveConfirmDialog'
+import { ShellHistorySearch } from './ShellHistorySearch'
 import { ShellOutputPanel } from './ShellOutputPanel'
 import { ShellToolbar } from './ShellToolbar'
 import { MIN_OUTPUT_SIZE } from './state'
@@ -76,6 +77,8 @@ export function ShellTabView({ tab }: { tab: ShellTab }): React.JSX.Element {
             onRunSelection={() => controller.requestRun('selection')}
             onRunLine={() => controller.requestRun('line')}
             onSelectionChange={controller.setHasSelection}
+            onHistoryKey={controller.recallHistory}
+            onHistorySearch={() => controller.setSearchOpen(true)}
             getCompletions={controller.getCompletions}
             ariaLabel={t('editor.label')}
             handleRef={controller.editorRef}
@@ -96,6 +99,12 @@ export function ShellTabView({ tab }: { tab: ShellTab }): React.JSX.Element {
         pending={controller.pending}
         connection={connection}
         onFinish={controller.finishPending}
+      />
+      <ShellHistorySearch
+        open={controller.searchOpen}
+        onOpenChange={controller.setSearchOpen}
+        connectionId={tab.connectionId}
+        onPick={controller.insertCode}
       />
     </div>
   )
