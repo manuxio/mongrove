@@ -10,6 +10,8 @@ coverage
 docs
 deploy
 build
+# The logo sources are imported by the web build.
+!build/brand
 *.log
 .env
 .env.*
