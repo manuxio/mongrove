@@ -9,9 +9,9 @@ import {
   setTabReadOnly,
   type TabsSnapshot
 } from './tabs-logic'
-import type { Tab } from './types'
+import type { QueryTab } from './types'
 
-const tab = (id: string, connectionId = 'c1'): Tab => ({
+const tab = (id: string, connectionId = 'c1'): QueryTab => ({
   id,
   kind: 'query',
   connectionId,

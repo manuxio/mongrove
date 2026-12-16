@@ -1,5 +1,96 @@
 {
+  "tabTitle": "SmartShell: {connection}",
+  "tab": {
+    "label": "SmartShell"
+  },
   "notice": {
-    "restarted": "The shell was restarted: variables were lost."
+    "restarted": "The shell was restarted: variables were lost.",
+    "restartedByUser": "Shell restarted: variables and results were cleared.",
+    "restoredSession": "This tab was restored: the variables of the previous session were not kept.",
+    "truncated": "The value was cut: it is longer than 1 MB."
+  },
+  "editor": {
+    "label": "SmartShell code",
+    "loading": "Loading the editor…"
+  },
+  "layout": {
+    "resizeOutput": "Resize the output panel"
+  },
+  "toolbar": {
+    "label": "SmartShell toolbar",
+    "database": "Database",
+    "runAll": "Run all",
+    "runAllShortcut": "Ctrl ↵",
+    "runAllTooltip": "Run the whole editor (Ctrl+Enter)",
+    "runSelection": "Run selection",
+    "runSelectionTooltip": "Run the selected text (Ctrl+Shift+Enter)",
+    "runLine": "Run line",
+    "runLineShortcut": "Shift ↵",
+    "runLineTooltip": "Run the line at the cursor (Shift+Enter)",
+    "stop": "Stop",
+    "stopTooltip": "Interrupt the running code and the operations it started",
+    "timeLimit": "Time limit {seconds, number} s",
+    "noTimeLimit": "No automatic time limit: the connection's default timeout does not apply to the shell. Code can set maxTimeMS itself.",
+    "runtime": "mongosh {version} runtime",
+    "more": "More shell actions",
+    "restart": "Restart shell",
+    "clearConsole": "Clear console",
+    "timeLimitTooltip": "This tab is locked: writes are refused, and operations stop after this time unless the code sets its own maxTimeMS."
+  },
+  "status": {
+    "starting": "Starting…",
+    "ready": "Ready",
+    "running": "Running…",
+    "stopped": "Stopped by the user",
+    "crashed": "Shell crashed",
+    "error": "Not started"
+  },
+  "output": {
+    "label": "Output",
+    "console": "Console",
+    "result": "Result {number, number} · {operation}",
+    "resultPlain": "Result {number, number}"
+  },
+  "console": {
+    "empty": "Run some code: its output appears here.",
+    "dropped": "{count, plural, one {# older line was dropped} other {# older lines were dropped}} (the console keeps the last 5,000 lines).",
+    "prompt": "> {code}",
+    "timeLimit": "Stopped by the time limit of locked connections ({seconds, number} s).",
+    "unknownError": "The code failed."
+  },
+  "result": {
+    "empty": "No documents",
+    "jsonLabel": "Result as JSON",
+    "summary": "{count, plural, one {# document} other {# documents}} · {ms, number} ms",
+    "range": "Documents {from, number} to {to, number} · {ms, number} ms",
+    "more": "More",
+    "moreTooltip": "Fetch the next batch of the cursor (it)",
+    "moreUnavailable": "Another run replaced this cursor",
+    "json": "JSON"
+  },
+  "confirm": {
+    "title": "Run destructive code?",
+    "message": "This code contains {count, plural, one {a call} other {# calls}} that can delete or overwrite data on {connection}, database {database}:",
+    "line": "line {line, number}",
+    "bestEffort": "This check is best effort: code built at run time can hide a call. The read-only lock is the real protection.",
+    "run": "Run"
+  },
+  "banner": {
+    "startFailed": "The shell could not be started.",
+    "startAgain": "Start again",
+    "crashed": "The shell process is not running. Restart it to go on: the editor text is kept."
+  },
+  "menu": {
+    "openHere": "Open SmartShell here"
+  },
+  "openIn": {
+    "label": "Open in…",
+    "pipelineTooltip": "Open the pipeline in another editor",
+    "shell": "SmartShell"
+  },
+  "topBar": {
+    "label": "SmartShell",
+    "tooltip": "Open a SmartShell on the current tab's connection and database",
+    "disabledTooltip": "Open a tab on a connection to start a SmartShell"
   }
 }

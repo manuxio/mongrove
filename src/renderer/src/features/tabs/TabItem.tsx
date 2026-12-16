@@ -14,6 +14,7 @@ import { useTabsStore } from './store'
 import { beginTabDrag, endTabDrag, moveTabToNewWindow } from './transfer'
 import type { Tab } from './types'
 import { requestCloseTab } from './close-guard'
+import { useTabTitle } from './useTabTitle'
 
 const BASE = 'flex max-w-64 shrink-0 cursor-default items-center gap-1.5 pr-1 pl-3 select-none'
 const INACTIVE = 'text-fg-muted hover:bg-hover hover:text-fg'
@@ -95,11 +96,7 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
   const appearance = connection?.config.appearance
   const tabStyle = useSettingsStore((s) => s.settings?.tabStyle ?? 'raised')
   const look = tabLook(tabStyle, active, appearance?.color ?? undefined)
-  const tooltip = t('tooltip', {
-    connection: connection?.config.name ?? '',
-    database: tab.database,
-    collection: tab.collection
-  })
+  const { title, tooltip } = useTabTitle(tab)
 
   const close = (): void => requestCloseTab(tab.id)
   const canMove = useTabsStore((s) => s.tabs.length > 1)
@@ -135,18 +132,12 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
           className={look.className}
         >
           {appearance && <EnvironmentBadge environment={appearance.environment} />}
-          <span className="truncate">
-            {tab.kind === 'indexes'
-              ? t('indexes:tabTitle', { collection: tab.collection })
-              : tab.kind === 'aggregation'
-                ? t('aggregation:tabTitle', { collection: tab.collection })
-                : tab.collection}
-          </span>
+          <span className="truncate">{title}</span>
           <IconButton
             size="xs"
             tabIndex={-1}
             data-tab-close
-            label={t('close', { title: tab.collection })}
+            label={t('close', { title })}
             title={t('closeShortcut')}
             onClick={close}
           >
@@ -155,10 +146,7 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content
-          aria-label={t('menu.label', { title: tab.collection })}
-          className={MENU_CONTENT}
-        >
+        <ContextMenu.Content aria-label={t('menu.label', { title })} className={MENU_CONTENT}>
           {canMoveOut && (
             <ContextMenu.Item
               className={MENU_ITEM}

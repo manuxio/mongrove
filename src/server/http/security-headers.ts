@@ -10,6 +10,8 @@ export function appCsp(allowedOrigins: Iterable<string>): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
+    // The Monaco editor worker of the SmartShell (a bundled file).
+    "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

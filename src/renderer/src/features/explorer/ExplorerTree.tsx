@@ -31,6 +31,7 @@ import { copyText } from '@renderer/lib/clipboard'
 import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
+import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -349,6 +350,7 @@ function TreeContextMenu({
           {t('paste:menu.paste')}
         </ContextMenu.Item>
       )}
+      <OpenShellMenuItem node={node} />
       {hasIndexes(node) && 'ref' in node && (
         <ContextMenu.Item
           className={MENU_ITEM}

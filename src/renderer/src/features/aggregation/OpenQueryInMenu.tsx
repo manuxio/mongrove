@@ -5,13 +5,16 @@ import { Button } from '@renderer/components/ui/Button'
 import { ChevronDownIcon } from '@renderer/components/ui/icons'
 import { MENU_CONTENT, MENU_ITEM } from '@renderer/components/ui/menu'
 import { ToolbarGroup } from '@renderer/components/ui/Toolbar'
-import type { QueryFields } from '../query/state'
+import { useCanUseShell } from '../access/hooks'
+import { parseCountField, type QueryFields } from '../query/state'
+import { openQueryInShell } from '../shell/open'
 import { openQueryInAggregation } from './open'
 
 /**
  * "Open query in…" of the query tab toolbar (PROJECT.md §4): the typed query in a new
  * aggregation editor (filter → $match, sort → $sort, skip → $skip, limit → $limit,
- * projection → $project). SmartShell will join this menu in Phase 4.
+ * projection → $project), or as mongosh code in a new SmartShell tab (hidden where the
+ * user may not use the SmartShell).
  */
 export function OpenQueryInMenu({
   target,
@@ -20,7 +23,17 @@ export function OpenQueryInMenu({
   target: CollectionRef
   fields: QueryFields
 }): React.JSX.Element {
-  const { t } = useTranslation('aggregation')
+  const { t } = useTranslation(['aggregation', 'shell'])
+  const shell = useCanUseShell()
+  const openInShell = (): void => {
+    openQueryInShell(target, {
+      filter: fields.filter,
+      projection: fields.projection,
+      sort: fields.sort,
+      skip: parseCountField(fields.skip) ?? 0,
+      limit: parseCountField(fields.limit) ?? 0
+    })
+  }
   return (
     <ToolbarGroup>
       <DropdownMenu.Root>
@@ -38,6 +51,11 @@ export function OpenQueryInMenu({
             >
               {t('openIn.aggregation')}
             </DropdownMenu.Item>
+            {shell && (
+              <DropdownMenu.Item className={MENU_ITEM} onSelect={openInShell}>
+                {t('shell:openIn.shell')}
+              </DropdownMenu.Item>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

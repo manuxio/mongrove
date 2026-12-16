@@ -9,7 +9,7 @@
 | Language | Strict TypeScript everywhere |
 | UI | React + Tailwind CSS + Radix UI (`radix-ui`) components; Inter and JetBrains Mono bundled with `@fontsource-variable` |
 | UI state | Zustand |
-| Editor | Monaco Editor (`@monaco-editor/react`) |
+| Editor | Monaco Editor (`monaco-editor`, bundled ESM API with only the JavaScript tokenizer and the features used; SmartShell only, lazy chunk; editor worker via a Vite `?worker` import) |
 | Tables / trees | TanStack Table + TanStack Virtual |
 | Database | official `mongodb` driver (Node) |
 | Shell syntax parsing | `ejson-shell-parser` (mongodb-js) |

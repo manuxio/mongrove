@@ -19,9 +19,11 @@ export function useCollectionCount(): CollectionCount | null {
   const result = useQueryStore((s) => (tab ? s.tabs[tab.id]?.find.result : undefined))
   const [state, setState] = useState<{ key: string; count: number | null } | null>(null)
 
-  const ref: CollectionRef | null = tab
-    ? { connectionId: tab.connectionId, database: tab.database, collection: tab.collection }
-    : null
+  // A SmartShell tab has no collection: no count.
+  const ref: CollectionRef | null =
+    tab && tab.kind !== 'shell'
+      ? { connectionId: tab.connectionId, database: tab.database, collection: tab.collection }
+      : null
   const key = ref ? `${ref.connectionId}\u001f${ref.database}\u001f${ref.collection}` : null
 
   useEffect(() => {
@@ -42,6 +44,6 @@ export function useCollectionCount(): CollectionCount | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, result])
 
-  if (!tab) return null
-  return { collection: tab.collection, count: state?.key === key ? state.count : null }
+  if (!ref) return null
+  return { collection: ref.collection, count: state?.key === key ? state.count : null }
 }

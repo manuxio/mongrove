@@ -38,7 +38,8 @@
     "darkTheme": "Switch to dark theme",
     "settings": "Open settings",
     "mcp": "MCP",
-    "administration": "Administration"
+    "administration": "Administration",
+    "openShell": "Open SmartShell"
   },
   "shortcut": {
     "runQuery": "Ctrl+Enter",

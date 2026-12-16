@@ -1,7 +1,7 @@
 ---
 title: SmartShell
 slug: smartshell
-status: proposed
+status: accepted
 area: shell
 authors: ["@manuxio"]
 created: 2026-12-16
@@ -251,7 +251,8 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
     and prompts. `@mongosh/node-runtime-worker-thread` was dropped: it is much larger (~15 MB)
     and starts its own thread and process handling, which the per-tab worker already does.
   - `@mongosh/autocomplete`.
-  - `monaco-editor` and `@monaco-editor/react`.
+  - `monaco-editor`, bundled (never loaded from a CDN), with only the editor features and the
+    JavaScript tokenizer the shell uses; no TypeScript language service.
   - All are Apache-2.0 or MIT.
   - ARCHITECTURE.md named `@mongosh/browser-runtime-electron`, which evaluates in the calling
     process and breaks rule 1; it is updated with this change.
@@ -342,3 +343,6 @@ None.
 - 2026-12-16 — 120 s default time limit on read-only-locked tabs; no open questions left
 - 2026-12-16 — runtime built from mongosh packages in our own worker process (spike result)
 - 2026-12-16 — backend implemented: worker process, read-only guard, IPC, server wiring (admins only until per-user grants)
+- 2026-12-16 — SmartShell tab: tab kind `shell` (snapshots, restore, drag), toolbar, console and
+  result tabs (Tree / Table / JSON, More), Stop / Restart, destructive-call confirmation, read-only
+  lock and time limit, entry points (tree, Open query in…, aggregation Open in…, palette, top bar)

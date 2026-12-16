@@ -21,6 +21,14 @@ export function canAdminister(ctx: AccessContext): boolean {
   return ctx.mode === 'server' && ctx.user?.isAdmin === true
 }
 
+/**
+ * SmartShell (features/smartshell.md, rule 6): always in the desktop app; in server mode,
+ * for global admins only until per-user grants exist (the server refuses the others).
+ */
+export function canUseShell(ctx: AccessContext): boolean {
+  return ctx.mode === 'desktop' || ctx.user?.isAdmin === true
+}
+
 /** Access to one connection: everything in the desktop app and for admins. */
 export function connectionAccess(
   ctx: AccessContext,

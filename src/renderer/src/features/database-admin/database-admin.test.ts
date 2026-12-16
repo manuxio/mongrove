@@ -3,7 +3,7 @@ import type { SavedConnection } from '@shared/types/connection'
 import type { AccessContext } from '../access/permissions'
 import { useConnectionsStore } from '../connections/store'
 import { useTabsStore } from '../tabs/store'
-import type { Tab } from '../tabs/types'
+import { tabCollection, type Tab } from '../tabs/types'
 import { adminAccess } from './access'
 import { closeTabsWhere, retargetTabs, sameCollection } from './after-change'
 import { useDatabaseAdminStore } from './store'
@@ -58,11 +58,9 @@ describe('tabs after a change', () => {
 
   it('follows a renamed collection', () => {
     retargetTabs({ connectionId: 'c', database: 'db', collection: 'a' }, 'renamed')
-    expect(useTabsStore.getState().tabs.map((t) => `${t.database}.${t.collection}`)).toEqual([
-      'db.renamed',
-      'db.b',
-      'other.a'
-    ])
+    expect(
+      useTabsStore.getState().tabs.map((t) => `${t.database}.${tabCollection(t) ?? ''}`)
+    ).toEqual(['db.renamed', 'db.b', 'other.a'])
   })
 
   it('closes the tabs of a dropped collection or database', () => {

@@ -3,6 +3,7 @@
   "emptyTitle": "Nessuna scheda aperta",
   "emptyMessage": "Fai doppio clic su una collezione nell'albero per aprirla.",
   "tooltip": "{connection} › {database} › {collection}",
+  "tooltipShell": "{connection} › {database} › SmartShell",
   "close": "Chiudi la scheda {title}",
   "closeShortcut": "Chiudi (Ctrl+W, clic centrale)",
   "keyboardHint": "Le frecce cambiano scheda, Ctrl+Maiusc+Sinistra/Destra sposta la scheda, Canc la chiude, Maiusc+F10 apre il suo menu (sposta in una nuova finestra).",
@@ -11,7 +12,8 @@
   "readOnly": "Sola lettura",
   "breadcrumb": {
     "label": "Posizione",
-    "address": "({address})"
+    "address": "({address})",
+    "shell": "SmartShell"
   },
   "moveActiveToNewWindow": "Sposta la scheda corrente in una nuova finestra",
   "menu": {

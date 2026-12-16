@@ -10,9 +10,9 @@ import {
   type ValidSnapshot
 } from './snapshot'
 import { insertTabs } from './tabs-logic'
-import type { Tab } from './types'
+import type { QueryTab, Tab } from './types'
 
-const tab = (id: string, connectionId = 'c1'): Tab => ({
+const tab = (id: string, connectionId = 'c1'): QueryTab => ({
   id,
   kind: 'query',
   connectionId,
@@ -41,13 +41,36 @@ describe('tab snapshots', () => {
     expect(parseSnapshot({ tab: tabToJson(t), state: null })).toEqual({ tab: t, state: null })
   })
 
+  it('round-trips a SmartShell tab without a collection', () => {
+    const t: Tab = { id: 's', kind: 'shell', connectionId: 'c1', database: 'db', readOnly: true }
+    const json = tabToJson(t)
+    expect(json).not.toHaveProperty('collection')
+    expect(
+      parseSnapshot({ tab: JSON.parse(JSON.stringify(json)) as unknown, state: null })
+    ).toEqual({ tab: t, state: null })
+  })
+
+  it('ignores a collection on a SmartShell tab and still needs its database', () => {
+    const parsed = parseSnapshot({ tab: { ...tab('s'), kind: 'shell' }, state: null })
+    expect(parsed?.tab).toEqual({
+      id: 's',
+      kind: 'shell',
+      connectionId: 'c1',
+      database: 'db',
+      readOnly: false
+    })
+    expect(
+      parseSnapshot({ tab: { id: 's', kind: 'shell', connectionId: 'c1' }, state: null })
+    ).toBeNull()
+  })
+
   it('drops invalid or unknown tabs', () => {
     const good = { tab: tabToJson(tab('a')), state: null }
     const list = [
       good,
       null,
       'tab',
-      { tab: { ...tab('b'), kind: 'shell' }, state: null },
+      { tab: { ...tab('b'), kind: 'gridfs' }, state: null },
       { tab: { ...tab('c'), id: '' }, state: null },
       { tab: { ...tab('d'), database: 42 }, state: null },
       { tab: { ...tab('e'), collection: 'x'.repeat(5000) }, state: null },

@@ -11,6 +11,8 @@ import { useHistoryStore } from '../history/history-store'
 import { useMcpDialog } from '../mcp/dialog-store'
 import { updateQueryTab } from '../query/store'
 import { useSettingsDialog } from '../settings/dialog-store'
+import { openShell } from '../shell/open'
+import { useActiveShellTarget } from '../shell/useActiveShellTarget'
 import { requestCloseTab } from '../tabs/close-guard'
 import { useTabsStore } from '../tabs/store'
 import { canMoveToNewWindow, moveTabToNewWindow } from '../tabs/transfer'
@@ -44,6 +46,7 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
     .map((c) => c.config.id)
     .filter((id) => statuses[id]?.state === 'connected')
   const active = tabs.find((tab) => tab.id === activeTabId) ?? null
+  const shellTarget = useActiveShellTarget()
 
   const commands: CommandItem[] = []
   const add = (id: string, label: string, run: () => void, shortcut?: string): void => {
@@ -60,6 +63,10 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
       () => updateQueryTab(tabId, (state) => ({ ...state, autoRun: true })),
       t('shortcut.runQuery')
     )
+  }
+  if (shellTarget) {
+    const target = shellTarget
+    add('openShell', t('command.openShell'), () => void openShell(target))
   }
   if (connected.length > 0)
     add('refreshTree', t('command.refreshTree'), () => refreshTree(connected))
