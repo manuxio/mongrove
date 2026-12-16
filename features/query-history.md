@@ -160,3 +160,4 @@ line (`projection`, `sort`, `skip`, `limit`), the query texts and server error m
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — below 1200 px the docked panel floats over the main area instead of squeezing it (@manuxio)

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useIsServerMode } from '@renderer/platform/mode'
 import type { SshAuthMethod, SshConfig } from '@shared/types/connection'
 import { Field } from '@renderer/components/ui/Field'
 import { LockIcon } from '@renderer/components/ui/icons'
@@ -21,6 +22,7 @@ export function SshTab({
   onSecretChange
 }: ConnectionTabProps): React.JSX.Element {
   const { t } = useTranslation('connections')
+  const serverMode = useIsServerMode()
   const { ssh } = config
   const set = (patch: Partial<SshConfig>): void =>
     onChange((c) => ({ ...c, ssh: { ...c.ssh, ...patch } }))
@@ -105,7 +107,7 @@ export function SshTab({
       )}
       <p className="flex items-start gap-2 rounded-md border border-border bg-surface-muted px-3 py-2.5 break-words text-fg-muted">
         <LockIcon className="mt-0.5 shrink-0" />
-        <span>{t('ssh.note')}</span>
+        <span>{t(serverMode ? 'ssh.noteServer' : 'ssh.note')}</span>
       </p>
     </div>
   )
