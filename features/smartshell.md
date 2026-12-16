@@ -216,6 +216,16 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
      operations, and a timeout added behind the user's back would make the shell behave
      differently from mongosh. The connection's default `maxTimeMS` is not applied to shell
      operations, and the toolbar says so. Code can still set `maxTimeMS` itself.
+   - **Exception: read-only-locked tabs.** When the read-only guard of rule 4 is active
+     (a locked protected connection, or a server user with read-only access), every
+     operation that accepts `maxTimeMS` gets a time limit of **120 s** by default, unless the
+     code sets its own.
+     - The guard adds it in the service provider, like the write refusal.
+     - The limit is a setting (Settings → SmartShell → "Time limit on locked connections":
+       30 s, 60 s, 120 s, 5 min, 10 min, none); default 120 s.
+     - The toolbar shows the limit on locked tabs, and an operation stopped by it prints
+       "Stopped by the time limit of locked connections (120 s)".
+     - Like every Mongrove setting, it is best effort for a SmartShell user (rule 6).
 
 ## Data and compatibility
 
@@ -276,6 +286,7 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
   - interrupt of an endless loop and of a slow server operation;
   - restart after a crash;
   - the read-only guard refusing writes built at run time;
+  - the time limit on locked tabs (default, overridden by the code, setting "none");
   - output limits.
 - **Destructive-call scanner**: calls found, and ignored in comments and strings.
 - **Server mode**:
@@ -302,10 +313,7 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
 
 ## Open questions
 
-1. **Heavy reads on locked connections**: on a read-only-locked connection writes are
-   refused, but a read can still load the server (for example a `find` without an index on
-   a large collection). Should such tabs also apply a time limit to reads, or is the Stop
-   button enough?
+None.
 
 ## Follow-ups
 
@@ -322,6 +330,7 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
   - No automatic `maxTimeMS` (rule 7).
   - A granted user is limited with certainty only by the connection's MongoDB user
     (rule 6); grants need an explicit confirmation.
+  - Read-only-locked tabs apply a 120 s time limit by default (rule 7).
 
 ## Changelog
 
@@ -329,3 +338,4 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
 - 2026-12-16 — decisions on server access, confirmations, saved scripts and `maxTimeMS`
 - 2026-12-16 — rule 6: what limits a granted user, clean worker environment, grant
   warning; follow-up on privilege mismatch
+- 2026-12-16 — 120 s default time limit on read-only-locked tabs; no open questions left
