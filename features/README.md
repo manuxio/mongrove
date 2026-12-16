@@ -75,4 +75,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Users and roles](users-and-roles.md) | implemented | users |
 | [Import and export with background jobs](import-export.md) | implemented | import-export |
 | [GridFS buckets](gridfs.md) | implemented | gridfs |
+| [Server status and current operations](server-status.md) | implemented | server-status |
+| [Profiler and slow queries](profiler.md) | implemented | server-status |
+| [Index suggestions for collection scans](index-suggestions.md) | implemented | query |
 | [Connection import and export](connection-import-export.md) | implemented | connections |

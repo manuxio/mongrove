@@ -28,6 +28,7 @@ import type { IndexService } from '../services/indexes/index-service'
 import { registerUsersIpc } from './users'
 import type { UsersService } from '../services/users/users-service'
 import { registerQueryIpc } from './query'
+import { registerServerStatusIpc, type ServerStatusIpcServices } from './server-status'
 import { registerMcpIpc, type McpIpcDependencies } from './mcp'
 import { registerHistoryLibraryIpc, type HistoryLibraryDependencies } from './history-library'
 import type { Broadcaster, IpcRegistrar } from './handler'
@@ -57,6 +58,8 @@ export interface IpcDependencies {
   aggregationService?: AggregationService
   databaseAdminService?: DatabaseAdminService
   indexService?: IndexService
+  /** Server status, current operations and profiler (features/server-status.md). */
+  serverStatus?: ServerStatusIpcServices
   /** MongoDB users and roles (features/users-and-roles.md). */
   usersService?: UsersService
   windows?: WindowRegistry
@@ -120,6 +123,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     registerDatabaseAdminIpc(deps.registrar, deps.databaseAdminService)
   }
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
+  if (deps.serverStatus) registerServerStatusIpc(deps.registrar, deps.serverStatus)
   if (deps.usersService) registerUsersIpc(deps.registrar, deps.usersService)
   if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
   if (deps.importExport) registerImportExportIpc(deps.registrar, deps.importExport)

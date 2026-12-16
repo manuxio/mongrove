@@ -1,7 +1,8 @@
 import type { DatabaseRef } from '@shared/ipc-contract'
 import type { CollectionRef } from '@shared/types/explorer'
 
-export type TabKind = 'query' | 'indexes' | 'aggregation' | 'shell' | 'gridfs' | 'users'
+export type TabKind =
+  'query' | 'indexes' | 'aggregation' | 'shell' | 'gridfs' | 'users' | 'serverStatus' | 'profiler'
 
 /** A tab in the main area (§3). */
 export interface QueryTab extends CollectionRef {
@@ -38,6 +39,25 @@ export interface ShellTab extends DatabaseRef {
   readOnly: boolean
 }
 
+/**
+ * Server status of a connection (features/server-status.md). It has no collection;
+ * `database` is always `admin`, where the status commands run. One tab per connection.
+ */
+export interface ServerStatusTab extends DatabaseRef {
+  id: string
+  kind: 'serverStatus'
+  /** True while Kill is locked (same rules as a query tab). */
+  readOnly: boolean
+}
+
+/** Profiler and slow queries of a database (features/profiler.md). One tab per database. */
+export interface ProfilerTab extends DatabaseRef {
+  id: string
+  kind: 'profiler'
+  /** True while the profiling level and index creation are locked. */
+  readOnly: boolean
+}
+
 /** Scope of a Users and roles tab that lists every database. */
 export const ALL_DATABASES = ''
 
@@ -67,15 +87,16 @@ export interface GridFsTab extends DatabaseRef {
 /** Tabs bound to one collection. */
 export type CollectionTab = QueryTab | IndexesTab | AggregationTab
 
-export type Tab = CollectionTab | ShellTab | GridFsTab | UsersTab
+export type Tab = CollectionTab | ShellTab | GridFsTab | UsersTab | ServerStatusTab | ProfilerTab
 
 export function isCollectionTab(tab: Tab): tab is CollectionTab {
   return tab.kind === 'query' || tab.kind === 'indexes' || tab.kind === 'aggregation'
 }
 
 /**
- * The tab's collection, or null for tabs without one (SmartShell, Users and roles). A GridFS tab counts as
- * its `<bucket>.files` collection (close actions, history scope).
+ * The tab's collection, or null for tabs without one (SmartShell, Users and roles, server
+ * status, profiler). A GridFS tab counts as its `<bucket>.files` collection (close actions,
+ * history scope).
  */
 export function tabCollection(tab: Tab): string | null {
   if (tab.kind === 'gridfs') return `${tab.bucket}.files`

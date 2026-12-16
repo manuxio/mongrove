@@ -229,6 +229,17 @@ const api: MongroveApi = {
     close: (sessionId) => invoke(IPC.shell.close, { sessionId }),
     onOutput: (callback) => subscribe(IPC_EVENTS.shell.output, callback)
   },
+  serverStatus: {
+    overview: (connectionId) => invoke(IPC.serverStatus.overview, { connectionId }),
+    raw: (connectionId) => invoke(IPC.serverStatus.raw, { connectionId }),
+    currentOp: (request) => invoke(IPC.serverStatus.currentOp, request),
+    killOp: (request) => invoke(IPC.serverStatus.killOp, request)
+  },
+  profiler: {
+    status: (ref) => invoke(IPC.profiler.status, ref),
+    setLevel: (request) => invoke(IPC.profiler.setLevel, request),
+    slowQueries: (request) => invoke(IPC.profiler.slowQueries, request)
+  },
   importExport: {
     exportData: (request) => invoke(IPC.importExport.export, request),
     importData: (request) => invoke(IPC.importExport.import, request),

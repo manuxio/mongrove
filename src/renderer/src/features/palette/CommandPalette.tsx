@@ -10,6 +10,7 @@ import { useExplorerStore } from '../explorer/store'
 import { useHistoryStore } from '../history/history-store'
 import { openQuery } from '../history/reopen'
 import { useTabsStore } from '../tabs/store'
+import { isCollectionTab } from '../tabs/types'
 import { moveActive, rankItems } from './palette-model'
 import { collectionItems, historyItems, type AnyPaletteItem, type TabItem } from './palette-sources'
 import { isPaletteShortcut, usePaletteStore } from './palette-store'
@@ -66,7 +67,15 @@ function close(): void {
 }
 
 function useTabItems(): TabItem[] {
-  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell', 'gridfs', 'users'])
+  const { t } = useTranslation([
+    'palette',
+    'indexes',
+    'aggregation',
+    'shell',
+    'gridfs',
+    'users',
+    'serverStatus'
+  ])
   const { tabs, activeTabId } = useTabsStore(
     useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId }))
   )
@@ -80,19 +89,23 @@ function useTabItems(): TabItem[] {
           ? t('shell:tabTitle', { connection: connectionName })
           : tab.kind === 'gridfs'
             ? t('gridfs:tabTitle', { bucket: tab.bucket })
-            : tab.kind === 'indexes'
-              ? t('indexes:tabTitle', { collection: tab.collection })
-              : tab.kind === 'aggregation'
-                ? t('aggregation:tabTitle', { collection: tab.collection })
-                : tab.collection
+            : tab.kind === 'serverStatus'
+              ? t('serverStatus:tabTitle', { connection: connectionName })
+              : tab.kind === 'profiler'
+                ? t('serverStatus:profiler.tabTitle', { database: tab.database })
+                : tab.kind === 'indexes'
+                  ? t('indexes:tabTitle', { collection: tab.collection })
+                  : tab.kind === 'aggregation'
+                    ? t('aggregation:tabTitle', { collection: tab.collection })
+                    : tab.collection
     const place =
       tab.kind === 'users'
         ? t('users:paletteKeywords')
-        : tab.kind === 'shell'
-          ? tab.database
-          : tab.kind === 'gridfs'
-            ? `${tab.database}.${tab.bucket}`
-            : `${tab.database}.${tab.collection}`
+        : tab.kind === 'gridfs'
+          ? `${tab.database}.${tab.bucket}`
+          : isCollectionTab(tab)
+            ? `${tab.database}.${tab.collection}`
+            : tab.database
     return {
       id: `tab:${tab.id}`,
       kind: 'tab',

@@ -22,6 +22,7 @@ import { createStage, replaceStages, type StageState } from '../aggregation/stat
 import { createShellTabState } from '../shell/state'
 import { restoreShellSnapshot, toShellSnapshotState, updateShellTab } from '../shell/store'
 import { closeShellSession } from '../shell/session'
+import { useServerStatusStore } from '../server-status/store'
 import {
   initGridFsTab,
   restoreGridFsSnapshot,
@@ -46,7 +47,9 @@ import type {
   AggregationTab,
   GridFsTab,
   IndexesTab,
+  ProfilerTab,
   QueryTab,
+  ServerStatusTab,
   ShellTab,
   Tab,
   UsersTab
@@ -80,6 +83,16 @@ export interface TabsState {
    * `text` in its editor. Locked like a query tab. Returns the tab id.
    */
   openShellTab: (ref: DatabaseRef, options?: { text?: string }) => string
+  /**
+   * Opens the server status of a connection (features/server-status.md), or activates the
+   * one already open. Kill is locked like a query tab. Returns the tab id.
+   */
+  openServerStatusTab: (connectionId: string) => string
+  /**
+   * Opens the profiler of a database (features/profiler.md), or activates the one already
+   * open. Changing the level is locked like a query tab. Returns the tab id.
+   */
+  openProfilerTab: (ref: DatabaseRef) => string
   /**
    * Opens the files of a GridFS bucket (features/gridfs.md), or activates the tab already
    * open on it. Locked like a query tab. Returns the tab id.
@@ -135,6 +148,16 @@ function cleanUpClosedTab(id: string): void {
   closeShellSession(id)
   // Pending changes and selection live in memory only.
   useDocumentsStore.getState().removeTab(id)
+  // Chart samples and filters of a server status tab.
+  useServerStatusStore.getState().removeTab(id)
+}
+
+/** A new tab's lock: the connection's "open read-only" default, or read-only access. */
+function initialReadOnly(connectionId: string): boolean {
+  const saved = useConnectionsStore.getState().saved.find((c) => c.config.id === connectionId)
+  return (
+    (saved?.config.appearance.readOnlyByDefault ?? false) || !canWrite(useAppMode.getState(), saved)
+  )
 }
 
 export function newTabId(): string {
@@ -233,6 +256,45 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         !canWrite(useAppMode.getState(), saved)
     }
     updateShellTab(tab.id, () => createShellTabState(options.text ?? ''))
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
+  openServerStatusTab(connectionId) {
+    const open = get().tabs.find(
+      (t) => t.kind === 'serverStatus' && t.connectionId === connectionId
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const tab: ServerStatusTab = {
+      id: newTabId(),
+      kind: 'serverStatus',
+      connectionId,
+      database: 'admin',
+      readOnly: initialReadOnly(connectionId)
+    }
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
+  openProfilerTab(ref) {
+    const open = get().tabs.find(
+      (t) =>
+        t.kind === 'profiler' && t.connectionId === ref.connectionId && t.database === ref.database
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const tab: ProfilerTab = {
+      id: newTabId(),
+      kind: 'profiler',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      readOnly: initialReadOnly(ref.connectionId)
+    }
     set((state) => addTab(state, tab))
     return tab.id
   },
@@ -363,8 +425,13 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         restoreShellSnapshot(snapshot.tab.id, snapshot.state)
       } else if (snapshot.tab.kind === 'gridfs') {
         restoreGridFsSnapshot(snapshot.tab.id, snapshot.state)
-      } else if (snapshot.tab.kind !== 'users') {
-        // A Users and roles tab keeps no per-tab state: its scope is in the tab itself.
+      } else if (
+        snapshot.tab.kind !== 'users' &&
+        snapshot.tab.kind !== 'serverStatus' &&
+        snapshot.tab.kind !== 'profiler'
+      ) {
+        // Users and roles, server status and profiler tabs keep no per-tab state: their
+        // scope is in the tab itself and they load fresh data when shown.
         restoreFromSnapshot(snapshot.tab.id, snapshot.state)
       }
     }
@@ -398,7 +465,7 @@ export function snapshotTab(id: string): TabSnapshot | null {
       ? toAggregationSnapshotState(tab.id)
       : tab.kind === 'shell'
         ? toShellSnapshotState(tab.id)
-        : tab.kind === 'users'
+        : tab.kind === 'users' || tab.kind === 'serverStatus' || tab.kind === 'profiler'
           ? null
           : tab.kind === 'gridfs'
             ? toGridFsSnapshotState(tab.id)

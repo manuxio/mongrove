@@ -42,6 +42,8 @@
     "mcp": "MCP",
     "administration": "Administration",
     "openShell": "Open SmartShell",
+    "serverStatus": "Server status: {connection}",
+    "profiler": "Profiler and slow queries: {database}",
     "openUsers": "Users and roles: {connection}"
   },
   "shortcut": {

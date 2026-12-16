@@ -5,6 +5,8 @@ import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { InfoIcon } from '@renderer/components/ui/icons'
 import { ExplainSummaryView } from '../query/ExplainView'
 import { ErrorState, RunningState } from '../query/OperationStates'
+import { IndexSuggestion } from '../indexes/IndexSuggestion'
+import { shapeFromStages } from '../indexes/suggestion-shapes'
 import type { TreeRoot } from '../results/tree-model'
 import { TreeView } from '../results/TreeView'
 import { sameStages } from './state'
@@ -18,10 +20,14 @@ const ROOT_EXPANDED: ReadonlySet<string> = new Set(['0'])
  * Runs automatically when the tab is opened after a run; never for $out / $merge pipelines.
  */
 export function AggregationExplainView({
-  controller
+  controller,
+  readOnly
 }: {
   controller: AggregationController
+  /** Index creation is locked (tab lock or read-only access). */
+  readOnly: boolean
 }): React.JSX.Element {
+  const { t: ti } = useTranslation('indexes')
   const { t } = useTranslation('results')
   const { t: ta } = useTranslation('aggregation')
   const { explain: explainState, run } = controller.state
@@ -76,7 +82,17 @@ export function AggregationExplainView({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3">
-        <ExplainSummaryView summary={explainState.result.summary} />
+        <div className="flex min-w-0 flex-col gap-3">
+          <ExplainSummaryView summary={explainState.result.summary} />
+          {explainState.result.summary.isCollectionScan && (
+            <IndexSuggestion
+              target={controller.target}
+              shape={shapeFromStages(explainState.stages)}
+              locked={readOnly}
+              lockedReason={ti('toolbar.createLocked')}
+            />
+          )}
+        </div>
         <div className="flex flex-col items-end gap-1">
           <Button size="sm" onClick={explain}>
             {t('explain.rerun')}

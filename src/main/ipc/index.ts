@@ -13,6 +13,8 @@ import { SchemaService } from '../services/schema/schema-service'
 import { IndexService } from '../services/indexes/index-service'
 import { UsersService } from '../services/users/users-service'
 import { QueryService } from '../services/query/query-service'
+import { ProfilerService } from '../services/server-status/profiler-service'
+import { ServerStatusService } from '../services/server-status/server-status-service'
 import { electronEncryptor } from '../services/secrets/electron-encryptor'
 import { SessionService } from '../services/session/session-service'
 import { HistoryService } from '../services/history/history-service'
@@ -39,6 +41,7 @@ import { mcpPromptTarget } from '../windows/mcp-prompt-target'
 import type { McpIpcDependencies } from './mcp'
 import { createInvokeListener, type Broadcaster, type IpcRegistrar } from './handler'
 import { registerIpcWith } from './register'
+import type { ServerStatusIpcServices } from './server-status'
 import type { SenderTrust } from './sender'
 import { shellWindowKey, webContentsIdOf, type ShellIpcDependencies } from './shell'
 import { GridFsLinks } from '../services/gridfs/gridfs-links'
@@ -97,6 +100,7 @@ export interface RegisterIpcOptions {
   aggregationService: AggregationService
   databaseAdminService: DatabaseAdminService
   indexService: IndexService
+  serverStatus: ServerStatusIpcServices
   usersService: UsersService
   windowManager: WindowManager
   sessionService: SessionService
@@ -196,6 +200,16 @@ export async function setupMainProcess(
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
   })
+  const typedConfirmation = (connectionId: string): boolean =>
+    connections.store.require(connectionId).appearance.typedConfirmation
+  const serverStatus: ServerStatusIpcServices = {
+    serverStatus: new ServerStatusService(connections.manager, {
+      typedConfirmationRequired: typedConfirmation
+    }),
+    profiler: new ProfilerService(connections.manager, {
+      typedConfirmationRequired: typedConfirmation
+    })
+  }
   const sessionService = new SessionService(options.userDataDir)
   await sessionService.load()
   // Query history (Settings › History limit) and saved queries, shared by every window.
@@ -258,6 +272,7 @@ export async function setupMainProcess(
     aggregationService,
     databaseAdminService,
     indexService,
+    serverStatus,
     usersService,
     windowManager,
     sessionService,

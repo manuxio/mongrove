@@ -196,3 +196,4 @@ packaged renderer with Playwright.
 - 2026-12-15 — workspace colour style per connection (none, line, border, tint as soft gradients, with strength and a whole-window preview) replacing the "tint workspace" switch; warning bar colour per connection; explicit Save / Discard in the Safety and appearance pane; non-selectable chrome; the window no longer goes blank on errors (error boundaries) (@mongrove-maintainers)
 - 2026-12-15 — opening a collection runs the query sorted by `_id` descending; collection document count in the status bar (`explorer:estimatedCount`, read access in server mode) (@mongrove-maintainers)
 - 2026-12-15 — warning bar moved under the tab strip; line and border workspace styles are not drawn while it is shown (@mongrove-maintainers)
+- 2026-12-16 — *Server status* node under each connection and *Profiler and slow queries* on databases in the tree menu (features/server-status.md, features/profiler.md) (@manuxio)

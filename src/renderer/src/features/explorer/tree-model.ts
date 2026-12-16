@@ -79,6 +79,12 @@ export interface HistoryNode extends NodeBase {
   ref: CollectionRef
 }
 
+/** *Server status* under a connection (PROJECT.md §2, features/server-status.md). */
+export interface ServerStatusNode extends NodeBase {
+  kind: 'serverStatus'
+  connectionId: string
+}
+
 /** *Users and roles* under a connection (PROJECT.md §2, §11): opens the users tab. */
 export interface UsersNode extends NodeBase {
   kind: 'users'
@@ -86,6 +92,7 @@ export interface UsersNode extends NodeBase {
 }
 
 export type TreeNode =
+  | ServerStatusNode
   | UsersNode
   | ConnectionNode
   | DatabaseNode
@@ -229,8 +236,20 @@ function databaseChildren(
   ]
 }
 
-/** The connection's own entries, shown before its databases. */
+/**
+ * The connection's own entries, shown before its databases: *Server status*, then *Users and
+ * roles*.
+ */
 function connectionEntries(connectionId: string): TreeNode[] {
+  const serverStatus: ServerStatusNode = {
+    kind: 'serverStatus',
+    id: nodeId('status', connectionId),
+    name: '',
+    connectionId,
+    children: [],
+    loadKey: null,
+    loaded: true
+  }
   const users: UsersNode = {
     kind: 'users',
     id: nodeId('users', connectionId),
@@ -240,7 +259,7 @@ function connectionEntries(connectionId: string): TreeNode[] {
     loadKey: null,
     loaded: true
   }
-  return [users]
+  return [serverStatus, users]
 }
 
 /** Builds the tree of open connections from the cached data. */
@@ -392,6 +411,7 @@ export function flattenTree(roots: TreeNode[], options: FlattenOptions): Flatten
 export function refreshScope(node: TreeNode): string[] {
   switch (node.kind) {
     case 'connection':
+    case 'serverStatus':
     case 'users':
       return [node.connectionId]
     case 'database':
