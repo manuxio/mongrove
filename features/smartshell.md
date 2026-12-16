@@ -186,6 +186,30 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
      addons. mongosh's `require`, `load` and file helpers are removed.
    - The shell channels also need access to the connection (the channel policy). A user
      with read-only access gets the read-only guard of rule 4, whatever the lock state.
+   - Granting SmartShell asks the admin to confirm a warning, explicitly: "SmartShell runs
+     code on the server. This user will be able to do on the databases whatever the
+     connection's MongoDB user allows: Mongrove's access levels and locks are not a
+     guarantee." (i18n keys in `en` and `it`).
+   - **What actually limits a granted user.** Only the MongoDB user of the connection string
+     limits a SmartShell user with certainty, not Mongrove's settings:
+     - **Guaranteed**: the roles and privileges of the connection's MongoDB user, enforced
+       by the MongoDB server.
+     - **Best effort** (they hold for honest users, not against malicious code that escapes
+       the runtime):
+       - the access level assigned in Mongrove;
+       - the read-only guard on protected connections (rule 4);
+       - the confirmations of destructive calls (rule 3);
+       - default timeouts and the other client settings;
+       - any database or collection restriction applied by Mongrove.
+     - **Why**: the code runs on the server with the connection's credentials, and Node's
+       permission model is not a sandbox against malicious code.
+     - The worker starts with a clean environment: none of the server's environment
+       variables are passed on, in particular not `MONGROVE_SECRET_KEY`.
+     - Node's permissions do not limit the network. Strong isolation needs a separate
+       container and a Kubernetes `NetworkPolicy`.
+     - So, for connections reachable from SmartShell, use a MongoDB user with only the
+       privileges needed (for example only the `read` role for a production database that
+       must stay read-only); `deploy/README.md` says so too.
 7. **Load**
    - The run can be stopped at any time.
    - There is no automatic timeout, as in mongosh: scripts may legitimately run long
@@ -283,6 +307,12 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
    a large collection). Should such tabs also apply a time limit to reads, or is the Stop
    button enough?
 
+## Follow-ups
+
+- On the assignment page, flag the connections whose MongoDB user has more privileges than
+  the access level assigned in Mongrove (through `connectionStatus` with
+  `showPrivileges: true`).
+
 ## Decisions
 
 - 2026-12-16:
@@ -290,8 +320,12 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
   - `updateMany` and `replaceOne` ask for confirmation like deletes and drops.
   - Saved scripts are part of this phase.
   - No automatic `maxTimeMS` (rule 7).
+  - A granted user is limited with certainty only by the connection's MongoDB user
+    (rule 6); grants need an explicit confirmation.
 
 ## Changelog
 
 - 2026-12-16 — first version, proposed (@manuxio)
 - 2026-12-16 — decisions on server access, confirmations, saved scripts and `maxTimeMS`
+- 2026-12-16 — rule 6: what limits a granted user, clean worker environment, grant
+  warning; follow-up on privilege mismatch

@@ -97,6 +97,11 @@ With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
   allow upgrades and long read timeouts (the example sets them for ingress-nginx).
 - **Least privilege.** Access is decided by Mongrove; the MongoDB user of each connection
   should still have only the privileges its users need.
+- **SmartShell connections.** A user granted SmartShell runs code on the server, and only
+  the MongoDB user of the connection string limits them with certainty: Mongrove's access
+  levels and locks are not a guarantee. For connections reachable from SmartShell, use a
+  MongoDB user with only the privileges needed (for example only the `read` role for a
+  production database that must stay read-only). See `features/smartshell.md`, rule 6.
 
 ## MCP server
 
