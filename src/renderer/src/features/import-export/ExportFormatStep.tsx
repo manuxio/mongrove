@@ -1,6 +1,8 @@
 import { useTranslation } from 'react-i18next'
 import {
+  COMPRESSIONS,
   DATA_FORMATS,
+  type Compression,
   type CsvDateFormat,
   type CsvDelimiter,
   type DataFormat,
@@ -38,8 +40,8 @@ export function ExportFormatStep({
     onChange({
       ...draft,
       options: { ...draft.options, ...patch },
-      // The suggested file name changes with gzip: choose the file again.
-      path: 'gzip' in patch ? null : draft.path
+      // The suggested file name changes with the compression: choose the file again.
+      path: 'compression' in patch ? null : draft.path
     })
   const single = singleCollection(init, draft)
   const showFields = draft.format === 'csv' && single !== null && draft.scope === 'all'
@@ -182,11 +184,18 @@ function FormatOptions({
           description={t('format.metadataHint')}
         />
       )}
-      <Switch
-        checked={options.gzip}
-        onCheckedChange={(gzip) => onChange({ gzip })}
-        label={t('format.gzip')}
-      />
+      <div className="col-span-2 flex flex-col gap-1">
+        <span className="text-ui-sm text-fg-muted">{t('format.compression')}</span>
+        <SegmentedControl<Compression>
+          ariaLabel={t('format.compression')}
+          value={options.compression}
+          onChange={(compression) => onChange({ compression })}
+          options={COMPRESSIONS.map((value) => ({
+            value,
+            label: t(`format.compressions.${value}`)
+          }))}
+        />
+      </div>
     </div>
   )
 }

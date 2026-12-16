@@ -26,10 +26,18 @@ import { runExport } from './export-job'
 import { exportUnits, type ExportUnit } from './export-sources'
 import { safeFileName, siblingMetadataPath } from './file-names'
 import type { FilePorts, InputFile } from './file-ports'
-import { openInput, readIndexMetadata, runImport } from './import-job'
+import { indexesOfMetadata, openInput, readIndexMetadata, runImport } from './import-job'
 import type { JobManager, JobOwner } from './job-manager'
 import { readDocuments, type ReaderInfo } from './readers'
 import { createWriter, MemorySink } from './writers'
+import {
+  chooseEntry,
+  importableEntries,
+  isZipFile,
+  metadataEntryCandidates,
+  openZip,
+  readEntryBytes
+} from './zip-reader'
 
 export interface ImportExportServiceOptions {
   jobs: JobManager
@@ -45,6 +53,9 @@ export const EXPORT_PREVIEW_DOCUMENTS = 3
 /** Documents in an import preview. */
 export const IMPORT_PREVIEW_DOCUMENTS = 5
 const MAX_LISTED_NAMESPACES = 20
+
+/** Where a BSON import's indexes come from (a file, or an entry of the same zip). */
+type MetadataSource = { kind: 'file'; path: string } | { kind: 'entry'; zip: string; entry: string }
 
 async function exists(path: string): Promise<boolean> {
   try {
@@ -78,7 +89,7 @@ export class ImportExportService {
       throw new IpcRequestError('errors:ipc.invalidRequest', 'Nothing to export')
     const first = units[0] as ExportUnit
     const multiFile = units.length > 1
-    const gzipSuffix = request.options.gzip ? '.gz' : ''
+    const gzipSuffix = request.options.compression === 'gzip' ? '.gz' : ''
     const collectionName = safeFileName(first.namespace.collection)
     const output = await this.options.files.output(request.target, owner, {
       multiFile,
@@ -86,6 +97,7 @@ export class ImportExportService {
         request.format === 'bson' &&
         request.options.metadata &&
         request.source.kind === 'namespaces',
+      zip: request.options.compression === 'zip',
       fileName: `${collectionName}.${extensionOf(request.format)}${gzipSuffix}`,
       baseName: multiFile ? safeFileName(first.namespace.database) : collectionName
     })
@@ -161,7 +173,8 @@ export class ImportExportService {
       }
     }
     const file = await this.options.files.input(request.file, owner)
-    const metadata = await this.metadataFile(owner, request, file)
+    const entry = await this.zipEntry(file, request.entry)
+    const metadata = await this.metadataSource(owner, request, file, entry)
     const collection = client.db(request.database).collection(request.collection)
     const job = this.options.jobs.start(
       owner,
@@ -172,7 +185,7 @@ export class ImportExportService {
         namespaces: [`${request.database}.${request.collection}`],
         namespaceCount: 1,
         sourceKind: 'file',
-        target: file.name,
+        target: entry === undefined ? file.name : `${file.name} › ${entry}`,
         progress: { totalBytes: file.size }
       },
       {
@@ -182,10 +195,11 @@ export class ImportExportService {
               {
                 collection,
                 path: file.path,
+                ...(entry !== undefined ? { entry } : {}),
                 totalBytes: file.size,
                 format: request.format,
                 options: request.options,
-                ...(metadata ? { indexes: () => readIndexMetadata(metadata.path) } : {})
+                ...(metadata ? { indexes: () => readIndexes(metadata) } : {})
               },
               context
             )
@@ -200,18 +214,46 @@ export class ImportExportService {
     return { jobId: job.id }
   }
 
-  /** BSON with restore indexes: the given metadata file, or (desktop) the one next to it. */
-  private async metadataFile(
+  /** A zip file: the entry to import (checked now, so a wrong choice fails at once). */
+  private async zipEntry(file: InputFile, wanted: string | undefined): Promise<string | undefined> {
+    if (!(await isZipFile(file.path).catch(() => false))) return undefined
+    const zip = await openZip(file.path)
+    try {
+      return chooseEntry(zip, wanted).fileName
+    } finally {
+      zip.close()
+    }
+  }
+
+  /**
+   * BSON with restore indexes: the given metadata file; or the metadata entry next to the
+   * BSON entry of the same zip; or (desktop) the file next to the BSON file.
+   */
+  private async metadataSource(
     owner: JobOwner,
     request: ImportRequest,
-    file: InputFile
-  ): Promise<InputFile | null> {
+    file: InputFile,
+    entry: string | undefined
+  ): Promise<MetadataSource | null> {
     if (request.format !== 'bson' || !request.options.restoreIndexes) return null
-    if (request.metadataFile) return this.options.files.input(request.metadataFile, owner)
+    if (request.metadataFile) {
+      const metadata = await this.options.files.input(request.metadataFile, owner)
+      return { kind: 'file', path: metadata.path }
+    }
+    if (entry !== undefined) {
+      const zip = await openZip(file.path)
+      try {
+        const names = new Set(zip.entries.map((candidate) => candidate.fileName))
+        const found = metadataEntryCandidates(entry).find((name) => names.has(name))
+        return found === undefined ? null : { kind: 'entry', zip: file.path, entry: found }
+      } finally {
+        zip.close()
+      }
+    }
     if (!this.options.files.siblingMetadata) return null
     for (const gzip of [false, true]) {
       const path = siblingMetadataPath(file.path, gzip)
-      if (await exists(path)) return { path, name: path, size: 0 }
+      if (await exists(path)) return { kind: 'file', path }
     }
     return null
   }
@@ -222,10 +264,27 @@ export class ImportExportService {
     request: ImportPreviewRequest
   ): Promise<ImportPreviewResponse> {
     const file = await this.options.files.input(request.file, owner)
+    let zipInfo: { entries: string[]; entry?: string } | undefined
+    if (await isZipFile(file.path).catch(() => false)) {
+      const zip = await openZip(file.path)
+      const entries = importableEntries(zip)
+      zip.close()
+      zipInfo = { entries }
+      // Several files and none chosen: the dialog lists them first.
+      if (request.entry === undefined && entries.length > 1) {
+        return { documents: toIpc([]), fields: [], size: file.size, entries }
+      }
+    }
     const counter = { bytes: 0 }
-    const stream = await openInput(file.path, counter).catch(() => {
+    const opened = await openInput(
+      { path: file.path, ...(request.entry !== undefined ? { entry: request.entry } : {}) },
+      counter
+    ).catch((error: unknown) => {
+      if (error instanceof IpcRequestError) throw error
       throw new IpcRequestError(IMPORT_EXPORT_ERROR_CODES.fileUnreadable, 'Cannot read the file')
     })
+    const stream = opened.stream
+    if (zipInfo && opened.zip) zipInfo.entry = opened.zip.entry
     const documents: Document[] = []
     const info: ReaderInfo = {}
     let firstError: JobDocumentError | undefined
@@ -251,7 +310,16 @@ export class ImportExportService {
       fields: info.fields ?? collectPaths(documents, false),
       ...(info.delimiter ? { delimiter: info.delimiter } : {}),
       ...(firstError ? { error: firstError } : {}),
-      size: file.size
+      size: file.size,
+      ...(zipInfo ? { entries: zipInfo.entries } : {}),
+      ...(zipInfo?.entry !== undefined ? { entry: zipInfo.entry } : {})
     }
   }
+}
+
+async function readIndexes(source: MetadataSource): Promise<Document[]> {
+  if (source.kind === 'file') return readIndexMetadata(source.path)
+  const bytes = await readEntryBytes(source.zip, source.entry)
+  if (!bytes) throw new Error('Metadata entry not found')
+  return indexesOfMetadata(bytes)
 }

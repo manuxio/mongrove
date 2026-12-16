@@ -57,7 +57,9 @@ export function ImportPreview({
               {documentError(preview.value.response.error)}
             </InlineStatus>
           )}
-          {preview.value.documents.length === 0 ? (
+          {preview.value.response.entries && preview.value.response.entry === undefined ? (
+            <p className="text-fg-muted">{t('importPreview.chooseEntry')}</p>
+          ) : preview.value.documents.length === 0 ? (
             <p className="text-fg-muted">{t('importPreview.empty')}</p>
           ) : (
             <div className="h-56 overflow-hidden rounded-panel border border-border">

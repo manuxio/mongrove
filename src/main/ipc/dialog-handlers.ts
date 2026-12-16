@@ -38,7 +38,7 @@ export function fileFilters(kind: FileKind): FileFilter[] {
     ]
   }
   if (kind === 'data') {
-    const extensions = ['json', 'ndjson', 'jsonl', 'csv', 'tsv', 'txt', 'bson', 'gz']
+    const extensions = ['json', 'ndjson', 'jsonl', 'csv', 'tsv', 'txt', 'bson', 'gz', 'zip']
     return [
       { name: extensions.map((e) => `*.${e}`).join(', '), extensions },
       { name: '*.*', extensions: ['*'] }
@@ -55,12 +55,14 @@ export function fileFilters(kind: FileKind): FileFilter[] {
 
 /** Save-dialog filters of an export format (names are the extension lists). */
 export function saveFilters(format: DataFormat | 'zip'): FileFilter[] {
-  const extensions =
+  const base =
     format === 'ndjson' ? ['ndjson', 'jsonl'] : format === 'csv' ? ['csv', 'tsv', 'txt'] : [format]
+  // Zip archives are never gzipped.
+  const extensions = format === 'zip' ? base : [...base, 'gz']
   return [
     {
-      name: [...extensions, 'gz'].map((e) => `*.${e}`).join(', '),
-      extensions: [...extensions, 'gz']
+      name: extensions.map((e) => `*.${e}`).join(', '),
+      extensions
     },
     { name: '*.*', extensions: ['*'] }
   ]

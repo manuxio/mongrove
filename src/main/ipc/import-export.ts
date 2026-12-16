@@ -6,6 +6,7 @@ import { IPC } from '@shared/ipc-contract'
 import type { EjsonPayload } from '@shared/bson-serialize'
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import {
+  COMPRESSIONS,
   CSV_DATE_FORMATS,
   CSV_DELIMITERS,
   CSV_TYPE_MODES,
@@ -15,6 +16,7 @@ import {
   MAX_CSV_FIELDS,
   MAX_EXPORT_NAMESPACES,
   MAX_UPSERT_KEYS,
+  type Compression,
   type CsvDelimiter,
   type DataFormat,
   type ExportOptions,
@@ -47,6 +49,8 @@ const MAX_ID_LENGTH = 100
 const MAX_CONFIRM_NAME_LENGTH = 1024
 /** Upper bound of a "this page only" payload's JSON (documents already on screen). */
 const MAX_DOCUMENTS_JSON = 64 * 1024 * 1024
+/** Upper bound of a zip entry name. */
+const MAX_ENTRY_LENGTH = 4096
 
 function oneOf<T extends string>(values: readonly T[], value: unknown, field: string): T {
   if (typeof value !== 'string' || !(values as readonly string[]).includes(value)) {
@@ -80,6 +84,17 @@ function readPreference(request: Record<string, unknown>): { readPreference?: Re
   }
 }
 
+/**
+ * Compression of the export: `compression`, or the boolean `gzip` of the first version
+ * (`true` → gzip) sent by an older client.
+ */
+function compressionOf(options: Record<string, unknown>): Compression {
+  if (options['compression'] === undefined && typeof options['gzip'] === 'boolean') {
+    return options['gzip'] ? 'gzip' : 'none'
+  }
+  return oneOf(COMPRESSIONS, options['compression'], 'options.compression')
+}
+
 export function validateExportOptions(raw: unknown): ExportOptions {
   const options = plainObjectRequest(raw)
   return {
@@ -91,7 +106,7 @@ export function validateExportOptions(raw: unknown): ExportOptions {
     flatten: flag(options, 'flatten'),
     dates: oneOf(CSV_DATE_FORMATS, options['dates'], 'options.dates'),
     metadata: flag(options, 'metadata'),
-    gzip: flag(options, 'gzip')
+    compression: compressionOf(options)
   }
 }
 
@@ -196,6 +211,11 @@ export function validateFileRef(raw: unknown): FileRef {
   throw invalidRequest('file.kind is not valid')
 }
 
+function entryOf(request: Record<string, unknown>): { entry?: string } {
+  if (request['entry'] === undefined) return {}
+  return { entry: requireName(request, 'entry', MAX_ENTRY_LENGTH) }
+}
+
 function validateParseOptions(options: Record<string, unknown>): ImportParseOptions {
   return {
     delimiter:
@@ -236,6 +256,7 @@ export function validateImportRequest(raw: unknown): ImportRequest {
     ...(request['metadataFile'] === undefined
       ? {}
       : { metadataFile: validateFileRef(request['metadataFile']) }),
+    ...entryOf(request),
     format: oneOf<DataFormat>(DATA_FORMATS, request['format'], 'format'),
     options: validateImportOptions(request['options']),
     ...(typeof confirmName === 'string' ? { confirmName } : {})
@@ -246,6 +267,7 @@ export function validateImportPreviewRequest(raw: unknown): ImportPreviewRequest
   const request = plainObjectRequest(raw)
   return {
     file: validateFileRef(request['file']),
+    ...entryOf(request),
     format: oneOf<DataFormat>(DATA_FORMATS, request['format'], 'format'),
     options: validateParseOptions(plainObjectRequest(request['options']))
   }

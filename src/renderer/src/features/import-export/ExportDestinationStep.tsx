@@ -6,6 +6,8 @@ import { useIsServerMode } from '@renderer/platform/mode'
 import {
   defaultFileName,
   isMultiFile,
+  isZipped,
+  saveDialogFormat,
   type ExportDraft,
   type ExportInit,
   type MultiTarget
@@ -24,11 +26,16 @@ export function ExportDestinationStep({
   const { t } = useTranslation('importExport')
   const serverMode = useIsServerMode()
   const multi = isMultiFile(init, draft)
+  const zipped = isZipped(init, draft)
 
   if (serverMode) {
     return (
       <InlineStatus tone="neutral">
-        {multi ? t('destination.downloadZip') : t('destination.download')}
+        {multi
+          ? t('destination.downloadZip')
+          : zipped
+            ? t('destination.downloadZipped')
+            : t('destination.download')}
       </InlineStatus>
     )
   }
@@ -39,7 +46,7 @@ export function ExportDestinationStep({
         ? await window.api.dialog.openDirectory()
         : await window.api.dialog.saveFile({
             defaultName: defaultFileName(init, draft),
-            format: multi ? 'zip' : draft.format
+            format: saveDialogFormat(init, draft)
           })
     if (path) onChange({ ...draft, path })
   }
@@ -73,7 +80,12 @@ export function ExportDestinationStep({
         )}
       </div>
       {draft.format === 'bson' && draft.options.metadata && !multi && (
-        <p className="text-ui-sm text-fg-muted">{t('destination.metadataNext')}</p>
+        <p className="text-ui-sm text-fg-muted">
+          {zipped ? t('destination.metadataInZip') : t('destination.metadataNext')}
+        </p>
+      )}
+      {zipped && !(draft.format === 'bson' && draft.options.metadata) && (
+        <p className="text-ui-sm text-fg-muted">{t('destination.zipped')}</p>
       )}
     </div>
   )

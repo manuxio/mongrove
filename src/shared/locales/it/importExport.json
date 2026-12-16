@@ -102,7 +102,12 @@
     "flatten": "Appiattisci i sottodocumenti",
     "metadata": "Scrivi i metadati",
     "metadataHint": "Un file .metadata.json con indici e opzioni di ogni collezione.",
-    "gzip": "Comprimi (gzip)",
+    "compression": "Compressione",
+    "compressions": {
+      "none": "Nessuna",
+      "gzip": "gzip (.gz)",
+      "zip": "zip (.zip)"
+    },
     "fieldsAuto": "Le colonne si ricavano dai primi documenti."
   },
   "delimiters": {
@@ -127,6 +132,7 @@
   "destination": {
     "download": "Il file viene preparato sul server, poi il browser lo scarica.",
     "downloadZip": "I file vengono preparati sul server in un file zip, poi il browser lo scarica.",
+    "downloadZipped": "Il file viene preparato sul server in un file zip, poi il browser lo scarica.",
     "layoutLabel": "Tipo di destinazione",
     "folder": "Cartella",
     "zip": "File zip",
@@ -134,7 +140,9 @@
     "chooseFile": "Scegli file…",
     "chooseFolder": "Scegli cartella…",
     "none": "Niente di scelto",
-    "metadataNext": "Il file dei metadati viene scritto accanto al file BSON."
+    "metadataNext": "Il file dei metadati viene scritto accanto al file BSON.",
+    "metadataInZip": "Il file di metadati viene scritto nello zip, accanto al file BSON.",
+    "zipped": "Il file viene scritto dentro un file zip."
   },
   "review": {
     "format": "Formato",
@@ -155,6 +163,8 @@
     "format": "Formato",
     "database": "Database",
     "collection": "Collezione",
+    "zipEntry": "File nello zip",
+    "zipEntryChoose": "Scegli un file…",
     "csvOptions": "Opzioni CSV",
     "types": "Tipi",
     "typesInfer": "Rileva i tipi",
@@ -206,7 +216,8 @@
   },
   "importPreview": {
     "label": "Anteprima dei primi documenti",
-    "empty": "Nessun documento trovato."
+    "empty": "Nessun documento trovato.",
+    "chooseEntry": "Lo zip contiene più file: scegli quello da importare."
   },
   "jobs": {
     "title": "Attività",

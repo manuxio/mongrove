@@ -94,7 +94,7 @@ export async function runExport(input: ExportJobInput, context: JobContext): Pro
   const { units, format, options, output } = input
   const plan = output.plan
   // Inside a zip, files are not gzipped again.
-  const gzip = options.gzip && plan.kind !== 'zip'
+  const gzip = options.compression === 'gzip' && plan.kind !== 'zip'
   const names = namespaceFileNames(
     units.map((unit) => unit.namespace),
     format,

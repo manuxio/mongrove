@@ -51,6 +51,7 @@
     "react-i18next": "^18.0.3",
     "ssh2": "^1.17.0",
     "ws": "^8.23.2",
+    "yauzl": "^3.4.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
   },
@@ -62,6 +63,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/ssh2": "^1.15.6",
     "@types/ws": "^8.18.2",
+    "@types/yauzl": "^3.4.0",
     "@vitejs/plugin-react": "^6.3.1",
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",

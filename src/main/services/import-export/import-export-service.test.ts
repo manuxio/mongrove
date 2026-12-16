@@ -17,12 +17,14 @@ import {
   type ImportOptions,
   type JobInfo
 } from '@shared/types/import-export'
+import { validateExportOptions } from '../../ipc/import-export'
 import { startTestServer, TEST_CONNECTION_ID, type TestServer } from '../query/test-support'
 import { DesktopFilePorts } from './file-ports'
 import { ImportExportService } from './import-export-service'
 import { JobManager } from './job-manager'
 import { PathGrants } from './path-grants'
 import { allTypesDocument, readZip } from './test-support'
+import { ZipWriter } from './zip-writer'
 
 const DB = 'iodb'
 const OWNER = 'local'
@@ -156,13 +158,25 @@ describe('round trips keep every BSON type', () => {
     ['json', { ejson: 'canonical', pretty: true }],
     ['ndjson', { ejson: 'canonical' }],
     ['bson', {}],
-    ['ndjson', { ejson: 'canonical', gzip: true }],
-    ['bson', { gzip: true }]
+    ['ndjson', { ejson: 'canonical', compression: 'gzip' }],
+    ['bson', { compression: 'gzip' }],
+    ['ndjson', { ejson: 'canonical', compression: 'zip' }],
+    ['csv', { compression: 'zip' }],
+    ['bson', { compression: 'zip' }]
   ] as [DataFormat, Partial<ExportOptions>][])('%s %j', async (format, options) => {
     const { job, path } = await exportCollection(source, format, options)
     expect(job.state).toBe('done')
     expect(job.result?.documents).toBe(3)
-    if (options.gzip) expect((await readFile(path))[0]).toBe(0x1f)
+    if (options.compression === 'gzip') expect((await readFile(path))[0]).toBe(0x1f)
+    if (options.compression === 'zip')
+      expect((await readFile(path)).readUInt32LE(0)).toBe(0x04034b50)
+    // CSV is text: only the number of documents survives the round trip.
+    if (format === 'csv') {
+      const target = unique('rtcsv')
+      const imported = await importFile(path, target, format)
+      expect(imported.result?.inserted).toBe(3)
+      return
+    }
     const target = unique('rt')
     const imported = await importFile(path, target, format)
     expect(imported.state, JSON.stringify(imported.error)).toBe('done')
@@ -551,7 +565,7 @@ describe('export sources and layouts', () => {
       source: { kind: 'namespaces', namespaces },
       format: 'ndjson',
       target: { kind: 'zip', path: zipPath },
-      options: { gzip: true }
+      options: { compression: 'gzip' }
     })
     expect(zipped.state).toBe('done')
     const entries = readZip(await readFile(zipPath))
@@ -591,6 +605,95 @@ describe('export sources and layouts', () => {
       options: exportOptions()
     })
     expect(bson.text).toContain('"$numberInt": "1"')
+  })
+})
+
+describe('zip compression and zip imports', () => {
+  it('reads the gzip flag of older clients as a compression', () => {
+    const { compression: _compression, ...legacy } = DEFAULT_EXPORT_OPTIONS
+    expect(validateExportOptions({ ...legacy, gzip: true }).compression).toBe('gzip')
+    expect(validateExportOptions({ ...legacy, gzip: false }).compression).toBe('none')
+    expect(() => validateExportOptions(legacy)).toThrow()
+  })
+
+  it('imports one file of a zip, chosen or the only one, with BSON indexes', async () => {
+    await coll('indexed').insertMany([
+      { n: new Int32(1), k: 'a' },
+      { n: new Int32(2), k: 'b' }
+    ])
+    await coll('indexed').createIndex({ k: 1 }, { name: 'k_1' })
+    const path = file('indexed.zip')
+    grants.grant(path, 'write')
+    const { jobId } = await service.startExport(OWNER, {
+      connectionId: TEST_CONNECTION_ID,
+      source: { kind: 'namespaces', namespaces: [{ database: DB, collection: 'indexed' }] },
+      format: 'bson',
+      options: { ...DEFAULT_EXPORT_OPTIONS, compression: 'zip' },
+      target: { kind: 'file', path }
+    })
+    await jobs.idle()
+    expect(jobs.get(OWNER, jobId)?.result?.files).toEqual(['indexed.bson', 'indexed.metadata.json'])
+    grants.grant(path, 'read')
+
+    const preview = await service.previewImport(OWNER, {
+      file: { kind: 'path', path },
+      format: 'bson',
+      options: DEFAULT_IMPORT_OPTIONS
+    })
+    expect(preview).toMatchObject({ entries: ['indexed.bson'], entry: 'indexed.bson' })
+    const started = await service.startImport(OWNER, {
+      connectionId: TEST_CONNECTION_ID,
+      database: DB,
+      collection: unique('restored'),
+      file: { kind: 'path', path },
+      format: 'bson',
+      options: DEFAULT_IMPORT_OPTIONS
+    })
+    await jobs.idle()
+    const imported = jobs.get(OWNER, started.jobId)
+    expect(imported?.result).toMatchObject({ inserted: 2, indexesCreated: 1 })
+    expect(imported?.target).toBe('indexed.zip › indexed.bson')
+    expect(
+      (await coll(imported?.namespaces[0]?.split('.')[1] ?? '').indexes()).map(
+        (index) => index.name
+      )
+    ).toContain('k_1')
+
+    // Two data files: the preview lists them, the import needs one.
+    const several = file('several.zip')
+    const zip = await ZipWriter.create(several)
+    for (const [name, text] of [
+      ['a.ndjson', '{"n":1}\n'],
+      ['b.csv', 'n,s\n1,x\n2,y\n']
+    ] as const) {
+      const entry = await zip.openEntry(name)
+      await entry.write(Buffer.from(text))
+      await entry.close()
+    }
+    await zip.finish()
+    grants.grant(several, 'read')
+    const listed = await service.previewImport(OWNER, {
+      file: { kind: 'path', path: several },
+      format: 'json',
+      options: DEFAULT_IMPORT_OPTIONS
+    })
+    expect(listed).toMatchObject({ entries: ['a.ndjson', 'b.csv'], documents: [] })
+    expect(listed.entry).toBeUndefined()
+    const request = {
+      connectionId: TEST_CONNECTION_ID,
+      database: DB,
+      collection: 'fromzipcsv',
+      file: { kind: 'path' as const, path: several },
+      format: 'csv' as const,
+      options: DEFAULT_IMPORT_OPTIONS
+    }
+    await expect(service.startImport(OWNER, request)).rejects.toMatchObject({
+      code: IMPORT_EXPORT_ERROR_CODES.zipEntryRequired
+    })
+    const chosen = await service.startImport(OWNER, { ...request, entry: 'b.csv' })
+    await jobs.idle()
+    expect(jobs.get(OWNER, chosen.jobId)?.result?.inserted).toBe(2)
+    expect(await coll('fromzipcsv').countDocuments()).toBe(2)
   })
 })
 
@@ -638,7 +741,7 @@ describe('large files stream, with progress and cancel', () => {
   })
 
   it('cancels an import in the middle and keeps what was written', async () => {
-    const { path } = await exportCollection(big, 'bson', { metadata: false, gzip: true })
+    const { path } = await exportCollection(big, 'bson', { metadata: false, compression: 'gzip' })
     const target = unique('cancelin')
     onChange = (job) => {
       if (job.kind === 'import' && job.state === 'running' && job.progress.documents > 5000) {
@@ -657,7 +760,7 @@ describe('large files stream, with progress and cancel', () => {
     const { path } = await exportCollection(
       big,
       'ndjson',
-      { gzip: true },
+      { compression: 'gzip' },
       file('plain-name.ndjson')
     )
     expect(

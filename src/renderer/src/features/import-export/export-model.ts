@@ -241,13 +241,24 @@ export function safeFileName(name: string): string {
   return cleaned === '' || cleaned === '.' || cleaned === '..' ? 'export' : cleaned
 }
 
+/** True when the single file of the export is put in a zip archive. */
+export function isZipped(init: ExportInit, draft: ExportDraft): boolean {
+  return !isMultiFile(init, draft) && draft.options.compression === 'zip'
+}
+
 /** Suggested name of the file (or zip) chosen in the save dialog. */
 export function defaultFileName(init: ExportInit, draft: ExportDraft): string {
-  const gz = draft.options.gzip ? '.gz' : ''
   if (isMultiFile(init, draft)) return `${safeFileName(draft.database)}.zip`
   const single = singleCollection(init, draft)
-  const base = single ? single.collection : `${draft.database}-${SHELL_COLLECTION}`
-  return `${safeFileName(base)}.${extensionOf(draft.format)}${gz}`
+  const base = safeFileName(single ? single.collection : `${draft.database}-${SHELL_COLLECTION}`)
+  if (draft.options.compression === 'zip') return `${base}.zip`
+  const gz = draft.options.compression === 'gzip' ? '.gz' : ''
+  return `${base}.${extensionOf(draft.format)}${gz}`
+}
+
+/** Filter of the save dialog: a zip, or the format's own extension. */
+export function saveDialogFormat(init: ExportInit, draft: ExportDraft): DataFormat | 'zip' {
+  return isMultiFile(init, draft) || isZipped(init, draft) ? 'zip' : draft.format
 }
 
 /** Whether the step can be left with Next (and the export run at the end). */

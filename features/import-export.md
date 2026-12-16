@@ -17,8 +17,8 @@ superseded_by:
 
 Export a collection (optionally filtered by a query), several collections, whole databases
 or any result view (query tab, aggregation editor, SmartShell) to JSON, NDJSON, CSV or
-mongodump-compatible BSON; import JSON, NDJSON, CSV and BSON files into a collection with
-insert, upsert or drop-and-insert modes. Every transfer runs as a background **job** with
+mongodump-compatible BSON, optionally compressed with gzip or in a zip file; import JSON, NDJSON, CSV and BSON files (also gzipped, or inside a zip file)
+into a collection with insert, upsert or drop-and-insert modes. Every transfer runs as a background **job** with
 progress, rate, ETA and cancel (PROJECT.md §8, mockup `docs/mockups/09-export.png`).
 
 ## Problem
@@ -70,15 +70,19 @@ of documents).
      subdocuments** is on, arrays always one cell. **Delimiter** (comma, semicolon, tab,
      pipe), **Header row**, **Dates** (ISO 8601 UTC or epoch milliseconds).
    - BSON: *Write metadata* (`<collection>.metadata.json` with indexes and options).
-   - Every format: *Compress (gzip)*.
+   - Every format: **Compression** — *None* (default), *gzip (.gz)* or *zip (.zip)*.
    - A **Preview** of the first three documents in the chosen format, produced by the same
      writer that runs the export.
 3. **Destination**
    - Desktop: one file (save dialog) for a single source; for several collections either a
      **folder** (`<folder>/<database>/<collection>.<ext>`, the mongodump layout) or a
-     **zip file** with the same layout.
+     **zip file** with the same layout. With *zip* compression a single source is saved as
+     `<collection>.zip` holding `<collection>.<ext>` (and, for BSON with metadata,
+     `<collection>.metadata.json` next to it); several collections always go to the zip
+     file or folder chosen above, and gzip with several files keeps one `.gz` per file
+     (none inside a zip file).
    - Server mode: the result is prepared on the server and **downloaded** by the browser
-     (a zip when the export has more than one file).
+     (a zip when the export has more than one file or zip compression is chosen).
 4. **Review and run**: a summary; *Export* starts the job and closes the dialog. The footer
    says *Large exports run in the background; you can keep working.*
 
@@ -87,7 +91,12 @@ of documents).
 - **File**: desktop: *Choose file…* (open dialog); server mode: a file picker that uploads
   the file to the server with an upload progress bar. The format is detected from the
   extension (`.json`, `.ndjson` / `.jsonl`, `.csv` / `.tsv`, `.bson`, each optionally
-  `.gz`) and can be changed. BSON: an optional metadata file (desktop: found automatically
+  `.gz`) and can be changed.
+- **Zip files** (`.zip`, detected by content like gzip): the zip's importable entries are
+  those with one of the extensions above (not `.metadata.json`, folders or `__MACOSX/`). One
+  entry is imported at once: when there is only one it is used; with several, a *File in
+  the zip* select lists them and *Import* stays disabled until one is chosen. The entry's
+  name gives the format. BSON: an optional metadata file (desktop: found automatically
   next to the `.bson` file; server mode: a second picker) to restore the indexes.
 - **Target**: database and collection (prefilled from the clicked node; a new name creates
   the collection).
@@ -100,7 +109,8 @@ of documents).
   **Drop collection, then insert** (danger).
 - **On error**: *Continue* (default; failed documents are listed) or *Stop at the first
   error*.
-- A **preview** of the first five documents as they will be inserted (with their types).
+- A **preview** of the first five documents as they will be inserted (with their types);
+  for a zip with several files it asks to choose one first.
 - *Import* starts the job.
 
 ### Jobs
@@ -138,6 +148,8 @@ of documents).
   JSON text. Quoting follows RFC 4180 (cells with the delimiter, quotes or line breaks are
   quoted). With no field list (results of a pipeline or a shell), fields are taken from the
   first 100 documents, in order of appearance. Files are UTF-8 without a BOM.
+- **Compression**: gzip compresses each file (`.gz`); zip writes the file(s) of the export
+  into one zip archive (deflate). Gzip is never applied inside a zip.
 - **BSON**: documents concatenated as written by `mongodump`; metadata file
   `{ "indexes": […], "options": {…}, "collectionName": "…", "type": "collection" | "view" }`
   in canonical Extended JSON. Gzip names the files `.bson.gz` / `.metadata.json.gz`.
@@ -149,6 +161,15 @@ of documents).
   `Int32` (or `Long` when larger). NDJSON reads one document per non-empty line. BSON reads
   length-prefixed documents (a document longer than 16 MiB + 16 KiB or shorter than 5 bytes
   ends the import with *Invalid BSON file*). Gzip is detected from the content.
+- **Zip import**: the file is a zip when it starts with a zip signature (whatever its
+  name). The central directory is read, then the chosen entry is streamed and inflated on
+  the fly (CRC and sizes checked; an entry named `.gz` is gunzipped too); nothing is
+  extracted to disk or loaded whole. Progress counts the entry's inflated bytes against its
+  size. A BSON entry with *Restore indexes* uses the metadata file chosen, or else the
+  `<name>.metadata.json[.gz]` entry next to it in the same zip. Encrypted entries and
+  compressions other than stored / deflate are refused (*This file of the zip cannot be
+  read*). Server mode keeps the upload size limit (`MONGROVE_MAX_IMPORT_BYTES`) of the zip
+  file itself.
 - **Errors per document**: a document that cannot be parsed or written is reported with its
   number (1-based) and, for line-based formats, its line; MongoDB's own message is kept.
   The first 100 errors are kept, the rest only counted. *Stop at the first error*
@@ -172,8 +193,8 @@ of documents).
 
 New namespace `importExport` (dialogs, jobs popover, notifications, menu and palette
 labels) and error codes under `errors:importExport.*`. Format names (JSON, NDJSON, CSV,
-BSON), Extended JSON, file extensions, database, collection and field names are not
-translated.
+BSON), Extended JSON, gzip, zip, file extensions, database, collection and field names
+are not translated.
 
 ## Safety
 
@@ -198,6 +219,8 @@ translated.
   trip tested: ObjectId, Int32, Long, Double, Decimal128, Date, Binary / UUID, regular
   expression, Timestamp, MinKey, MaxKey, nested arrays and documents). Relaxed mode and CSV
   are lossy by design (numbers become JSON numbers; CSV is text).
+- Zip files use ZIP64 records when needed (an entry, the archive or an offset past 4 GiB,
+  or more than 65,534 entries), which current zip tools and spreadsheet programs read.
 - The BSON export is readable by `mongorestore`; `mongodump` output is importable.
 - No new settings, no new files in the app data folder. Server mode stores temporary files
   in `<data dir>/transfers/` (emptied at start).
@@ -207,8 +230,9 @@ translated.
 ## Implementation notes
 
 - `src/main/services/import-export/`: format writers (`writers/`), readers (`readers/`),
-  CSV value formatting and type inference, a small streaming zip writer (stored + deflate,
-  data descriptors; no new dependency), `ExportService`, `ImportService`, and the
+  CSV value formatting and type inference, a small streaming zip writer (deflate, data
+  descriptors, ZIP64 when needed; no dependency; its thresholds can be lowered in tests),
+  the zip reader of imports (`zip-reader.ts`), `ExportService`, `ImportService`, and the
   `JobManager` (jobs registry: ids, owners, throttled progress events every 250 ms, cancel
   through `AbortController`, finished-job retention).
 - IPC: `importExport:*` (export, import, previewExport, previewImport), `jobs:*` (list,
@@ -223,11 +247,20 @@ translated.
 - Renderer: `features/import-export/` (export and import dialogs, jobs store, status-bar
   indicator, popover, notifications, menu items).
 - Uses `csv-parse` (import) and `csv-stringify` (export), already dependencies.
+- **Zip reader**: `yauzl` 3.4.0 (MIT, no audit findings, one small dependency): reads the
+  central directory (ZIP64 included) and streams one entry with CRC and size checks.
+- IPC: no new channel. `ExportOptions.compression` (`none` / `gzip` / `zip`) replaced the
+  boolean `gzip` (main still reads `gzip: true` / `false` from an older client as
+  `gzip` / `none`; the dialog's options are not stored anywhere, so there is nothing else
+  to migrate). `ImportRequest.entry` and `ImportPreviewRequest.entry` choose a zip entry;
+  `ImportPreviewResponse.entries` / `entry` list them.
 
 ## Tests
 
-- Unit tests against `mongodb-memory-server`: every format round trip with all BSON types,
-  CSV formatting and type inference, upsert and drop modes with typed confirmation, stop /
+- Unit tests against `mongodb-memory-server`: every format round trip with all BSON types
+  (also gzipped and zipped), CSV formatting and type inference, ZIP64 with lowered thresholds
+  checked with `yauzl` and Windows' `bsdtar`, zip imports (one entry, a chosen entry,
+  BSON indexes from the same zip), upsert and drop modes with typed confirmation, stop /
   continue on errors, restore indexes, cancel in the middle of a 50 000-document export and
   import, gzip, zip layout; the job manager (throttling, ownership, limits); path grants;
   server routes (authentication, owner checks, size limit, CSRF, expiry).
@@ -246,3 +279,5 @@ translated.
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — Compression choice (none / gzip / zip) for every format, ZIP64 in the zip
+  writer, import of a file inside a zip

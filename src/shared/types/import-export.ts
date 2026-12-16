@@ -14,6 +14,10 @@ import type { QueryText } from './query'
 export const DATA_FORMATS = ['json', 'ndjson', 'csv', 'bson'] as const
 export type DataFormat = (typeof DATA_FORMATS)[number]
 
+/** Compression of exported files: none, gzip (`.gz`) or a zip archive (`.zip`). */
+export const COMPRESSIONS = ['none', 'gzip', 'zip'] as const
+export type Compression = (typeof COMPRESSIONS)[number]
+
 /** Extended JSON flavour of JSON / NDJSON exports. */
 export const EJSON_MODES = ['relaxed', 'canonical'] as const
 export type EjsonMode = (typeof EJSON_MODES)[number]
@@ -47,8 +51,8 @@ export interface ExportOptions {
   dates: CsvDateFormat
   /** BSON: also write `<collection>.metadata.json` (indexes and options). */
   metadata: boolean
-  /** Every format: gzip each file (`.gz`). */
-  gzip: boolean
+  /** `gzip`: each file gzipped (`.gz`); `zip`: the file(s) in one zip archive. */
+  compression: Compression
 }
 
 export const DEFAULT_EXPORT_OPTIONS: Readonly<ExportOptions> = {
@@ -60,7 +64,7 @@ export const DEFAULT_EXPORT_OPTIONS: Readonly<ExportOptions> = {
   flatten: true,
   dates: 'iso',
   metadata: true,
-  gzip: false
+  compression: 'none'
 }
 
 export interface Namespace {
@@ -175,6 +179,8 @@ export interface ImportRequest {
    * `<name>.metadata.json[.gz]` next to the file is used.
    */
   metadataFile?: FileRef
+  /** A zip file: the entry to import (needed when the zip holds several importable files). */
+  entry?: string
   format: DataFormat
   options: ImportOptions
   /** `dropInsert` on connections with typed confirmation: the collection name. */
@@ -183,6 +189,8 @@ export interface ImportRequest {
 
 export interface ImportPreviewRequest {
   file: FileRef
+  /** A zip file: the entry to read. */
+  entry?: string
   format: DataFormat
   options: ImportParseOptions
 }
@@ -198,6 +206,10 @@ export interface ImportPreviewResponse {
   error?: JobDocumentError
   /** File size in bytes, when known. */
   size?: number
+  /** A zip file: its importable entries (supported extensions), in archive order. */
+  entries?: string[]
+  /** A zip file: the entry read for the preview (absent when one must be chosen). */
+  entry?: string
 }
 
 export interface StartJobResponse {
@@ -339,8 +351,12 @@ export const IMPORT_EXPORT_ERROR_CODES = {
   notSupported: 'errors:importExport.notSupported',
   /** The job was cancelled. */
   cancelled: 'errors:importExport.cancelled',
-  /** The zip would exceed 4 GiB per file or 65 535 files. */
-  zipTooLarge: 'errors:importExport.zipTooLarge'
+  /** A zip to import holds no file of a supported format. */
+  zipNoEntry: 'errors:importExport.zipNoEntry',
+  /** A zip to import holds several files: one must be chosen. */
+  zipEntryRequired: 'errors:importExport.zipEntryRequired',
+  /** The chosen entry is not in the zip (or is encrypted / uses an unknown compression). */
+  zipEntryUnreadable: 'errors:importExport.zipEntryUnreadable'
 } as const
 
 /** Format from a file name (`.json`, `.ndjson`, `.jsonl`, `.csv`, `.tsv`, `.bson`, +`.gz`). */
@@ -362,7 +378,7 @@ export function extensionOf(format: DataFormat): string {
 export function collectionNameFromFileName(name: string): string {
   const base = name.split(/[\\/]/).pop() ?? name
   return base
-    .replace(/\.gz$/i, '')
+    .replace(/\.(gz|zip)$/i, '')
     .replace(/\.metadata\.json$/i, '')
     .replace(/\.(json|ndjson|jsonl|csv|tsv|txt|bson)$/i, '')
 }

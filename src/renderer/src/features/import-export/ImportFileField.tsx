@@ -10,7 +10,7 @@ import { ProgressBar } from './ProgressBar'
 import { baseName, type ChosenFile } from './import-model'
 
 const ACCEPT: Record<'data' | 'metadata', string> = {
-  data: '.json,.ndjson,.jsonl,.csv,.tsv,.txt,.bson,.gz',
+  data: '.json,.ndjson,.jsonl,.csv,.tsv,.txt,.bson,.gz,.zip',
   metadata: '.json,.gz'
 }
 

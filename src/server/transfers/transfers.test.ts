@@ -291,6 +291,33 @@ describe('downloads', () => {
     ).toMatchObject({ ok: false, error: { code: IMPORT_EXPORT_ERROR_CODES.notSupported } })
   })
 
+  it('downloads zip-compressed files', async () => {
+    const names: string[] = []
+    for (const [format, compression] of [['csv', 'zip']] as const) {
+      const started = await invoke<StartJobResponse>('bob', IPC.importExport.export, {
+        connectionId: CONNECTION_ID,
+        source: { kind: 'namespaces', namespaces: [{ database: 'tdb', collection: 'source' }] },
+        format,
+        options: { ...DEFAULT_EXPORT_OPTIONS, compression },
+        target: { kind: 'download' }
+      })
+      if (!started.ok) throw new Error(started.error.code)
+      const job = await finishedJob('bob', started.value.jobId)
+      const download = job.result?.download
+      names.push(`${download?.fileName ?? ''}:${job.result?.files.join(',') ?? ''}`)
+      const res = await send(
+        'GET',
+        `${SERVER_HTTP.transferDownloadPrefix}${download?.token ?? ''}`,
+        {
+          headers: { cookie: cookies['bob'] ?? '' }
+        }
+      )
+      expect(res.status).toBe(200)
+      expect(res.body.startsWith('PK')).toBe(true)
+    }
+    expect(names).toEqual(['source.zip:source.csv'])
+  })
+
   it('keeps files only under random names in the transfers folder', async () => {
     const names = await readdir(test.app.transfers.dir)
     for (const name of names) expect(name).toMatch(/^(up|out)-[0-9a-f-]{36}$/)

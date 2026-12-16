@@ -17,6 +17,7 @@
 | SSH tunnel | `ssh2` |
 | Shell | mongosh runtime (`@mongosh/shell-api`, `@mongosh/shell-evaluator`, `@mongosh/service-provider-node-driver`) in one worker process per SmartShell tab (Electron `utilityProcess`, `child_process.fork` in server mode); `@mongosh/autocomplete` |
 | CSV | `csv-parse` / `csv-stringify` (streaming) |
+| Zip | own streaming zip writer (ZIP64); `yauzl` reads zip files to import |
 | i18n | i18next + react-i18next (renderer) and i18next in main; ICU message format (`i18next-icu`) for plurals and variables; `Intl` for dates and numbers |
 | Local persistence | JSON files in `app.getPath('userData')`; secrets via `safeStorage` |
 | MCP | `@modelcontextprotocol/sdk` (TypeScript) + `zod`: an Electron-free core in `src/main/services/mcp/`; server mode serves it at `/mcp` (Streamable HTTP, OAuth 2.1 or personal tokens); desktop: Streamable HTTP on 127.0.0.1 with a bearer token, plus a stdio launcher (`out/main/mcp-bridge.js`, run by the app executable in Node mode) over a named pipe / Unix socket |
@@ -70,7 +71,7 @@ src/
       aggregation/           # pipelines: run, per-stage preview, count, explain, $out/$merge
       library/               # saved queries and pipelines, default queries
       shell/                 # ShellService, worker entry and runtime, read-only guard
-      import-export/         # json, ndjson, csv, bson readers/writers, zip writer, JobManager
+      import-export/         # json, ndjson, csv, bson readers/writers, zip writer/reader, JobManager
                              # (per-owner jobs, throttled progress, cancel), PathGrants
                              # (desktop: only paths chosen in native dialogs), FilePorts
                              # (features/import-export.md)

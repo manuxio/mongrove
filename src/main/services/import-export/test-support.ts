@@ -1,8 +1,9 @@
 /**
- * Test helpers of import / export: a zip reader to check the zip writer's output, and a
+ * Test helpers of import / export: zip readers to check the zip writer's output, and a
  * document with every BSON type. Not imported by production code.
  */
 import { inflateRawSync, crc32 } from 'node:zlib'
+import yauzl, { type Entry } from 'yauzl'
 import {
   Binary,
   BSONRegExp,
@@ -76,4 +77,27 @@ export function allTypesDocument(n = 0): Document {
     array: [new Int32(1), 'two', { three: new Double(3.5) }, [Long.fromNumber(4)]],
     nested: { a: { b: new Int32(1), c: [new Date(0)] }, empty: {} }
   }
+}
+
+/** Every entry of a zip read with `yauzl` (an independent reader: ZIP64, CRC and sizes). */
+export async function unzipAll(path: string): Promise<Map<string, Buffer>> {
+  const zip = await yauzl.openPromise(path, { lazyEntries: true })
+  const files = new Map<string, Buffer>()
+  await new Promise<void>((resolve, reject) => {
+    zip.on('entry', (entry: Entry) => {
+      zip
+        .openReadStreamPromise(entry)
+        .then(async (stream) => {
+          const chunks: Buffer[] = []
+          for await (const chunk of stream as AsyncIterable<Buffer>) chunks.push(chunk)
+          files.set(entry.fileName, Buffer.concat(chunks))
+          zip.readEntry()
+        })
+        .catch(reject)
+    })
+    zip.once('end', () => resolve())
+    zip.once('error', reject)
+    zip.readEntry()
+  })
+  return files
 }
