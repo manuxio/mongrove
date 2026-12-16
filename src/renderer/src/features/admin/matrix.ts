@@ -317,6 +317,7 @@ export function unlinkedEntries(
       name: value,
       managed: false,
       isAdminGroup: false,
+      smartShell: false,
       providerNames: [],
       members: [],
       signInMembers: subs.sort()

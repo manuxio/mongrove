@@ -123,7 +123,9 @@ export const SHELL_ERROR_CODES = {
   locked: 'errors:shell.locked',
   interrupted: 'errors:shell.interrupted',
   restarted: 'errors:shell.restarted',
-  timeLimit: 'errors:shell.timeLimit'
+  timeLimit: 'errors:shell.timeLimit',
+  /** The code threw (history entries; the runtime's message follows). */
+  runFailed: 'errors:shell.runFailed'
 } as const
 
 export const SHELL_NOTICES = {

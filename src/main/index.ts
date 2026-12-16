@@ -7,16 +7,27 @@ import { applyAppMenu, changeMainLanguage, initMainI18n, setMenuActions } from '
 import type { LanguageCode } from '@shared/locales/languages'
 import type { Settings } from '@shared/types/settings'
 import { setupMainProcess } from './ipc'
+import { registerMediaScheme } from './gridfs/media-protocol'
+import { mcpPipePath } from './services/mcp/desktop/pipe-server'
 import { openSplash } from './windows/splash'
 import type { WindowManager } from './windows/window-manager'
+
+/** Added by the MCP stdio launcher (main/mcp-bridge.ts) when it starts Mongrove. */
+const MCP_BACKGROUND_FLAG = '--mcp-background'
 
 /** Starts Mongrove in the process that holds the single-instance lock. */
 function start(): void {
   let windowManager: WindowManager | undefined
 
+  // GridFS media playback (features/gridfs.md): the scheme's privileges must be registered
+  // before the app is ready; it is served once the services exist.
+  registerMediaScheme()
+
   // Starting Mongrove again opens a new window here instead of a second process (§22).
   // Before setup completes the first window is about to open anyway.
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    // The stdio launcher only makes sure Mongrove runs: no new window for it.
+    if (argv.includes(MCP_BACKGROUND_FLAG)) return
     const win = windowManager?.openWindow()
     if (win) {
       if (win.isMinimized()) win.restore()
@@ -35,16 +46,20 @@ function start(): void {
   })
 
   void app.whenReady().then(async () => {
+    // Started by the MCP stdio launcher: no splash, and the first window stays minimised.
+    const background = process.argv.includes(MCP_BACKGROUND_FLAG)
     // Shown while the services load; closed when the first window appears.
-    const splash = openSplash(app.getPath('userData'))
+    const splash = background ? null : openSplash(app.getPath('userData'))
     const devServerUrl = process.env['ELECTRON_RENDERER_URL']
     const services = await setupMainProcess({
       userDataDir: app.getPath('userData'),
       rendererDir: join(__dirname, '../renderer'),
       preloadPath: join(__dirname, '../preload/index.cjs'),
-      devServerUrl: !app.isPackaged ? devServerUrl : undefined
+      devServerUrl: !app.isPackaged ? devServerUrl : undefined,
+      mcpStdioCommand
     })
-    const { settingsService, connections, sessionService, shellService } = services
+    const { settingsService, connections, sessionService, shellService, mcpService, jobs } =
+      services
     const windows = services.windowManager
     windowManager = windows
 
@@ -78,23 +93,47 @@ function start(): void {
       sessionService.freeze()
       // Shell workers are child processes: end them before the connections close.
       shellService.closeAll()
-      void sessionService
-        .flush()
+      // Running imports / exports stop (an export removes its partial file).
+      void jobs
+        .closeAll()
         .catch(() => undefined)
+        .then(() => sessionService.flush())
+        .catch(() => undefined)
+        // MCP sessions end before the MongoDB clients they use.
+        .then(() => mcpService.stop().catch(() => undefined))
         .then(() => connections.manager.closeAll())
         .finally(() => app.quit())
     })
 
     // Restores the saved windows, or opens a fresh one.
-    splash.closeWhenShown(windows.openWindow())
+    const first = windows.openWindow()
+    if (splash) splash.closeWhenShown(first)
+    else first.once('show', () => first.minimize())
     app.on('activate', () => {
       if (windows.count === 0) windows.openWindow()
     })
   })
 }
 
-// Kept in development too, so two dev instances do not fight over the same files.
+/**
+ * The command MCP clients run for stdio: this executable in Node mode with the launcher
+ * script (out/main/mcp-bridge.js), the local socket, and the arguments that start Mongrove
+ * when it is not running (the app path in development, and a custom user data folder).
+ */
+function mcpStdioCommand(): { command: string; args: string[]; env: Record<string, string> } {
+  const launch = app.isPackaged ? [] : [app.getAppPath()]
+  const userData = app.commandLine.getSwitchValue('user-data-dir')
+  if (userData) launch.push(`--user-data-dir=${userData}`)
+  const bridge = join(__dirname, 'mcp-bridge.js')
+  return {
+    command: process.execPath,
+    args: [bridge, mcpPipePath(app.getPath('userData')), ...launch],
+    env: { ELECTRON_RUN_AS_NODE: '1' }
+  }
+}
+
 if (app.requestSingleInstanceLock()) {
+  // Kept in development too, so two dev instances do not fight over the same files.
   start()
 } else {
   app.quit()

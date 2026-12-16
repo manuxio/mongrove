@@ -31,6 +31,17 @@ describe('tab snapshots', () => {
     ).toEqual({ tab: t, state: { x: 1 } })
   })
 
+  it('round-trips a Users and roles tab, scoped or on all databases', () => {
+    for (const database of ['', 'shop']) {
+      const t: Tab = { id: 'u', kind: 'users', connectionId: 'c1', database, readOnly: true }
+      expect(tabToJson(t)).not.toHaveProperty('collection')
+      expect(parseSnapshot({ tab: tabToJson(t), state: null })).toEqual({ tab: t, state: null })
+    }
+    expect(
+      parseSnapshot({ tab: { id: 'u', kind: 'users', connectionId: 'c1' }, state: null })
+    ).toBe(null)
+  })
+
   it('round-trips an indexes tab', () => {
     const t: Tab = { ...tab('a'), kind: 'indexes' }
     expect(parseSnapshot({ tab: tabToJson(t), state: null })).toEqual({ tab: t, state: null })
@@ -48,6 +59,25 @@ describe('tab snapshots', () => {
     expect(
       parseSnapshot({ tab: JSON.parse(JSON.stringify(json)) as unknown, state: null })
     ).toEqual({ tab: t, state: null })
+  })
+
+  it('round-trips a GridFS tab with its bucket', () => {
+    const t: Tab = {
+      id: 'g',
+      kind: 'gridfs',
+      connectionId: 'c1',
+      database: 'db',
+      bucket: 'recordings',
+      readOnly: true
+    }
+    const json = tabToJson(t)
+    expect(json).not.toHaveProperty('collection')
+    expect(
+      parseSnapshot({ tab: JSON.parse(JSON.stringify(json)) as unknown, state: null })
+    ).toEqual({ tab: t, state: null })
+    // A GridFS tab needs its bucket.
+    expect(parseSnapshot({ tab: { ...t, bucket: '' }, state: null })).toBeNull()
+    expect(parseSnapshot({ tab: { ...tab('x'), kind: 'gridfs' }, state: null })).toBeNull()
   })
 
   it('ignores a collection on a SmartShell tab and still needs its database', () => {

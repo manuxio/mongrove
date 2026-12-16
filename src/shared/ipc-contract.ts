@@ -103,6 +103,22 @@ import type {
   SetIndexHiddenRequest
 } from './types/indexes'
 import type {
+  CreateUserRequest,
+  DropRoleRequest,
+  DropUserRequest,
+  ListRolesRequest,
+  ListRolesResponse,
+  ListUsersResponse,
+  RoleDetails,
+  RoleNameRef,
+  SaveRoleRequest,
+  UpdateUserRequest,
+  UserDetails,
+  UserRef,
+  UserRolesRequest,
+  UsersScope
+} from './types/users'
+import type {
   AddUserRequest,
   AdminGroup,
   Assignment,
@@ -113,6 +129,7 @@ import type {
   SetGroupMembersRequest,
   RemoveUserRequest,
   SetAssignmentRequest,
+  SetShellGrantRequest,
   UploadFileRequest,
   UploadFileResponse
 } from './types/auth'
@@ -122,12 +139,18 @@ import type {
   McpActivityEntry,
   McpActivityQuery,
   McpAdminRevokeRequest,
+  McpClientApprovalAnswer,
+  McpClientApprovalRequest,
+  McpClientNameRequest,
   McpConfirmAnswer,
   McpConfirmClosed,
   McpConfirmRequest,
   McpCredentialsOverview,
+  McpDesktopStatus,
+  McpDesktopUpdate,
   McpGrantInfo,
   McpIdRequest,
+  McpPendingPrompts,
   McpStatus,
   McpTokenInfo,
   SetMcpConnectionSettingsRequest,
@@ -147,8 +170,10 @@ import type {
   Library,
   SavePipelineRequest,
   SaveQueryRequest,
+  SaveScriptRequest,
   SavedPipeline,
   SavedQuery,
+  SavedScript,
   SetDefaultQueryRequest
 } from './types/library'
 import type {
@@ -163,6 +188,41 @@ import type {
   ShellStartRequest,
   ShellStartResponse
 } from './types/shell'
+import type {
+  ExportPreviewRequest,
+  ExportPreviewResponse,
+  ExportRequest,
+  ImportPreviewRequest,
+  ImportPreviewResponse,
+  ImportRequest,
+  JobIdRequest,
+  JobInfo,
+  JobRemovedEvent,
+  SaveFileRequest,
+  StartJobResponse
+} from './types/import-export'
+import type {
+  BucketRef,
+  GridFsCountRequest,
+  GridFsCountResponse,
+  GridFsDeleteRequest,
+  GridFsDeleteResponse,
+  GridFsDownloadRequest,
+  GridFsFileRequest,
+  GridFsLinkRequest,
+  GridFsLinkResponse,
+  GridFsListRequest,
+  GridFsListResponse,
+  GridFsRenameRequest,
+  GridFsStats,
+  GridFsTextPreview,
+  GridFsTransferProgress,
+  GridFsTransferRequest,
+  GridFsTransferResult,
+  GridFsUploadLinkRequest,
+  GridFsUploadLinkResponse,
+  GridFsUploadRequest
+} from './types/gridfs'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -175,7 +235,8 @@ export interface TestConnectionRequest {
   secrets: ConnectionSecretsPatch
 }
 
-export type FileKind = 'pem' | 'sshKey' | 'any'
+/** `data`: files to import (JSON, NDJSON, CSV, BSON); `metadata`: a mongodump metadata file. */
+export type FileKind = 'pem' | 'sshKey' | 'any' | 'data' | 'metadata'
 
 export interface OpenFileRequest {
   kind: FileKind
@@ -214,11 +275,17 @@ export const IPC = {
     save: 'library:save',
     /** Saved aggregation pipelines (features/aggregation-editor.md); deleted with `delete`. */
     savePipeline: 'library:savePipeline',
+    /** Saved SmartShell scripts (features/smartshell.md); deleted with `delete`. */
+    saveScript: 'library:saveScript',
     delete: 'library:delete',
     setDefault: 'library:setDefault'
   },
   dialog: {
-    openFile: 'dialog:openFile'
+    openFile: 'dialog:openFile',
+    /** Native save dialog (export target); desktop only. */
+    saveFile: 'dialog:saveFile',
+    /** Native folder picker (export target); desktop only. */
+    openDirectory: 'dialog:openDirectory'
   },
   connections: {
     list: 'connections:list',
@@ -276,6 +343,7 @@ export const IPC = {
     removeUser: 'admin:removeUser',
     listAssignments: 'admin:listAssignments',
     setAssignment: 'admin:setAssignment',
+    setShellGrant: 'admin:setShellGrant',
     listGroups: 'admin:listGroups',
     saveGroup: 'admin:saveGroup',
     deleteGroup: 'admin:deleteGroup',
@@ -334,6 +402,21 @@ export const IPC = {
     drop: 'indexes:drop',
     setHidden: 'indexes:setHidden'
   },
+  /** MongoDB users and roles (features/users-and-roles.md). */
+  users: {
+    list: 'users:list',
+    get: 'users:get',
+    create: 'users:create',
+    update: 'users:update',
+    grantRoles: 'users:grantRoles',
+    revokeRoles: 'users:revokeRoles',
+    drop: 'users:drop',
+    listRoles: 'users:listRoles',
+    getRole: 'users:getRole',
+    createRole: 'users:createRole',
+    updateRole: 'users:updateRole',
+    dropRole: 'users:dropRole'
+  },
   /** MCP server (features/mcp-server.md). Server mode only for now. */
   mcp: {
     status: 'mcp:status',
@@ -354,7 +437,20 @@ export const IPC = {
     listAllCredentials: 'mcp:listAllCredentials',
     adminRevoke: 'mcp:adminRevoke',
     /** Admins: the activity log, newest first. */
-    listActivity: 'mcp:listActivity'
+    listActivity: 'mcp:listActivity',
+    /** Desktop: Settings › MCP server (state, port, limits, clients). */
+    desktopStatus: 'mcp:desktopStatus',
+    desktopUpdate: 'mcp:desktopUpdate',
+    /** Desktop: the bearer token of the local HTTP server (show / copy). */
+    revealToken: 'mcp:revealToken',
+    /** Desktop: a new token; clients using the old one are refused. */
+    rotateToken: 'mcp:rotateToken',
+    /** Desktop: forgets an allowed client; its open sessions are closed. */
+    revokeClient: 'mcp:revokeClient',
+    /** Desktop: the user's answer to `mcp:clientApprovalRequest`. */
+    answerClientApproval: 'mcp:answerClientApproval',
+    /** Desktop: confirmations and approvals shown now (a window that just opened). */
+    pendingPrompts: 'mcp:pendingPrompts'
   },
   /**
    * SmartShell (features/smartshell.md). Sessions belong to the window (server mode: the
@@ -372,6 +468,41 @@ export const IPC = {
     /** A new worker: the session state is lost. */
     restart: 'shell:restart',
     close: 'shell:close'
+  },
+  /** Import / export (features/import-export.md): start jobs and previews. */
+  importExport: {
+    export: 'importExport:export',
+    import: 'importExport:import',
+    previewExport: 'importExport:previewExport',
+    previewImport: 'importExport:previewImport'
+  },
+  /** Background jobs (import / export); per user in server mode. */
+  jobs: {
+    list: 'jobs:list',
+    cancel: 'jobs:cancel',
+    /** Removes a finished job from the list (and its download in server mode). */
+    dismiss: 'jobs:dismiss'
+  },
+  /** GridFS buckets (features/gridfs.md). */
+  gridfs: {
+    list: 'gridfs:list',
+    count: 'gridfs:count',
+    /** Number of files and total size of a bucket (null when unknown). */
+    stats: 'gridfs:stats',
+    /** The first bytes of a file as text (preview). */
+    previewText: 'gridfs:previewText',
+    /** A short-lived URL streaming one file (media playback, server-mode downloads). */
+    createLink: 'gridfs:createLink',
+    delete: 'gridfs:delete',
+    rename: 'gridfs:rename',
+    /** Desktop only: save files through a native dialog, with progress events. */
+    download: 'gridfs:download',
+    /** Desktop only: upload files picked in a native dialog, with progress events. */
+    upload: 'gridfs:upload',
+    /** Desktop only: stops a running download or upload. */
+    cancelTransfer: 'gridfs:cancelTransfer',
+    /** Server mode only: a one-time URL to POST a file to. */
+    createUploadLink: 'gridfs:createUploadLink'
   }
 } as const
 
@@ -416,11 +547,27 @@ export const IPC_EVENTS = {
     /** A confirmation is no longer pending (answered, timed out or cancelled). */
     confirmClosed: 'mcp:confirmClosed',
     /** The MCP switch, the user's tokens or grants changed: reload them. */
-    changed: 'mcp:changed'
+    changed: 'mcp:changed',
+    /** Desktop: the MCP server state changed (settings, clients, running state). */
+    desktopChanged: 'mcp:desktopChanged',
+    /** Desktop: a new MCP client asks to connect (sent to one window). */
+    clientApprovalRequest: 'mcp:clientApprovalRequest',
+    /** Desktop: an approval is no longer pending. */
+    clientApprovalClosed: 'mcp:clientApprovalClosed'
   },
   shell: {
     /** Printed values and notices of a running shell; sent only to the session's owner. */
     output: 'shell:output'
+  },
+  jobs: {
+    /** A job started, progressed (at most every 250 ms) or finished. */
+    changed: 'jobs:changed',
+    /** A finished job was dismissed or dropped from the list. */
+    removed: 'jobs:removed'
+  },
+  gridfs: {
+    /** Progress of a desktop download or upload; sent only to the window that started it. */
+    transfer: 'gridfs:transfer'
   }
 } as const
 
@@ -440,11 +587,16 @@ export interface InvokeContract {
   [IPC.library.get]: { request: void; response: Library }
   [IPC.library.save]: { request: SaveQueryRequest; response: SavedQuery }
   [IPC.library.savePipeline]: { request: SavePipelineRequest; response: SavedPipeline }
+  [IPC.library.saveScript]: { request: SaveScriptRequest; response: SavedScript }
   [IPC.library.delete]: { request: DeleteSavedQueryRequest; response: void }
   [IPC.library.setDefault]: { request: SetDefaultQueryRequest; response: void }
 
   /** Native open-file dialog; returns the chosen path or null. */
   [IPC.dialog.openFile]: { request: OpenFileRequest; response: string | null }
+  /** Native save dialog; returns the chosen path or null. */
+  [IPC.dialog.saveFile]: { request: SaveFileRequest; response: string | null }
+  /** Native folder picker; returns the chosen folder or null. */
+  [IPC.dialog.openDirectory]: { request: void; response: string | null }
 
   [IPC.connections.list]: { request: void; response: SavedConnection[] }
   /** Creates (unknown id) or updates a connection. */
@@ -497,6 +649,7 @@ export interface InvokeContract {
   [IPC.admin.removeUser]: { request: RemoveUserRequest; response: void }
   [IPC.admin.listAssignments]: { request: void; response: Assignment[] }
   [IPC.admin.setAssignment]: { request: SetAssignmentRequest; response: void }
+  [IPC.admin.setShellGrant]: { request: SetShellGrantRequest; response: void }
   /** Managed groups plus the groups seen only in sign-in claims (`managed: false`). */
   [IPC.admin.listGroups]: { request: void; response: AdminGroup[] }
   [IPC.admin.saveGroup]: { request: SaveGroupRequest; response: AdminGroup }
@@ -560,6 +713,24 @@ export interface InvokeContract {
   [IPC.indexes.drop]: { request: DropIndexRequest; response: void }
   [IPC.indexes.setHidden]: { request: SetIndexHiddenRequest; response: void }
 
+  /** Users of one database, or of all databases (`database: null`). */
+  [IPC.users.list]: { request: UsersScope; response: ListUsersResponse }
+  [IPC.users.get]: { request: UserRef; response: UserDetails }
+  /** The password is sent to the server only: never stored, logged or returned. */
+  [IPC.users.create]: { request: CreateUserRequest; response: void }
+  [IPC.users.update]: { request: UpdateUserRequest; response: void }
+  [IPC.users.grantRoles]: { request: UserRolesRequest; response: void }
+  /** Requires `confirmName` (the user name) on connections with typed confirmation. */
+  [IPC.users.revokeRoles]: { request: UserRolesRequest; response: void }
+  /** Requires `confirmName` (the user name) on connections with typed confirmation. */
+  [IPC.users.drop]: { request: DropUserRequest; response: void }
+  [IPC.users.listRoles]: { request: ListRolesRequest; response: ListRolesResponse }
+  [IPC.users.getRole]: { request: RoleNameRef; response: RoleDetails }
+  [IPC.users.createRole]: { request: SaveRoleRequest; response: void }
+  [IPC.users.updateRole]: { request: SaveRoleRequest; response: void }
+  /** Requires `confirmName` (the role name) on connections with typed confirmation. */
+  [IPC.users.dropRole]: { request: DropRoleRequest; response: void }
+
   [IPC.mcp.status]: { request: void; response: McpStatus }
   /** The caller's own personal access tokens. */
   [IPC.mcp.listTokens]: { request: void; response: McpTokenInfo[] }
@@ -579,6 +750,13 @@ export interface InvokeContract {
   [IPC.mcp.listAllCredentials]: { request: void; response: McpCredentialsOverview }
   [IPC.mcp.adminRevoke]: { request: McpAdminRevokeRequest; response: void }
   [IPC.mcp.listActivity]: { request: McpActivityQuery; response: McpActivityEntry[] }
+  [IPC.mcp.desktopStatus]: { request: void; response: McpDesktopStatus }
+  [IPC.mcp.desktopUpdate]: { request: McpDesktopUpdate; response: McpDesktopStatus }
+  [IPC.mcp.revealToken]: { request: void; response: string }
+  [IPC.mcp.rotateToken]: { request: void; response: McpDesktopStatus }
+  [IPC.mcp.revokeClient]: { request: McpClientNameRequest; response: McpDesktopStatus }
+  [IPC.mcp.answerClientApproval]: { request: McpClientApprovalAnswer; response: void }
+  [IPC.mcp.pendingPrompts]: { request: void; response: McpPendingPrompts }
 
   /** Starts a shell worker on an open connection. */
   [IPC.shell.start]: { request: ShellStartRequest; response: ShellStartResponse }
@@ -590,6 +768,42 @@ export interface InvokeContract {
   [IPC.shell.restart]: { request: ShellSessionRequest; response: void }
   /** Ends the session; resolves even if it is already gone. */
   [IPC.shell.close]: { request: ShellSessionRequest; response: void }
+
+  /** Starts an export job; progress arrives as `jobs:changed` events. */
+  [IPC.importExport.export]: { request: ExportRequest; response: StartJobResponse }
+  /** Starts an import job; `confirmName` needed for `dropInsert` on protected connections. */
+  [IPC.importExport.import]: { request: ImportRequest; response: StartJobResponse }
+  /** The first documents of an export in the chosen format. */
+  [IPC.importExport.previewExport]: {
+    request: ExportPreviewRequest
+    response: ExportPreviewResponse
+  }
+  /** The first documents of a file as they would be imported. */
+  [IPC.importExport.previewImport]: {
+    request: ImportPreviewRequest
+    response: ImportPreviewResponse
+  }
+  /** The caller's jobs, newest first. */
+  [IPC.jobs.list]: { request: void; response: JobInfo[] }
+  /** Cancels a running job; resolves even if it already finished. */
+  [IPC.jobs.cancel]: { request: JobIdRequest; response: void }
+  [IPC.jobs.dismiss]: { request: JobIdRequest; response: void }
+  [IPC.gridfs.list]: { request: GridFsListRequest; response: GridFsListResponse }
+  [IPC.gridfs.count]: { request: GridFsCountRequest; response: GridFsCountResponse }
+  [IPC.gridfs.stats]: { request: BucketRef; response: GridFsStats | null }
+  [IPC.gridfs.previewText]: { request: GridFsFileRequest; response: GridFsTextPreview }
+  [IPC.gridfs.createLink]: { request: GridFsLinkRequest; response: GridFsLinkResponse }
+  /** Requires `confirmName` (the bucket) on connections with typed confirmation. */
+  [IPC.gridfs.delete]: { request: GridFsDeleteRequest; response: GridFsDeleteResponse }
+  [IPC.gridfs.rename]: { request: GridFsRenameRequest; response: void }
+  [IPC.gridfs.download]: { request: GridFsDownloadRequest; response: GridFsTransferResult }
+  [IPC.gridfs.upload]: { request: GridFsUploadRequest; response: GridFsTransferResult }
+  /** Resolves even when the transfer already ended. */
+  [IPC.gridfs.cancelTransfer]: { request: GridFsTransferRequest; response: void }
+  [IPC.gridfs.createUploadLink]: {
+    request: GridFsUploadLinkRequest
+    response: GridFsUploadLinkResponse
+  }
 }
 
 export interface EventContract {
@@ -605,8 +819,16 @@ export interface EventContract {
   [IPC_EVENTS.mcp.confirmRequest]: McpConfirmRequest
   [IPC_EVENTS.mcp.confirmClosed]: McpConfirmClosed
   [IPC_EVENTS.mcp.changed]: null
+  [IPC_EVENTS.mcp.desktopChanged]: McpDesktopStatus
+  [IPC_EVENTS.mcp.clientApprovalRequest]: McpClientApprovalRequest
+  [IPC_EVENTS.mcp.clientApprovalClosed]: McpConfirmClosed
   /** Sent only to the window (server mode: the browser tab) that owns the session. */
   [IPC_EVENTS.shell.output]: ShellOutputEvent
+  /** Sent to the job's owner (desktop: every window). */
+  [IPC_EVENTS.jobs.changed]: JobInfo
+  [IPC_EVENTS.jobs.removed]: JobRemovedEvent
+  /** Sent only to the window that started the transfer. */
+  [IPC_EVENTS.gridfs.transfer]: GridFsTransferProgress
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -643,12 +865,17 @@ export interface MongroveApi {
     get(): Promise<Library>
     save(request: SaveQueryRequest): Promise<SavedQuery>
     savePipeline(request: SavePipelineRequest): Promise<SavedPipeline>
+    saveScript(request: SaveScriptRequest): Promise<SavedScript>
     delete(id: string): Promise<void>
     setDefault(request: SetDefaultQueryRequest): Promise<void>
     onChanged(callback: (library: Library) => void): Unsubscribe
   }
   dialog: {
     openFile(request: OpenFileRequest): Promise<string | null>
+    /** Desktop only (server mode resolves null). */
+    saveFile(request: SaveFileRequest): Promise<string | null>
+    /** Desktop only (server mode resolves null). */
+    openDirectory(): Promise<string | null>
   }
   connections: {
     list(): Promise<SavedConnection[]>
@@ -698,6 +925,8 @@ export interface MongroveApi {
     removeUser(sub: string): Promise<void>
     listAssignments(): Promise<Assignment[]>
     setAssignment(request: SetAssignmentRequest): Promise<void>
+    /** Grants or revokes SmartShell to a user or a group (features/smartshell.md). */
+    setShellGrant(request: SetShellGrantRequest): Promise<void>
     listGroups(): Promise<AdminGroup[]>
     saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
     deleteGroup(id: string): Promise<void>
@@ -746,7 +975,26 @@ export interface MongroveApi {
     drop(request: DropIndexRequest): Promise<void>
     setHidden(request: SetIndexHiddenRequest): Promise<void>
   }
-  /** Server mode only for now: every call rejects in the desktop app. */
+  /** MongoDB users and roles. Passwords go to main only in `create` / `update`. */
+  users: {
+    list(scope: UsersScope): Promise<ListUsersResponse>
+    get(ref: UserRef): Promise<UserDetails>
+    create(request: CreateUserRequest): Promise<void>
+    update(request: UpdateUserRequest): Promise<void>
+    grantRoles(request: UserRolesRequest): Promise<void>
+    revokeRoles(request: UserRolesRequest): Promise<void>
+    drop(request: DropUserRequest): Promise<void>
+    listRoles(request: ListRolesRequest): Promise<ListRolesResponse>
+    getRole(ref: RoleNameRef): Promise<RoleDetails>
+    createRole(request: SaveRoleRequest): Promise<void>
+    updateRole(request: SaveRoleRequest): Promise<void>
+    dropRole(request: DropRoleRequest): Promise<void>
+  }
+  /**
+   * Tokens, grants, the switch and the activity log are server mode only; `desktop*`,
+   * `revealToken`, `rotateToken`, `revokeClient`, approvals and `pendingPrompts` are desktop
+   * only. Confirmations and connection settings work in both.
+   */
   mcp: {
     status(): Promise<McpStatus>
     listTokens(): Promise<McpTokenInfo[]>
@@ -764,6 +1012,16 @@ export interface MongroveApi {
     onConfirmRequest(callback: (request: McpConfirmRequest) => void): Unsubscribe
     onConfirmClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
     onChanged(callback: () => void): Unsubscribe
+    desktopStatus(): Promise<McpDesktopStatus>
+    desktopUpdate(update: McpDesktopUpdate): Promise<McpDesktopStatus>
+    revealToken(): Promise<string>
+    rotateToken(): Promise<McpDesktopStatus>
+    revokeClient(name: string): Promise<McpDesktopStatus>
+    answerClientApproval(answer: McpClientApprovalAnswer): Promise<void>
+    pendingPrompts(): Promise<McpPendingPrompts>
+    onDesktopChanged(callback: (status: McpDesktopStatus) => void): Unsubscribe
+    onClientApprovalRequest(callback: (request: McpClientApprovalRequest) => void): Unsubscribe
+    onClientApprovalClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
   }
   /** SmartShell. Values cross as canonical EJSON (`ShellValue.ejson`); decode with `fromIpc`. */
   shell: {
@@ -775,5 +1033,41 @@ export interface MongroveApi {
     restart(sessionId: string): Promise<void>
     close(sessionId: string): Promise<void>
     onOutput(callback: (event: ShellOutputEvent) => void): Unsubscribe
+  }
+  /**
+   * Import / export (features/import-export.md). Server mode: files are uploaded with
+   * `POST /api/transfers/upload` first (`FileRef` kind `upload`) and exports are downloaded
+   * from the job result (`JobResult.download`).
+   */
+  importExport: {
+    exportData(request: ExportRequest): Promise<StartJobResponse>
+    importData(request: ImportRequest): Promise<StartJobResponse>
+    previewExport(request: ExportPreviewRequest): Promise<ExportPreviewResponse>
+    previewImport(request: ImportPreviewRequest): Promise<ImportPreviewResponse>
+  }
+  jobs: {
+    list(): Promise<JobInfo[]>
+    cancel(jobId: string): Promise<void>
+    dismiss(jobId: string): Promise<void>
+    onChanged(callback: (job: JobInfo) => void): Unsubscribe
+    onRemoved(callback: (event: JobRemovedEvent) => void): Unsubscribe
+  }
+  /** GridFS buckets. File ids and documents are canonical EJSON; decode with `fromIpc`. */
+  gridfs: {
+    list(request: GridFsListRequest): Promise<GridFsListResponse>
+    count(request: GridFsCountRequest): Promise<GridFsCountResponse>
+    stats(ref: BucketRef): Promise<GridFsStats | null>
+    previewText(request: GridFsFileRequest): Promise<GridFsTextPreview>
+    createLink(request: GridFsLinkRequest): Promise<GridFsLinkResponse>
+    delete(request: GridFsDeleteRequest): Promise<GridFsDeleteResponse>
+    rename(request: GridFsRenameRequest): Promise<void>
+    /** Desktop only (rejects in server mode). */
+    download(request: GridFsDownloadRequest): Promise<GridFsTransferResult>
+    /** Desktop only (rejects in server mode). */
+    upload(request: GridFsUploadRequest): Promise<GridFsTransferResult>
+    cancelTransfer(transferId: string): Promise<void>
+    /** Server mode only (rejects in the desktop app). */
+    createUploadLink(request: GridFsUploadLinkRequest): Promise<GridFsUploadLinkResponse>
+    onTransfer(callback: (progress: GridFsTransferProgress) => void): Unsubscribe
   }
 }

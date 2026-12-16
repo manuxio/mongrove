@@ -749,6 +749,43 @@ const createIndexTool = defineTool({
   }
 })
 
+// ---------------------------------------------------------------------------------------
+// Optional tools (only when the runtime provides what they need)
+
+const queryHistory = defineTool({
+  name: 'query_history',
+  description:
+    "The user's recent queries on a collection in Mongrove, newest first: find filters, " +
+    'projections and sorts, and aggregation pipelines, as typed (shell syntax), so they can ' +
+    'be reused. MCP calls are not included.',
+  input: {
+    connection: connectionArg,
+    database: databaseArg,
+    collection: collectionArg,
+    limit: z.number().int().min(1).max(100).optional().describe('Default 20, max 100')
+  },
+  write: false,
+  run: (args, ctx) => {
+    const access = ctx.access(args.connection)
+    // Checked like any database argument, before anything is read.
+    if (!isDatabaseExposed(access.databases, args.database)) {
+      throw new McpToolError(MCP_MESSAGES.databaseNotFound)
+    }
+    const history = ctx.runtime.history
+    if (!history) throw new McpToolError('query_history is not available')
+    const entries = history.recent(
+      access.connectionId,
+      args.database,
+      args.collection,
+      args.limit ?? 20
+    )
+    return Promise.resolve(valueResult({ entries }, ctx.runtime.limits.maxResponseBytes).text)
+  }
+})
+
+/** Tools registered only when the runtime has a query history (desktop app). */
+export const MCP_HISTORY_TOOLS = [queryHistory] as const
+
 /** Every tool, in the order clients list them. */
 export const MCP_TOOLS = [
   listConnections,
@@ -767,4 +804,9 @@ export const MCP_TOOLS = [
   createIndexTool
 ] as const
 
-export const MCP_TOOL_NAMES: readonly string[] = MCP_TOOLS.map((tool) => tool.name)
+export const MCP_TOOL_NAMES: readonly string[] = [...MCP_TOOLS, ...MCP_HISTORY_TOOLS].map(
+  (tool) => tool.name
+)
+
+/** `collection_schema`, also served as the schema resource. */
+export const COLLECTION_SCHEMA_TOOL = collectionSchema

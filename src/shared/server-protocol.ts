@@ -59,5 +59,18 @@ export const SERVER_HTTP = {
   /** "You signed out" page, and the OpenID Connect post-logout redirect URI. */
   signedOut: '/auth/signed-out',
   healthz: '/healthz',
-  readyz: '/readyz'
+  readyz: '/readyz',
+  /**
+   * Import files (features/import-export.md): `POST` with the raw file as body and the file
+   * name in the `name` query parameter; answers `{ "id": "<upload id>" }` (JSON).
+   */
+  transferUpload: '/api/transfers/upload',
+  /** Export downloads: `GET <prefix><token>` (the token of `JobResult.download`). */
+  transferDownloadPrefix: '/api/transfers/download/'
 } as const
+
+/** Response of `SERVER_HTTP.transferUpload`. */
+export interface TransferUploadResponse {
+  id: string
+  size: number
+}

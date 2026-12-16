@@ -19,7 +19,7 @@
 | CSV | `csv-parse` / `csv-stringify` (streaming) |
 | i18n | i18next + react-i18next (renderer) and i18next in main; ICU message format (`i18next-icu`) for plurals and variables; `Intl` for dates and numbers |
 | Local persistence | JSON files in `app.getPath('userData')`; secrets via `safeStorage` |
-| MCP | `@modelcontextprotocol/sdk` (TypeScript) + `zod`: an Electron-free core in `src/main/services/mcp/`; server mode serves it at `/mcp` (Streamable HTTP, OAuth 2.1 or personal tokens); desktop: Streamable HTTP on 127.0.0.1 + stdio launcher (planned) |
+| MCP | `@modelcontextprotocol/sdk` (TypeScript) + `zod`: an Electron-free core in `src/main/services/mcp/`; server mode serves it at `/mcp` (Streamable HTTP, OAuth 2.1 or personal tokens); desktop: Streamable HTTP on 127.0.0.1 with a bearer token, plus a stdio launcher (`out/main/mcp-bridge.js`, run by the app executable in Node mode) over a named pipe / Unix socket |
 | Packaging | electron-builder (NSIS for Windows, dmg for macOS, AppImage/deb for Linux) |
 | Tests | Vitest (unit), Playwright for Electron (e2e), `mongodb-memory-server` |
 
@@ -62,18 +62,24 @@ src/
       query/                 # find, count, explain, cancel
       documents/             # document CRUD, guarded replace, paste batches
       indexes/               # list with size and $indexStats usage, create, drop, hide
+      users/                 # MongoDB users and custom roles (usersInfo, rolesInfo, create…)
       database-admin/        # create/rename/drop databases and collections, validation
       bulk/                  # updateMany/deleteMany with a write-free before/after preview
       schema/                # $sample field paths and types for autocompletion
       aggregation/           # pipelines: run, per-stage preview, count, explain, $out/$merge
       library/               # saved queries and pipelines, default queries
       shell/                 # ShellService, worker entry and runtime, read-only guard
-      import-export/         # json, ndjson, csv, bson
+      import-export/         # json, ndjson, csv, bson readers/writers, zip writer, JobManager
+                             # (per-owner jobs, throttled progress, cancel), PathGrants
+                             # (desktop: only paths chosen in native dialogs), FilePorts
+                             # (features/import-export.md)
       gridfs/
       history/               # query history (history.json), limit, export/import
       mcp/                   # MCP core (features/mcp-server.md): tools, effective access,
                              # EJSON in/out with limits, guards, write service; ports for
-                             # principal, MongoDB clients, confirmation and audit
+                             # principal, MongoDB clients, confirmation and audit;
+                             # desktop/: 127.0.0.1 HTTP server, stdio socket, client
+                             # approval, pause, settings and token (safeStorage)
       settings/              # app settings (language, theme, …)
       session/               # session.json: windows, tabs, recent tabs per connection
     storage/                 # JSON persistence + safeStorage
@@ -93,6 +99,8 @@ src/
     access/                  # access.json: known users and assignments
     connections/             # shared MongoClients with per-user state, filtered views
     uploads/                 # encrypted TLS/SSH uploads (upload:<id> refs)
+    transfers/               # import uploads / export downloads: per-user temp files with
+                             # random names, size limit, 1 h TTL, HTTP routes
     secrets/                 # AES-256-GCM Encryptor
     users/                   # per-user settings, window sessions (browser tabs), recent tabs
     mcp/                     # /mcp endpoint (Streamable HTTP), admin switch, write
@@ -123,6 +131,7 @@ src/
         results/             # tree view, table view, document editor
         documents/           # editing, copy, paste/ (PasteDialog, file drop)
         indexes/             # Indexes tab
+        users/               # Users and roles tab (users, custom roles, dialogs)
         database-admin/      # tree menu items and dialogs for databases/collections
         bulk/                # bulk update/delete dialog
         autocomplete/        # field-name completion and unknown-field warnings
@@ -158,7 +167,11 @@ docs/reference/              # private reference material (local only, excluded 
 4. **Pagination with skip/limit** on the user's query; the total count runs separately with
    `countDocuments` and can be cancelled (it can be slow on large collections).
 5. **Long operations as jobs**: job ID, progress events over IPC, cancellation with
-   `AbortSignal` / closing cursors.
+   `AbortSignal` / closing cursors. Import and export run in the `JobManager`
+   (`jobs:*` channels and events), scoped to an owner: `local` on the desktop, the user in
+   server mode. Files never cross IPC: the desktop reads/writes paths granted by native
+   dialogs; server mode uploads over `POST /api/transfers/upload` and downloads finished
+   exports from `GET /api/transfers/download/<token>`.
 6. **SSH**: `ssh2` opens a local server on an ephemeral port (127.0.0.1) that forwards to the
    target; the MongoClient connects to that port. For replica sets over SSH, use
    `directConnection` to the chosen member, or one tunnel per member.
@@ -174,14 +187,27 @@ docs/reference/              # private reference material (local only, excluded 
    Electron, and depend only on ports: who calls (`McpPrincipal`: effective access, the
    minimum of user access, the connection's MCP level and the token), how to reach MongoDB,
    where writes are confirmed and where calls are audited. Server mode plugs in its users,
-   tokens, browser confirmations and activity log; the desktop app will plug in its own
-   (127.0.0.1 transport, stdio, confirmation over IPC in the active window). Writes go
+   tokens, browser confirmations and activity log; the desktop app plugs in its own
+   (`services/mcp/desktop/`: 127.0.0.1 transport, local socket for the stdio launcher,
+   client approval, confirmation over IPC in the focused window, the query history as audit). Writes go
    directly through the driver in an MCP write service, separate from the document-editing
    service of the UI, because MCP writes have their own confirmation flow.
 10. **One design system in the renderer**: colours, heights, radii and type sizes are tokens
     in `app/styles.css`; screens are built from the base components in `components/ui/`
     (Button, Field, Dialog, Badge, Toolbar, EmptyState, …) and never restyle them with
     colour overrides. The rules are in `features/ui-consistency.md`.
+11. **GridFS media is streamed by URL, not over IPC** (`features/gridfs.md`): file bytes
+    never cross IPC. The renderer asks for a short-lived capability link to one file
+    (`gridfs:createLink`, a 32-byte random token mapped in main to connection, database,
+    bucket and file id) and gives it to `<img>` / `<audio>` / `<video>`, which fetch it with
+    Range requests (seeking). Desktop: a privileged `mongrove-media://` protocol
+    (standard, secure, streaming) handled in main; the page CSP adds `mongrove-media:` to
+    `img-src` and `media-src`. Server mode: `GET /api/gridfs/<token>`, bound to the user's
+    session and re-checked against their access on every request; `media-src 'self'`.
+    Range parsing and response headers are shared (`src/main/services/gridfs/media-http.ts`).
+    Desktop downloads and uploads stream between disk and MongoDB in main (native dialogs,
+    progress events); server mode uses download links and a one-time upload `POST` with a
+    size limit.
 
 ### Two runtimes: desktop and server
 

@@ -41,7 +41,8 @@
     "settings": "Apri le impostazioni",
     "mcp": "MCP",
     "administration": "Amministrazione",
-    "openShell": "Apri la SmartShell"
+    "openShell": "Apri la SmartShell",
+    "openUsers": "Utenti e ruoli: {connection}"
   },
   "shortcut": {
     "runQuery": "Ctrl+Invio",

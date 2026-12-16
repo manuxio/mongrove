@@ -1,0 +1,244 @@
+{
+  "menu": {
+    "export": "Esporta…",
+    "import": "Importa…",
+    "importLocked": "Le modifiche al database sono bloccate su questa connessione: sbloccale prima."
+  },
+  "palette": {
+    "export": "Esporta…",
+    "import": "Importa…",
+    "jobs": "Mostra attività"
+  },
+  "resultButton": {
+    "label": "Esporta…",
+    "tooltip": "Esporta questo risultato in un file"
+  },
+  "dialog": {
+    "modeLabel": "Esporta o importa",
+    "export": "Esporta",
+    "import": "Importa",
+    "back": "Indietro",
+    "cancel": "Annulla"
+  },
+  "export": {
+    "title": "Esporta",
+    "stepsLabel": "Passaggi dell'esportazione",
+    "steps": {
+      "source": "Origine",
+      "format": "Formato e campi",
+      "destination": "Destinazione",
+      "review": "Riepilogo ed esecuzione"
+    },
+    "next": {
+      "source": "Avanti: origine",
+      "format": "Avanti: formato",
+      "destination": "Avanti: destinazione",
+      "review": "Avanti: riepilogo"
+    },
+    "run": "Esporta",
+    "background": "Le esportazioni lunghe proseguono in background: puoi continuare a lavorare."
+  },
+  "summary": {
+    "title": "Origine",
+    "collections": "{count, plural, one {# collezione} other {# collezioni}}",
+    "pipeline": "Pipeline: {count, plural, one {# fase} other {# fasi}}",
+    "query": "Query: {query}",
+    "shellResult": "Risultato SmartShell",
+    "pageOnly": "Solo questa pagina",
+    "estimated": "≈ {count, number} {count, plural, one {documento} other {documenti}}"
+  },
+  "source": {
+    "database": "Database",
+    "chooseDatabase": "Scegli un database…",
+    "loading": "Caricamento…",
+    "collections": "Collezioni",
+    "collectionsCount": "Collezioni · {checked, number} di {total, number}",
+    "selectAll": "Seleziona tutte",
+    "selectNone": "Deseleziona tutte",
+    "noCollections": "Questo database non ha collezioni.",
+    "viewName": "{name} (vista)",
+    "queryTitle": "Query",
+    "filter": "Query",
+    "filterPlaceholder": "'{ }' (tutti i documenti)",
+    "projection": "Proiezione",
+    "sort": "Ordinamento",
+    "skip": "Salta",
+    "limit": "Limite",
+    "limitHint": "0 = nessun limite",
+    "scopeLabel": "Cosa esportare",
+    "scopeAll": "Risultato completo",
+    "scopePage": "Solo questa pagina ({count, plural, one {# documento} other {# documenti}})",
+    "scopeAllQueryHint": "La query viene rieseguita sul server con gli stessi filtro, proiezione, ordinamento, salto e limite, e si esportano tutti i documenti.",
+    "scopeAllPipelineHint": "La pipeline viene rieseguita sul server con le stesse opzioni, e si esportano tutti i documenti.",
+    "scopePageHint": "Si esportano solo i documenti a schermo.",
+    "shellNote": "{count, plural, one {Verrà esportato il documento mostrato} other {Verranno esportati i # documenti mostrati}} nel risultato (il codice non viene rieseguito)."
+  },
+  "format": {
+    "label": "Formato",
+    "names": {
+      "json": "Array JSON",
+      "ndjson": "JSON Lines",
+      "csv": "CSV",
+      "bson": "BSON"
+    },
+    "descriptions": {
+      "json": "Extended JSON, un solo file",
+      "ndjson": "Un documento per riga",
+      "csv": "Per Excel e report",
+      "bson": "Compatibile con mongorestore"
+    },
+    "options": "Opzioni",
+    "ejsonMode": "Modalità Extended JSON",
+    "relaxed": "Relaxed",
+    "canonical": "Canonical",
+    "relaxedHint": "Numeri e date leggibili; alcuni tipi sono approssimati.",
+    "canonicalHint": "Ogni tipo BSON esplicito: una copia esatta.",
+    "pretty": "Formattato (indentato)",
+    "delimiter": "Separatore",
+    "dates": "Date",
+    "datesIso": "ISO 8601, UTC",
+    "datesEpoch": "Millisecondi epoch",
+    "header": "Riga di intestazione",
+    "flatten": "Appiattisci i sottodocumenti",
+    "metadata": "Scrivi i metadati",
+    "metadataHint": "Un file .metadata.json con indici e opzioni di ogni collezione.",
+    "gzip": "Comprimi (gzip)",
+    "fieldsAuto": "Le colonne si ricavano dai primi documenti."
+  },
+  "delimiters": {
+    "auto": "Rileva automaticamente",
+    "comma": "Virgola ,",
+    "semicolon": "Punto e virgola ;",
+    "tab": "Tabulazione",
+    "pipe": "Barra verticale |"
+  },
+  "fields": {
+    "label": "Campi",
+    "count": "Campi · {checked, number} di {total, number}",
+    "scanMore": "Analizza più documenti",
+    "loading": "Campionamento dei documenti…",
+    "none": "Nessun campo trovato."
+  },
+  "preview": {
+    "label": "Anteprima",
+    "loading": "Caricamento dell'anteprima…",
+    "empty": "Nessun documento da esportare."
+  },
+  "destination": {
+    "download": "Il file viene preparato sul server, poi il browser lo scarica.",
+    "downloadZip": "I file vengono preparati sul server in un file zip, poi il browser lo scarica.",
+    "layoutLabel": "Tipo di destinazione",
+    "folder": "Cartella",
+    "zip": "File zip",
+    "layoutHint": "Un file per collezione, in database/collezione (la struttura di mongodump).",
+    "chooseFile": "Scegli file…",
+    "chooseFolder": "Scegli cartella…",
+    "none": "Niente di scelto",
+    "metadataNext": "Il file dei metadati viene scritto accanto al file BSON."
+  },
+  "review": {
+    "format": "Formato",
+    "source": "Origine",
+    "destination": "Destinazione",
+    "collections": "{count, plural, one {# collezione} other {# collezioni}} di {database}",
+    "page": "I documenti a schermo",
+    "pipeline": "L'intero risultato della pipeline",
+    "query": "L'intero risultato della query",
+    "download": "Download dal browser",
+    "folder": "Cartella {path}",
+    "fields": "Campi",
+    "yes": "Sì"
+  },
+  "import": {
+    "title": "Importa",
+    "fileSection": "File",
+    "format": "Formato",
+    "database": "Database",
+    "collection": "Collezione",
+    "csvOptions": "Opzioni CSV",
+    "types": "Tipi",
+    "typesInfer": "Rileva i tipi",
+    "typesString": "Mantieni il testo",
+    "typesInferHint": "Numeri, true/false, null, date ISO e ObjectId esadecimali di 24 cifre diventano i rispettivi tipi; le celle con '{ … }' o [ … ] si leggono come Extended JSON.",
+    "header": "La prima riga contiene i nomi dei campi",
+    "ignoreEmpty": "Salta le celle vuote",
+    "bsonOptions": "Opzioni BSON",
+    "restoreIndexes": "Ripristina gli indici",
+    "metadataAuto": "Dal file .metadata.json accanto al file BSON, o da quello scelto qui sotto.",
+    "metadataUpload": "Carica il file .metadata.json della collezione.",
+    "mode": "Modalità",
+    "modes": {
+      "insert": "Inserisci",
+      "upsert": "Upsert",
+      "dropInsert": "Elimina, poi inserisci"
+    },
+    "modeHints": {
+      "insert": "Aggiunge tutti i documenti; quelli con un _id già esistente falliscono.",
+      "upsert": "Sostituisce i documenti che corrispondono ai campi chiave e inserisce gli altri.",
+      "dropInsert": "Elimina la collezione (documenti, indici, regole di validazione), poi inserisce."
+    },
+    "keys": "Campi chiave",
+    "keysHint": "Separati da virgole, ad es. _id oppure email, tenant",
+    "dropWarning": "{namespace} verrà eliminata prima dell'importazione: documenti e indici andranno persi.",
+    "dropConfirm": "Ho capito che la collezione viene eliminata",
+    "typeToConfirm": "Scrivi {name} per confermare",
+    "onError": "In caso di errore",
+    "continue": "Continua",
+    "stop": "Fermati al primo errore",
+    "run": "Importa",
+    "runDrop": "Elimina e importa",
+    "locked": "Le modifiche al database sono bloccate su questa connessione: sbloccale dal menu contestuale dell'albero.",
+    "lockedTab": "La scheda è in sola lettura: sbloccala per importare.",
+    "noAccess": "Hai accesso in sola lettura a questa connessione."
+  },
+  "file": {
+    "choose": "Scegli file…",
+    "chooseMetadata": "Scegli il file dei metadati…",
+    "upload": "Carica file…",
+    "uploadMetadata": "Carica il file dei metadati…",
+    "none": "Nessun file scelto",
+    "nameSize": "{name} ({size})",
+    "uploading": "Caricamento",
+    "uploadProgress": "{sent} di {total}",
+    "cancelUpload": "Annulla",
+    "tooLarge": "Il file è più grande di quanto il server accetti.",
+    "uploadFailed": "Il caricamento non è riuscito."
+  },
+  "importPreview": {
+    "label": "Anteprima dei primi documenti",
+    "empty": "Nessun documento trovato."
+  },
+  "jobs": {
+    "title": "Attività",
+    "indicatorLabel": "Attività: {running, number} in corso, {finished, number} terminate",
+    "running": "{count, plural, one {# attività in corso} other {# attività in corso}}",
+    "finished": "{count, plural, one {# attività terminata} other {# attività terminate}}",
+    "clearFinished": "Rimuovi le terminate",
+    "exportTitle": "Esportazione · {format}",
+    "importTitle": "Importazione · {format}",
+    "exportSubject": "{namespace} → {file}",
+    "importSubject": "{file} → {namespace}",
+    "namespaces": "{first} e {count, plural, one {# altra} other {altre #}}",
+    "amounts": "{count, plural, one {{documents} documento} other {{documents} documenti}} · {bytes}",
+    "rate": "{rate} doc/s",
+    "rateEta": "{rate} · circa {eta} rimanenti",
+    "step": "{step}/{steps} {current} · {rest}",
+    "progressLabel": "Avanzamento di {title}",
+    "failed": "Non riuscita: {error}",
+    "failedPlain": "Non riuscita.",
+    "cancelled": "Annullata dopo {count, plural, one {# documento} other {# documenti}}.",
+    "exported": "{count, plural, one {# documento esportato} other {# documenti esportati}} in {files, plural, one {# file} other {# file}}.",
+    "imported": "{inserted, number} inseriti, {upserted, number} upsert, {modified, number} sostituiti, {failed, number} non riusciti.",
+    "indexErrors": "{count, plural, one {# indice non è stato creato} other {# indici non sono stati creati}}.",
+    "documentError": "Documento {index, number}: {message}",
+    "documentErrorLine": "Documento {index, number} (riga {line, number}): {message}",
+    "moreErrors": "Gli altri errori sono stati solo contati.",
+    "showErrors": "Mostra errori ({count, number})",
+    "hideErrors": "Nascondi errori",
+    "cancel": "Annulla",
+    "dismiss": "Rimuovi",
+    "download": "Scarica",
+    "show": "Mostra",
+    "closeNotification": "Chiudi la notifica"
+  }
+}

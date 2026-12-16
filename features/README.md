@@ -70,6 +70,9 @@ Maintainers update `status` and `since` when they merge and release.
 | [Command palette](command-palette.md) | implemented | other |
 | [Aggregation editor](aggregation-editor.md) | implemented | aggregation |
 | [Selected tab styles](tab-styles.md) | implemented | settings |
-| [SmartShell](smartshell.md) | accepted | shell |
+| [SmartShell](smartshell.md) | implemented | shell |
 | [Tab close actions](tab-close-actions.md) | implemented | other |
+| [Users and roles](users-and-roles.md) | implemented | users |
+| [Import and export with background jobs](import-export.md) | implemented | import-export |
+| [GridFS buckets](gridfs.md) | implemented | gridfs |
 | [Connection import and export](connection-import-export.md) | implemented | connections |

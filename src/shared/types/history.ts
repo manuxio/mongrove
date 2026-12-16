@@ -18,7 +18,9 @@ export const HISTORY_ENTRY_TYPES = [
   'shell',
   'bulk',
   'export',
-  'import'
+  'import',
+  /** A call by an MCP client (features/mcp-server.md, "Activity"), recorded by main. */
+  'mcp'
 ] as const
 export type HistoryEntryType = (typeof HISTORY_ENTRY_TYPES)[number]
 
@@ -58,6 +60,20 @@ export interface HistoryEntry {
   note: string | null
   /** Saved query created from this entry (star), if any. */
   savedQueryId: string | null
+  /** Type `mcp` only: who called which tool, and how it ended. */
+  mcp?: HistoryMcpCall
+}
+
+/** Outcome of an MCP call, as in the MCP activity log. */
+export const HISTORY_MCP_OUTCOMES = ['ok', 'error', 'denied', 'timeout'] as const
+
+export interface HistoryMcpCall {
+  /** MCP client name as reported, e.g. "Claude Code". */
+  client: string
+  tool: string
+  outcome: (typeof HISTORY_MCP_OUTCOMES)[number]
+  /** Size of the result sent to the client, in bytes. */
+  resultBytes: number
 }
 
 /** `history:add`: what the renderer reports; id, time, note and star are set by main. */

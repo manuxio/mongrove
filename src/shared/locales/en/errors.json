@@ -98,6 +98,33 @@
     "locked": "This connection is locked: the shell can only read. Unlock it to write.",
     "interrupted": "Stopped.",
     "restarted": "The shell was restarted: variables were lost.",
-    "timeLimit": "Stopped by the time limit of locked connections."
+    "timeLimit": "Stopped by the time limit of locked connections.",
+    "runFailed": "The code failed:"
+  },
+  "gridfs": {
+    "fileNotFound": "The file no longer exists (it was deleted meanwhile).",
+    "confirmationRequired": "Type the bucket name to confirm.",
+    "tooLarge": "The file is larger than the server accepts.",
+    "filenameRequired": "Enter a file name.",
+    "notAvailable": "This action is not available here.",
+    "uploadFailed": "The upload failed.",
+    "transferNotFound": "The transfer is already over."
+  },
+  "importExport": {
+    "pathNotAllowed": "This file was not chosen in a file dialog. Choose it again.",
+    "fileUnreadable": "The file cannot be read.",
+    "fileNotWritable": "The file cannot be written.",
+    "uploadNotFound": "The uploaded file is no longer available. Upload it again.",
+    "invalidJson": "Not valid JSON / Extended JSON.",
+    "invalidBson": "Invalid BSON file.",
+    "invalidCsv": "Not valid CSV.",
+    "notADocument": "The value is not a document.",
+    "missingKey": "The document lacks one of the upsert key fields.",
+    "emptyFile": "The file has no documents.",
+    "confirmationRequired": "Type the collection name to confirm.",
+    "tooManyJobs": "Too many jobs are running. Wait for one to finish.",
+    "notSupported": "Not available here.",
+    "cancelled": "Cancelled.",
+    "zipTooLarge": "The zip file would be too large (4 GiB per file, 65,535 files)."
   }
 }

@@ -13,7 +13,8 @@
   "breadcrumb": {
     "label": "Posizione",
     "address": "({address})",
-    "shell": "SmartShell"
+    "shell": "SmartShell",
+    "users": "Utenti e ruoli"
   },
   "moveActiveToNewWindow": "Sposta la scheda corrente in una nuova finestra",
   "menu": {

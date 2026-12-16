@@ -63,8 +63,9 @@ Today the only option is to give each person the connection string.
   it. This covers "Unlock editing", document edits, paste, import, drops, `$out` and
   `$merge`. The connection's own "read-only by default" setting still applies on top for
   read & write users.
-- With **read & write** access, everything the connection allows is available,
-  including SmartShell (Phase 4).
+- With **read & write** access, everything the connection allows is available.
+- **SmartShell** is offered only to users an admin granted it to, directly or through a
+  group (see "SmartShell permission" below); without it the SmartShell entries are hidden.
 - Settings (language, theme, accent, query defaults…) are per user and stored on the
   server.
 - The tab session is per user and per browser tab. Recent tabs of a disconnected
@@ -84,7 +85,8 @@ page with three sections.
    - **Users table.** It lists every `sub` that has signed in at least once, plus any
      `sub` an admin adds by hand before that user's first sign-in. Each row shows the
      `sub`, name and email, the user's **groups** as badges (accent: added in Mongrove;
-     neutral: from sign-in; the tooltip says which), and last sign-in.
+     neutral: from sign-in; the tooltip says which), the **SmartShell** permission and
+     last sign-in.
    - **Access matrix.** A **Groups** section on top and a **Users** section below, one
      row each, one column per connection. Each cell is **None**, **Read** or **Read &
      write**. Changes are saved immediately and apply live:
@@ -99,6 +101,25 @@ page with three sections.
      write" in the matrix.
 3. **Groups** (see "Groups" below): the list of groups with member count and source
    badges, and the selected group's details and members.
+
+### SmartShell permission
+
+SmartShell runs user code on the server (features/smartshell.md, rule 6), so an admin
+decides who may use it:
+
+- nobody has it by default; global admins always have it;
+- **Users table**: a SmartShell switch per user (the user's own grant). Admins show it on
+  and disabled ("Always (admin)"); a user who has it through a group shows "Through a
+  group" next to the switch;
+- **Groups**: a managed group's details have a SmartShell section with a switch; the
+  group's members (local or from sign-in) get the permission;
+- granting asks to confirm a warning: "SmartShell runs code on the server. This user will
+  be able to do on the databases whatever the connection's MongoDB user allows: Mongrove's
+  access levels and locks are not a guarantee." (for a group: "The members of this
+  group…"); revoking applies at once, without a confirmation;
+- a change applies live like access changes: the user's sessions get the new permission
+  (`CurrentUser.canUseShell`, read again on `access:changed`) and, when it is revoked,
+  their open shells are closed at once.
 
 ### Groups
 
@@ -371,15 +392,20 @@ ignored, with a warning in the server log that does not contain the values.
   - `user`: settings, session, current user
   - `admin`: connection management, access management, MCP administration
   - `connection:read`: explorer, find, count, explain
-  - `connection:write`: future write channels and SmartShell
+  - `connection:write`: document, index and collection changes, bulk changes, `$out` /
+    `$merge`
+  - `shell`: the SmartShell permission (a live lookup in the access store); `shell:start`
+    also needs read access to the connection (a read user gets the read-only guard)
 - **Enforcement:** policies are enforced on the server before the handler runs. The UI
   hiding things is a convenience, not the protection.
 - **Live re-evaluation:** every change that may alter someone's effective access —
   assignments, group memberships, group deletion, user removal, a new sign-in claim — is
-  compared before and after for every known user. Each affected user's live sessions get
-  their admin status and groups refreshed, then, in this order: the new connection list,
-  the revocation of connections they lost (disconnect with `reason: 'accessRevoked'`,
-  running operations cancelled) and `access:changed`. Sessions that gained access get the
+  compared before and after for every known user (admin status, groups, SmartShell
+  permission and access levels). Each affected user's live sessions get their admin
+  status, groups and SmartShell permission refreshed, then, in this order: the new
+  connection list, the revocation of connections they lost (disconnect with
+  `reason: 'accessRevoked'`, running operations cancelled), the closing of their shells
+  that lost the SmartShell permission or the connection, and `access:changed`. Sessions that gained access get the
   list and `access:changed` only. The renderer reloads the user and the connections on
   `access:changed`.
 - **Filtered responses:** `connections.list` returns only assigned connections, without
@@ -408,6 +434,7 @@ ignored, with a warning in the server log that does not contain the values.
 | `MONGROVE_PUBLIC_URL` | External URL, used for Origin checks and cookies |
 | `MONGROVE_EXTRA_ORIGINS` | Comma-separated aliases (http(s) URLs without a path) where the same server is also reached; accepted by the Origin checks (sign-in, sign-out, WebSocket, OAuth consent) and listed in the CSP `connect-src` (default empty) |
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`) |
+| `MONGROVE_MAX_IMPORT_BYTES` | Largest import upload in bytes (default 1 GiB, see `import-export.md`) |
 | `MONGROVE_SECRET_KEY` | AES-256 key for connection secrets (required) |
 | `MONGROVE_AUTH` | `oidc` (OpenID Connect) or `mock` (simulated sign-in) |
 | `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`) |
@@ -472,9 +499,10 @@ they are.
 - **Secrets:** secrets never leave the server. Responses to non-admins carry no
   credentials, and neither does any response to admins: secrets are write-only, as in the
   desktop app. Logs never contain secrets or session ids.
-- **Code execution:** SmartShell runs user code on the server for read & write users
-  (Phase 4). It runs in an isolated worker with time and memory limits, and only against
-  the user's own connections.
+- **Code execution:** SmartShell runs user code on the server, only for users granted the
+  SmartShell permission (and admins). It runs in an isolated worker process with a memory
+  limit, under Node's permission model, and only against the user's own connections; see
+  features/smartshell.md, rule 6, for what limits a granted user.
 - **CSRF:** the WebSocket checks the Origin. The HTTP endpoints that change state (sign
   in, sign out, uploads) require POST with a same-origin check.
 - **Security headers:** the same CSP as the desktop app, plus `X-Content-Type-Options`,
@@ -486,13 +514,14 @@ All data lives in the data folder (a persistent volume):
 
 - `connections.json`, `secrets.json` (encrypted)
 - `access.json`: known users (with the raw claim values of their last sign-in,
-  `lastSignInGroups`), groups with their provider names and local members, and
-  assignments. Version 3. Older files are migrated on load and written as version 3 at the
-  next change:
+  `lastSignInGroups`), groups with their provider names and local members, the SmartShell
+  grants (`smartShell: true` on users and groups) and assignments. Version 4. Older files
+  are migrated on load and written as version 4 at the next change:
   - version 1 (user-only assignments `{ sub, connectionId, access }`): assignments become
     `{ subject: { kind: 'user', sub }, connectionId, access }`;
   - version 2: groups get `providerNames: []`, and the recorded claim groups
-    (`lastSeenGroups`, valid ids only) become `lastSignInGroups`.
+    (`lastSeenGroups`, valid ids only) become `lastSignInGroups`;
+  - versions 1 to 3: nobody has the SmartShell grant.
 - `users/<sha256(sub)>/settings.json`, `users/<sha256(sub)>/session.json`
 - MCP (`features/mcp-server.md`): `mcp.json` (admin switch), `mcp-credentials.json` (OAuth
   clients, grants, token hashes, personal token hashes) and `mcp-activity.jsonl` (activity
@@ -649,9 +678,16 @@ These complete the sections above; the renderer relies on them.
   `features/mcp-server.md`) (@manuxio)
 - 2026-12-16 — `MONGROVE_EXTRA_ORIGINS`: aliases of the public URL (e.g. a second ingress
   host) pass the Origin checks and the CSP (@manuxio)
+- 2026-12-16 — SmartShell permission: per-user and per-group grant in Users and Groups
+  (with the warning confirmation), `admin:setShellGrant`, the `shell` channel policy,
+  `CurrentUser.canUseShell`, revocation closes open shells; `access.json` version 4
+  (@manuxio)
 - 2026-12-16 — OpenID Connect provider (`MONGROVE_AUTH=oidc`): authorization code + PKCE
   with `state` and `nonce`, ID token validation with clock tolerance, UserInfo, the
   `MONGROVE_OIDC_GROUPS_*` claim settings, RP-initiated logout and the "You signed out"
   page, sign-in error pages; the MCP authorization flow signs users in through it. Added
   "OpenID Connect provider" and the `MONGROVE_OIDC_*` variables; status implemented
   (@manuxio)
+- 2026-12-16 — import/export transfers: `/api/transfers/upload` and `/api/transfers/download/<token>`,
+  `MONGROVE_MAX_IMPORT_BYTES`, `importExport:*` and `jobs:*` channel policies (see
+  `features/import-export.md`) (@manuxio)

@@ -4,8 +4,8 @@
  * checked → MongoDB → result within the limits; errors become MCP tool errors with safe
  * English messages; each call is recorded by the audit sink.
  */
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { ErrorCode, McpError, type CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { MongoError, MongoServerError, type Db, type MongoClient } from 'mongodb'
 import type { z } from 'zod'
 import {
@@ -20,7 +20,13 @@ import { IpcRequestError } from '../../ipc/errors'
 import { MCP_MESSAGES, McpToolError } from './errors'
 import { byteLength } from './ejson'
 import { sanitizeMessage } from './sanitize'
-import { MCP_TOOLS, type McpToolDefinition, type ToolContext } from './tools'
+import {
+  COLLECTION_SCHEMA_TOOL,
+  MCP_HISTORY_TOOLS,
+  MCP_TOOLS,
+  type McpToolDefinition,
+  type ToolContext
+} from './tools'
 import type { McpAccess, McpRuntime } from './types'
 
 export const MCP_SERVER_NAME = 'mongrove'
@@ -209,7 +215,8 @@ export function createMcpServer(runtime: McpRuntime, version: string): McpServer
     { name: MCP_SERVER_NAME, version },
     { instructions: INSTRUCTIONS, capabilities: { tools: {} } }
   )
-  for (const tool of MCP_TOOLS) {
+  const tools = runtime.history ? [...MCP_TOOLS, ...MCP_HISTORY_TOOLS] : MCP_TOOLS
+  for (const tool of tools) {
     const definition = tool as unknown as McpToolDefinition
     server.registerTool(
       definition.name,
@@ -227,7 +234,53 @@ export function createMcpServer(runtime: McpRuntime, version: string): McpServer
       (args: unknown) => runTool(runtime, definition, args as Record<string, unknown>)
     )
   }
+  registerSchemaResource(server, runtime)
   return server
+}
+
+/** URI template of the schema resource (features/mcp-server.md, "Resources"). */
+export const SCHEMA_RESOURCE_TEMPLATE =
+  'mongrove://connections/{connection}/databases/{database}/collections/{collection}/schema'
+
+function templateValue(value: string | string[] | undefined): string {
+  const raw = Array.isArray(value) ? value[0] : value
+  try {
+    return decodeURIComponent(raw ?? '')
+  } catch {
+    return raw ?? ''
+  }
+}
+
+/**
+ * The sampled schema of a collection as a resource, so clients that support resources can
+ * attach it. It runs `collection_schema` (same checks, limits and audit); a failure is a
+ * JSON-RPC error with the tool's safe message.
+ */
+function registerSchemaResource(server: McpServer, runtime: McpRuntime): void {
+  const tool = COLLECTION_SCHEMA_TOOL as unknown as McpToolDefinition
+  server.registerResource(
+    'collection_schema',
+    new ResourceTemplate(SCHEMA_RESOURCE_TEMPLATE, { list: undefined }),
+    {
+      title: 'Collection schema',
+      description:
+        'Field paths and BSON types found in a sample of 100 documents of a collection ' +
+        '(connection id from list_connections).',
+      mimeType: 'application/json'
+    },
+    async (uri, variables) => {
+      const args = {
+        connection: templateValue(variables['connection']),
+        database: templateValue(variables['database']),
+        collection: templateValue(variables['collection'])
+      }
+      const result = await runTool(runtime, tool, args)
+      const first = result.content[0]
+      const text = first?.type === 'text' ? first.text : ''
+      if (result.isError) throw new McpError(ErrorCode.InvalidParams, text)
+      return { contents: [{ uri: uri.href, mimeType: 'application/json', text }] }
+    }
+  )
 }
 
 /** How long a confirmation may take, plus margin (for HTTP timeouts). */

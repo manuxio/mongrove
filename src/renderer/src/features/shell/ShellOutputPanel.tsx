@@ -2,6 +2,8 @@ import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@renderer/components/ui/Button'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
+import { ExportResultButton } from '../import-export/ExportResultButton'
+import { useTabsStore } from '../tabs/store'
 import { ShellConsole } from './ShellConsole'
 import { ShellResultView } from './ShellResultView'
 import { CONSOLE_OUTPUT, type ShellResult, type ShellViewMode } from './state'
@@ -80,6 +82,7 @@ function ResultHeader({
   const { t } = useTranslation('shell')
   const { t: tr } = useTranslation('results')
   const count = result.documents.length
+  const tab = useTabsStore((s) => s.tabs.find((candidate) => candidate.id === controller.tabId))
   const setViewMode = (viewMode: ShellViewMode): void =>
     updateShellTab(controller.tabId, (s) => ({
       ...s,
@@ -109,6 +112,18 @@ function ResultHeader({
           {t('result.more')}
         </Button>
       )}
+      <ExportResultButton
+        init={
+          tab && result.documents.length > 0
+            ? {
+                origin: 'shell',
+                connectionId: tab.connectionId,
+                database: tab.database,
+                documents: result.documents
+              }
+            : null
+        }
+      />
       <SegmentedControl<ShellViewMode>
         ariaLabel={tr('toolbar.viewLabel')}
         value={result.viewMode}

@@ -1,6 +1,14 @@
 import { create } from 'zustand'
 
-export const SETTINGS_SECTIONS = ['appearance', 'queries', 'connections', 'shell', 'about'] as const
+/** `mcp` is the desktop MCP server: not shown in server mode. */
+export const SETTINGS_SECTIONS = [
+  'appearance',
+  'queries',
+  'connections',
+  'shell',
+  'mcp',
+  'about'
+] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 interface SettingsDialogState {

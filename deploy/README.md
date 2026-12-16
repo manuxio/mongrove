@@ -18,12 +18,14 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | `MONGROVE_EXTRA_ORIGINS` | Other URLs where the same server is reached (comma-separated, no path), e.g. a second host name on the ingress: `https://mongrove.example.org`. They pass the Origin checks and the CSP; sign-in, OAuth issuer and MCP URLs still use `MONGROVE_PUBLIC_URL`. With `MONGROVE_COOKIE_SECURE=true`, every alias must be https. |
 | `MONGROVE_PORT` | HTTP port (default `8080`). |
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`). Put it on a persistent volume. |
+| `MONGROVE_MAX_IMPORT_BYTES` | Largest file accepted for an import upload, in bytes (default 1 GiB). Temporary import/export files live in `<data dir>/transfers/`. |
 | `MONGROVE_MOCK_USERS` | JSON list of test users: `[{"sub":"alice","name":"Alice","email":"alice@example.com","groups":["dba"]}]`. `groups` (optional) simulates the provider's groups claim: any strings, such as group ids, GUIDs or LDAP DNs (`"CN=DBA,OU=Groups,DC=example,DC=com"`). A value that matches no group's id or provider names shows under **Administration › Groups › From sign-in**, where it can be linked to a group. |
 | `MONGROVE_ADMINS` | Comma-separated `sub` values of the global admins (with OIDC, the provider's `sub` claim: often an opaque id, shown in **Administration › Access** after the first sign-in). |
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids (lowercase letters, digits, `-`, `_`, `.`). Members of these groups — from the sign-in claim (through the group's provider names, or a value equal to the id) or added in **Administration › Groups** — are global admins too. Empty by default. |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
 | `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
 | `MONGROVE_MCP` | `on` / `off`: initial state of the MCP server switch (default `off`). Once an admin changes it in **Administration › MCP**, the choice is kept in the data folder and wins. |
+| `MONGROVE_GRIDFS_MAX_UPLOAD_MB` | Largest file a user can upload to a GridFS bucket, in MB (default `1024`). Larger uploads are refused (`413`). Behind an ingress, raise its body size limit to match. |
 
 The server refuses to start, listing every problem, when a value is missing or invalid.
 
@@ -165,6 +167,8 @@ With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
   levels and locks are not a guarantee. For connections reachable from SmartShell, use a
   MongoDB user with only the privileges needed (for example only the `read` role for a
   production database that must stay read-only). See `features/smartshell.md`, rule 6.
+  Nobody has SmartShell by default: an admin grants it to users or groups in
+  Administration (Access → Users, or Groups), and global admins always have it.
 
 ## MCP server
 

@@ -31,10 +31,20 @@ import { McpSwitch } from './mcp/mcp-switch'
 import { registerMcpIpc } from './mcp/register-mcp-ipc'
 import { aesGcmEncryptor } from './secrets/aes-gcm-encryptor'
 import { UploadStore } from './uploads/upload-store'
+import { registerImportExportIpc } from '../main/ipc/import-export'
+import { requireUser } from './ipc/server-registrar'
+import { ImportExportService } from '../main/services/import-export/import-export-service'
+import { JobManager } from '../main/services/import-export/job-manager'
+import { DEFAULT_MAX_IMPORT_BYTES } from './config'
+import { ServerFilePorts } from './transfers/server-file-ports'
+import { TransferStore } from './transfers/transfer-store'
 import { UserDataRegistry } from './users/user-data'
 import { shellWorkerExecArgv } from './shell/worker-flags'
 import { SERVER_VERSION } from './version'
 import { SocketHub } from './ws/socket-hub'
+import { GridFsLinks } from '../main/services/gridfs/gridfs-links'
+import { registerServerGridFsIpc } from './gridfs/register-gridfs-ipc'
+import { DEFAULT_GRIDFS_MAX_UPLOAD_MB } from './gridfs/limits'
 
 export interface ServerAppOptions {
   sessions?: SessionStoreOptions
@@ -49,6 +59,8 @@ export interface ServerAppOptions {
   mcpConfirmTimeoutMs?: number
   /** Starts SmartShell workers (tests); default: `shell-worker.js` next to the server build. */
   shellLauncher?: WorkerLauncher
+  /** Largest GridFS upload in bytes (`MONGROVE_GRIDFS_MAX_UPLOAD_MB`, default 1024 MiB). */
+  gridFsMaxUploadBytes?: number
 }
 
 /** Every server-mode service, wired together (no HTTP yet: see `http/server.ts`). */
@@ -72,6 +84,14 @@ export interface ServerApp {
   mcpConfirmations: McpConfirmBroker
   /** SmartShell sessions, owned per socket. */
   shell: ShellService
+  /** Import / export jobs, owned per user. */
+  jobs: JobManager
+  /** Uploaded import files and export downloads. */
+  transfers: TransferStore
+  /** GridFS media, download and upload links (`/api/gridfs/<token>`, features/gridfs.md). */
+  gridFsLinks: GridFsLinks
+  /** Largest GridFS upload, in bytes. */
+  gridFsMaxUploadBytes: number
   /** The `/mcp` endpoint (Streamable HTTP). */
   handleMcp(request: IncomingMessage, response: ServerResponse): Promise<void>
   /**
@@ -188,17 +208,33 @@ export async function createServerApp(
     }
     return entry.service
   }
+  // Import / export (features/import-export.md): jobs per user, files in the transfers folder.
+  const transfers = new TransferStore(config.dataDir, {
+    maxUploadBytes: config.maxImportBytes ?? DEFAULT_MAX_IMPORT_BYTES
+  })
+  await transfers.init()
+  transfers.startSweeping()
+  const jobs = new JobManager({
+    events: {
+      changed: (sub, job) => hub.sendToUser(sub, IPC_EVENTS.jobs.changed, job),
+      removed: (sub, jobId) => hub.sendToUser(sub, IPC_EVENTS.jobs.removed, { jobId })
+    }
+  })
   const cancelWhere = async (
     match: (sub: string) => boolean,
     connectionId?: string
   ): Promise<void> => {
     const services = [...queries.values()].filter((e) => match(e.sub)).map((e) => e.service)
     for (const service of await Promise.all(services)) await service.cancelAll(connectionId)
+    await jobs.cancelWhere(
+      (sub, job) => match(sub) && (connectionId === undefined || job.connectionId === connectionId)
+    )
   }
 
   const registrar = new ServerRegistrar({
     ...(options.policies ? { policies: options.policies } : {}),
-    accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId)
+    accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId),
+    shellOf: (user) => access.canUseShell(user.sub)
   })
   registerServerIpc(registrar, {
     version: SERVER_VERSION,
@@ -213,6 +249,30 @@ export async function createServerApp(
     cancelUserOperations: (sub, connectionId) => cancelWhere((s) => s === sub, connectionId),
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
     revokeUserCredentials: (sub) => credentials.revokeAllFor(sub)
+  })
+  // GridFS (features/gridfs.md): links bound to the session that created them.
+  const gridFsLinks = new GridFsLinks()
+  const gridFsMaxUploadBytes =
+    options.gridFsMaxUploadBytes ?? DEFAULT_GRIDFS_MAX_UPLOAD_MB * 1024 * 1024
+  registerServerGridFsIpc(registrar, {
+    connections,
+    shared,
+    users,
+    links: gridFsLinks,
+    maxUploadBytes: gridFsMaxUploadBytes
+  })
+
+  const importExport = new ImportExportService({
+    jobs,
+    files: new ServerFilePorts(transfers),
+    providerFor: (sub) => shared.providerFor(sub),
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
+  registerImportExportIpc(registrar, {
+    service: () => importExport,
+    jobs,
+    ownerOf: (event) => requireUser(event).user.sub
   })
 
   // MCP (features/mcp-server.md, "Server mode").
@@ -258,11 +318,13 @@ export async function createServerApp(
   const refreshUser = (sub: string): void => {
     const isAdmin = access.isAdmin(sub)
     const groups = access.groupsOf(sub)
+    const canUseShell = access.canUseShell(sub)
     const users = new Set<CurrentUser>(sessions.sessionsOf(sub).map((s) => s.user))
     for (const socket of hub.all()) if (socket.user.sub === sub) users.add(socket.user)
     for (const user of users) {
       user.isAdmin = isAdmin
       user.groups = [...groups]
+      user.canUseShell = canUseShell
     }
     const [user] = users
     if (user) {
@@ -277,11 +339,11 @@ export async function createServerApp(
       void cancelWhere((s) => s === sub, connectionId)
       shared.revoke(sub, connectionId)
     }
-    // SmartShell is for admins only (until per-user grants exist): shells end when their
-    // user is no longer an admin or loses the connection; the others get the new guard.
+    // SmartShell (features/smartshell.md, rule 6): shells end at once when their user loses
+    // the SmartShell permission or the connection; the others get the new guard.
     shell.closeWhere(
       (owner, connectionId) =>
-        owner.sub === sub && (!isAdmin || access.accessFor(sub, connectionId) === null)
+        owner.sub === sub && (!canUseShell || access.accessFor(sub, connectionId) === null)
     )
     shell.refreshGuards()
     hub.sendToUser(sub, IPC_EVENTS.access.changed, null)
@@ -325,6 +387,7 @@ export async function createServerApp(
         if (socket.sessionId === session.id) shell.closeOwner(shellSocketKey(socket.id))
       }
       hub.endSession(session.id, reason)
+      gridFsLinks.forget((target) => target.sessionId === session.id)
       const entry = queries.get(session.id)
       queries.delete(session.id)
       void entry?.service.then((service) => service.cancelAll())
@@ -347,6 +410,10 @@ export async function createServerApp(
     mcpAudit,
     mcpConfirmations,
     shell,
+    jobs,
+    transfers,
+    gridFsLinks,
+    gridFsMaxUploadBytes,
     handleMcp,
     onSocketClosed: (socketId) => {
       mcpConfirmations.socketClosed(socketId)
@@ -357,7 +424,8 @@ export async function createServerApp(
         sub: identity.sub,
         name: identity.name,
         isAdmin: access.isAdmin(identity.sub),
-        groups: access.groupsOf(identity.sub)
+        groups: access.groupsOf(identity.sub),
+        canUseShell: access.canUseShell(identity.sub)
       }
       if (identity.email !== undefined) user.email = identity.email
       return user
@@ -370,6 +438,8 @@ export async function createServerApp(
       shell.closeAll()
       hub.closeAll()
       await cancelWhere(() => true)
+      await jobs.closeAll()
+      await transfers.close()
       await users.flush().catch((error: unknown) => {
         console.error('[server] cannot write the sessions', error)
       })

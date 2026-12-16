@@ -9,6 +9,8 @@ import { MENU_CONTENT, MENU_ITEM } from '@renderer/components/ui/menu'
 import { ToolbarGroup, ToolbarSpacer } from '@renderer/components/ui/Toolbar'
 import { LockToggle } from '../documents/LockToggle'
 import type { TabLock } from '../documents/useTabLock'
+import { ShellHistoryButton } from './ShellHistoryButton'
+import { ShellScriptMenu } from './ShellScriptMenu'
 import { PlayIcon, StopIcon } from '../results/icons'
 import type { ShellTab } from '../tabs/types'
 import { MoreIcon } from './icons'
@@ -35,8 +37,9 @@ const STATUS_KEYS: Record<ShellStatus, string> = {
 }
 
 /**
- * Context selector, Run all / Run selection / Run line, Stop, the lock and its time limit,
- * the session state, the runtime version and the "…" menu (mockup 07).
+ * Context selector, Run all / Run selection / Run line, Stop, History, Save script ▾, the
+ * lock and its time limit, the session state, the runtime version and the "…" menu
+ * (mockup 07).
  */
 export function ShellToolbar({
   tab,
@@ -104,6 +107,14 @@ export function ShellToolbar({
             {t('toolbar.stop')}
           </Button>
         )}
+      </ToolbarGroup>
+      <ToolbarGroup>
+        <ShellHistoryButton />
+        <ShellScriptMenu
+          controller={controller}
+          connectionId={tab.connectionId}
+          connection={connection}
+        />
       </ToolbarGroup>
 
       <ToolbarSpacer />

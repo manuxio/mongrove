@@ -15,6 +15,12 @@ import { combineAccess } from '../../main/services/mcp/access'
 import { AUTHORIZE_PATH } from '../mcp/auth/consent-page'
 import { MCP_PATH, handleOAuthRequest, type OAuthContext } from '../mcp/auth/oauth-routes'
 import { createWebSocketEndpoint, type WebSocketEndpoint } from '../ws/ws-server'
+import { handleTransferRequest, type TransferRouteContext } from '../transfers/transfer-routes'
+import {
+  GRIDFS_ROUTE_PREFIX,
+  handleGridFsRoute,
+  type GridFsRouteDeps
+} from '../gridfs/gridfs-routes'
 import { RETURN_TO_PARAM, cookieOf, isSameOrigin, requestOrigin, safeNextPath } from './request'
 import { PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
 import { resolveStaticFile, sendStaticFile } from './static-files'
@@ -101,6 +107,23 @@ export function oauthContext(app: ServerApp, log: (message: string) => void): OA
   }
 }
 
+/** What the import / export routes need from the app. */
+export function transferRouteContext(
+  app: ServerApp,
+  log: (message: string) => void
+): TransferRouteContext {
+  return {
+    sessions: app.sessions,
+    transfers: app.transfers,
+    allowedOrigins: app.config.allowedOrigins,
+    canImport: (sub) =>
+      app.connections.store
+        .list()
+        .some((config) => app.access.accessFor(sub, config.id) === 'readwrite'),
+    log: (message, error) => log(error instanceof Error ? `${message}: ${error.message}` : message)
+  }
+}
+
 /** True when the data folder is usable and the key loaded (`/readyz`). */
 export async function isReady(app: ServerApp): Promise<boolean> {
   if (app.config.secretKey.length !== 32) return false
@@ -125,6 +148,18 @@ export function createRequestHandler(
   provider.prepare?.()
   const csp = appCsp(app.config.allowedOrigins)
   const oauth = oauthContext(app, log)
+  const transferContext = transferRouteContext(app, log)
+  const gridFs: GridFsRouteDeps = {
+    sessions: app.sessions,
+    access: app.access,
+    connections: app.connections,
+    shared: app.shared,
+    users: app.users,
+    links: app.gridFsLinks,
+    allowedOrigins: app.config.allowedOrigins,
+    maxUploadBytes: app.gridFsMaxUploadBytes,
+    log
+  }
   let warnedOrigin = false
 
   const refuseCrossOrigin = (request: IncomingMessage, response: ServerResponse): void => {
@@ -249,9 +284,17 @@ export function createRequestHandler(
       })
     }
 
+    // Import / export files (features/import-export.md).
+    if (await handleTransferRequest(transferContext, request, response, url)) return
+
     // MCP: the endpoint, then the OAuth authorization server and metadata.
     if (path === MCP_PATH) return app.handleMcp(request, response)
     if (await handleOAuthRequest(oauth, request, response, url)) return
+
+    // GridFS file streaming and uploads (features/gridfs.md).
+    if (path.startsWith(GRIDFS_ROUTE_PREFIX)) {
+      return handleGridFsRoute(gridFs, request, response, path)
+    }
 
     if (path.startsWith('/api/') || path.startsWith('/auth/')) {
       return sendText(response, 404, 'Not Found')

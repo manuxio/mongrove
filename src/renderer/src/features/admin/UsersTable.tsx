@@ -9,6 +9,7 @@ import { cx } from '@renderer/components/ui/cx'
 import { useFormat } from '@renderer/lib/i18n'
 import { useCurrentUser } from '@renderer/platform/mode'
 import { GroupBadges } from './GroupBadges'
+import { ShellGrantToggle } from './ShellGrantToggle'
 import { SignInDetails } from './SignInDetails'
 import { useAdminStore } from './store'
 
@@ -64,6 +65,9 @@ export function UsersTable({
                   {t('users.groups')}
                 </th>
                 <th scope="col" className={TH}>
+                  {t('shell.column')}
+                </th>
+                <th scope="col" className={TH}>
                   {t('users.lastSignIn')}
                 </th>
                 <th scope="col" className={TH}>
@@ -92,6 +96,9 @@ export function UsersTable({
                       <td className={`${TD} break-all select-text`}>{user.email ?? ''}</td>
                       <td className={`${TD} min-w-32`}>
                         <GroupBadges groups={user.groups} />
+                      </td>
+                      <td className={TD}>
+                        <ShellCell user={user} hintId={`${id}-shell-${user.sub}`} />
                       </td>
                       <td className={`${TD} whitespace-nowrap text-fg-muted`}>
                         {user.lastSignInAt ? (
@@ -132,7 +139,7 @@ export function UsersTable({
                         id={detailsId}
                         className="border-b border-border bg-surface-muted last:border-b-0"
                       >
-                        <td colSpan={6} className="px-3 py-3">
+                        <td colSpan={7} className="px-3 py-3">
                           <SignInDetails user={user} />
                         </td>
                       </tr>
@@ -159,5 +166,31 @@ export function UsersTable({
         }}
       />
     </section>
+  )
+}
+
+/** The user's own SmartShell grant, with why they have it otherwise (admin, a group). */
+function ShellCell({ user, hintId }: { user: KnownUser; hintId: string }): React.JSX.Element {
+  const { t } = useTranslation('admin')
+  const hint = user.isAdmin
+    ? t('shell.always')
+    : user.canUseShell && !user.smartShell
+      ? t('shell.viaGroup')
+      : null
+  return (
+    <span className="flex items-center gap-2 whitespace-nowrap">
+      <ShellGrantToggle
+        subject={{ kind: 'user', sub: user.sub }}
+        name={user.name || user.sub}
+        checked={user.isAdmin || user.smartShell}
+        disabled={user.isAdmin}
+        {...(hint ? { describedBy: hintId } : {})}
+      />
+      {hint && (
+        <span id={hintId} className="text-ui-sm text-fg-muted">
+          {hint}
+        </span>
+      )}
+    </span>
   )
 }

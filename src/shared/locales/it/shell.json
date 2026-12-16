@@ -35,7 +35,8 @@
     "more": "Altre azioni della shell",
     "restart": "Riavvia la shell",
     "clearConsole": "Svuota la console",
-    "timeLimitTooltip": "Questa scheda è bloccata: le scritture sono rifiutate e le operazioni si fermano dopo questo tempo, se il codice non imposta un suo maxTimeMS."
+    "timeLimitTooltip": "Questa scheda è bloccata: le scritture sono rifiutate e le operazioni si fermano dopo questo tempo, se il codice non imposta un suo maxTimeMS.",
+    "historyTooltip": "Esecuzioni della shell su questa connessione nella cronologia (Ctrl+R per cercarle)"
   },
   "status": {
     "starting": "Avvio…",
@@ -92,5 +93,57 @@
     "label": "SmartShell",
     "tooltip": "Apre una SmartShell sulla connessione e sul database della scheda attuale",
     "disabledTooltip": "Apri una scheda su una connessione per avviare una SmartShell"
+  },
+  "search": {
+    "title": "Cerca nella cronologia della shell",
+    "label": "Cerca nella cronologia della shell di questa connessione",
+    "placeholder": "Scrivi per filtrare il codice eseguito su questa connessione",
+    "list": "Codice eseguito su questa connessione",
+    "empty": "Su questa connessione non è stato ancora eseguito codice.",
+    "noMatch": "Nessuna esecuzione corrisponde alla ricerca.",
+    "hint": "↑ / ↓ per scegliere · Invio mette il codice nell'editor · Esc annulla"
+  },
+  "scripts": {
+    "menu": "Salva script",
+    "menuTooltip": "Salva l'editor come script o carica uno script salvato",
+    "saveItem": "Salva",
+    "saveNamed": "Salva «{name}»",
+    "saveAs": "Salva con nome…",
+    "loadItem": "Carica…",
+    "saveTitle": "Salva script",
+    "name": "Nome",
+    "namePlaceholder": "es. Ordini per stato",
+    "nameRequired": "Inserisci un nome.",
+    "replaces": "Qui esiste già uno script salvato con questo nome: verrà sostituito.",
+    "description": "Descrizione (facoltativa)",
+    "descriptionPlaceholder": "Cosa fa lo script, quando usarlo…",
+    "scope": "Disponibile su",
+    "scopeConnection": "{connection}",
+    "scopeGlobal": "Tutte le connessioni",
+    "cancel": "Annulla",
+    "save": "Salva",
+    "saved": "Salvato «{name}»",
+    "saveFailed": "Non è stato possibile salvare lo script.",
+    "loadTitle": "Carica script",
+    "search": "Cerca negli script salvati",
+    "list": "Script salvati",
+    "emptyTitle": "Nessuno script salvato",
+    "emptyMessage": "Salva l'editor con Salva script ▾ → Salva con nome… per ritrovarlo qui.",
+    "noMatch": "Nessuno script salvato corrisponde alla ricerca.",
+    "badgeConnection": "Questa connessione",
+    "badgeGlobal": "Tutte le connessioni",
+    "load": "Carica",
+    "loadOf": "Carica «{name}»",
+    "delete": "Elimina",
+    "deleteOf": "Elimina «{name}»",
+    "deleteTitle": "Eliminare lo script salvato?",
+    "deleteMessage": "«{name}» viene rimosso dagli script salvati.",
+    "deleteConfirm": "Elimina",
+    "replaceTitle": "Sostituire il testo dell'editor?",
+    "replaceMessage": "Il testo dell'editor viene sostituito da «{name}». Puoi annullare con Ctrl+Z.",
+    "replaceConfirm": "Sostituisci"
+  },
+  "history": {
+    "openTooltip": "Apri questo codice in una nuova scheda SmartShell (non viene eseguito)"
   }
 }

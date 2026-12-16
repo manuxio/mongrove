@@ -1,0 +1,237 @@
+{
+  "tabTitle": "Users: {connection}",
+  "tabTooltip": "{connection} › Users and roles",
+  "paletteKeywords": "users roles",
+  "treeNode": "Users and roles",
+  "title": "Users and roles",
+  "subtitle": "{connection} · {scope}",
+  "tab": {
+    "label": "Users and roles of {connection}"
+  },
+  "menu": {
+    "open": "Open",
+    "openHere": "Users and roles"
+  },
+  "section": {
+    "label": "Show",
+    "users": "Users",
+    "usersCount": "Users · {count, number}",
+    "roles": "Custom roles",
+    "rolesCount": "Custom roles · {count, number}"
+  },
+  "scope": {
+    "label": "Database",
+    "all": "All databases"
+  },
+  "toolbar": {
+    "refresh": "Refresh",
+    "refreshTooltip": "Reload the list (F5)"
+  },
+  "locked": {
+    "readOnly": "The tab is read-only: unlock it to create, change or drop users and roles.",
+    "notAdmin": "Only administrators can create, change or drop MongoDB users and roles."
+  },
+  "users": {
+    "toolbar": "Users",
+    "filter": "Filter users or roles",
+    "filterPlaceholder": "Filter users or roles",
+    "add": "Add user",
+    "loading": "Loading users…",
+    "emptyTitle": "No users",
+    "emptyMessage": "No user is defined here. Add one to control who can connect.",
+    "noMatchTitle": "No users match",
+    "noMatchMessage": "No user name or role contains the filter text.",
+    "mechanismsExternal": "external",
+    "sha1Only": "SHA-1 only",
+    "sha1OnlyTooltip": "This user can only sign in with SCRAM-SHA-1, the weaker mechanism.",
+    "columns": {
+      "user": "User",
+      "authDatabase": "Auth database",
+      "roles": "Roles",
+      "mechanisms": "Mechanism"
+    }
+  },
+  "roles": {
+    "toolbar": "Roles",
+    "filter": "Filter roles",
+    "filterPlaceholder": "Filter roles",
+    "showBuiltin": "Built-in roles",
+    "add": "Add role",
+    "loading": "Loading roles…",
+    "emptyTitle": "No custom roles",
+    "emptyMessage": "Custom roles group privileges and other roles under one name.",
+    "noMatchTitle": "No roles match",
+    "noMatchMessage": "No role name or inherited role contains the filter text.",
+    "builtin": "built-in",
+    "skipped": "{count, plural, one {The roles of # database could not be listed} other {The roles of # databases could not be listed}} (missing privileges): {list}.",
+    "columns": {
+      "role": "Role",
+      "database": "Database",
+      "inherits": "Inherits"
+    }
+  },
+  "role": {
+    "none": "—",
+    "customTooltip": "Custom role"
+  },
+  "roleList": {
+    "empty": "No roles.",
+    "on": "on",
+    "new": "new",
+    "remove": "Remove {role} on {db}"
+  },
+  "picker": {
+    "role": "Role",
+    "rolePlaceholder": "Role, for example read",
+    "database": "Database of the role",
+    "grant": "Grant",
+    "add": "Add"
+  },
+  "mechanisms": {
+    "label": "Mechanisms"
+  },
+  "customData": {
+    "label": "Custom data",
+    "hint": "Any document, in shell syntax. Leave empty for none.",
+    "placeholder": "'{ owner: \"team\" }'"
+  },
+  "password": {
+    "title": "Change the password of {user}",
+    "new": "New password",
+    "generate": "Generate",
+    "show": "Show",
+    "hide": "Hide",
+    "copy": "Copy",
+    "copied": "Copied",
+    "mechanisms": "The user will sign in with: {mechanisms}.",
+    "confirm": "Change password",
+    "strength": {
+      "weak": "Weak password: use at least 12 characters with letters, digits and symbols.",
+      "fair": "Fair password: a longer one is safer.",
+      "strong": "Strong password."
+    }
+  },
+  "create": {
+    "title": "Add user",
+    "name": "User name",
+    "nameRequired": "Enter a user name.",
+    "authDatabase": "Authentication database",
+    "authDatabaseHint": "Where the user is defined; clients use it as authSource.",
+    "password": "Password",
+    "passwordRequired": "Enter a password or generate one.",
+    "roles": "Roles",
+    "rolesHint": "Built-in roles, or custom roles of the chosen database.",
+    "creating": "Creating the user…",
+    "confirm": "Add user"
+  },
+  "dialog": {
+    "cancel": "Cancel"
+  },
+  "detail": {
+    "userLabel": "User {user}",
+    "roleLabel": "Role {role}",
+    "authenticatesOn": "authenticates on {db}",
+    "builtinIn": "built-in role on {db}",
+    "customIn": "custom role on {db}",
+    "close": "Close the detail",
+    "loading": "Loading…",
+    "password": "Password",
+    "changePassword": "Change…",
+    "mechanismNeedsPassword": "A new mechanism needs a new password: use Change… to set it.",
+    "grantedRoles": "Granted roles",
+    "inheritedRoles": "All roles (direct and inherited)",
+    "directRoles": "Inherits from",
+    "privileges": "Privileges",
+    "inheritedPrivileges": "{count, plural, one {# privilege in total} other {# privileges in total}}",
+    "restrictions": "Authentication restrictions",
+    "drop": "Drop user…",
+    "dropRole": "Drop role…",
+    "editRole": "Edit…",
+    "discard": "Discard",
+    "save": "Save changes"
+  },
+  "privileges": {
+    "none": "No privileges.",
+    "add": "Add privilege",
+    "rowLabel": "Privilege {number, number}",
+    "resource": "Resource of privilege {number, number}",
+    "database": "Database of privilege {number, number}",
+    "collection": "Collection of privilege {number, number}",
+    "anyDatabase": "any database",
+    "anyCollection": "any collection",
+    "remove": "Remove privilege {number, number}",
+    "action": "Action to add to privilege {number, number}",
+    "actionPlaceholder": "Action, for example find",
+    "addAction": "Add action",
+    "removeAction": "Remove the action {action}",
+    "noActions": "No actions yet.",
+    "kind": {
+      "database": "Database or collection",
+      "cluster": "Cluster",
+      "anyResource": "Any resource"
+    }
+  },
+  "resource": {
+    "cluster": "Cluster",
+    "anyResource": "Any resource",
+    "everything": "Every collection of every database",
+    "database": "Every collection of {db}",
+    "collectionAnyDb": "{collection} in every database",
+    "collection": "{namespace}"
+  },
+  "restrictions": {
+    "none": "None.",
+    "clientSource": "Client source: {list}",
+    "serverAddress": "Server address: {list}"
+  },
+  "roleForm": {
+    "createTitle": "Add custom role",
+    "editTitle": "Edit role {role}",
+    "name": "Role name",
+    "nameRequired": "Enter a role name.",
+    "database": "Database",
+    "databaseHint": "Roles in admin can have cluster privileges and be granted on any database.",
+    "privileges": "Privileges",
+    "actionsRequired": "Privilege {number, number} needs at least one action.",
+    "inheritedRoles": "Inherited roles",
+    "saving": "Saving the role…",
+    "create": "Add role",
+    "save": "Save role"
+  },
+  "revoke": {
+    "title": "Revoke roles",
+    "message": "{count, plural, one {Revoke this role from {user}?} other {Revoke these # roles from {user}?}} Applications that sign in as this user may stop working.",
+    "confirm": "Revoke and save"
+  },
+  "dropUser": {
+    "title": "Drop user",
+    "message": "Drop the user {user} from {db}? Applications that sign in as this user will no longer be able to connect.",
+    "confirm": "Drop user"
+  },
+  "dropRole": {
+    "title": "Drop role",
+    "message": "Drop the role {role} from {db}? Users and roles that inherit it lose its privileges.",
+    "confirm": "Drop role"
+  },
+  "state": {
+    "errorTitle": "The list could not be loaded",
+    "retry": "Retry",
+    "notAllowedTitle": "Not allowed with this user",
+    "notAllowedAs": "You are signed in as {user}, which has no {privilege} privilege on {database}. Ask an administrator, or connect with another user.",
+    "notAllowedAnonymous": "This connection does not sign in, and the server requires the {privilege} privilege on {database}. Ask an administrator, or connect with a user.",
+    "anyDatabase": "all databases",
+    "editConnection": "Edit connection",
+    "copyError": "Copy error"
+  },
+  "errors": {
+    "failed": "The operation failed.",
+    "serverMessage": "Server message",
+    "notAuthorized": "The connected user is not allowed to do this: it needs a role such as userAdmin or userAdminAnyDatabase.",
+    "userNotFound": "The user no longer exists.",
+    "userExists": "A user with this name already exists in this database.",
+    "roleNotFound": "The role does not exist.",
+    "roleExists": "A role with this name already exists in this database.",
+    "builtinRole": "Built-in roles cannot be changed or dropped.",
+    "confirmationRequired": "Type the name to confirm."
+  }
+}

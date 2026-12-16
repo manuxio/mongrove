@@ -8,17 +8,20 @@ import { IpcRequestError } from '../../main/ipc/errors'
  * - `public`: anyone, even without a session;
  * - `user`: any signed-in user (the handler works on that user's own data);
  * - `admin`: global admins only;
+ * - `shell`: users with the SmartShell permission (features/smartshell.md, rule 6);
  * - `denied`: never available in server mode (e.g. native file dialogs);
  * - `{ connection }`: needs that access level to the connection named in the request;
- *   with `adminOnly`, the user must also be a global admin.
+ *   with `shell`, the user must also have the SmartShell permission.
  */
 export type ChannelPolicy<C extends InvokeChannel = InvokeChannel> =
-  'public' | 'user' | 'admin' | 'denied' | ConnectionPolicy<C>
+  'public' | 'user' | 'admin' | 'shell' | 'denied' | ConnectionPolicy<C>
 
 export interface ConnectionPolicy<C extends InvokeChannel = InvokeChannel> {
   connection: 'read' | 'write'
   /** Extracts the connection id from the validated request. (Method syntax: bivariant.) */
   connectionId(request: InvokeRequest<C>): string
+  /** The SmartShell permission, on top of the access level. */
+  shell?: true
   /** Global admins only, on top of the access level. */
   adminOnly?: true
 }
@@ -34,10 +37,15 @@ const write = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
 ): ConnectionPolicy<C> => ({ connection: 'write', connectionId })
 
-/** Read access to the connection, for global admins only. */
-const adminRead = <C extends InvokeChannel>(
+/** Read access to the connection, for users with the SmartShell permission. */
+const shellRead = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
-): ConnectionPolicy<C> => ({ connection: 'read', connectionId, adminOnly: true })
+): ConnectionPolicy<C> => ({ connection: 'read', connectionId, shell: true })
+
+/** Write access to the connection, for global admins only. */
+const adminWrite = <C extends InvokeChannel>(
+  connectionId: (request: InvokeRequest<C>) => string
+): ConnectionPolicy<C> => ({ connection: 'write', connectionId, adminOnly: true })
 
 const byConnectionId = (request: { connectionId: string }): string => request.connectionId
 
@@ -57,11 +65,14 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.library.get]: 'user',
   [IPC.library.save]: 'user',
   [IPC.library.savePipeline]: 'user',
+  [IPC.library.saveScript]: 'user',
   [IPC.library.delete]: 'user',
   [IPC.library.setDefault]: 'user',
 
-  // Uploads replace local file paths in server mode.
+  // Uploads replace local file paths in server mode; exports are downloaded.
   [IPC.dialog.openFile]: 'denied',
+  [IPC.dialog.saveFile]: 'denied',
+  [IPC.dialog.openDirectory]: 'denied',
 
   // Filtered to the user's assignments by the handler.
   [IPC.connections.list]: 'user',
@@ -104,6 +115,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.admin.removeUser]: 'admin',
   [IPC.admin.listAssignments]: 'admin',
   [IPC.admin.setAssignment]: 'admin',
+  [IPC.admin.setShellGrant]: 'admin',
   [IPC.admin.listGroups]: 'admin',
   [IPC.admin.saveGroup]: 'admin',
   [IPC.admin.deleteGroup]: 'admin',
@@ -152,6 +164,22 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.indexes.drop]: write(byConnectionId),
   [IPC.indexes.setHidden]: write(byConnectionId),
 
+  // MongoDB users and roles (features/users-and-roles.md): reading needs read access (the
+  // MongoDB server still checks viewUser / viewRole); every change is very privileged, so it
+  // needs write access and global admin.
+  [IPC.users.list]: read(byConnectionId),
+  [IPC.users.get]: read(byConnectionId),
+  [IPC.users.listRoles]: read(byConnectionId),
+  [IPC.users.getRole]: read(byConnectionId),
+  [IPC.users.create]: adminWrite(byConnectionId),
+  [IPC.users.update]: adminWrite(byConnectionId),
+  [IPC.users.grantRoles]: adminWrite(byConnectionId),
+  [IPC.users.revokeRoles]: adminWrite(byConnectionId),
+  [IPC.users.drop]: adminWrite(byConnectionId),
+  [IPC.users.createRole]: adminWrite(byConnectionId),
+  [IPC.users.updateRole]: adminWrite(byConnectionId),
+  [IPC.users.dropRole]: adminWrite(byConnectionId),
+
   // MCP: each user manages their own tokens, grants and confirmations (checked by owner in
   // the handlers); admins manage the switch, the connection settings and everybody's tokens.
   [IPC.mcp.status]: 'user',
@@ -167,22 +195,63 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.mcp.listAllCredentials]: 'admin',
   [IPC.mcp.adminRevoke]: 'admin',
   [IPC.mcp.listActivity]: 'admin',
+  // Desktop MCP server (127.0.0.1, bearer token, stdio, client approval): not in server mode.
+  [IPC.mcp.desktopStatus]: 'denied',
+  [IPC.mcp.desktopUpdate]: 'denied',
+  [IPC.mcp.revealToken]: 'denied',
+  [IPC.mcp.rotateToken]: 'denied',
+  [IPC.mcp.revokeClient]: 'denied',
+  [IPC.mcp.answerClientApproval]: 'denied',
+  [IPC.mcp.pendingPrompts]: 'denied',
 
-  // SmartShell (features/smartshell.md): global admins only until per-user SmartShell grants
-  // exist. Starting needs read access to the connection; a user without write access gets
-  // the read-only guard. The other channels carry only a session id: ShellService checks
-  // that the session belongs to the caller's socket.
-  [IPC.shell.start]: adminRead(byConnectionId),
-  [IPC.shell.evaluate]: 'admin',
-  [IPC.shell.complete]: 'admin',
-  [IPC.shell.setLocked]: 'admin',
-  [IPC.shell.interrupt]: 'admin',
-  [IPC.shell.restart]: 'admin',
-  [IPC.shell.close]: 'admin'
+  // SmartShell (features/smartshell.md, rule 6): users with the SmartShell permission
+  // (granted by an admin to them or to one of their groups; admins always). Starting also
+  // needs read access to the connection; a user without write access gets the read-only
+  // guard. The other channels carry only a session id: ShellService checks that the session
+  // belongs to the caller's socket.
+  [IPC.shell.start]: shellRead(byConnectionId),
+  [IPC.shell.evaluate]: 'shell',
+  [IPC.shell.complete]: 'shell',
+  [IPC.shell.setLocked]: 'shell',
+  [IPC.shell.interrupt]: 'shell',
+  [IPC.shell.restart]: 'shell',
+  [IPC.shell.close]: 'shell',
+
+  // GridFS (features/gridfs.md): listing, previews and links (media playback, downloads)
+  // read; upload links, delete and rename write. The HTTP route checks access again on
+  // every request. Downloads and uploads through native dialogs are desktop only.
+  [IPC.gridfs.list]: read(byConnectionId),
+  [IPC.gridfs.count]: read(byConnectionId),
+  [IPC.gridfs.stats]: read(byConnectionId),
+  [IPC.gridfs.previewText]: read(byConnectionId),
+  [IPC.gridfs.createLink]: read(byConnectionId),
+  [IPC.gridfs.delete]: write(byConnectionId),
+  [IPC.gridfs.rename]: write(byConnectionId),
+  [IPC.gridfs.createUploadLink]: write(byConnectionId),
+  [IPC.gridfs.download]: 'denied',
+  [IPC.gridfs.upload]: 'denied',
+  [IPC.gridfs.cancelTransfer]: 'denied',
+
+  // Import / export (features/import-export.md): exporting and its preview read the
+  // connection; importing writes. The import preview reads only the user's own upload. Jobs
+  // are per user (the handlers look them up by owner).
+  [IPC.importExport.export]: read(byConnectionId),
+  [IPC.importExport.previewExport]: read(byConnectionId),
+  [IPC.importExport.import]: write(byConnectionId),
+  [IPC.importExport.previewImport]: 'user',
+  [IPC.jobs.list]: 'user',
+  [IPC.jobs.cancel]: 'user',
+  [IPC.jobs.dismiss]: 'user'
 }
 
 /** Looks up a user's access to a connection (null = none). */
 export type AccessLookup = (user: CurrentUser, connectionId: string) => AccessLevel | null
+
+/** Whether a user has the SmartShell permission. */
+export type ShellLookup = (user: CurrentUser) => boolean
+
+/** From the user record alone (the server passes a live lookup from the access store). */
+export const shellFromUser: ShellLookup = (user) => user.isAdmin || user.canUseShell === true
 
 export function isConnectionPolicy(policy: ChannelPolicy): policy is ConnectionPolicy {
   return typeof policy === 'object'
@@ -196,7 +265,8 @@ export function authorize<C extends InvokeChannel>(
   policy: ChannelPolicy<C>,
   user: CurrentUser | null,
   request: InvokeRequest<C>,
-  accessOf: AccessLookup
+  accessOf: AccessLookup,
+  shellOf: ShellLookup = shellFromUser
 ): void {
   if (policy === 'public') return
   if (user === null) {
@@ -210,6 +280,13 @@ export function authorize<C extends InvokeChannel>(
     if (!user.isAdmin) throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
     return
   }
+  const shellRefused = (): IpcRequestError =>
+    new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'SmartShell not granted')
+  if (policy === 'shell') {
+    if (!shellOf(user)) throw shellRefused()
+    return
+  }
+  if (policy.shell && !shellOf(user)) throw shellRefused()
   if (policy.adminOnly && !user.isAdmin) {
     throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
   }
