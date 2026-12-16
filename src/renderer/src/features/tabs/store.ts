@@ -11,6 +11,13 @@ import { useConnectionsStore, type ConnectionsState } from '../connections/store
 import { isServerMode, useAppMode } from '@renderer/platform/mode'
 import { useDocumentsStore } from '../documents/store'
 import { restoreFromSnapshot, toSnapshotState } from '../query/store'
+import {
+  restoreAggregationSnapshot,
+  toAggregationSnapshotState,
+  updateAggregationTab,
+  useAggregationStore
+} from '../aggregation/store'
+import { createStage, replaceStages, type StageState } from '../aggregation/state'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
   addTab,
@@ -22,7 +29,7 @@ import {
   removeTabs,
   setTabReadOnly
 } from './tabs-logic'
-import type { IndexesTab, QueryTab, Tab } from './types'
+import type { AggregationTab, IndexesTab, QueryTab, Tab } from './types'
 import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
@@ -39,6 +46,14 @@ export interface TabsState {
    * already open. Locked like a query tab. Returns the tab id.
    */
   openIndexesTab: (ref: CollectionRef) => string
+  /**
+   * Opens a new aggregation editor on a collection (features/aggregation-editor.md) with
+   * `stages` (default: one empty `$match`); `autoRun` runs it once shown. Returns the tab id.
+   */
+  openAggregationTab: (
+    ref: CollectionRef,
+    options?: { stages?: StageState[]; autoRun?: boolean }
+  ) => string
   closeTab: (id: string) => void
   /** Closes every tab of a connection (used when it is disconnected). */
   closeConnectionTabs: (connectionId: string) => void
@@ -127,8 +142,30 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     return tab.id
   },
 
+  openAggregationTab(ref, options = {}) {
+    const saved = useConnectionsStore.getState().saved.find((c) => c.config.id === ref.connectionId)
+    const tab: AggregationTab = {
+      id: newTabId(),
+      kind: 'aggregation',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      collection: ref.collection,
+      readOnly:
+        (saved?.config.appearance.readOnlyByDefault ?? false) ||
+        !canWrite(useAppMode.getState(), saved)
+    }
+    const stages = options.stages ?? [createStage('$match', '{}')]
+    updateAggregationTab(tab.id, (s) => ({
+      ...replaceStages(s, stages),
+      autoRun: options.autoRun === true
+    }))
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
   closeTab(id) {
     set((state) => closeTabById(state, id))
+    useAggregationStore.getState().removeTab(id)
     // Pending changes and selection live in memory only.
     useDocumentsStore.getState().removeTab(id)
   },
@@ -164,7 +201,11 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
       newTabId
     )
     if (resolved.length === 0) return []
-    for (const snapshot of resolved) restoreFromSnapshot(snapshot.tab.id, snapshot.state)
+    for (const snapshot of resolved) {
+      if (snapshot.tab.kind === 'aggregation') {
+        restoreAggregationSnapshot(snapshot.tab.id, snapshot.state)
+      } else restoreFromSnapshot(snapshot.tab.id, snapshot.state)
+    }
     const active = options.activeTabId
       ? (renamed.get(options.activeTabId) ?? options.activeTabId)
       : null
@@ -187,7 +228,10 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
 /** A tab and its query state as plain JSON, or null when the tab does not exist. */
 export function snapshotTab(id: string): TabSnapshot | null {
   const tab = useTabsStore.getState().tabs.find((t) => t.id === id)
-  return tab ? { tab: tabToJson(tab), state: toSnapshotState(tab.id) } : null
+  if (!tab) return null
+  const state =
+    tab.kind === 'aggregation' ? toAggregationSnapshotState(tab.id) : toSnapshotState(tab.id)
+  return { tab: tabToJson(tab), state }
 }
 
 /** The active tab, or null. */

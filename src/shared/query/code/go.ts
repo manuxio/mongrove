@@ -33,7 +33,7 @@ import {
 } from './common'
 
 /** gofmt indents with tabs: literals are printed with 4 spaces, then converted. */
-const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
+export const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
 
 const MONTHS = [
   'January',
@@ -63,7 +63,7 @@ function goPattern(value: string): string {
   return needsEscapes ? goString(value) : `\`${value}\``
 }
 
-class GoConverter {
+export class GoConverter {
   math = false
   time = false
   hex = false
@@ -220,7 +220,7 @@ class GoConverter {
 }
 
 /** Leading groups of 4 spaces become tabs (gofmt). */
-function tabs(text: string): string {
+export function tabs(text: string): string {
   return text.replace(/^(?: {4})+/gm, (spaces) => '\t'.repeat(spaces.length / 4))
 }
 

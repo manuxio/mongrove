@@ -31,10 +31,52 @@ export interface DefaultQuery {
   updatedAt: string
 }
 
+/** One stage of a saved aggregation pipeline (features/aggregation-editor.md). */
+export interface SavedPipelineStage {
+  /** `$match`, `$group`, … */
+  operator: string
+  /** Body in shell syntax, as typed. */
+  body: string
+  enabled: boolean
+  /** The user's label of the stage ("Rename stage"); empty = none. */
+  name: string
+}
+
+/** A saved aggregation pipeline (Load / Save pipeline), with the same scopes as queries. */
+export interface SavedPipeline {
+  id: string
+  name: string
+  scope: SavedQueryScope
+  database: string | null
+  collection: string | null
+  stages: SavedPipelineStage[]
+  createdAt: string
+  updatedAt: string
+}
+
 export interface Library {
   queries: SavedQuery[]
   defaults: DefaultQuery[]
+  /** Saved aggregation pipelines (features/aggregation-editor.md). */
+  pipelines: SavedPipeline[]
 }
+
+/**
+ * `library:savePipeline`. With `id`, updates that pipeline. Without, replaces the pipeline
+ * with the same name in the same scope (and collection), or creates a new one.
+ */
+export interface SavePipelineRequest {
+  id?: string
+  name: string
+  scope: SavedQueryScope
+  database: string | null
+  collection: string | null
+  stages: SavedPipelineStage[]
+}
+
+export const MAX_SAVED_PIPELINE_STAGES = 500
+/** Longest stage body kept in a saved pipeline. */
+export const MAX_SAVED_STAGE_BODY_LENGTH = 100_000
 
 /**
  * `library:save`. With `id`, updates that query. Without, replaces the query with the same

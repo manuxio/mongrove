@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { formatPipelineShell, parsePipeline, parseStage } from '@shared/aggregation/pipeline'
+import type { PipelineStageText } from '@shared/types/aggregation'
+import type { CollectionRef } from '@shared/types/explorer'
+import type { ShellParseResult } from '@shared/types/query'
+import { recordHistory } from '../history/record'
+import { parseTimeoutField } from '../query/state'
+import { runCount, runExplain, runPipeline, runWritePipeline, stopOperations } from './actions'
+import { enabledStages, endsWithWrite, type AggregationTabState, type StageState } from './state'
+import { getAggregationTab, updateAggregationTab, useAggregationTab } from './store'
+
+const VALIDATION_DELAY_MS = 250
+
+function useDebouncedValue<T>(value: T, delay: number): T {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delay)
+    return () => window.clearTimeout(timer)
+  }, [value, delay])
+  return debounced
+}
+
+export interface PipelineValidation {
+  /** Parse result of every stage, by stage id (debounced). */
+  stages: Record<string, ShellParseResult>
+  /** The timeout field holds a valid number (or is empty). */
+  timeoutValid: boolean
+  /** True when the enabled stages parse and $out / $merge, if any, is last. */
+  valid: boolean
+}
+
+export interface AggregationController {
+  tabId: string
+  state: AggregationTabState
+  target: CollectionRef
+  validation: PipelineValidation
+  update: (reducer: (state: AggregationTabState) => AggregationTabState) => void
+  /** True when the enabled pipeline ends with $out / $merge (Run asks for confirmation). */
+  writes: boolean
+  /** Runs the pipeline from the first page (not for $out / $merge: see `runWrite`). */
+  run: () => void
+  /** Runs the confirmed $out / $merge pipeline. */
+  runWrite: (confirmName: string | undefined) => void
+  goToPage: (page: number) => void
+  setPageSize: (pageSize: number) => void
+  refresh: () => void
+  countShown: () => void
+  /** "Run count": counts the documents the typed pipeline returns. */
+  countCurrent: () => void
+  explain: () => void
+  stop: () => void
+  stopCount: () => void
+  stopExplain: () => void
+}
+
+function validate(stages: readonly StageState[]): Record<string, ShellParseResult> {
+  const results: Record<string, ShellParseResult> = {}
+  for (const stage of stages) {
+    results[stage.id] = parseStage({ operator: stage.operator, body: stage.body })
+  }
+  return results
+}
+
+/** The enabled stages, validated now (not debounced); null when the pipeline cannot run. */
+function currentStages(tabId: string): PipelineStageText[] | null {
+  const state = getAggregationTab(tabId)
+  if (parseTimeoutField(state.timeoutMs) === null) return null
+  const stages = enabledStages(state.stages)
+  return parsePipeline(stages).ok ? stages : null
+}
+
+function recordRun(tabId: string, target: CollectionRef, stages: PipelineStageText[]): void {
+  const run = getAggregationTab(tabId).run
+  if (run.request?.stages !== stages) return
+  const text = formatPipelineShell(stages)
+  if (run.status === 'done' && run.result) {
+    void recordHistory({
+      type: 'aggregate',
+      ...target,
+      text,
+      durationMs: run.result.durationMs,
+      resultCount: run.result.documents.length,
+      hasMore: run.result.hasMore
+    })
+  } else if (run.status === 'done' && run.written) {
+    void recordHistory({ type: 'aggregate', ...target, text, durationMs: run.written.durationMs })
+  } else if (run.status === 'error' && run.error) {
+    void recordHistory({ type: 'aggregate', ...target, text, error: run.error })
+  }
+}
+
+/** A run refused because a stage does not parse is recorded as failed. */
+function recordInvalid(tabId: string, target: CollectionRef): void {
+  const stages = enabledStages(getAggregationTab(tabId).stages)
+  const result = parsePipeline(stages)
+  if (result.ok) return
+  void recordHistory({
+    type: 'aggregate',
+    ...target,
+    text: formatPipelineShell(stages),
+    error: { code: result.error.code, message: '' }
+  })
+}
+
+/** State and commands of an aggregation tab. */
+export function useAggregationController(
+  tab: CollectionRef & { id: string }
+): AggregationController {
+  const tabId = tab.id
+  const state = useAggregationTab(tabId)
+  const { connectionId, database, collection } = tab
+  const target = useMemo<CollectionRef>(
+    () => ({ connectionId, database, collection }),
+    [connectionId, database, collection]
+  )
+
+  const debouncedStages = useDebouncedValue(state.stages, VALIDATION_DELAY_MS)
+  const parsed = useMemo(() => validate(debouncedStages), [debouncedStages])
+  const timeoutValid = parseTimeoutField(state.timeoutMs) !== null
+  const enabled = useMemo(() => enabledStages(debouncedStages), [debouncedStages])
+  const pipelineOk = useMemo(() => parsePipeline(enabled).ok, [enabled])
+  const validation: PipelineValidation = {
+    stages: parsed,
+    timeoutValid,
+    valid: pipelineOk && timeoutValid
+  }
+  const writes = endsWithWrite(enabledStages(state.stages))
+
+  const update = useCallback(
+    (reducer: (state: AggregationTabState) => AggregationTabState) =>
+      updateAggregationTab(tabId, reducer),
+    [tabId]
+  )
+
+  const showResult = useCallback(() => {
+    if (getAggregationTab(tabId).resultTab === 'code') {
+      updateAggregationTab(tabId, (s) => ({ ...s, resultTab: 'result' }))
+    }
+  }, [tabId])
+
+  const run = useCallback(() => {
+    const stages = currentStages(tabId)
+    if (!stages) {
+      recordInvalid(tabId, target)
+      return
+    }
+    if (endsWithWrite(stages)) return
+    showResult()
+    const pageSize = getAggregationTab(tabId).pageSize
+    void runPipeline(tabId, target, stages, 0, pageSize).then(() =>
+      recordRun(tabId, target, stages)
+    )
+  }, [tabId, target, showResult])
+
+  const runWrite = useCallback(
+    (confirmName: string | undefined) => {
+      const stages = currentStages(tabId)
+      if (!stages || !endsWithWrite(stages)) return
+      showResult()
+      void runWritePipeline(tabId, target, stages, confirmName).then(() =>
+        recordRun(tabId, target, stages)
+      )
+    },
+    [tabId, target, showResult]
+  )
+
+  const shown = useCallback(() => {
+    const current = getAggregationTab(tabId).run
+    if (current.result) return current.result
+    return current.request && !current.request.write ? current.request : null
+  }, [tabId])
+
+  const goToPage = useCallback(
+    (page: number) => {
+      const last = shown()
+      if (last) void runPipeline(tabId, target, last.stages, Math.max(0, page), last.pageSize)
+    },
+    [shown, tabId, target]
+  )
+
+  const refresh = useCallback(() => {
+    const last = shown()
+    if (last) void runPipeline(tabId, target, last.stages, last.page, last.pageSize)
+  }, [shown, tabId, target])
+
+  const setPageSize = useCallback(
+    (pageSize: number) => {
+      updateAggregationTab(tabId, (s) => ({ ...s, pageSize }))
+      const last = shown()
+      if (last) void runPipeline(tabId, target, last.stages, 0, pageSize)
+    },
+    [shown, tabId, target]
+  )
+
+  const countShown = useCallback(() => {
+    const last = shown()
+    if (last) void runCount(tabId, target, last.stages)
+  }, [shown, tabId, target])
+
+  const countCurrent = useCallback(() => {
+    const stages = currentStages(tabId)
+    if (stages && !endsWithWrite(stages)) void runCount(tabId, target, stages)
+  }, [tabId, target])
+
+  const explain = useCallback(() => {
+    const result = getAggregationTab(tabId).run.result
+    const stages = result?.stages ?? currentStages(tabId)
+    if (stages && !endsWithWrite(stages)) void runExplain(tabId, target, stages)
+  }, [tabId, target])
+
+  const stop = useCallback(() => stopOperations(tabId, 'run'), [tabId])
+  const stopCount = useCallback(() => stopOperations(tabId, 'count'), [tabId])
+  const stopExplain = useCallback(() => stopOperations(tabId, 'explain'), [tabId])
+
+  return {
+    tabId,
+    state,
+    target,
+    validation,
+    update,
+    writes,
+    run,
+    runWrite,
+    goToPage,
+    setPageSize,
+    refresh,
+    countShown,
+    countCurrent,
+    explain,
+    stop,
+    stopCount,
+    stopExplain
+  }
+}

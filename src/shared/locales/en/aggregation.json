@@ -1,0 +1,182 @@
+{
+  "tabTitle": "Aggregate: {collection}",
+  "menu": {
+    "open": "Open aggregation editor"
+  },
+  "tab": {
+    "label": "Aggregation editor on {collection}"
+  },
+  "toolbar": {
+    "label": "Aggregation toolbar",
+    "run": "Run pipeline",
+    "runTooltip": "Run the pipeline (Ctrl+Enter or F5)",
+    "runInvalid": "Fix the highlighted stages to run the pipeline",
+    "runMenu": "More run options",
+    "runCount": "Run count",
+    "load": "Load pipeline",
+    "loadTooltip": "Load a saved pipeline",
+    "save": "Save pipeline",
+    "saveTooltip": "Save the pipeline with its stage names and disabled stages",
+    "copy": "Copy",
+    "copyTooltip": "Copy the enabled stages",
+    "copyShell": "Copy as shell syntax",
+    "copyJson": "Copy as JSON (Extended JSON)",
+    "copied": "Copied",
+    "copyFailed": "Copy failed: fix the stages first",
+    "paste": "Paste",
+    "pasteTooltip": "Paste a pipeline in shell syntax or JSON"
+  },
+  "pipeline": {
+    "label": "Pipeline",
+    "title": "Pipeline",
+    "stages": "Stages",
+    "count": "{count, plural, =0 {No stages} one {# stage} other {# stages}}",
+    "add": "Add stage",
+    "addMenu": "Stage operators",
+    "hint": "Drag to reorder (or Alt+↑ / Alt+↓). Untick a stage to skip it without deleting it."
+  },
+  "stage": {
+    "rowLabel": "Stage {number}: {operator}",
+    "enable": "Run stage {number}",
+    "off": "(off)",
+    "invalid": "This stage has an error",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "menu": "Stage {number}: {operator}",
+    "disable": "Disable stage",
+    "enableItem": "Enable stage",
+    "duplicate": "Duplicate stage",
+    "delete": "Delete stage"
+  },
+  "editor": {
+    "label": "Stage editor",
+    "operator": "Operator",
+    "title": "Stage {number}",
+    "titleNamed": "Stage {number} · {name}",
+    "rename": "Rename stage",
+    "renameSave": "Save",
+    "nameLabel": "Stage name",
+    "namePlaceholder": "e.g. Inbound, December",
+    "delete": "Delete",
+    "bodyLabel": "Body of the {operator} stage",
+    "valid": "Valid",
+    "disabled": "Disabled: the pipeline skips this stage.",
+    "writes": "Writes to a collection: runs only after confirmation, never in previews.",
+    "emptyTitle": "The pipeline is empty",
+    "emptyMessage": "Add a stage to start. Without stages the pipeline returns every document.",
+    "addMatch": "Add a $match stage"
+  },
+  "preview": {
+    "label": "Stage preview",
+    "side": "Preview of",
+    "input": "Stage input",
+    "output": "Stage output",
+    "first": "{count, plural, =0 {no documents} one {first document} other {first # documents}}",
+    "size": "Preview size",
+    "sizeOption": "{count, plural, one {# doc} other {# docs}}",
+    "refresh": "Refresh preview",
+    "documents": "Preview documents",
+    "noStage": "Select a stage to preview it",
+    "disabledTitle": "This stage is disabled",
+    "disabledMessage": "Its output is its input. Enable it to preview what it returns.",
+    "writeTitle": "Not previewed",
+    "writeMessage": "$out and $merge write to a collection, so they never run in a preview. Switch to Stage input to see what they would receive.",
+    "invalidTitle": "No preview",
+    "invalidMessage": "This stage, or one before it, has an error.",
+    "waiting": "Updating preview…",
+    "running": "Running preview…",
+    "stop": "Stop",
+    "stopped": "Preview stopped",
+    "empty": "No documents reach this point"
+  },
+  "result": {
+    "idleTitle": "Run the pipeline to see the result",
+    "idleMessage": "Press Run pipeline or Ctrl+Enter. Disabled stages are skipped.",
+    "running": "Running pipeline…",
+    "writing": "Running pipeline and writing…",
+    "failed": "The pipeline failed",
+    "stoppedTitle": "Pipeline stopped",
+    "stoppedMessage": "Run it again to see the result.",
+    "emptyTitle": "No documents",
+    "emptyMessage": "The pipeline ran in {ms, number} ms and returned nothing.",
+    "writtenTitle": "Pipeline written",
+    "writtenMessage": "The result was written to {target} in {ms, number} ms.",
+    "countTooltip": "Count the documents the pipeline returns"
+  },
+  "count": {
+    "result": "{count, plural, =0 {The pipeline returns no documents.} one {The pipeline returns # document.} other {The pipeline returns # documents.}}",
+    "running": "Counting documents…",
+    "failed": "The count failed."
+  },
+  "code": {
+    "label": "Pipeline code in {language}",
+    "invalidStage": "Stage {number} ({operator}) has an error: fix it in Mongrove to include it in this code."
+  },
+  "explain": {
+    "idleTitle": "See how MongoDB runs the pipeline",
+    "idleMessage": "Explain shows the plan chosen by the server, the index used and how many documents were examined.",
+    "writeMessage": "Explain is not available for pipelines that end with $out or $merge.",
+    "stale": "The pipeline changed since this explain ran.",
+    "rawLabel": "explain(\"executionStats\")"
+  },
+  "write": {
+    "title": "Run {operator}?",
+    "outMessage": "The pipeline replaces the collection {target} with its result. Its current documents are lost.",
+    "mergeMessage": "The pipeline merges its result into the collection {target}: matching documents may be replaced or changed.",
+    "stages": "{count, plural, one {# stage} other {# stages}} on {connection}.",
+    "confirm": "Run {operator}",
+    "lockedTitle": "The tab is read-only",
+    "lockedMessage": "$out and $merge write to a collection. Unlock the tab (Read-only in the Result toolbar) to run them.",
+    "invalidTitle": "The write stage is not valid",
+    "invalidMessage": "Fix the stages, and name the collection to write to in $out or $merge."
+  },
+  "save": {
+    "title": "Save pipeline",
+    "namePlaceholder": "e.g. Calls by customer",
+    "replaces": "A saved pipeline with this name exists: it will be replaced.",
+    "failed": "The pipeline could not be saved."
+  },
+  "load": {
+    "title": "Load pipeline",
+    "search": "Search saved pipelines",
+    "list": "Saved pipelines",
+    "emptyTitle": "No saved pipelines",
+    "emptyMessage": "Save a pipeline from the toolbar to find it here.",
+    "noMatch": "No saved pipeline matches the search.",
+    "deleteTitle": "Delete the saved pipeline?",
+    "deleteMessage": "“{name}” is removed from the saved pipelines."
+  },
+  "paste": {
+    "title": "Paste pipeline",
+    "message": "Paste a pipeline in shell syntax or JSON: an array of stages, or a single stage.",
+    "field": "Pipeline to paste",
+    "placeholder": "['{ $match: { status: \"A\" } }, { $limit: 20 }']",
+    "valid": "{count, plural, one {# stage ready.} other {# stages ready.}}",
+    "cancel": "Cancel",
+    "append": "Add to the pipeline",
+    "replace": "Replace the pipeline"
+  },
+  "openIn": {
+    "label": "Open query in…",
+    "tooltip": "Open the typed query in another editor",
+    "aggregation": "Aggregation editor"
+  },
+  "history": {
+    "openTooltip": "Open this pipeline in an aggregation editor"
+  },
+  "errors": {
+    "invalidOperator": "The stage operator is not valid: it must look like $name.",
+    "emptyStage": "The stage is empty.",
+    "expectedObject": "This stage expects a document '{ … }'.",
+    "expectedNumber": "This stage expects a number.",
+    "expectedString": "This stage expects a string.",
+    "expectedStringOrObject": "This stage expects a string or a document '{ … }'.",
+    "expectedStringOrArray": "This stage expects a field name or an array of field names.",
+    "extraValue": "The stage contains more than one value.",
+    "writeNotLast": "$out and $merge must be the last stage.",
+    "writeNotAllowed": "$out and $merge run only after confirmation.",
+    "writeMissing": "The last stage must be $out or $merge and name a collection.",
+    "confirmationRequired": "Type the name of the target collection to confirm.",
+    "notAPipeline": "This is not a pipeline: paste an array of stages such as ['{ $match: { … } }']."
+  }
+}

@@ -13,7 +13,7 @@ import { copyText } from '../results/value-display'
 import { parseCountField, type QueryFields } from './state'
 
 /** Language names are product names: they stay untranslated. */
-const LANGUAGE_OPTIONS: readonly SelectOption<QueryCodeLanguage>[] = [
+export const LANGUAGE_OPTIONS: readonly SelectOption<QueryCodeLanguage>[] = [
   { value: 'shell', label: 'MongoDB Shell' },
   { value: 'node', label: 'Node.js' },
   { value: 'python', label: 'Python' },
@@ -26,7 +26,7 @@ const LANGUAGE_OPTIONS: readonly SelectOption<QueryCodeLanguage>[] = [
   { value: 'cpp', label: 'C++' }
 ]
 
-const HIGHLIGHT: Record<QueryCodeLanguage, CodeLanguage> = {
+export const HIGHLIGHT: Record<QueryCodeLanguage, CodeLanguage> = {
   shell: 'shell',
   node: 'javascript',
   python: 'python',
@@ -40,7 +40,7 @@ const HIGHLIGHT: Record<QueryCodeLanguage, CodeLanguage> = {
 }
 
 /** The chosen language, shared by every Query code tab for the session. */
-const useQueryCodeLanguage = create<{
+export const useQueryCodeLanguage = create<{
   language: QueryCodeLanguage
   setLanguage: (language: QueryCodeLanguage) => void
 }>()((set) => ({

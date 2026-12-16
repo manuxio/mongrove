@@ -28,7 +28,7 @@ import {
   type PrintStyle
 } from './common'
 
-const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
+export const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
 
 const DOUBLE_QUOTED_ESCAPES: Record<string, string> = {
   '\n': '\\n',
@@ -70,7 +70,7 @@ function phpInt64(text: string): string {
   return isSafeIntegerString(text) ? text : phpString(text)
 }
 
-class PhpConverter {
+export class PhpConverter {
   /** Short names of the `MongoDB\BSON` classes used. */
   readonly bson = new Set<string>()
 

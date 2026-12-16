@@ -8,6 +8,7 @@ import { useBulkChanges } from '../bulk/useBulkChanges'
 import { useTabsStore } from '../tabs/store'
 import type { QueryTab } from '../tabs/types'
 import { RecentQueriesMenu } from '../history/RecentQueriesMenu'
+import { OpenQueryInMenu } from '../aggregation/OpenQueryInMenu'
 import { QueryFieldsForm } from './QueryFieldsForm'
 import { QueryToolbar } from './QueryToolbar'
 import { ResultPanel } from './ResultPanel'
@@ -85,6 +86,7 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
         timeoutValid={validation.timeoutValid}
         onTimeoutChange={(timeoutMs) => update((s) => ({ ...s, timeoutMs }))}
         onOpenIndexes={() => useTabsStore.getState().openIndexesTab(tab)}
+        openIn={<OpenQueryInMenu target={controller.target} fields={state.fields} />}
         extraRunMenu={bulk.menuItems}
         savedQueries={{
           target: controller.target,

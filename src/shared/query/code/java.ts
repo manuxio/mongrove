@@ -26,11 +26,11 @@ import {
   type CodeTarget
 } from './common'
 
-const INDENT = 4
-const MAX_WIDTH = 100
+export const INDENT = 4
+export const MAX_WIDTH = 100
 
 /** Classes and the package they are imported from. */
-const IMPORTS: Record<string, string> = {
+export const IMPORTS: Record<string, string> = {
   Arrays: 'java.util.Arrays',
   Base64: 'java.util.Base64',
   Binary: 'org.bson.types.Binary',
@@ -63,7 +63,7 @@ function javaDouble(value: number): string {
 }
 
 /** A Java value: an expression, a Document (`append` chain) or a list (`Arrays.asList`). */
-type JavaNode =
+export type JavaNode =
   | { kind: 'atom'; text: string }
   | { kind: 'document'; entries: [string, JavaNode][] }
   | { kind: 'list'; items: JavaNode[] }
@@ -97,7 +97,7 @@ function inline(node: JavaNode): string {
  * Prints `node` on one line when it fits from `column`, else a document as one `.append`
  * per line and a list as one item per line, indented from `indent`.
  */
-function print(node: JavaNode, indent: number, column: number): string {
+export function print(node: JavaNode, indent: number, column: number): string {
   const text = inline(node)
   if (node.kind === 'atom' || column + text.length <= MAX_WIDTH) return text
   const inner = indent + 2 * INDENT
@@ -118,7 +118,7 @@ function print(node: JavaNode, indent: number, column: number): string {
   return lines.join('\n')
 }
 
-class JavaConverter {
+export class JavaConverter {
   readonly imports = new Set<string>()
 
   private use(name: string): string {

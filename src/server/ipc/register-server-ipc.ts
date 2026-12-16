@@ -65,6 +65,15 @@ import {
   validateBulkPreviewRequest,
   validateBulkUpdateRequest
 } from '../../main/ipc/bulk'
+import { AggregationService } from '../../main/services/aggregation/aggregation-service'
+import {
+  validateAggregateCountRequest,
+  validateAggregateExplainRequest,
+  validateAggregateRequest,
+  validateAggregateWriteRequest,
+  validateAggregationCancelRequest,
+  validateStagePreviewRequest
+} from '../../main/ipc/aggregation'
 import { DatabaseAdminService } from '../../main/services/database-admin/database-admin-service'
 import { ExplorerService } from '../../main/services/explorer/explorer-service'
 import { SchemaService } from '../../main/services/schema/schema-service'
@@ -286,6 +295,25 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
           connections.store.require(connectionId).appearance.typedConfirmation
       })
       bulkServices.set(sub, service)
+    }
+    return service
+  }
+  // Aggregation editor: one service per user, so that `aggregation:cancel` only reaches the
+  // user's own operations. Read / write access checked by policy ($out / $merge: write).
+  const aggregationServices = new Map<string, Promise<AggregationService>>()
+  const aggregation = (event: InvokeEventLike): Promise<AggregationService> => {
+    const sub = requireUser(event).user.sub
+    let service = aggregationServices.get(sub)
+    if (!service) {
+      service = users.get(sub).then(
+        (data) =>
+          new AggregationService(shared.providerFor(sub), {
+            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs,
+            typedConfirmationRequired: (connectionId) =>
+              connections.store.require(connectionId).appearance.typedConfirmation
+          })
+      )
+      aggregationServices.set(sub, service)
     }
     return service
   }
@@ -582,6 +610,38 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.documents.paste,
     (request, event) => documents(event).paste(request),
     validatePasteDocumentsRequest
+  )
+
+  // aggregation editor (access checked by policy; cancel only the user's own operations)
+  registrar.handle(
+    IPC.aggregation.aggregate,
+    async (request, event) => (await aggregation(event)).aggregate(request),
+    validateAggregateRequest
+  )
+  registrar.handle(
+    IPC.aggregation.preview,
+    async (request, event) => (await aggregation(event)).preview(request),
+    validateStagePreviewRequest
+  )
+  registrar.handle(
+    IPC.aggregation.count,
+    async (request, event) => (await aggregation(event)).count(request),
+    validateAggregateCountRequest
+  )
+  registrar.handle(
+    IPC.aggregation.explain,
+    async (request, event) => (await aggregation(event)).explain(request),
+    validateAggregateExplainRequest
+  )
+  registrar.handle(
+    IPC.aggregation.write,
+    async (request, event) => (await aggregation(event)).write(request),
+    validateAggregateWriteRequest
+  )
+  registrar.handle(
+    IPC.aggregation.cancel,
+    async ({ operationId }, event) => (await aggregation(event)).cancel(operationId),
+    validateAggregationCancelRequest
   )
 
   // bulk changes (write access checked by policy; cancel only the user's own operations)

@@ -49,7 +49,7 @@ export function tabToJson(tab: Tab): JsonValue {
 export function parseTab(value: unknown): Tab | null {
   if (!isRecord(value)) return null
   const { id, kind, connectionId, database, collection, readOnly } = value
-  if (kind !== 'query' && kind !== 'indexes') return null
+  if (kind !== 'query' && kind !== 'indexes' && kind !== 'aggregation') return null
   if (!isText(id) || !isText(connectionId) || !isText(database) || !isText(collection)) {
     return null
   }

@@ -12,6 +12,7 @@ let initPromise: Promise<void> | null = null
 export const useLibraryStore = create<LibraryState>()((set) => ({
   queries: [],
   defaults: [],
+  pipelines: [],
   loaded: false,
   init() {
     if (!initPromise) {

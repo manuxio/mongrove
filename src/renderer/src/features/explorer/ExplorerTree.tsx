@@ -337,6 +337,14 @@ function TreeContextMenu({
         </ContextMenu.Item>
       )}
       {node.kind === 'collection' && (
+        <ContextMenu.Item
+          className={MENU_ITEM}
+          onSelect={() => useTabsStore.getState().openAggregationTab(node.ref)}
+        >
+          {t('aggregation:menu.open')}
+        </ContextMenu.Item>
+      )}
+      {node.kind === 'collection' && (
         <ContextMenu.Item className={MENU_ITEM} onSelect={() => void pasteFromClipboard(node.ref)}>
           {t('paste:menu.paste')}
         </ContextMenu.Item>

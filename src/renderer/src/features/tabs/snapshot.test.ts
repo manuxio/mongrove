@@ -36,6 +36,11 @@ describe('tab snapshots', () => {
     expect(parseSnapshot({ tab: tabToJson(t), state: null })).toEqual({ tab: t, state: null })
   })
 
+  it('round-trips an aggregation tab', () => {
+    const t: Tab = { ...tab('a'), kind: 'aggregation' }
+    expect(parseSnapshot({ tab: tabToJson(t), state: null })).toEqual({ tab: t, state: null })
+  })
+
   it('drops invalid or unknown tabs', () => {
     const good = { tab: tabToJson(tab('a')), state: null }
     const list = [

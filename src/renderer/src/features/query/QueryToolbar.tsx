@@ -37,6 +37,8 @@ interface QueryToolbarProps {
   extraRunMenu?: React.ReactNode
   /** Load / Save query, default query and history (features/saved-queries.md). */
   savedQueries?: SavedQueriesToolbarGroupProps
+  /** "Open query in…" menu (features/aggregation-editor.md). */
+  openIn?: React.ReactNode
 }
 
 /** Run (+ Run count), Stop, read preference and timeout of the tab (§4, §16). */
@@ -55,7 +57,8 @@ export function QueryToolbar({
   onTimeoutChange,
   onOpenIndexes,
   extraRunMenu,
-  savedQueries
+  savedQueries,
+  openIn
 }: QueryToolbarProps): React.JSX.Element {
   const { t } = useTranslation('query')
   const timeoutId = useId()
@@ -112,6 +115,7 @@ export function QueryToolbar({
         </ToolbarGroup>
       )}
       {savedQueries && <SavedQueriesToolbarGroup {...savedQueries} />}
+      {openIn}
 
       <ToolbarSpacer />
       <ToolbarGroup className="gap-2">

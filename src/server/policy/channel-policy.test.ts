@@ -53,6 +53,13 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     collection: 'c',
     query
   },
+  [IPC.library.savePipeline]: {
+    name: 'Saved pipeline',
+    scope: 'collection',
+    database: 'db',
+    collection: 'c',
+    stages: [{ operator: '$match', body: '{}', enabled: true, name: '' }]
+  },
   [IPC.library.delete]: { id: 'missing' },
   [IPC.library.setDefault]: { database: 'db', collection: 'c', query: null },
   [IPC.dialog.openFile]: { kind: 'pem' },
@@ -172,6 +179,45 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     filter: '{}'
   },
   [IPC.bulk.cancel]: { operationId: 'op' },
+  [IPC.aggregation.aggregate]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    stages: [{ operator: '$match', body: '{}' }],
+    page: 0,
+    pageSize: 10
+  },
+  [IPC.aggregation.preview]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    stages: [],
+    limit: 3
+  },
+  [IPC.aggregation.count]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    stages: []
+  },
+  [IPC.aggregation.explain]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    stages: []
+  },
+  [IPC.aggregation.write]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    stages: [{ operator: '$out', body: '"target"' }]
+  },
+  [IPC.aggregation.cancel]: { operationId: 'op' },
   [IPC.databaseAdmin.createCollection]: {
     connectionId: CONNECTION_ID,
     database: 'db',
@@ -331,6 +377,21 @@ describe('CHANNEL_POLICY', () => {
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
     }
     expect(CHANNEL_POLICY[IPC.bulk.cancel]).toBe('user')
+  })
+
+  it('needs read access for aggregation, write access for $out / $merge runs', () => {
+    for (const channel of [
+      IPC.aggregation.aggregate,
+      IPC.aggregation.preview,
+      IPC.aggregation.count,
+      IPC.aggregation.explain
+    ]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+    }
+    const write = CHANNEL_POLICY[IPC.aggregation.write]
+    expect(isConnectionPolicy(write) && write.connection).toBe('write')
+    expect(CHANNEL_POLICY[IPC.aggregation.cancel]).toBe('user')
   })
 
   it('needs write access for database and collection changes', () => {

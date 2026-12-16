@@ -74,7 +74,9 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
           <span className="truncate">
             {tab.kind === 'indexes'
               ? t('indexes:tabTitle', { collection: tab.collection })
-              : tab.collection}
+              : tab.kind === 'aggregation'
+                ? t('aggregation:tabTitle', { collection: tab.collection })
+                : tab.collection}
           </span>
           <IconButton
             size="xs"

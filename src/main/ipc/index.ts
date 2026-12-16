@@ -4,6 +4,7 @@ import { createConnectionServices, type ConnectionServices } from '../services/c
 import { DatabaseAdminService } from '../services/database-admin/database-admin-service'
 import { DocumentService } from '../services/documents/document-service'
 import { BulkService } from '../services/bulk/bulk-service'
+import { AggregationService } from '../services/aggregation/aggregation-service'
 import { ExplorerService } from '../services/explorer/explorer-service'
 import { SchemaService } from '../services/schema/schema-service'
 import { IndexService } from '../services/indexes/index-service'
@@ -58,6 +59,7 @@ export interface RegisterIpcOptions {
   queryService: QueryService
   documentService: DocumentService
   bulkService: BulkService
+  aggregationService: AggregationService
   databaseAdminService: DatabaseAdminService
   indexService: IndexService
   windowManager: WindowManager
@@ -125,6 +127,11 @@ export async function setupMainProcess(
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
   })
+  const aggregationService = new AggregationService(connections.manager, {
+    defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs,
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
   const indexService = new IndexService(connections.manager, {
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
@@ -161,6 +168,7 @@ export async function setupMainProcess(
     queryService,
     documentService,
     bulkService,
+    aggregationService,
     databaseAdminService,
     indexService,
     windowManager,

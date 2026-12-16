@@ -1,0 +1,52 @@
+{
+  "title": "Command palette",
+  "searchLabel": "Search commands, tabs, collections and query history",
+  "placeholder": "Search commands, tabs, collections and queries",
+  "listLabel": "Results",
+  "empty": "Nothing matches your search.",
+  "resultCount": "{count, plural, =0 {No results} one {# result} other {# results}}",
+  "hint": "↑ ↓ to move, Enter to open, Esc to close. Start with > for commands, # for tabs, @ for collections, ! for query history.",
+  "group": {
+    "command": "Commands",
+    "tab": "Open tabs",
+    "collection": "Collections",
+    "history": "Query history"
+  },
+  "tab": {
+    "detail": "{database} · {connection}",
+    "current": "{database} · {connection} · current tab"
+  },
+  "collection": {
+    "detail": "{database} · {connection}"
+  },
+  "history": {
+    "detail": "{database}.{collection} · {connection} · {time}"
+  },
+  "command": {
+    "connect": "Connect… (connection manager)",
+    "runQuery": "Run the query",
+    "refreshTree": "Refresh the tree",
+    "treeTextSize": "Change the tree text size",
+    "showHistory": "Show the query history",
+    "hideHistory": "Hide the query history",
+    "closeTab": "Close the tab",
+    "nextTab": "Next tab",
+    "previousTab": "Previous tab",
+    "moveTabToNewWindow": "Move the current tab to a new window",
+    "newWindow": "New window",
+    "lightTheme": "Switch to light theme",
+    "darkTheme": "Switch to dark theme",
+    "settings": "Open settings",
+    "mcp": "MCP",
+    "administration": "Administration"
+  },
+  "shortcut": {
+    "runQuery": "Ctrl+Enter",
+    "toggleHistory": "Ctrl+H",
+    "closeTab": "Ctrl+W",
+    "nextTab": "Ctrl+Tab",
+    "previousTab": "Ctrl+Shift+Tab",
+    "newWindow": "Ctrl+Shift+N",
+    "settings": "Ctrl+,"
+  }
+}

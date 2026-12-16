@@ -120,6 +120,56 @@ describe('LibraryService', () => {
     )
     const service = new LibraryService(dir)
     await service.load()
-    expect(service.get()).toEqual({ queries: [], defaults: [] })
+    expect(service.get()).toEqual({ queries: [], defaults: [], pipelines: [] })
+  })
+})
+
+describe('LibraryService pipelines', () => {
+  const stages = [
+    { operator: '$match', body: '{ status: "A" }', enabled: true, name: 'Only A' },
+    { operator: '$limit', body: '20', enabled: false, name: '' }
+  ]
+
+  it('saves, replaces by name, reloads and deletes pipelines', async () => {
+    const service = createService()
+    await service.load()
+    const ref = { scope: 'collection' as const, database: 'shop', collection: 'orders' }
+    const saved = service.savePipeline({ ...ref, name: ' Top ', stages })
+    expect(saved).toMatchObject({ id: 'q1', name: 'Top', database: 'shop', stages })
+    const replaced = service.savePipeline({ ...ref, name: 'Top', stages: stages.slice(0, 1) })
+    expect(replaced?.id).toBe('q1')
+    expect(service.get().pipelines).toHaveLength(1)
+    expect(service.savePipeline({ ...ref, id: 'missing', name: 'X', stages })).toBeNull()
+    await service.flush()
+
+    const reloaded = new LibraryService(dir)
+    await reloaded.load()
+    expect(reloaded.get().pipelines).toEqual([replaced])
+    expect(reloaded.delete('q1')).toBe(true)
+    expect(reloaded.get().pipelines).toEqual([])
+  })
+
+  it('drops stored pipelines with invalid stages', async () => {
+    await writeFile(
+      join(dir, LIBRARY_FILE),
+      JSON.stringify({
+        version: 1,
+        queries: [],
+        defaults: [],
+        pipelines: [
+          {
+            id: 'p',
+            name: 'Bad',
+            scope: 'global',
+            stages: [{ operator: 'match', body: '{}', enabled: true, name: '' }],
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z'
+          }
+        ]
+      })
+    )
+    const service = new LibraryService(dir)
+    await service.load()
+    expect(service.get().pipelines).toEqual([])
   })
 })

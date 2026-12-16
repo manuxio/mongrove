@@ -26,8 +26,8 @@ import {
   type CodeTarget
 } from './common'
 
-const INDENT = '    '
-const MAX_WIDTH = 80
+export const INDENT = '    '
+export const MAX_WIDTH = 80
 const INT64_MIN = '-9223372036854775808'
 
 /** `bson_subtype_t` constants, by subtype. */
@@ -70,7 +70,7 @@ function bconInline(node: BconNode): string {
 }
 
 /** The lines of `nodes`, one pair per line, nested documents indented. */
-function bconLines(nodes: BconNode[], indent: string): string[] {
+export function bconLines(nodes: BconNode[], indent: string): string[] {
   const lines: string[] = []
   for (const node of nodes) {
     const key = node.key === null ? '' : `${cString(node.key)}, `
@@ -96,7 +96,7 @@ function printBcon(nodes: BconNode[], column: number, indent: string): string {
   return `BCON_NEW(\n${lines.join('\n')}`
 }
 
-class CConverter {
+export class CConverter {
   /** Declarations written before the statement being built. */
   readonly declarations: string[] = []
   /** Cleanup calls for the variables declared. */

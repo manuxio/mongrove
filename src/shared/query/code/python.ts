@@ -25,7 +25,7 @@ import {
   type PrintStyle
 } from './common'
 
-const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
+export const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
 
 /** A double-quoted Python string literal (JSON escapes are valid Python escapes). */
 export function pyString(value: string): string {
@@ -46,7 +46,7 @@ function pyFloat(value: number): string {
   return floatLiteral(value)
 }
 
-class PythonConverter {
+export class PythonConverter {
   /** Names imported from `bson`. */
   readonly bson = new Set<string>()
   datetime = false
@@ -204,7 +204,7 @@ class PythonConverter {
 }
 
 /** `from bson import a, b`, wrapped in parentheses (one name per line) when too long. */
-function bsonImport(names: string[]): string {
+export function bsonImport(names: string[]): string {
   const line = `from bson import ${names.join(', ')}`
   if (line.length <= STYLE.maxWidth) return line
   return ['from bson import (', ...names.map((name) => `    ${name},`), ')'].join('\n')
