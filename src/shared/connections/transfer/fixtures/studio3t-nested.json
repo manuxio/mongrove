@@ -1,0 +1,42 @@
+[
+  {
+    "folderName": "Production",
+    "name": "Production",
+    "children": [
+      {
+        "name": "Billing",
+        "server": { "host": "billing.example.com", "port": 27020 },
+        "auth": {
+          "mode": "SCRAM-SHA-1",
+          "user": "billing",
+          "database": "admin",
+          "authDb": "billing"
+        },
+        "tls": { "enabled": true, "allowInvalidCertificates": true },
+        "ssh": {
+          "enabled": true,
+          "host": "jump.example.com",
+          "port": 22,
+          "user": "ops",
+          "authMethod": "PASSWORD",
+          "password": "ENC(9999)"
+        }
+      }
+    ]
+  },
+  {
+    "connectionName": "Atlas",
+    "connectionString": "mongodb+srv://atlas_user:not-imported@cluster0.example.com/?retryWrites=true&w=majority"
+  },
+  {
+    "connectionName": "SRV by flag",
+    "serverName": "cluster1.example.com",
+    "useSrv": true,
+    "readPreference": "most-recent"
+  },
+  {
+    "connectionName": "Shards",
+    "servers": ["router1.example.com:27017", "router2.example.com:27017"],
+    "ssl": true
+  }
+]

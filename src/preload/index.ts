@@ -88,6 +88,12 @@ const api: MongroveApi = {
     onChanged: (callback) => subscribe(IPC_EVENTS.connections.changed, callback),
     onStatus: (callback) => subscribe(IPC_EVENTS.connections.status, callback)
   },
+  connectionTransfer: {
+    openImportFile: (request) => invoke(IPC.connectionTransfer.openImportFile, request),
+    preview: (request) => invoke(IPC.connectionTransfer.preview, request),
+    apply: (request) => invoke(IPC.connectionTransfer.apply, request),
+    export: (request) => invoke(IPC.connectionTransfer.export, request)
+  },
   explorer: {
     listDatabases: (connectionId) => invoke(IPC.explorer.listDatabases, { connectionId }),
     databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),

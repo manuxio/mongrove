@@ -7,6 +7,13 @@ import {
 } from '../../main/ipc/connections'
 import { validateOpenFileRequest } from '../../main/ipc/dialog-handlers'
 import {
+  validateExportRequest,
+  validateImportApplyRequest,
+  validateImportOpenFileRequest,
+  validateImportPreviewRequest
+} from '../../main/ipc/connection-transfer'
+import { ConnectionTransferService } from '../../main/services/connections/connection-transfer'
+import {
   validateDeleteDocumentsRequest,
   validateInsertDocumentsRequest,
   validatePasteDocumentsRequest,
@@ -441,6 +448,48 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.connections.statuses,
     (_request, event) => shared.statuses(requireUser(event).user.sub),
     noRequest
+  )
+
+  // connection import and export (admins, checked by policy). Files are read by the
+  // browser; only existing uploads are kept as TLS/SSH files; passwords never leave.
+  const transfer = new ConnectionTransferService({
+    store: connections.store,
+    secrets: connections.secrets,
+    save: async (request) => {
+      await checkUploads(request.config)
+      return ops.save(request)
+    },
+    files: { mode: 'uploads', exists: (ref) => uploads.exists(ref) }
+  })
+  registrar.handle(
+    IPC.connectionTransfer.openImportFile,
+    () => {
+      throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Not available in server mode')
+    },
+    validateImportOpenFileRequest
+  )
+  registrar.handle(
+    IPC.connectionTransfer.preview,
+    ({ text, fileName, format }, event) =>
+      transfer.preview(text, {
+        format: format ?? 'auto',
+        owner: requireUser(event).user.sub,
+        ...(fileName !== undefined ? { fileName } : {})
+      }),
+    validateImportPreviewRequest
+  )
+  registrar.handle(
+    IPC.connectionTransfer.apply,
+    (request, event) => transfer.apply(request, requireUser(event).user.sub),
+    validateImportApplyRequest
+  )
+  registrar.handle(
+    IPC.connectionTransfer.export,
+    (request) => {
+      const exported = transfer.exportContent(request, false)
+      return { status: 'download' as const, ...exported }
+    },
+    validateExportRequest
   )
 
   // explorer (read access checked by policy; "connected" checked per user by the provider)

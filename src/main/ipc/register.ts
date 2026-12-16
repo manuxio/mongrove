@@ -12,7 +12,9 @@ import type { ExplorerService } from '../services/explorer/explorer-service'
 import type { QueryService } from '../services/query/query-service'
 import type { SettingsService } from '../services/settings/settings-service'
 import { registerAppIpc } from './app'
-import { registerConnectionsIpc } from './connections'
+import { createConnectionOps, registerConnectionsIpc } from './connections'
+import { registerConnectionTransferIpc, type TransferFileAccess } from './connection-transfer'
+import { ConnectionTransferService } from '../services/connections/connection-transfer'
 import { registerDialogIpc } from './dialog-handlers'
 import { registerDatabaseAdminIpc } from './database-admin'
 import { registerDocumentsIpc } from './documents'
@@ -37,6 +39,8 @@ export interface IpcDependencies {
   /** Optional so domain tests can register only what they exercise. */
   connections?: ConnectionServices
   showOpenDialog?: (kind: FileKind) => Promise<string | null>
+  /** Native dialogs and files of connection import/export (needs `connections`). */
+  transferFiles?: TransferFileAccess
   explorerService?: ExplorerService
   schemaService?: SchemaService
   queryService?: QueryService
@@ -73,6 +77,16 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     unsubscribers.push(
       registerConnectionsIpc(deps.registrar, { ...deps.connections, broadcast: deps.broadcast })
     )
+    if (deps.transferFiles) {
+      const ops = createConnectionOps(deps.connections)
+      const service = new ConnectionTransferService({
+        store: deps.connections.store,
+        secrets: deps.connections.secrets,
+        save: ops.save,
+        files: { mode: 'paths' }
+      })
+      registerConnectionTransferIpc(deps.registrar, { service, files: deps.transferFiles })
+    }
   }
   if (deps.explorerService) registerExplorerIpc(deps.registrar, deps.explorerService)
   if (deps.schemaService) registerSchemaIpc(deps.registrar, deps.schemaService)

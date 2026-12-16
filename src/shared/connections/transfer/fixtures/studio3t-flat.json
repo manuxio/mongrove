@@ -1,0 +1,67 @@
+{
+  "exportVersion": 3,
+  "connections": [
+    {
+      "id": "8d0f6c1e-0000-4000-8000-000000000001",
+      "connectionName": "Local dev",
+      "connectionType": "DIRECT",
+      "serverName": "localhost",
+      "serverPort": 27017,
+      "authenticationMode": "SCRAM_SHA_256",
+      "userName": "dev",
+      "authDatabase": "admin",
+      "password": "ENC(0b6d4f2a9c8e7d6f5a4b3c2d1e0f)",
+      "sslEnabled": false
+    },
+    {
+      "id": "8d0f6c1e-0000-4000-8000-000000000002",
+      "connectionName": "Orders cluster",
+      "connectionType": "REPLICA_SET",
+      "replicaSetName": "rs0",
+      "replicaSetMembers": [
+        { "host": "db1.example.com", "port": 27017 },
+        { "host": "db2.example.com", "port": "27018" },
+        "db3.example.com:27019"
+      ],
+      "authenticationMode": "BASIC",
+      "userName": "orders_app",
+      "authDatabase": "orders",
+      "password": "ENC(aa11bb22cc33)",
+      "sslEnabled": true,
+      "sslCaFile": "/home/user/certs/ca.pem",
+      "sslPemKeyFile": "/home/user/certs/client.pem",
+      "sslPemKeyPassword": "ENC(ff00ee11)",
+      "sslAllowInvalidHostnames": true,
+      "readPreference": "SECONDARY_PREFERRED"
+    },
+    {
+      "id": "8d0f6c1e-0000-4000-8000-000000000003",
+      "connectionName": "Behind bastion",
+      "serverName": "mongo.internal.example.com",
+      "serverPort": 27017,
+      "authenticationMode": "NONE",
+      "sshTunnelEnabled": true,
+      "sshAddress": "bastion.example.com",
+      "sshPort": 2222,
+      "sshUser": "deploy",
+      "sshAuthMode": "PRIVATE_KEY",
+      "sshPrivateKeyFile": "/home/user/.ssh/id_ed25519",
+      "sshPassphrase": "ENC(1234abcd)"
+    },
+    {
+      "id": "8d0f6c1e-0000-4000-8000-000000000004",
+      "connectionName": "Certificate login",
+      "serverName": "secure.example.com",
+      "serverPort": 27017,
+      "authenticationMode": "X509",
+      "userName": "CN=client,OU=apps",
+      "sslEnabled": true
+    },
+    {
+      "id": "8d0f6c1e-0000-4000-8000-000000000005",
+      "connectionName": "Broken",
+      "serverPort": 27017,
+      "connectionString": "mongodb://"
+    }
+  ]
+}

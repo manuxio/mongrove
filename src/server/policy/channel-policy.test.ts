@@ -73,6 +73,14 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.connections.connect]: { connectionId: CONNECTION_ID },
   [IPC.connections.disconnect]: { connectionId: CONNECTION_ID },
   [IPC.connections.statuses]: undefined,
+  [IPC.connectionTransfer.openImportFile]: { format: 'auto' },
+  [IPC.connectionTransfer.preview]: { text: 'mongodb://localhost:27017' },
+  [IPC.connectionTransfer.apply]: { previewId: 'missing', items: [] },
+  [IPC.connectionTransfer.export]: {
+    connectionIds: [CONNECTION_ID],
+    format: 'mongrove',
+    includeCredentials: false
+  },
   [IPC.explorer.listDatabases]: { connectionId: CONNECTION_ID },
   [IPC.explorer.databaseContents]: { connectionId: CONNECTION_ID, database: 'db' },
   [IPC.explorer.listIndexes]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
@@ -360,6 +368,11 @@ describe('CHANNEL_POLICY', () => {
     }
     expect(CHANNEL_POLICY[IPC.admin.linkProviderName]).toBe('admin')
     expect(CHANNEL_POLICY[IPC.dialog.openFile]).toBe('denied')
+    // Connection import and export: admins only; no native dialog in server mode.
+    expect(CHANNEL_POLICY[IPC.connectionTransfer.preview]).toBe('admin')
+    expect(CHANNEL_POLICY[IPC.connectionTransfer.apply]).toBe('admin')
+    expect(CHANNEL_POLICY[IPC.connectionTransfer.export]).toBe('admin')
+    expect(CHANNEL_POLICY[IPC.connectionTransfer.openImportFile]).toBe('denied')
     for (const channel of [
       IPC.connections.connect,
       ...Object.values(IPC.explorer),

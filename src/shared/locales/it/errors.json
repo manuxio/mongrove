@@ -27,6 +27,19 @@
   "secrets": {
     "unavailable": "Impossibile salvare le password: l'archivio sicuro del sistema non è disponibile."
   },
+  "transfer": {
+    "tooLarge": "Il file supera 1 MiB.",
+    "tooMany": "Il file contiene più di 500 connessioni.",
+    "invalidJson": "Il file non è un JSON valido.",
+    "notMongroveFile": "Questo non è un file di connessioni di Mongrove.",
+    "unsupportedVersion": "Questo file di connessioni è stato scritto da una versione più recente di Mongrove.",
+    "invalidEntry": "Le impostazioni della connessione non sono valide.",
+    "noHost": "Nessun host o stringa di connessione.",
+    "previewExpired": "Questa anteprima è scaduta. Apri di nuovo il file.",
+    "credentialsNotAllowed": "Qui non è possibile esportare le password.",
+    "unreadableFile": "Impossibile leggere il file.",
+    "unwritableFile": "Impossibile scrivere il file."
+  },
   "uri": {
     "invalidScheme": "La stringa di connessione deve iniziare con mongodb:// o mongodb+srv://.",
     "noHost": "La stringa di connessione non contiene alcun host.",

@@ -26,6 +26,15 @@ import type {
   ConnectionTestResult,
   SavedConnection
 } from './types/connection'
+import type {
+  ExportConnectionsRequest,
+  ExportConnectionsResponse,
+  ImportApplyRequest,
+  ImportApplyResponse,
+  ImportOpenFileRequest,
+  ImportPreview,
+  ImportPreviewRequest
+} from './types/connection-transfer'
 import type { CollectionRef, DatabaseContents, DatabaseInfo, IndexInfo } from './types/explorer'
 import type { SchemaSample, SchemaSampleRequest } from './types/schema-sample'
 import type {
@@ -220,6 +229,16 @@ export const IPC = {
     connect: 'connections:connect',
     disconnect: 'connections:disconnect',
     statuses: 'connections:statuses'
+  },
+  /** Connection import and export (features/connection-import-export.md). */
+  connectionTransfer: {
+    /** Desktop only: native open dialog, then a preview (null if cancelled). */
+    openImportFile: 'connectionTransfer:openImportFile',
+    /** Preview of pasted text or of a file read by the browser (server mode). */
+    preview: 'connectionTransfer:preview',
+    apply: 'connectionTransfer:apply',
+    /** Desktop: native save dialog; server mode: the content to download. */
+    export: 'connectionTransfer:export'
   },
   explorer: {
     listDatabases: 'explorer:listDatabases',
@@ -438,6 +457,19 @@ export interface InvokeContract {
   [IPC.connections.disconnect]: { request: ConnectionIdRequest; response: void }
   [IPC.connections.statuses]: { request: void; response: ConnectionStatus[] }
 
+  [IPC.connectionTransfer.openImportFile]: {
+    request: ImportOpenFileRequest
+    response: ImportPreview | null
+  }
+  /** Parses the text; secrets found stay in main until `apply`. */
+  [IPC.connectionTransfer.preview]: { request: ImportPreviewRequest; response: ImportPreview }
+  /** Saves the chosen items; the preview is used once. */
+  [IPC.connectionTransfer.apply]: { request: ImportApplyRequest; response: ImportApplyResponse }
+  [IPC.connectionTransfer.export]: {
+    request: ExportConnectionsRequest
+    response: ExportConnectionsResponse
+  }
+
   [IPC.explorer.listDatabases]: { request: ConnectionIdRequest; response: DatabaseInfo[] }
   [IPC.explorer.databaseContents]: { request: DatabaseRef; response: DatabaseContents }
   [IPC.explorer.listIndexes]: { request: CollectionRef; response: IndexInfo[] }
@@ -629,6 +661,13 @@ export interface MongroveApi {
     statuses(): Promise<ConnectionStatus[]>
     onChanged(callback: (connections: SavedConnection[]) => void): Unsubscribe
     onStatus(callback: (status: ConnectionStatus) => void): Unsubscribe
+  }
+  /** Users who can manage connections only (server mode: global admins). */
+  connectionTransfer: {
+    openImportFile(request: ImportOpenFileRequest): Promise<ImportPreview | null>
+    preview(request: ImportPreviewRequest): Promise<ImportPreview>
+    apply(request: ImportApplyRequest): Promise<ImportApplyResponse>
+    export(request: ExportConnectionsRequest): Promise<ExportConnectionsResponse>
   }
   explorer: {
     listDatabases(connectionId: string): Promise<DatabaseInfo[]>

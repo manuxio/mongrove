@@ -22,6 +22,7 @@ import { ShellService } from '../services/shell/shell-service'
 import { utilityLauncher } from '../services/shell/utility-launcher'
 import { WindowManager } from '../windows/window-manager'
 import { electronShowOpenDialog } from './dialog'
+import { electronTransferFiles } from './connection-transfer-files'
 import { createInvokeListener, type Broadcaster, type IpcRegistrar } from './handler'
 import { registerIpcWith } from './register'
 import type { SenderTrust } from './sender'
@@ -88,6 +89,7 @@ export function registerIpc({
     windows: windowManager,
     sessions: sessionService,
     showOpenDialog: electronShowOpenDialog,
+    transferFiles: electronTransferFiles,
     registrar: createElectronRegistrar(trust),
     broadcast: broadcastToAllWindows,
     getAppInfo

@@ -1,0 +1,100 @@
+{
+  "header": {
+    "importStudio3t": "Import from Studio 3T",
+    "import": "Import…",
+    "export": "Export…"
+  },
+  "import": {
+    "title": "Import connections",
+    "titleStudio3t": "Import from Studio 3T",
+    "intro": "Import a Mongrove connections file, a Studio 3T connection export or a list of connection strings. You will see what was found before anything is saved.",
+    "introStudio3t": "In Studio 3T, open the Connection Manager, select the connections and export them to a JSON file, then choose that file here. Passwords are encrypted by Studio 3T and are never imported: you will be asked for them when you connect. Reading this format is best effort: check the preview.",
+    "chooseFile": "Choose file…",
+    "reading": "Reading…",
+    "pasteLabel": "Or paste connection strings",
+    "pasteHint": "One mongodb:// or mongodb+srv:// connection string per line. Lines starting with # are comments; a comment right before a connection string names it.",
+    "pastePlaceholder": "# Local\nmongodb://localhost:27017",
+    "previewButton": "Preview",
+    "tooLarge": "The file is larger than 1 MiB.",
+    "cancel": "Cancel",
+    "format": {
+      "uriList": "Connection strings",
+      "mongrove": "Mongrove connections file",
+      "studio3t": "Studio 3T export (best effort)"
+    },
+    "found": "{count, plural, =0 {No connections found} one {# connection found} other {# connections found}}",
+    "foundIn": "{format} · {fileName}",
+    "empty": "No connections were found.",
+    "listLabel": "Connections found",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "selectItem": "Import {name}",
+    "duplicateByName": "Already saved as “{name}” (same name).",
+    "duplicateByHost": "Already saved as “{name}” (same hosts).",
+    "resolution": "What to do with {name}",
+    "resolutions": {
+      "skip": "Skip",
+      "rename": "Import as a copy",
+      "replace": "Replace"
+    },
+    "problemsTitle": "{count, plural, one {# entry not imported} other {# entries not imported}}",
+    "problemLine": "Line {line, number}: {reason}",
+    "problemEntry": "Entry {entry, number}: {reason}",
+    "problemField": "{reason} ({field})",
+    "back": "Back",
+    "submit": "{count, plural, =0 {Import} one {Import # connection} other {Import # connections}}",
+    "importing": "Importing…",
+    "summary": "Imported: {imported, number} · Replaced: {replaced, number} · Skipped: {skipped, number}",
+    "close": "Close"
+  },
+  "warnings": {
+    "passwordMissing": "Password not imported: you will be asked for it when you connect.",
+    "sshPasswordMissing": "SSH password not imported: you will be asked for it when you connect.",
+    "sshPassphraseMissing": "SSH key passphrase not imported: add it in the connection settings if the key needs one.",
+    "tlsPassphraseMissing": "Certificate key passphrase not imported: add it in the connection settings.",
+    "passwordIncluded": "The connection string contains a password: it will be stored encrypted.",
+    "unsupportedOption": "Options not supported, ignored: {detail}",
+    "unsupportedAuth": "Authentication method not supported ({detail}): imported without authentication.",
+    "fileDropped": "File not available here, removed: {field}.",
+    "sshDisabled": "SSH tunnel turned off: choose its private key again, then turn it back on."
+  },
+  "fileFields": {
+    "caFile": "CA file",
+    "certificateFile": "client certificate",
+    "keyFile": "client key",
+    "sshKey": "SSH private key"
+  },
+  "export": {
+    "title": "Export connections",
+    "format": "Format",
+    "formats": {
+      "mongrove": "Mongrove file (JSON)",
+      "uriList": "Connection strings"
+    },
+    "mongroveHint": "Every setting of the connections, without passwords and passphrases. Import it in Mongrove on another computer or share it with your team.",
+    "uriListHint": "One connection string per line, with the name as a comment. User names are included; SSH tunnels, environment and colours cannot be written in a connection string.",
+    "sshNote": "{count, plural, one {# selected connection uses} other {# selected connections use}} an SSH tunnel, which is not part of a connection string.",
+    "includePasswords": "Include passwords",
+    "includePasswordsHint": "Writes the stored passwords into the connection strings.",
+    "passwordsWarning": "The file will contain passwords in plain text. Keep it safe and delete it when you no longer need it.",
+    "selected": "{count, number} of {total, number} selected",
+    "listLabel": "Connections to export",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "cancel": "Cancel",
+    "submit": "{count, plural, =0 {Export} one {Export # connection} other {Export # connections}}",
+    "exporting": "Exporting…",
+    "saved": "{count, plural, one {# connection exported} other {# connections exported}} to {fileName}.",
+    "downloaded": "{count, plural, one {# connection exported} other {# connections exported}}: {fileName} was downloaded.",
+    "close": "Close"
+  },
+  "secrets": {
+    "title": "Credentials for {name}",
+    "intro": "This connection has no stored password. Enter it to connect: it is saved encrypted.",
+    "password": "Password for {user}",
+    "sshPassword": "SSH password for {user}",
+    "connectWithout": "Connect without",
+    "cancel": "Cancel",
+    "saveAndConnect": "Save and connect"
+  }
+}
