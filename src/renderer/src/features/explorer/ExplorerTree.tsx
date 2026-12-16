@@ -31,6 +31,7 @@ import { copyText } from '@renderer/lib/clipboard'
 import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
+import { ImportExportMenuItems } from '../import-export/ImportExportMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
 import { ServerStatusMenuItems } from '../server-status/ServerStatusMenuItems'
 import { openUsers, UsersMenuItem } from '../users/UsersMenuItem'
@@ -400,6 +401,7 @@ function TreeContextMenu({
           {t('menu.copyName')}
         </ContextMenu.Item>
       )}
+      <ImportExportMenuItems node={node} />
       <DatabaseAdminMenuItems node={node} />
       {node.kind === 'connection' && (
         <>

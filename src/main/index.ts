@@ -58,7 +58,8 @@ function start(): void {
       devServerUrl: !app.isPackaged ? devServerUrl : undefined,
       mcpStdioCommand
     })
-    const { settingsService, connections, sessionService, shellService, mcpService } = services
+    const { settingsService, connections, sessionService, shellService, mcpService, jobs } =
+      services
     const windows = services.windowManager
     windowManager = windows
 
@@ -92,8 +93,11 @@ function start(): void {
       sessionService.freeze()
       // Shell workers are child processes: end them before the connections close.
       shellService.closeAll()
-      void sessionService
-        .flush()
+      // Running imports / exports stop (an export removes its partial file).
+      void jobs
+        .closeAll()
+        .catch(() => undefined)
+        .then(() => sessionService.flush())
         .catch(() => undefined)
         // MCP sessions end before the MongoDB clients they use.
         .then(() => mcpService.stop().catch(() => undefined))

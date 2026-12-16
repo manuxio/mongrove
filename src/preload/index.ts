@@ -75,7 +75,9 @@ const api: MongroveApi = {
     onChanged: (callback) => subscribe(IPC_EVENTS.library.changed, callback)
   },
   dialog: {
-    openFile: (request) => invoke(IPC.dialog.openFile, request)
+    openFile: (request) => invoke(IPC.dialog.openFile, request),
+    saveFile: (request) => invoke(IPC.dialog.saveFile, request),
+    openDirectory: () => invoke(IPC.dialog.openDirectory)
   },
   connections: {
     list: () => invoke(IPC.connections.list),
@@ -231,6 +233,19 @@ const api: MongroveApi = {
     status: (ref) => invoke(IPC.profiler.status, ref),
     setLevel: (request) => invoke(IPC.profiler.setLevel, request),
     slowQueries: (request) => invoke(IPC.profiler.slowQueries, request)
+  },
+  importExport: {
+    exportData: (request) => invoke(IPC.importExport.export, request),
+    importData: (request) => invoke(IPC.importExport.import, request),
+    previewExport: (request) => invoke(IPC.importExport.previewExport, request),
+    previewImport: (request) => invoke(IPC.importExport.previewImport, request)
+  },
+  jobs: {
+    list: () => invoke(IPC.jobs.list),
+    cancel: (jobId) => invoke(IPC.jobs.cancel, { jobId }),
+    dismiss: (jobId) => invoke(IPC.jobs.dismiss, { jobId }),
+    onChanged: (callback) => subscribe(IPC_EVENTS.jobs.changed, callback),
+    onRemoved: (callback) => subscribe(IPC_EVENTS.jobs.removed, callback)
   },
   gridfs: {
     list: (request) => invoke(IPC.gridfs.list, request),

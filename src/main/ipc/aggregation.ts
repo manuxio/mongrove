@@ -75,6 +75,14 @@ function validateOptions(raw: unknown): AggregationOptionsText {
   }
 }
 
+/** Stages of a pipeline (also used by the aggregation export, features/import-export.md). */
+export function validateAggregationStages(stages: unknown[]): PipelineStageText[] {
+  return stages.map(validateStage)
+}
+
+export const validateAggregationOptions = (raw: unknown): AggregationOptionsText =>
+  validateOptions(raw)
+
 function validateBase(raw: unknown): AggregationRequestBase {
   const request = plainObjectRequest(raw)
   const stages = request.stages

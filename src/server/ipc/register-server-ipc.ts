@@ -6,6 +6,7 @@ import {
   validateTestRequest
 } from '../../main/ipc/connections'
 import { validateOpenFileRequest } from '../../main/ipc/dialog-handlers'
+import { validateSaveFileRequest } from '../../main/ipc/import-export'
 import {
   validateDeleteDocumentsRequest,
   validateInsertDocumentsRequest,
@@ -394,6 +395,21 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Not available in server mode')
     },
     validateOpenFileRequest
+  )
+  // Exports are downloaded in server mode (features/import-export.md).
+  registrar.handle(
+    IPC.dialog.saveFile,
+    () => {
+      throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Not available in server mode')
+    },
+    validateSaveFileRequest
+  )
+  registrar.handle(
+    IPC.dialog.openDirectory,
+    () => {
+      throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Not available in server mode')
+    },
+    noRequest
   )
 
   // connections

@@ -31,6 +31,13 @@ import { McpSwitch } from './mcp/mcp-switch'
 import { registerMcpIpc } from './mcp/register-mcp-ipc'
 import { aesGcmEncryptor } from './secrets/aes-gcm-encryptor'
 import { UploadStore } from './uploads/upload-store'
+import { registerImportExportIpc } from '../main/ipc/import-export'
+import { requireUser } from './ipc/server-registrar'
+import { ImportExportService } from '../main/services/import-export/import-export-service'
+import { JobManager } from '../main/services/import-export/job-manager'
+import { DEFAULT_MAX_IMPORT_BYTES } from './config'
+import { ServerFilePorts } from './transfers/server-file-ports'
+import { TransferStore } from './transfers/transfer-store'
 import { UserDataRegistry } from './users/user-data'
 import { shellWorkerExecArgv } from './shell/worker-flags'
 import { SERVER_VERSION } from './version'
@@ -77,6 +84,10 @@ export interface ServerApp {
   mcpConfirmations: McpConfirmBroker
   /** SmartShell sessions, owned per socket. */
   shell: ShellService
+  /** Import / export jobs, owned per user. */
+  jobs: JobManager
+  /** Uploaded import files and export downloads. */
+  transfers: TransferStore
   /** GridFS media, download and upload links (`/api/gridfs/<token>`, features/gridfs.md). */
   gridFsLinks: GridFsLinks
   /** Largest GridFS upload, in bytes. */
@@ -197,12 +208,27 @@ export async function createServerApp(
     }
     return entry.service
   }
+  // Import / export (features/import-export.md): jobs per user, files in the transfers folder.
+  const transfers = new TransferStore(config.dataDir, {
+    maxUploadBytes: config.maxImportBytes ?? DEFAULT_MAX_IMPORT_BYTES
+  })
+  await transfers.init()
+  transfers.startSweeping()
+  const jobs = new JobManager({
+    events: {
+      changed: (sub, job) => hub.sendToUser(sub, IPC_EVENTS.jobs.changed, job),
+      removed: (sub, jobId) => hub.sendToUser(sub, IPC_EVENTS.jobs.removed, { jobId })
+    }
+  })
   const cancelWhere = async (
     match: (sub: string) => boolean,
     connectionId?: string
   ): Promise<void> => {
     const services = [...queries.values()].filter((e) => match(e.sub)).map((e) => e.service)
     for (const service of await Promise.all(services)) await service.cancelAll(connectionId)
+    await jobs.cancelWhere(
+      (sub, job) => match(sub) && (connectionId === undefined || job.connectionId === connectionId)
+    )
   }
 
   const registrar = new ServerRegistrar({
@@ -234,6 +260,19 @@ export async function createServerApp(
     users,
     links: gridFsLinks,
     maxUploadBytes: gridFsMaxUploadBytes
+  })
+
+  const importExport = new ImportExportService({
+    jobs,
+    files: new ServerFilePorts(transfers),
+    providerFor: (sub) => shared.providerFor(sub),
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
+  registerImportExportIpc(registrar, {
+    service: () => importExport,
+    jobs,
+    ownerOf: (event) => requireUser(event).user.sub
   })
 
   // MCP (features/mcp-server.md, "Server mode").
@@ -371,6 +410,8 @@ export async function createServerApp(
     mcpAudit,
     mcpConfirmations,
     shell,
+    jobs,
+    transfers,
     gridFsLinks,
     gridFsMaxUploadBytes,
     handleMcp,
@@ -397,6 +438,8 @@ export async function createServerApp(
       shell.closeAll()
       hub.closeAll()
       await cancelWhere(() => true)
+      await jobs.closeAll()
+      await transfers.close()
       await users.flush().catch((error: unknown) => {
         console.error('[server] cannot write the sessions', error)
       })

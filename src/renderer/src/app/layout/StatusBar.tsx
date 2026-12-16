@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { SpinnerIcon } from '../../components/ui/icons'
 import { useOpenConnections } from '../../features/connections/store'
+import { JobsIndicator } from '../../features/import-export/JobsIndicator'
 import { McpStatusItem } from '../../features/mcp/desktop/McpStatusItem'
 import { useServerConnection } from '../../platform/server-connection'
 import { useCollectionCount } from './use-collection-count'
@@ -20,13 +21,16 @@ export function StatusBar(): React.JSX.Element {
       data-workspace-part="status-bar"
       className="flex min-h-6 shrink-0 flex-wrap items-center justify-between gap-x-4 border-t border-border bg-chrome px-3 text-ui-sm text-fg-muted"
     >
-      <span role="status" className={down ? 'flex items-center gap-1.5 text-warning' : undefined}>
-        {down && <SpinnerIcon className="size-3" />}
-        {socket === 'reconnecting'
-          ? t('common:server.reconnecting')
-          : socket === 'offline'
-            ? t('common:server.offline')
-            : t('statusBar.ready')}
+      <span className="flex items-center gap-3">
+        <span role="status" className={down ? 'flex items-center gap-1.5 text-warning' : undefined}>
+          {down && <SpinnerIcon className="size-3" />}
+          {socket === 'reconnecting'
+            ? t('common:server.reconnecting')
+            : socket === 'offline'
+              ? t('common:server.offline')
+              : t('statusBar.ready')}
+        </span>
+        <JobsIndicator />
       </span>
       <span className="flex items-center gap-4">
         {collection && collection.count !== null && (
