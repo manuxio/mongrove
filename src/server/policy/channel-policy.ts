@@ -22,6 +22,8 @@ export interface ConnectionPolicy<C extends InvokeChannel = InvokeChannel> {
   connectionId(request: InvokeRequest<C>): string
   /** The SmartShell permission, on top of the access level. */
   shell?: true
+  /** Global admins only, on top of the access level. */
+  adminOnly?: true
 }
 
 /** One policy per channel. A channel added to the contract without a policy does not compile. */
@@ -39,6 +41,11 @@ const write = <C extends InvokeChannel>(
 const shellRead = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
 ): ConnectionPolicy<C> => ({ connection: 'read', connectionId, shell: true })
+
+/** Write access to the connection, for global admins only. */
+const adminWrite = <C extends InvokeChannel>(
+  connectionId: (request: InvokeRequest<C>) => string
+): ConnectionPolicy<C> => ({ connection: 'write', connectionId, adminOnly: true })
 
 const byConnectionId = (request: { connectionId: string }): string => request.connectionId
 
@@ -149,6 +156,22 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.indexes.drop]: write(byConnectionId),
   [IPC.indexes.setHidden]: write(byConnectionId),
 
+  // MongoDB users and roles (features/users-and-roles.md): reading needs read access (the
+  // MongoDB server still checks viewUser / viewRole); every change is very privileged, so it
+  // needs write access and global admin.
+  [IPC.users.list]: read(byConnectionId),
+  [IPC.users.get]: read(byConnectionId),
+  [IPC.users.listRoles]: read(byConnectionId),
+  [IPC.users.getRole]: read(byConnectionId),
+  [IPC.users.create]: adminWrite(byConnectionId),
+  [IPC.users.update]: adminWrite(byConnectionId),
+  [IPC.users.grantRoles]: adminWrite(byConnectionId),
+  [IPC.users.revokeRoles]: adminWrite(byConnectionId),
+  [IPC.users.drop]: adminWrite(byConnectionId),
+  [IPC.users.createRole]: adminWrite(byConnectionId),
+  [IPC.users.updateRole]: adminWrite(byConnectionId),
+  [IPC.users.dropRole]: adminWrite(byConnectionId),
+
   // MCP: each user manages their own tokens, grants and confirmations (checked by owner in
   // the handlers); admins manage the switch, the connection settings and everybody's tokens.
   [IPC.mcp.status]: 'user',
@@ -256,6 +279,9 @@ export function authorize<C extends InvokeChannel>(
     return
   }
   if (policy.shell && !shellOf(user)) throw shellRefused()
+  if (policy.adminOnly && !user.isAdmin) {
+    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
+  }
   const access = accessOf(user, policy.connectionId(request))
   if (access === null) {
     throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'No access to this connection')

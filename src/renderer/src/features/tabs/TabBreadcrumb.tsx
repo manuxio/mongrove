@@ -9,7 +9,7 @@ const SEPARATOR = '›'
 /**
  * `[PROD] Connection (host:port) › database › collection` above the tab content (§3); a
  * SmartShell tab shows `› database › SmartShell`, a GridFS tab `› database › GridFS buckets ›
- * bucket`.
+ * bucket`, a Users and roles tab `› Users and roles`.
  */
 export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
   const { t } = useTranslation(['tabs', 'gridfs'])
@@ -31,21 +31,29 @@ export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
           )}
         </li>
         <li aria-hidden="true">{SEPARATOR}</li>
-        <li className="break-all">{tab.database}</li>
-        <li aria-hidden="true">{SEPARATOR}</li>
-        {tab.kind === 'gridfs' && (
+        {tab.kind === 'users' ? (
+          <li aria-current="page" className="font-semibold break-all text-fg">
+            {t('breadcrumb.users')}
+          </li>
+        ) : (
           <>
-            <li>{t('gridfs:breadcrumb')}</li>
+            <li className="break-all">{tab.database}</li>
             <li aria-hidden="true">{SEPARATOR}</li>
+            {tab.kind === 'gridfs' && (
+              <>
+                <li>{t('gridfs:breadcrumb')}</li>
+                <li aria-hidden="true">{SEPARATOR}</li>
+              </>
+            )}
+            <li aria-current="page" className="font-semibold break-all text-fg">
+              {tab.kind === 'shell'
+                ? t('breadcrumb.shell')
+                : tab.kind === 'gridfs'
+                  ? tab.bucket
+                  : tab.collection}
+            </li>
           </>
         )}
-        <li aria-current="page" className="font-semibold break-all text-fg">
-          {tab.kind === 'shell'
-            ? t('breadcrumb.shell')
-            : tab.kind === 'gridfs'
-              ? tab.bucket
-              : tab.collection}
-        </li>
       </ol>
     </nav>
   )

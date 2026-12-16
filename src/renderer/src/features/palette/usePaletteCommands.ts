@@ -19,6 +19,7 @@ import { requestCloseTab, requestCloseTabs } from '../tabs/close-guard'
 import { useTabsStore } from '../tabs/store'
 import { isCollectionTab } from '../tabs/types'
 import { canMoveToNewWindow, moveTabToNewWindow } from '../tabs/transfer'
+import { ALL_DATABASES } from '../tabs/types'
 import type { CommandItem } from './palette-sources'
 
 /** Drops the cached tree of every connected connection; expanded nodes reload. */
@@ -45,7 +46,8 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
   )
   const historyOpen = useHistoryStore((s) => s.panelOpen)
   const statuses = useConnectionsStore((s) => s.statuses)
-  const connected = useOpenConnections()
+  const openConnections = useOpenConnections()
+  const connected = openConnections
     .map((c) => c.config.id)
     .filter((id) => statuses[id]?.state === 'connected')
   const active = tabs.find((tab) => tab.id === activeTabId) ?? null
@@ -96,6 +98,16 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
   if (shellTarget) {
     const target = shellTarget
     add('openShell', t('command.openShell'), () => void openShell(target))
+  }
+  // Users and roles of every connected connection (features/users-and-roles.md).
+  for (const connection of openConnections) {
+    const connectionId = connection.config.id
+    if (statuses[connectionId]?.state !== 'connected') continue
+    add(
+      `openUsers:${connectionId}`,
+      t('command.openUsers', { connection: connection.config.name }),
+      () => useTabsStore.getState().openUsersTab({ connectionId, database: ALL_DATABASES })
+    )
   }
   if (connected.length > 0)
     add('refreshTree', t('command.refreshTree'), () => refreshTree(connected))

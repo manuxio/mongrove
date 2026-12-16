@@ -1,7 +1,7 @@
 import type { DatabaseRef } from '@shared/ipc-contract'
 import type { CollectionRef } from '@shared/types/explorer'
 
-export type TabKind = 'query' | 'indexes' | 'aggregation' | 'shell' | 'gridfs'
+export type TabKind = 'query' | 'indexes' | 'aggregation' | 'shell' | 'gridfs' | 'users'
 
 /** A tab in the main area (§3). */
 export interface QueryTab extends CollectionRef {
@@ -38,6 +38,20 @@ export interface ShellTab extends DatabaseRef {
   readOnly: boolean
 }
 
+/** Scope of a Users and roles tab that lists every database. */
+export const ALL_DATABASES = ''
+
+/**
+ * MongoDB users and roles of a connection (PROJECT.md §11, features/users-and-roles.md). It
+ * has no collection: `database` is the scope of the lists, or `ALL_DATABASES` ('').
+ */
+export interface UsersTab extends DatabaseRef {
+  id: string
+  kind: 'users'
+  /** True while creating, changing and dropping users and roles is locked. */
+  readOnly: boolean
+}
+
 /**
  * Files of a GridFS bucket (PROJECT.md §9, features/gridfs.md). It has no collection: the
  * bucket stands for its two collections (`<bucket>.files`, `<bucket>.chunks`).
@@ -53,14 +67,14 @@ export interface GridFsTab extends DatabaseRef {
 /** Tabs bound to one collection. */
 export type CollectionTab = QueryTab | IndexesTab | AggregationTab
 
-export type Tab = CollectionTab | ShellTab | GridFsTab
+export type Tab = CollectionTab | ShellTab | GridFsTab | UsersTab
 
 export function isCollectionTab(tab: Tab): tab is CollectionTab {
   return tab.kind === 'query' || tab.kind === 'indexes' || tab.kind === 'aggregation'
 }
 
 /**
- * The tab's collection, or null for tabs without one (SmartShell). A GridFS tab counts as
+ * The tab's collection, or null for tabs without one (SmartShell, Users and roles). A GridFS tab counts as
  * its `<bucket>.files` collection (close actions, history scope).
  */
 export function tabCollection(tab: Tab): string | null {

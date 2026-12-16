@@ -42,7 +42,15 @@ import {
   removeTabs,
   setTabReadOnly
 } from './tabs-logic'
-import type { AggregationTab, GridFsTab, IndexesTab, QueryTab, ShellTab, Tab } from './types'
+import type {
+  AggregationTab,
+  GridFsTab,
+  IndexesTab,
+  QueryTab,
+  ShellTab,
+  Tab,
+  UsersTab
+} from './types'
 import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
@@ -79,6 +87,14 @@ export interface TabsState {
   openGridFsTab: (ref: BucketRef) => string
   /** The shell's current database changed (`use`): the tab follows it. */
   setShellDatabase: (id: string, database: string) => void
+  /**
+   * Opens the Users and roles tab of a connection (features/users-and-roles.md), or
+   * activates the one already open, scoped to `database` ('' = all databases; an open tab
+   * switches to it). Locked like a query tab. Returns the tab id.
+   */
+  openUsersTab: (ref: DatabaseRef) => string
+  /** The Users and roles tab's database scope changed ('' = all databases). */
+  setUsersScope: (id: string, database: string) => void
   closeTab: (id: string) => void
   /**
    * Closes several tabs at once (bulk close actions, features/tab-close-actions.md), each
@@ -258,6 +274,42 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     })
   },
 
+  openUsersTab(ref) {
+    const open = get().tabs.find((t) => t.kind === 'users' && t.connectionId === ref.connectionId)
+    if (open) {
+      set((state) => ({
+        activeTabId: open.id,
+        tabs: state.tabs.map((t) =>
+          t.id === open.id && t.kind === 'users' && t.database !== ref.database
+            ? { ...t, database: ref.database }
+            : t
+        )
+      }))
+      return open.id
+    }
+    const saved = useConnectionsStore.getState().saved.find((c) => c.config.id === ref.connectionId)
+    const tab: UsersTab = {
+      id: newTabId(),
+      kind: 'users',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      readOnly:
+        (saved?.config.appearance.readOnlyByDefault ?? false) ||
+        !canWrite(useAppMode.getState(), saved)
+    }
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
+  setUsersScope(id, database) {
+    set((state) => {
+      const tabs = state.tabs.map((t) =>
+        t.id === id && t.kind === 'users' && t.database !== database ? { ...t, database } : t
+      )
+      return tabs.some((t, i) => t !== state.tabs[i]) ? { tabs } : state
+    })
+  },
+
   closeTab(id) {
     set((state) => closeTabById(state, id))
     cleanUpClosedTab(id)
@@ -311,7 +363,10 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         restoreShellSnapshot(snapshot.tab.id, snapshot.state)
       } else if (snapshot.tab.kind === 'gridfs') {
         restoreGridFsSnapshot(snapshot.tab.id, snapshot.state)
-      } else restoreFromSnapshot(snapshot.tab.id, snapshot.state)
+      } else if (snapshot.tab.kind !== 'users') {
+        // A Users and roles tab keeps no per-tab state: its scope is in the tab itself.
+        restoreFromSnapshot(snapshot.tab.id, snapshot.state)
+      }
     }
     const active = options.activeTabId
       ? (renamed.get(options.activeTabId) ?? options.activeTabId)
@@ -343,9 +398,11 @@ export function snapshotTab(id: string): TabSnapshot | null {
       ? toAggregationSnapshotState(tab.id)
       : tab.kind === 'shell'
         ? toShellSnapshotState(tab.id)
-        : tab.kind === 'gridfs'
-          ? toGridFsSnapshotState(tab.id)
-          : toSnapshotState(tab.id)
+        : tab.kind === 'users'
+          ? null
+          : tab.kind === 'gridfs'
+            ? toGridFsSnapshotState(tab.id)
+            : toSnapshotState(tab.id)
   return { tab: tabToJson(tab), state }
 }
 
