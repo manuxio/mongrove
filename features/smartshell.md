@@ -1,0 +1,285 @@
+---
+title: SmartShell
+slug: smartshell
+status: proposed
+area: shell
+authors: ["@manuxio"]
+created: 2026-12-16
+since:
+issue:
+pr:
+superseded_by:
+---
+
+# SmartShell
+
+## Summary
+
+A MongoDB shell in a tab (PROJECT.md §6, mockup 07). It runs real mongosh code through the
+official mongosh runtime, in an editor with autocompletion and history. Results open in the
+tree / table / JSON views used by the rest of the app.
+
+## Problem
+
+Some work does not fit the query tab or the aggregation editor:
+
+- scripts with variables and loops;
+- admin commands (`db.runCommand`, `rs.status()`, `db.currentOp()`);
+- several operations in a row;
+- code copied from documentation or from a colleague.
+
+Today the user has to leave Mongrove for mongosh in a terminal. In that terminal the BSON
+types, the connection's protections and the history are lost.
+
+## User experience
+
+### Opening
+
+- Tree context menu on a connection, a database or a collection: **Open SmartShell here**.
+  The shell starts on that database. From a collection, the editor is pre-filled with
+  `db.getCollection("<name>").find({})`.
+- Query tab and aggregation editor: **Open query in… → SmartShell**. It opens a new shell
+  tab with the query or pipeline as mongosh code (the existing shell code generators).
+- Command palette: "Open SmartShell" on the active connection.
+- Tab title: `SmartShell: <connection>`. The tab carries the connection's environment badge
+  and colour like every other tab.
+
+### Layout (mockup 07)
+
+1. **Toolbar**
+   - Context selector `connection › database`. Changing the database runs `use <db>` in the
+     session.
+   - **Run all** (Ctrl+Enter), **Run selection** (enabled with a selection), **Run line**
+     (Shift+Enter).
+   - **Stop**, shown while a run is in progress.
+   - **History**, **Save script ▾** (Save / Save as / Load).
+   - On the right, the runtime version ("mongosh 2.x runtime") and a **Restart shell** item
+     in a "…" menu.
+2. **Editor**: Monaco in JavaScript mode, with mongosh syntax highlighting and
+   autocompletion (below).
+3. **Output panel**
+   - A **Console** tab: everything printed, in order, as mongosh shows it (`print`,
+     `printjson`, results of expressions, warnings, errors with their line).
+   - One **Result N · *operation*** tab per document or cursor result of the run, with the
+     same Tree / Table / JSON views, document count and duration as the query tab (results
+     are read-only).
+   - A cursor result shows its first batch, with **More** to fetch the next one (like `it`).
+   - The panel is resizable against the editor, like the aggregation editor.
+
+### Autocompletion
+
+- `@mongosh/autocomplete`: shell commands, `db.` methods, collection names of the current
+  database, method signatures and short help (deprecated methods marked).
+- Field names: inside a `find` / `aggregate` / `updateX` argument on a known collection,
+  from the existing schema sampling service (`useFieldCompletion`).
+
+### History
+
+- Every run is recorded in the query history with type `shell`: the code that ran, the
+  database, the duration and the outcome or error.
+- **↑ / ↓** recall earlier commands only when the cursor is on the first / last line of the
+  editor; elsewhere they move the cursor.
+- **Ctrl+R** opens a search over this connection's shell history; Enter puts the entry in
+  the editor.
+- The History button opens the docked history panel filtered on the tab.
+
+### States
+
+- **Starting**: shown while the shell process starts and connects.
+- **Ready**: idle, waiting for a run.
+- **Running**: Stop is shown and the editor stays editable.
+- **Stopped by the user**.
+- **Shell crashed**: the process died. The message offers **Restart shell**; the editor text
+  is kept.
+- **Connection lost**: the same states as the query tab.
+
+## Behaviour details
+
+- **Session state**: each tab has its own session. Variables, `use` and cursors survive
+  between runs of the same tab until **Restart shell** or the tab is closed. Closing the tab
+  ends the process.
+- **Run scope**:
+  - Run selection sends exactly the selected text.
+  - Run line sends the line at the cursor.
+  - Run all sends the whole editor.
+  - The result of the last expression is shown like in mongosh.
+- **Stop**:
+  1. interrupts the runtime (the same as Ctrl+C in mongosh);
+  2. kills the operations still running on the server. Every shell session connects with its
+     own `appName` (`mongrove-shell-<id>`), so `$currentOp` finds them;
+  3. kills the process if the runtime does not stop within 5 s. The session state is then
+     lost, and the tab shows "Shell restarted".
+- **Output limits**:
+  - The console keeps the last 5,000 lines; older lines are dropped with a notice.
+  - A single printed value is cut at 1 MB.
+  - A result tab holds at most one batch (the page size from Settings) at a time.
+- **Script limit**: the same text limit as the query fields.
+- **Session restore and dragged tabs**: the editor text, the database and the output panel
+  size are restored. The session state (variables) is not, and the tab says so on its first
+  run.
+- **Saved scripts**:
+  - Stored in the saved-queries library as a new `scripts` list, with a name, an optional
+    description and a scope (this connection / every connection).
+  - Load replaces the editor text after a confirmation when the editor is not empty.
+
+## Translations
+
+New `shell` namespace (`src/shared/locales/{en,it}/shell.json`): toolbar, states, console
+notices, confirmations, saved-scripts dialogs.
+
+These stay untranslated:
+
+- mongosh's own output and error messages, which come from the runtime in English, the
+  same way server messages are kept;
+- method names in the autocompletion;
+- the runtime version.
+
+## Safety
+
+This is the only place where Mongrove runs code written by the user (CLAUDE.md). The rules:
+
+1. **Isolation**
+   - The runtime never runs in the main process or the renderer.
+   - Each shell tab gets its own Node worker process, started by main:
+     - desktop: Electron `utilityProcess`;
+     - server mode: `child_process.fork`.
+   - The process runs with a heap limit (`--max-old-space-size=512`).
+   - A crash or an endless loop never freezes the app: Stop and Restart always work.
+2. **No eval elsewhere**: the query fields, stages and options keep the safe shell parser.
+   Code goes to the runtime only from the SmartShell editor, after an explicit Run.
+3. **Destructive operations**
+   - Before a run, the code is scanned for destructive calls:
+     - `drop`, `dropDatabase`, `dropIndex`, `dropIndexes`, `renameCollection`;
+     - `deleteOne`, `deleteMany`, `remove`, `findOneAndDelete`;
+     - `updateMany`, `replaceOne`;
+     - `$out`, `$merge`;
+     - `db.runCommand` / `adminCommand` with `drop`, `delete`, `shutdown`.
+   - The scan looks at tokens and skips comments and strings.
+   - When one is found, a confirmation lists them and names the connection and the database.
+   - On a protected connection (typed confirmation), the database name must be typed.
+   - This is a best-effort check, not a guarantee: code built at run time can hide a call.
+     The dialog says so, and the next rule is the real protection.
+4. **Read-only lock on protected connections**
+   - While the tab is read-only-locked (production connections, "editing locked"), the shell
+     runs with a guard. Every write method and write command of the runtime's service
+     provider is refused with "This connection is locked: unlock editing to write".
+   - Reads work normally.
+   - The guard sits in the service provider (the layer every mongosh call goes through), not
+     in the code text, so code built at run time cannot get around it.
+5. **Secrets**
+   - The connection's credentials are handed to the worker in memory only, at start.
+   - They are never written to disk or logs, and never shown in the console:
+     `db.getMongo()` prints the URI without the password.
+   - SSH connections go through the tunnel that main already keeps.
+6. **Server mode**
+   - SmartShell runs user code on the server. It is **off by default**.
+   - `MONGROVE_SMARTSHELL` sets who may use it:
+     - `off` (default);
+     - `admins`;
+     - `writers` (users with write access to the connection).
+   - The worker runs under Node's permission model (`--permission`): no file system access
+     outside the runtime's own folder, no child processes, no worker threads, no native
+     addons. mongosh's `require`, `load` and file helpers are removed.
+   - The shell channels need write access to the connection (the channel policy). A user
+     with read-only access gets the read-only guard of rule 4, whatever the lock state.
+7. **Load**
+   - The run can be stopped at any time.
+   - There is no automatic timeout, as in mongosh. The connection's default `maxTimeMS` is
+     not applied to shell operations, and the toolbar says so.
+
+## Data and compatibility
+
+- BSON types: results travel to the renderer as canonical EJSON, like every other result.
+  The console prints them in mongosh's format (`ObjectId('…')`, `ISODate('…')`).
+- New tab kind `shell` in tab snapshots: `{ connectionId, database, text, outputSize }`.
+- New library list `scripts`. Older library files load with an empty list.
+- History type `shell` already exists in `HISTORY_ENTRY_TYPES`.
+- Server versions: whatever the bundled mongosh runtime supports (MongoDB 4.2+).
+
+## Implementation notes
+
+- **Dependencies**
+  - `@mongosh/node-runtime-worker-thread`: the runtime Compass uses for its embedded shell.
+    It has interruptible evaluation and keeps the session state.
+  - `@mongosh/autocomplete`.
+  - `monaco-editor` and `@monaco-editor/react`.
+  - All are Apache-2.0 or MIT.
+  - The worker-thread runtime creates its own thread inside the process that loads it. We
+    load it inside the per-tab worker process of rule 1, so a tab is one process with one
+    runtime thread.
+  - The package may not let us wrap the service provider it builds (rule 4). In that case
+    the worker entry is ours: it is built on `@mongosh/browser-runtime-core` and
+    `@mongosh/service-provider-node-driver`, with the same interrupt approach. The first
+    implementation step is a spike that settles this.
+  - ARCHITECTURE.md names `@mongosh/browser-runtime-electron`. That runtime evaluates in the
+    calling process, which breaks rule 1. The worker-thread runtime replaces it, and
+    ARCHITECTURE.md is updated with this change.
+- **Main process**
+  - `src/main/services/shell/`:
+    - `ShellService`: sessions by tab id; start, evaluate, interrupt, restart, close;
+    - the worker entry point;
+    - the read-only service-provider guard;
+    - the destructive-call scanner, shared with the renderer for the confirmation.
+- **IPC**
+  - Channels:
+    - `shell:start`, `shell:evaluate`, `shell:more` (next batch of a cursor result);
+    - `shell:interrupt`, `shell:restart`, `shell:close`;
+    - `shell:complete` (autocompletion).
+  - Event `shell:output`: console lines and result descriptors, streamed during a run.
+  - Server policy: `write(byConnectionId)` for every channel, plus the `MONGROVE_SMARTSHELL`
+    gate.
+- **Renderer**
+  - `src/renderer/src/features/shell/`: tab view, toolbar, Monaco editor wrapper, output
+    panel (console and result tabs reusing the results views), Ctrl+R search, saved-scripts
+    dialogs.
+- **Monaco**
+  - Loaded only by the SmartShell tab (lazy chunk), so other tabs do not pay its size.
+  - Its workers are bundled files. The CSP gains `worker-src 'self'`, in both the desktop
+    `index.html` and the server's headers.
+  - The other editors keep the current lightweight `CodeEditor`.
+
+## Tests
+
+- **ShellService unit tests** (against `mongodb-memory-server`):
+  - evaluation and session state;
+  - BSON types in results;
+  - interrupt of an endless loop and of a slow server operation;
+  - restart after a crash;
+  - the read-only guard refusing writes built at run time;
+  - output limits.
+- **Destructive-call scanner**: calls found, and ignored in comments and strings.
+- **Server mode**:
+  - the `MONGROVE_SMARTSHELL` gate and the channel policy;
+  - the worker cannot read a file outside its folder.
+- **End-to-end**:
+  - run, results in Tree/Table, Stop;
+  - ↑ / ↓ and Ctrl+R;
+  - Open query in → SmartShell;
+  - the confirmation before a drop on a protected connection.
+
+## Alternatives considered
+
+- **Running the runtime in the main process** (`@mongosh/browser-runtime-electron`): simpler,
+  but an endless loop or a huge result freezes every window, and in server mode user code
+  shares the server process.
+- **A terminal running the real mongosh binary**: the BSON types are lost (text only), there
+  are no tree/table views and no read-only guard, and the binary must be shipped for every
+  platform.
+- **Extending the current `CodeEditor` instead of Monaco**: smaller, but autocompletion with
+  signatures, multi-cursor and a JavaScript-aware editor would be rebuilt by hand. Monaco is
+  already the planned editor (ARCHITECTURE.md).
+
+## Open questions
+
+1. **Server mode default**: off, or on for admins only?
+2. **Read-only lock**: should a locked production shell also block reads that may be heavy
+   (no `maxTimeMS`), or is the Stop button enough?
+3. **Destructive scan**: should `updateMany` / `replaceOne` ask for confirmation too (as
+   written), or only deletes, drops and `$out`/`$merge`?
+4. **Saved scripts**: in this phase (as written), or later?
+5. **`maxTimeMS`**: never applied (as in mongosh, as written), or the connection default
+   applied to every operation unless the code sets one?
+
+## Changelog
+
+- 2026-12-16 — first version, proposed (@manuxio)
