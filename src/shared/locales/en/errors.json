@@ -85,6 +85,7 @@
     "locked": "This connection is locked: the shell can only read. Unlock it to write.",
     "interrupted": "Stopped.",
     "restarted": "The shell was restarted: variables were lost.",
-    "timeLimit": "Stopped by the time limit of locked connections."
+    "timeLimit": "Stopped by the time limit of locked connections.",
+    "runFailed": "The code failed:"
   }
 }

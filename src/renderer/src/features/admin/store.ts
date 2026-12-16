@@ -9,7 +9,8 @@ import type {
   LinkProviderNameRequest,
   SaveGroupRequest,
   SetAssignmentRequest,
-  SetGroupMembersRequest
+  SetGroupMembersRequest,
+  SetShellGrantRequest
 } from '@shared/types/auth'
 import {
   groupSubject,
@@ -21,6 +22,7 @@ import {
   withLocalMembers,
   withoutSubject
 } from './matrix'
+import { shellGrantOf, shellSavingKey, withShellGrant } from './shell-grant'
 
 /** The admin calls of `window.api` used here (a fake in tests). */
 export interface AdminApi {
@@ -29,6 +31,7 @@ export interface AdminApi {
   removeUser(sub: string): Promise<void>
   listAssignments(): Promise<Assignment[]>
   setAssignment(request: SetAssignmentRequest): Promise<void>
+  setShellGrant(request: SetShellGrantRequest): Promise<void>
   listGroups(): Promise<AdminGroup[]>
   saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
   deleteGroup(id: string): Promise<void>
@@ -54,6 +57,12 @@ export interface AdminState {
     connectionId: string,
     access: AccessLevel | null
   ) => Promise<void>
+  /**
+   * Grants or revokes SmartShell to a user or a group. Optimistic: the toggle and the users'
+   * effective permission change now and go back if the server refuses (error in
+   * `changeError`). The confirmation of a grant is the caller's.
+   */
+  setShellGrant: (subject: AssignmentSubject, granted: boolean) => Promise<void>
   addUser: (request: AddUserRequest) => Promise<KnownUser>
   removeUser: (sub: string) => Promise<void>
   /**
@@ -177,6 +186,29 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
         }
       },
 
+      setShellGrant: async (subject, granted) => {
+        const key = shellSavingKey(subject)
+        const before = shellGrantOf(get().users, get().groups, subject)
+        set((state) => ({
+          ...withShellGrant(state.users, state.groups, subject, granted),
+          saving: { ...state.saving, [key]: true },
+          changeError: null
+        }))
+        try {
+          await api().setShellGrant({ subject, granted })
+        } catch (error) {
+          set((state) => ({
+            ...withShellGrant(state.users, state.groups, subject, before),
+            changeError: error
+          }))
+          return
+        } finally {
+          set((state) => ({ saving: withoutKey(state.saving, key) }))
+        }
+        // The effective permission of a group's members: take the server's view.
+        if (subject.kind === 'group') await refreshUsers()
+      },
+
       addUser: async (request) => {
         const user = await api().addUser(request)
         set((state) => ({
@@ -214,7 +246,8 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
           isAdminGroup: previous?.isAdminGroup ?? false,
           providerNames: [...providerNames].sort(),
           members: previous?.members ?? [],
-          signInMembers: previous?.signInMembers ?? []
+          signInMembers: previous?.signInMembers ?? [],
+          smartShell: previousManaged?.smartShell ?? false
         }
         if (request.description !== undefined) draft.description = request.description
         // Values that become provider names leave "From sign-in" (kept to restore them).
@@ -303,6 +336,7 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
                   isAdminGroup: group.isAdminGroup,
                   providerNames: [],
                   members: [],
+                  smartShell: false,
                   signInMembers: group.signInMembers.filter((sub) =>
                     state.users.some((u) => u.sub === sub && u.lastSignInGroups.includes(id))
                   )

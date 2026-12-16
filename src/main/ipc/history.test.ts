@@ -233,7 +233,8 @@ describe('registerServerHistoryLibraryIpc (server mode)', () => {
     expect(await call(IPC.library.get, undefined, as(bob))).toEqual({
       queries: [],
       defaults: [],
-      pipelines: []
+      pipelines: [],
+      scripts: []
     })
     expect(((await call(IPC.history.list, undefined, as(alice))) as unknown[]).length).toBe(1)
     expect(hub.sendToUser).toHaveBeenCalledWith(

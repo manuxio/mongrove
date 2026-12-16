@@ -6,17 +6,23 @@ import {
   MAX_SAVED_STAGE_BODY_LENGTH,
   MAX_SAVED_QUERIES,
   MAX_SAVED_QUERY_NAME_LENGTH,
+  MAX_SAVED_SCRIPT_DESCRIPTION_LENGTH,
   SAVED_QUERY_SCOPES,
+  SAVED_SCRIPT_SCOPES,
   type DefaultQuery,
   type Library,
   type SavePipelineRequest,
   type SavedPipeline,
   type SavedPipelineStage,
   type SaveQueryRequest,
+  type SaveScriptRequest,
   type SavedQuery,
   type SavedQueryScope,
+  type SavedScript,
+  type SavedScriptScope,
   type SetDefaultQueryRequest
 } from '@shared/types/library'
+import { MAX_SHELL_CODE_LENGTH } from '@shared/types/shell'
 import { JsonStore } from '../../storage/json-store'
 import { isValidTimestamp, sanitizeQueryText } from '../history/history-validation'
 import { isPlainObject } from '../settings/settings-validation'
@@ -135,6 +141,38 @@ function sanitizeSavedPipeline(raw: unknown): SavedPipeline | null {
   return pipeline
 }
 
+/** The description of a saved script, or null when it is not valid. */
+export function sanitizeScriptDescription(raw: unknown): string | null {
+  return typeof raw === 'string' && raw.length <= MAX_SAVED_SCRIPT_DESCRIPTION_LENGTH ? raw : null
+}
+
+/** The code of a saved script (the SmartShell's script limit), or null when it is not valid. */
+export function sanitizeScriptCode(raw: unknown): string | null {
+  return typeof raw === 'string' && raw.length <= MAX_SHELL_CODE_LENGTH ? raw : null
+}
+
+function sanitizeSavedScript(raw: unknown): SavedScript | null {
+  if (!isPlainObject(raw)) return null
+  const { id, name, scope, connectionId, createdAt, updatedAt } = raw
+  if (typeof id !== 'string' || id === '' || id.length > 128) return null
+  if (typeof name !== 'string' || name.trim() === '' || name.length > MAX_SAVED_QUERY_NAME_LENGTH)
+    return null
+  if (!(SAVED_SCRIPT_SCOPES as readonly unknown[]).includes(scope)) return null
+  if (scope === 'connection' && !isName(connectionId)) return null
+  const code = sanitizeScriptCode(raw['code'])
+  if (code === null || !isValidTimestamp(createdAt) || !isValidTimestamp(updatedAt)) return null
+  return {
+    id,
+    name,
+    scope: scope as SavedScriptScope,
+    connectionId: scope === 'connection' ? (connectionId as string) : null,
+    description: sanitizeScriptDescription(raw['description']) ?? '',
+    code,
+    createdAt,
+    updatedAt
+  }
+}
+
 function sanitizeDefault(raw: unknown): DefaultQuery | null {
   if (!isPlainObject(raw)) return null
   const { database, collection, updatedAt } = raw
@@ -158,6 +196,7 @@ export class LibraryService {
   private queries: SavedQuery[] = []
   private defaults: DefaultQuery[] = []
   private pipelines: SavedPipeline[] = []
+  private scripts: SavedScript[] = []
   private readonly listeners = new Set<LibraryListener>()
   private writing: Promise<void> | null = null
   private dirty = false
@@ -175,6 +214,8 @@ export class LibraryService {
     const queries = isPlainObject(raw) && Array.isArray(raw['queries']) ? raw['queries'] : []
     const defaults = isPlainObject(raw) && Array.isArray(raw['defaults']) ? raw['defaults'] : []
     const pipelines = isPlainObject(raw) && Array.isArray(raw['pipelines']) ? raw['pipelines'] : []
+    // Scripts came later: older files have none.
+    const scripts = isPlainObject(raw) && Array.isArray(raw['scripts']) ? raw['scripts'] : []
     const ids = new Set<string>()
     this.queries = []
     for (const item of queries as unknown[]) {
@@ -195,13 +236,21 @@ export class LibraryService {
       ids.add(pipeline.id)
       this.pipelines.push(pipeline)
     }
+    this.scripts = []
+    for (const item of scripts as unknown[]) {
+      const script = sanitizeSavedScript(item)
+      if (script === null || ids.has(script.id)) continue
+      ids.add(script.id)
+      this.scripts.push(script)
+    }
   }
 
   get(): Library {
     return structuredClone({
       queries: this.queries,
       defaults: this.defaults,
-      pipelines: this.pipelines
+      pipelines: this.pipelines,
+      scripts: this.scripts
     })
   }
 
@@ -283,15 +332,56 @@ export class LibraryService {
     return structuredClone(saved)
   }
 
-  /** Deletes a saved query or pipeline. Returns false for an unknown id. */
+  /**
+   * Creates, updates (by id) or replaces (same name, scope and connection) a saved SmartShell
+   * script (features/smartshell.md, "Saved scripts").
+   */
+  saveScript(request: SaveScriptRequest): SavedScript | null {
+    const at = this.now().toISOString()
+    const name = request.name.trim()
+    const connectionId = request.scope === 'connection' ? request.connectionId : null
+    const existing =
+      request.id !== undefined
+        ? this.scripts.find((s) => s.id === request.id)
+        : this.scripts.find(
+            (s) => s.scope === request.scope && s.name === name && s.connectionId === connectionId
+          )
+    if (request.id !== undefined && !existing) return null
+    const saved: SavedScript = {
+      id: existing?.id ?? this.newId(),
+      name,
+      scope: request.scope,
+      connectionId,
+      description: request.description ?? existing?.description ?? '',
+      code: request.code,
+      createdAt: existing?.createdAt ?? at,
+      updatedAt: at
+    }
+    if (existing) {
+      this.scripts = this.scripts.map((s) => (s.id === saved.id ? saved : s))
+    } else {
+      if (this.scripts.length >= MAX_SAVED_QUERIES) return null
+      this.scripts = [...this.scripts, saved]
+    }
+    this.changed()
+    return structuredClone(saved)
+  }
+
+  /** Deletes a saved query, pipeline or script. Returns false for an unknown id. */
   delete(id: string): boolean {
     const kept = this.queries.filter((q) => q.id !== id)
     const keptPipelines = this.pipelines.filter((p) => p.id !== id)
-    if (kept.length === this.queries.length && keptPipelines.length === this.pipelines.length) {
+    const keptScripts = this.scripts.filter((s) => s.id !== id)
+    if (
+      kept.length === this.queries.length &&
+      keptPipelines.length === this.pipelines.length &&
+      keptScripts.length === this.scripts.length
+    ) {
       return false
     }
     this.queries = kept
     this.pipelines = keptPipelines
+    this.scripts = keptScripts
     this.changed()
     return true
   }
@@ -345,7 +435,8 @@ export class LibraryService {
           version: FILE_VERSION,
           queries: this.queries,
           defaults: this.defaults,
-          pipelines: this.pipelines
+          pipelines: this.pipelines,
+          scripts: this.scripts
         })
       }
     } catch (error) {

@@ -104,6 +104,7 @@ import type {
   SetGroupMembersRequest,
   RemoveUserRequest,
   SetAssignmentRequest,
+  SetShellGrantRequest,
   UploadFileRequest,
   UploadFileResponse
 } from './types/auth'
@@ -138,8 +139,10 @@ import type {
   Library,
   SavePipelineRequest,
   SaveQueryRequest,
+  SaveScriptRequest,
   SavedPipeline,
   SavedQuery,
+  SavedScript,
   SetDefaultQueryRequest
 } from './types/library'
 import type {
@@ -205,6 +208,8 @@ export const IPC = {
     save: 'library:save',
     /** Saved aggregation pipelines (features/aggregation-editor.md); deleted with `delete`. */
     savePipeline: 'library:savePipeline',
+    /** Saved SmartShell scripts (features/smartshell.md); deleted with `delete`. */
+    saveScript: 'library:saveScript',
     delete: 'library:delete',
     setDefault: 'library:setDefault'
   },
@@ -257,6 +262,7 @@ export const IPC = {
     removeUser: 'admin:removeUser',
     listAssignments: 'admin:listAssignments',
     setAssignment: 'admin:setAssignment',
+    setShellGrant: 'admin:setShellGrant',
     listGroups: 'admin:listGroups',
     saveGroup: 'admin:saveGroup',
     deleteGroup: 'admin:deleteGroup',
@@ -421,6 +427,7 @@ export interface InvokeContract {
   [IPC.library.get]: { request: void; response: Library }
   [IPC.library.save]: { request: SaveQueryRequest; response: SavedQuery }
   [IPC.library.savePipeline]: { request: SavePipelineRequest; response: SavedPipeline }
+  [IPC.library.saveScript]: { request: SaveScriptRequest; response: SavedScript }
   [IPC.library.delete]: { request: DeleteSavedQueryRequest; response: void }
   [IPC.library.setDefault]: { request: SetDefaultQueryRequest; response: void }
 
@@ -465,6 +472,7 @@ export interface InvokeContract {
   [IPC.admin.removeUser]: { request: RemoveUserRequest; response: void }
   [IPC.admin.listAssignments]: { request: void; response: Assignment[] }
   [IPC.admin.setAssignment]: { request: SetAssignmentRequest; response: void }
+  [IPC.admin.setShellGrant]: { request: SetShellGrantRequest; response: void }
   /** Managed groups plus the groups seen only in sign-in claims (`managed: false`). */
   [IPC.admin.listGroups]: { request: void; response: AdminGroup[] }
   [IPC.admin.saveGroup]: { request: SaveGroupRequest; response: AdminGroup }
@@ -611,6 +619,7 @@ export interface MongroveApi {
     get(): Promise<Library>
     save(request: SaveQueryRequest): Promise<SavedQuery>
     savePipeline(request: SavePipelineRequest): Promise<SavedPipeline>
+    saveScript(request: SaveScriptRequest): Promise<SavedScript>
     delete(id: string): Promise<void>
     setDefault(request: SetDefaultQueryRequest): Promise<void>
     onChanged(callback: (library: Library) => void): Unsubscribe
@@ -659,6 +668,8 @@ export interface MongroveApi {
     removeUser(sub: string): Promise<void>
     listAssignments(): Promise<Assignment[]>
     setAssignment(request: SetAssignmentRequest): Promise<void>
+    /** Grants or revokes SmartShell to a user or a group (features/smartshell.md). */
+    setShellGrant(request: SetShellGrantRequest): Promise<void>
     listGroups(): Promise<AdminGroup[]>
     saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
     deleteGroup(id: string): Promise<void>

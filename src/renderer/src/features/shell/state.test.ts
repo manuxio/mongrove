@@ -302,13 +302,14 @@ describe('destructive confirmation', () => {
 
 describe('snapshots', () => {
   it('keeps the text and the panel size, and marks the tab as restored', () => {
-    const state = { ...ready(), outputSize: 300, text: 'db.c.find()' }
+    const state = { ...ready(), outputSize: 300, text: 'db.c.find()', scriptId: 's1' }
     const snapshot = toShellTabSnapshot(state)
-    expect(snapshot).toEqual({ text: 'db.c.find()', outputSize: 300 })
+    expect(snapshot).toEqual({ text: 'db.c.find()', outputSize: 300, scriptId: 's1' })
     const restored = fromShellTabSnapshot(JSON.parse(JSON.stringify(snapshot)))
     expect(restored).toMatchObject({
       text: 'db.c.find()',
       outputSize: 300,
+      scriptId: 's1',
       restored: true,
       session: null,
       status: 'idle'
@@ -322,6 +323,7 @@ describe('snapshots', () => {
       outputSize: null
     })
     expect(fromShellTabSnapshot({ outputSize: 10 }).outputSize).toBeNull()
+    expect(fromShellTabSnapshot({ text: 'x', scriptId: 42 }).scriptId).toBeNull()
   })
 })
 

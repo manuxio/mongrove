@@ -34,6 +34,8 @@ interface StoredUser {
   lastSignInAt: string | null
   /** The raw values of the groups claim of the last sign-in (`normalizeSignInGroups`). */
   lastSignInGroups: string[]
+  /** SmartShell granted to this user (features/smartshell.md, rule 6); absent = not. */
+  smartShell?: true
 }
 
 interface StoredGroup {
@@ -44,14 +46,19 @@ interface StoredGroup {
   providerNames: string[]
   /** Local members (`sub` values), added by an admin. */
   members: string[]
+  /** SmartShell granted to the group's members; absent = not. */
+  smartShell?: true
 }
 
 /**
  * Version 2 added groups and assignment subjects; version 3 added provider names and keeps
- * the raw sign-in claim values. Older files are migrated on load.
+ * the raw sign-in claim values; version 4 added the SmartShell grant of users and groups.
+ * Older files are migrated on load.
  */
+export const ACCESS_FILE_VERSION = 4
+
 interface AccessFile {
-  version: 3
+  version: typeof ACCESS_FILE_VERSION
   users: StoredUser[]
   groups: StoredGroup[]
   assignments: Assignment[]
@@ -176,6 +183,16 @@ export class AccessStore {
     return access
   }
 
+  /**
+   * SmartShell permission (features/smartshell.md, rule 6): admins always; otherwise granted
+   * to the user or to one of their effective groups (local or from the last sign-in).
+   */
+  canUseShell(sub: string): boolean {
+    if (this.isAdmin(sub)) return true
+    if (this.users.get(sub)?.smartShell === true) return true
+    return this.groupsOf(sub).some((id) => this.groups.get(id)?.smartShell === true)
+  }
+
   /** Every known user plus every configured admin (admins first-class, never editable). */
   listUsers(): KnownUser[] {
     const result: KnownUser[] = []
@@ -186,7 +203,9 @@ export class AccessStore {
         isAdmin: this.isAdmin(user.sub),
         lastSignInAt: user.lastSignInAt,
         groups: this.groupRefsOf(user.sub),
-        lastSignInGroups: [...user.lastSignInGroups]
+        lastSignInGroups: [...user.lastSignInGroups],
+        smartShell: user.smartShell === true,
+        canUseShell: this.canUseShell(user.sub)
       }
       if (user.email !== undefined) known.email = user.email
       result.push(known)
@@ -199,7 +218,9 @@ export class AccessStore {
           isAdmin: true,
           lastSignInAt: null,
           groups: this.groupRefsOf(sub),
-          lastSignInGroups: []
+          lastSignInGroups: [],
+          smartShell: false,
+          canUseShell: true
         })
       }
     }
@@ -237,7 +258,8 @@ export class AccessStore {
         isAdminGroup: this.adminGroups.has(group.id),
         providerNames: [...group.providerNames],
         members: sortStrings(group.members),
-        signInMembers: sortStrings(signIn.get(group.id) ?? [])
+        signInMembers: sortStrings(signIn.get(group.id) ?? []),
+        smartShell: group.smartShell === true
       }
       if (group.description !== undefined) view.description = group.description
       result.push(view)
@@ -251,7 +273,8 @@ export class AccessStore {
         isAdminGroup: isGroupId(value) && this.adminGroups.has(value),
         providerNames: [],
         members: [],
-        signInMembers: sortStrings(subs)
+        signInMembers: sortStrings(subs),
+        smartShell: false
       })
     }
     return result.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
@@ -278,6 +301,7 @@ export class AccessStore {
         lastSignInGroups: normalizeSignInGroups(identity.groups)
       }
       if (identity.email !== undefined) stored.email = identity.email
+      if (this.users.get(identity.sub)?.smartShell === true) stored.smartShell = true
       this.users.set(identity.sub, stored)
     })
   }
@@ -295,6 +319,7 @@ export class AccessStore {
       }
       const mail = email ?? existing?.email
       if (mail !== undefined) stored.email = mail
+      if (existing?.smartShell === true) stored.smartShell = true
       this.users.set(sub, stored)
     })
     const user = this.getUser(sub)
@@ -355,6 +380,33 @@ export class AccessStore {
   }
 
   /**
+   * Grants (true) or revokes (false) SmartShell to a known user or a managed group
+   * (features/smartshell.md, rule 6). Configured admins always have it and cannot be changed.
+   */
+  setShellGrant(subject: AssignmentSubject, granted: boolean): Promise<void> {
+    if (subject.kind === 'user' && this.isConfiguredAdmin(subject.sub)) {
+      return Promise.reject(invalidRequest('Admins can always use SmartShell'))
+    }
+    return this.mutate(() => {
+      if (subject.kind === 'user') {
+        const user = this.users.get(subject.sub)
+        if (!user) throw invalidRequest('Unknown user')
+        const next: StoredUser = { ...user }
+        if (granted) next.smartShell = true
+        else delete next.smartShell
+        this.users.set(subject.sub, next)
+      } else {
+        const group = this.groups.get(subject.id)
+        if (!group) throw invalidRequest('Unknown group')
+        const next: StoredGroup = { ...group }
+        if (granted) next.smartShell = true
+        else delete next.smartShell
+        this.groups.set(subject.id, next)
+      }
+    })
+  }
+
+  /**
    * Creates a group (unknown id) or renames / describes an existing one, and sets its
    * provider names when given. Every user's last sign-in is resolved again, so a change of
    * provider names applies live.
@@ -371,6 +423,7 @@ export class AccessStore {
         members: existing?.members ?? []
       }
       if (request.description !== undefined) group.description = request.description
+      if (existing?.smartShell === true) group.smartShell = true
       this.groups.set(request.id, group)
     })
     return this.requireGroup(request.id)
@@ -465,8 +518,9 @@ export class AccessStore {
   }
 
   /**
-   * What a user's sessions depend on: admin status, groups and the non-null access to each
-   * connection referenced by an assignment (any other connection is "none" for non-admins).
+   * What a user's sessions depend on: admin status, groups, the SmartShell permission and
+   * the non-null access to each connection referenced by an assignment (any other connection
+   * is "none" for non-admins).
    */
   private signature(sub: string): string {
     const admin = this.isAdmin(sub)
@@ -477,7 +531,7 @@ export class AccessStore {
         if (access !== null) levels.push([id, access])
       }
     }
-    return JSON.stringify([admin, this.groupsOf(sub), levels])
+    return JSON.stringify([admin, this.groupsOf(sub), levels, this.canUseShell(sub)])
   }
 
   private signatures(): Map<string, string> {
@@ -502,13 +556,13 @@ export class AccessStore {
         change()
         this.index = null
         const after = this.signatures()
-        const nobody = JSON.stringify([false, [], []])
+        const nobody = JSON.stringify([false, [], [], false])
         affected = new Set<string>()
         for (const sub of new Set([...before.keys(), ...after.keys()])) {
           if ((before.get(sub) ?? nobody) !== (after.get(sub) ?? nobody)) affected.add(sub)
         }
         const file: AccessFile = {
-          version: 3,
+          version: ACCESS_FILE_VERSION,
           users: [...this.users.values()],
           groups: [...this.groups.values()],
           assignments: this.assignments
@@ -567,7 +621,8 @@ function parseSubject(o: Record<string, unknown>): AssignmentSubject | null {
  * - version 1 (users and user-only assignments `{ sub, connectionId, access }`): the
  *   assignments get a user subject and there are no groups yet;
  * - version 2: groups get no provider names, and the claim groups of the last sign-in
- *   (`lastSeenGroups`, valid ids only) become its raw values (`lastSignInGroups`).
+ *   (`lastSeenGroups`, valid ids only) become its raw values (`lastSignInGroups`);
+ * - versions 1 to 3: nobody has the SmartShell grant (version 4).
  */
 export function parseFile(raw: unknown): {
   users: StoredUser[]
@@ -597,6 +652,7 @@ export function parseFile(raw: unknown): {
         )
       }
       if (validString(o['email'], MAX_EMAIL_LENGTH)) user.email = o['email']
+      if (o['smartShell'] === true) user.smartShell = true
       seen.add(user.sub)
       users.push(user)
     }
@@ -628,6 +684,7 @@ export function parseFile(raw: unknown): {
       if (validString(o['description'], MAX_GROUP_DESCRIPTION_LENGTH)) {
         group.description = o['description']
       }
+      if (o['smartShell'] === true) group.smartShell = true
       groups.push(group)
     }
   }
