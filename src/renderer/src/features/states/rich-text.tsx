@@ -24,5 +24,5 @@ export function withNodes(text: string, nodes: Record<string, ReactNode>): React
 
 /** A name from the database (field, command, user) inside a sentence. */
 export function Code({ children }: { children: ReactNode }): React.JSX.Element {
-  return <code className="font-mono text-fg break-all select-text">{children}</code>
+  return <code className="font-mono text-fg [overflow-wrap:anywhere] select-text">{children}</code>
 }

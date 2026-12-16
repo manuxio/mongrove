@@ -69,7 +69,7 @@ export function EmptyResultState({
                   {
                     field: <Code>{hint.field}</Code>,
                     suggestion: (
-                      <code className="font-mono break-all text-accent-text select-text">
+                      <code className="font-mono [overflow-wrap:anywhere] text-accent-text select-text">
                         {hint.suggestion}
                       </code>
                     )
