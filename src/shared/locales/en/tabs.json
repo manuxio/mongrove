@@ -6,7 +6,7 @@
   "tooltipShell": "{connection} › {database} › SmartShell",
   "close": "Close tab {title}",
   "closeShortcut": "Close (Ctrl+W, middle-click)",
-  "keyboardHint": "Arrow keys switch tabs, Ctrl+Shift+Left/Right moves the tab, Delete closes it, Shift+F10 opens its menu (move to a new window).",
+  "keyboardHint": "Arrow keys switch tabs, Ctrl+Shift+Left/Right moves the tab, Delete closes it, Shift+F10 opens its menu (move to a new window, close several tabs).",
   "allTabs": "All tabs",
   "allTabsCount": "{count, plural, one {All tabs (# open)} other {All tabs (# open)}}",
   "readOnly": "Read-only",
@@ -19,7 +19,16 @@
   "menu": {
     "label": "Actions for tab {title}",
     "moveToNewWindow": "Move to new window",
-    "close": "Close tab"
+    "close": "Close tab",
+    "closeAction": {
+      "others": "Close other tabs",
+      "right": "Close tabs to the right",
+      "left": "Close tabs to the left",
+      "otherCollections": "Close tabs of other collections",
+      "otherDatabases": "Close tabs of other databases",
+      "otherConnections": "Close tabs of other connections",
+      "all": "Close all tabs"
+    }
   },
   "restore": {
     "title": "Restore tabs?",

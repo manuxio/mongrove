@@ -30,6 +30,8 @@
     "showHistory": "Show the query history",
     "hideHistory": "Hide the query history",
     "closeTab": "Close the tab",
+    "closeOtherTabs": "Close the other tabs",
+    "closeAllTabs": "Close all tabs",
     "nextTab": "Next tab",
     "previousTab": "Previous tab",
     "moveTabToNewWindow": "Move the current tab to a new window",

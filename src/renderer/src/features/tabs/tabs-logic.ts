@@ -1,4 +1,4 @@
-import type { Tab } from './types'
+import { tabCollection, type Tab } from './types'
 
 /** Pure state transitions of the tab list, used by the tabs store (and its tests). */
 export interface TabsSnapshot {
@@ -36,6 +36,22 @@ export function removeTabs(state: TabsSnapshot, predicate: (tab: Tab) => boolean
 
 export function closeTabById(state: TabsSnapshot, id: string): TabsSnapshot {
   return removeTabs(state, (t) => t.id === id)
+}
+
+/**
+ * Removes the tabs in `ids`. The active tab stays active when it is kept; otherwise
+ * `activate` becomes active when it is kept, else the usual neighbour (see `removeTabs`).
+ */
+export function closeTabsById(
+  state: TabsSnapshot,
+  ids: ReadonlySet<string>,
+  activate?: string | null
+): TabsSnapshot {
+  const next = removeTabs(state, (t) => ids.has(t.id))
+  if (next === state || next.activeTabId === state.activeTabId) return next
+  if (activate && next.tabs.some((t) => t.id === activate))
+    return { ...next, activeTabId: activate }
+  return next
 }
 
 /** Moves the tab at `from` to index `to` (both clamped to the list). */
@@ -101,4 +117,64 @@ export function insertTabs(
   const active =
     activeTabId && tabs.some((t) => t.id === activeTabId) ? activeTabId : (fresh[0]?.id ?? null)
   return { tabs, activeTabId: active }
+}
+
+/** The bulk close actions of a tab's context menu (features/tab-close-actions.md). */
+export type CloseAction =
+  'others' | 'right' | 'left' | 'otherCollections' | 'otherDatabases' | 'otherConnections' | 'all'
+
+/** Menu order of the bulk close actions. */
+export const CLOSE_ACTIONS: readonly CloseAction[] = [
+  'others',
+  'right',
+  'left',
+  'otherCollections',
+  'otherDatabases',
+  'otherConnections',
+  'all'
+]
+
+/**
+ * The ids of the tabs that `action`, chosen on the tab `clickedId`, closes, in strip order.
+ * Empty when the action would close nothing (the menu disables it) or when the clicked tab
+ * is not in the list. "Other collections" keeps the tabs on the clicked tab's collection
+ * (same connection and database): a SmartShell tab has no collection, so it closes nothing.
+ */
+export function tabsToClose(
+  tabs: readonly Tab[],
+  clickedId: string,
+  action: CloseAction
+): string[] {
+  const index = tabs.findIndex((t) => t.id === clickedId)
+  const clicked = tabs[index]
+  if (!clicked) return []
+  const sameDatabase = (t: Tab): boolean =>
+    t.connectionId === clicked.connectionId && t.database === clicked.database
+  const collection = tabCollection(clicked)
+  let close: (t: Tab, i: number) => boolean
+  switch (action) {
+    case 'others':
+      close = (_t, i) => i !== index
+      break
+    case 'right':
+      close = (_t, i) => i > index
+      break
+    case 'left':
+      close = (_t, i) => i < index
+      break
+    case 'otherCollections':
+      if (collection === null) return []
+      close = (t) => !sameDatabase(t) || tabCollection(t) !== collection
+      break
+    case 'otherDatabases':
+      close = (t) => !sameDatabase(t)
+      break
+    case 'otherConnections':
+      close = (t) => t.connectionId !== clicked.connectionId
+      break
+    case 'all':
+      close = () => true
+      break
+  }
+  return tabs.filter(close).map((t) => t.id)
 }
