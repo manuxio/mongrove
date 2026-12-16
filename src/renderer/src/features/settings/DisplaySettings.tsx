@@ -41,8 +41,8 @@ export function CodeFontSetting({ settings, update }: Props): React.JSX.Element 
   return (
     <SettingRow label={t('codeFont.label')} hint={t('codeFont.hint')}>
       {(a11y) => (
-        <div className="flex max-w-[22rem] flex-wrap gap-2 sm:flex-nowrap">
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+          <div className="w-full min-w-0 max-w-[16rem]">
             <RowSelect
               value={settings.codeFont}
               onChange={(value) => {
@@ -67,7 +67,7 @@ export function CodeFontSetting({ settings, update }: Props): React.JSX.Element 
               value: String(size),
               label: size === 0 ? t('codeFont.size.auto') : t('codeFont.size.option', { size })
             }))}
-            className="w-28 shrink-0"
+            className="shrink-0"
           />
         </div>
       )}
