@@ -15,6 +15,7 @@ import {
   saveDialogFormat,
   stepComplete,
   toggleIn,
+  withFormat,
   type ExportInit
 } from './export-model'
 import {
@@ -166,13 +167,18 @@ describe('export model', () => {
     expect(safeFileName('..')).toBe('export')
   })
 
-  it('names zipped exports', () => {
+  it('names Excel and zipped exports; Excel drops gzip', () => {
     const init: ExportInit = { origin: 'tree', connectionId: 'c', database: 'db', collection: 'a' }
     const draft = initialDraft(init)
-    const zipped = { ...draft, options: { ...draft.options, compression: 'zip' as const } }
+    const gz = { ...draft, options: { ...draft.options, compression: 'gzip' as const } }
+    const excel = withFormat(gz, 'xlsx')
+    expect(excel.options.compression).toBe('none')
+    expect(defaultFileName(init, excel)).toBe('a.xlsx')
+    expect(saveDialogFormat(init, excel)).toBe('xlsx')
+    expect(withFormat(gz, 'csv').options.compression).toBe('gzip')
+    const zipped = { ...excel, options: { ...excel.options, compression: 'zip' as const } }
     expect(defaultFileName(init, zipped)).toBe('a.zip')
     expect(saveDialogFormat(init, zipped)).toBe('zip')
-    expect(saveDialogFormat(init, draft)).toBe('json')
     expect(buildExportRequest(init, { ...zipped, path: 'C:/a.zip' }, false)?.target).toEqual({
       kind: 'file',
       path: 'C:/a.zip'

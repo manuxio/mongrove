@@ -1,6 +1,7 @@
 /**
- * Test helpers of import / export: zip readers to check the zip writer's output, and a
- * document with every BSON type. Not imported by production code.
+ * Test helpers of import / export: zip readers to check the zip writer's output, a strict
+ * little XML parser for Excel parts, and a document with every BSON type. Not imported by
+ * production code.
  */
 import { inflateRawSync, crc32 } from 'node:zlib'
 import yauzl, { type Entry } from 'yauzl'
@@ -100,4 +101,96 @@ export async function unzipAll(path: string): Promise<Map<string, Buffer>> {
     zip.readEntry()
   })
   return files
+}
+
+export interface XmlNode {
+  name: string
+  attributes: Record<string, string>
+  children: XmlNode[]
+  text: string
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (match, name: string) => {
+    if (name.startsWith('#x')) return String.fromCodePoint(parseInt(name.slice(2), 16))
+    if (name.startsWith('#')) return String.fromCodePoint(parseInt(name.slice(1), 10))
+    const value = ENTITIES[name]
+    if (value === undefined) throw new Error(`Unknown entity ${match}`)
+    return value
+  })
+}
+
+/**
+ * A small strict XML parser for the tests: elements, attributes, text and the five
+ * entities; throws on mismatched tags, stray `<` / `&` and characters XML 1.0 forbids.
+ */
+export function parseXml(xml: string): XmlNode {
+  // eslint-disable-next-line no-control-regex -- control characters are what it checks
+  if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(xml)) throw new Error('Invalid character')
+  const body = xml.replace(/^<\?xml[^?]*\?>\s*/, '')
+  const root: XmlNode = { name: '#root', attributes: {}, children: [], text: '' }
+  const stack: XmlNode[] = [root]
+  const token = /<(\/?)([\w:.-]+)((?:\s+[\w:.-]+="[^"<]*")*)\s*(\/?)>|([^<]+)/gy
+  let match: RegExpExecArray | null
+  let consumed = 0
+  while ((match = token.exec(body)) !== null) {
+    consumed = token.lastIndex
+    const [, closing, name, attributeText, selfClosing, text] = match
+    const top = stack[stack.length - 1] as XmlNode
+    if (text !== undefined) {
+      if (/&(?!(#x[0-9a-f]+|#\d+|\w+);)/i.test(text)) throw new Error('Stray &')
+      top.text += decodeEntities(text)
+      continue
+    }
+    if (closing) {
+      if (top.name !== name) throw new Error(`Mismatched </${name}> for <${top.name}>`)
+      stack.pop()
+      continue
+    }
+    const attributes: Record<string, string> = {}
+    for (const [, key, value] of (attributeText ?? '').matchAll(/([\w:.-]+)="([^"]*)"/g)) {
+      attributes[key as string] = decodeEntities(value as string)
+    }
+    const node: XmlNode = { name: name as string, attributes, children: [], text: '' }
+    top.children.push(node)
+    if (!selfClosing) stack.push(node)
+  }
+  if (consumed !== body.length) throw new Error(`Unparsed XML at ${consumed}`)
+  if (stack.length !== 1 || root.children.length !== 1) throw new Error('Unclosed elements')
+  return root.children[0] as XmlNode
+}
+
+/** Descendants of a node with a tag name (depth first). */
+export function findAll(node: XmlNode, name: string): XmlNode[] {
+  const found: XmlNode[] = []
+  for (const child of node.children) {
+    if (child.name === name) found.push(child)
+    found.push(...findAll(child, name))
+  }
+  return found
+}
+
+export interface SheetCell {
+  ref: string
+  /** `n` (also dates), `b` or `inlineStr`. */
+  type: string
+  style: string | undefined
+  value: string
+}
+
+/** The cells of a worksheet, by reference (`A1`). */
+export function sheetCells(sheet: XmlNode): Map<string, SheetCell> {
+  const cells = new Map<string, SheetCell>()
+  for (const cell of findAll(sheet, 'c')) {
+    const ref = cell.attributes['r'] as string
+    const type = cell.attributes['t'] ?? 'n'
+    const value =
+      type === 'inlineStr'
+        ? (findAll(cell, 't')[0]?.text ?? '')
+        : (findAll(cell, 'v')[0]?.text ?? '')
+    cells.set(ref, { ref, type, style: cell.attributes['s'], value })
+  }
+  return cells
 }

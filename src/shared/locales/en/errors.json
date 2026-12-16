@@ -127,6 +127,7 @@
     "cancelled": "Cancelled.",
     "zipNoEntry": "The zip holds no JSON, NDJSON, CSV or BSON file.",
     "zipEntryRequired": "The zip holds several files: choose the one to import.",
-    "zipEntryUnreadable": "This file of the zip cannot be read (missing, encrypted or with an unknown compression)."
+    "zipEntryUnreadable": "This file of the zip cannot be read (missing, encrypted or with an unknown compression).",
+    "tooManyColumns": "Too many columns for an Excel sheet (16,384 at most): choose fewer fields."
   }
 }

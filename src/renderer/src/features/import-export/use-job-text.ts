@@ -1,6 +1,10 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { JobDocumentError, JobInfo } from '@shared/types/import-export'
+import {
+  EXCEL_MAX_CELL_CHARS,
+  type JobDocumentError,
+  type JobInfo
+} from '@shared/types/import-export'
 import { useFormat } from '@renderer/lib/i18n'
 import { durationParts } from './jobs-model'
 
@@ -102,6 +106,15 @@ export function useJobTexts(): (job: JobInfo) => JobTexts {
       } else if (job.state === 'done' && result) {
         if (job.kind === 'export') {
           outcome = t('jobs.exported', { count: result.documents, files: result.files.length })
+          if ((result.sheets ?? 0) > 1) {
+            outcome += ` ${t('jobs.sheets', { count: result.sheets ?? 0 })}`
+          }
+          if ((result.truncatedCells ?? 0) > 0) {
+            outcome += ` ${t('jobs.truncatedCells', {
+              count: result.truncatedCells ?? 0,
+              limit: formatNumber(EXCEL_MAX_CELL_CHARS)
+            })}`
+          }
         } else {
           outcome = t('jobs.imported', {
             inserted: result.inserted ?? 0,

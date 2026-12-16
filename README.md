@@ -29,7 +29,7 @@ Status: **in development**. Phases 0 and 1 of the [roadmap](ROADMAP.md) are done
 - Stage-by-stage aggregation editor with previews, and SmartShell, built on mongosh
 - Query history always within reach
 - Copy and paste documents from anywhere
-- JSON, CSV and BSON import/export with gzip and zip compression; GridFS browsing with audio playback
+- JSON, CSV and BSON import/export, Excel (.xlsx) export, gzip and zip compression; GridFS browsing with audio playback
 - Users and roles, server status and running operations
 - Protection for production environments: per-connection colour, warning bar, read-only mode
 - Built-in MCP server for AI assistants, with per-connection and per-database permissions and confirmation of every write

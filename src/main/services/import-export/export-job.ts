@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { EJSON } from 'bson'
 import {
   IMPORT_EXPORT_ERROR_CODES,
-  type DataFormat,
+  type ExportFormat,
   type ExportOptions,
   type JobResult
 } from '@shared/types/import-export'
@@ -18,6 +18,7 @@ import type { PreparedOutput } from './file-ports'
 import { JobFailure, type JobContext } from './job-manager'
 import { FileSink, type ChunkSink } from './sinks'
 import { createWriter } from './writers'
+import type { XlsxLimits } from './xlsx-writer'
 import { ZipWriter } from './zip-writer'
 
 /** Documents between two yields to the event loop (keeps IPC and the UI responsive). */
@@ -42,7 +43,7 @@ interface Destination {
   abort(): Promise<void>
 }
 
-function fileDestination(path: string, gzip: boolean, format: DataFormat): Destination {
+function fileDestination(path: string, gzip: boolean, format: ExportFormat): Destination {
   const written: FileSink[] = []
   return {
     async open(_name, kind) {
@@ -84,9 +85,11 @@ async function zipDestination(path: string): Promise<Destination> {
 
 export interface ExportJobInput {
   units: ExportUnit[]
-  format: DataFormat
+  format: ExportFormat
   options: ExportOptions
   output: PreparedOutput
+  /** Excel: lowered limits (tests). */
+  xlsxLimits?: XlsxLimits
 }
 
 /** The export job body; throws `JobFailure` (cancelled / failed) after removing its output. */
@@ -103,7 +106,15 @@ export async function runExport(input: ExportJobInput, context: JobContext): Pro
   const files: string[] = []
   let documents = 0
   let bytes = 0
-  const result = (): JobResult => ({ documents, errors: [], errorsTruncated: false, files })
+  let sheets = 0
+  let truncatedCells = 0
+  const result = (): JobResult => ({
+    documents,
+    errors: [],
+    errorsTruncated: false,
+    files,
+    ...(format === 'xlsx' ? { sheets, truncatedCells } : {})
+  })
 
   // Totals arrive in the background; the export does not wait for them.
   let totalKnown = true
@@ -129,7 +140,10 @@ export async function runExport(input: ExportJobInput, context: JobContext): Pro
       const current = `${unit.namespace.database}.${unit.namespace.collection}`
       context.progress({ current, step: i + 1, steps: units.length })
       const sink = await destination.open(name.data, 'data')
-      const writer = createWriter(format, options, sink)
+      const writer = createWriter(format, options, sink, {
+        sheetName: unit.namespace.collection,
+        ...(input.xlsxLimits ? { xlsxLimits: input.xlsxLimits } : {})
+      })
       const source = unit.open()
       const before = sink.bytes
       try {
@@ -141,6 +155,11 @@ export async function runExport(input: ExportJobInput, context: JobContext): Pro
           context.progress({ documents, bytes: bytes + (sink.bytes - before) })
         }
         await writer.end()
+        const summary = writer.summary?.()
+        if (summary) {
+          sheets += summary.sheets
+          truncatedCells += summary.truncatedCells
+        }
       } finally {
         await source.close()
       }

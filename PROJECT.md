@@ -145,6 +145,7 @@ Scope: single collection, several collections, whole database.
 | JSON Lines / NDJSON | ✔ | ✔ | one document per line |
 | CSV | ✔ | ✔ | choice of fields, delimiter, header row, flattening of sub-documents |
 | BSON (mongodump compatible) | ✔ | ✔ | `.bson` + `.metadata.json` (indexes), optional gzip |
+| Excel (`.xlsx`) | ✔ | — | typed cells (numbers, booleans, dates), header row, a new sheet past Excel's row limit |
 
 Every export format can be compressed with gzip or put in a zip file; imports read gzipped
 files and a file inside a zip.

@@ -37,7 +37,7 @@ export function ExportReviewStep({
   if (draft.format === 'json' || draft.format === 'ndjson') {
     rows.push([t('format.ejsonMode'), t(`format.${draft.options.ejson}`)])
   }
-  if (draft.format === 'csv' && draft.options.fields.length > 0) {
+  if ((draft.format === 'csv' || draft.format === 'xlsx') && draft.options.fields.length > 0) {
     rows.push([t('review.fields'), draft.options.fields.join(', ')])
   }
   if (draft.options.compression !== 'none') {

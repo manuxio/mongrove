@@ -79,13 +79,15 @@
       "json": "Array JSON",
       "ndjson": "JSON Lines",
       "csv": "CSV",
-      "bson": "BSON"
+      "bson": "BSON",
+      "xlsx": "Excel"
     },
     "descriptions": {
       "json": "Extended JSON, un solo file",
       "ndjson": "Un documento per riga",
       "csv": "Per Excel e report",
-      "bson": "Compatibile con mongorestore"
+      "bson": "Compatibile con mongorestore",
+      "xlsx": "Cartella di lavoro (.xlsx)"
     },
     "options": "Opzioni",
     "ejsonMode": "Modalità Extended JSON",
@@ -108,6 +110,8 @@
       "gzip": "gzip (.gz)",
       "zip": "zip (.zip)"
     },
+    "xlsxNoGzip": "Una cartella di lavoro Excel è già compressa, quindi gzip non è disponibile.",
+    "xlsxHint": "Numeri, booleani e date (UTC) diventano valori di Excel; gli altri tipi sono testo. Un foglio contiene 1.048.576 righe: le esportazioni più grandi continuano su un nuovo foglio.",
     "fieldsAuto": "Le colonne si ricavano dai primi documenti."
   },
   "delimiters": {
@@ -239,6 +243,8 @@
     "failedPlain": "Non riuscita.",
     "cancelled": "Annullata dopo {count, plural, one {# documento} other {# documenti}}.",
     "exported": "{count, plural, one {# documento esportato} other {# documenti esportati}} in {files, plural, one {# file} other {# file}}.",
+    "sheets": "Scritto su {count, plural, one {# foglio} other {# fogli}}.",
+    "truncatedCells": "{count, plural, one {# cella è stata troncata} other {# celle sono state troncate}} a {limit} caratteri.",
     "imported": "{inserted, number} inseriti, {upserted, number} upsert, {modified, number} sostituiti, {failed, number} non riusciti.",
     "indexErrors": "{count, plural, one {# indice non è stato creato} other {# indici non sono stati creati}}.",
     "documentError": "Documento {index, number}: {message}",

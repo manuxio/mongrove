@@ -291,9 +291,13 @@ describe('downloads', () => {
     ).toMatchObject({ ok: false, error: { code: IMPORT_EXPORT_ERROR_CODES.notSupported } })
   })
 
-  it('downloads zip-compressed files', async () => {
+  it('downloads Excel workbooks and zip-compressed files', async () => {
     const names: string[] = []
-    for (const [format, compression] of [['csv', 'zip']] as const) {
+    for (const [format, compression] of [
+      ['xlsx', 'none'],
+      ['csv', 'zip'],
+      ['xlsx', 'zip']
+    ] as const) {
       const started = await invoke<StartJobResponse>('bob', IPC.importExport.export, {
         connectionId: CONNECTION_ID,
         source: { kind: 'namespaces', namespaces: [{ database: 'tdb', collection: 'source' }] },
@@ -315,7 +319,11 @@ describe('downloads', () => {
       expect(res.status).toBe(200)
       expect(res.body.startsWith('PK')).toBe(true)
     }
-    expect(names).toEqual(['source.zip:source.csv'])
+    expect(names).toEqual([
+      'source.xlsx:source.xlsx',
+      'source.zip:source.csv',
+      'source.zip:source.xlsx'
+    ])
   })
 
   it('keeps files only under random names in the transfers folder', async () => {

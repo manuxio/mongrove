@@ -79,13 +79,15 @@
       "json": "JSON array",
       "ndjson": "JSON Lines",
       "csv": "CSV",
-      "bson": "BSON"
+      "bson": "BSON",
+      "xlsx": "Excel"
     },
     "descriptions": {
       "json": "Extended JSON, one file",
       "ndjson": "One document per line",
       "csv": "For Excel and reports",
-      "bson": "mongorestore compatible"
+      "bson": "mongorestore compatible",
+      "xlsx": "Workbook (.xlsx)"
     },
     "options": "Options",
     "ejsonMode": "Extended JSON mode",
@@ -108,6 +110,8 @@
       "gzip": "gzip (.gz)",
       "zip": "zip (.zip)"
     },
+    "xlsxNoGzip": "An Excel workbook is already compressed, so gzip is not offered.",
+    "xlsxHint": "Numbers, booleans and dates (UTC) become Excel values; other types are text. A sheet holds 1,048,576 rows: larger exports continue on a new sheet.",
     "fieldsAuto": "The columns are taken from the first documents."
   },
   "delimiters": {
@@ -239,6 +243,8 @@
     "failedPlain": "Failed.",
     "cancelled": "Cancelled after {count, plural, one {# document} other {# documents}}.",
     "exported": "{count, plural, one {# document} other {# documents}} exported to {files, plural, one {# file} other {# files}}.",
+    "sheets": "Written on {count, plural, one {# sheet} other {# sheets}}.",
+    "truncatedCells": "{count, plural, one {# cell was} other {# cells were}} cut to {limit} characters.",
     "imported": "{inserted, number} inserted, {upserted, number} upserted, {modified, number} replaced, {failed, number} failed.",
     "indexErrors": "{count, plural, one {# index} other {# indexes}} could not be created.",
     "documentError": "Document {index, number}: {message}",

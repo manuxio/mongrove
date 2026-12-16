@@ -96,7 +96,7 @@ describe('zip writer', () => {
     }
   })
 
-  it('writes into another sink', async () => {
+  it('writes into another sink (Excel workbooks)', async () => {
     const sink = new MemorySink()
     const zip = ZipWriter.into(sink)
     const entry = await zip.openEntry('x.xml')

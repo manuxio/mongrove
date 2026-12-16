@@ -18,10 +18,10 @@ import {
   type JobDocumentError,
   type StartJobResponse
 } from '@shared/types/import-export'
-import { IpcRequestError } from '../../ipc/errors'
+import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
 import { toQueryError } from '../query/mongo-errors'
-import { collectPaths } from './csv-values'
+import { collectPaths, valueAtPath } from './csv-values'
 import { runExport } from './export-job'
 import { exportUnits, type ExportUnit } from './export-sources'
 import { safeFileName, siblingMetadataPath } from './file-names'
@@ -30,6 +30,8 @@ import { indexesOfMetadata, openInput, readIndexMetadata, runImport } from './im
 import type { JobManager, JobOwner } from './job-manager'
 import { readDocuments, type ReaderInfo } from './readers'
 import { createWriter, MemorySink } from './writers'
+import { excelCell, previewText } from './xlsx-values'
+import type { XlsxLimits } from './xlsx-writer'
 import {
   chooseEntry,
   importableEntries,
@@ -46,6 +48,8 @@ export interface ImportExportServiceOptions {
   providerFor: (owner: JobOwner) => ClientProvider
   /** Whether drop-then-insert needs the collection name typed on this connection. */
   typedConfirmationRequired: (connectionId: string) => boolean | Promise<boolean>
+  /** Excel: lowered limits (tests). */
+  xlsxLimits?: XlsxLimits
 }
 
 /** Documents in an export preview. */
@@ -53,6 +57,15 @@ export const EXPORT_PREVIEW_DOCUMENTS = 3
 /** Documents in an import preview. */
 export const IMPORT_PREVIEW_DOCUMENTS = 5
 const MAX_LISTED_NAMESPACES = 20
+
+/** Excel preview: the header and the first rows as tab-separated cells. */
+function xlsxPreview(documents: Document[], fields: string[]): string {
+  const lines = [fields.join('\t')]
+  for (const document of documents) {
+    lines.push(fields.map((path) => previewText(excelCell(valueAtPath(document, path)))).join('\t'))
+  }
+  return `${lines.join('\n')}\n`
+}
 
 /** Where a BSON import's indexes come from (a file, or an entry of the same zip). */
 type MetadataSource = { kind: 'file'; path: string } | { kind: 'entry'; zip: string; entry: string }
@@ -87,6 +100,9 @@ export class ImportExportService {
     const units = this.units(owner, request)
     if (units.length === 0)
       throw new IpcRequestError('errors:ipc.invalidRequest', 'Nothing to export')
+    if (request.format === 'xlsx' && request.options.compression === 'gzip') {
+      throw invalidRequest('An Excel workbook is already compressed: choose none or zip')
+    }
     const first = units[0] as ExportUnit
     const multiFile = units.length > 1
     const gzipSuffix = request.options.compression === 'gzip' ? '.gz' : ''
@@ -117,7 +133,16 @@ export class ImportExportService {
       },
       {
         run: (context) =>
-          runExport({ units, format: request.format, options: request.options, output }, context),
+          runExport(
+            {
+              units,
+              format: request.format,
+              options: request.options,
+              output,
+              ...(this.options.xlsxLimits ? { xlsxLimits: this.options.xlsxLimits } : {})
+            },
+            context
+          ),
         ...(output.cleanup ? { cleanup: () => output.cleanup?.() ?? Promise.resolve() } : {})
       }
     )
@@ -148,6 +173,13 @@ export class ImportExportService {
         ? EJSON.stringify(documents[0], undefined, 2, { relaxed: false })
         : ''
       return { text, documents: documents.length }
+    }
+    if (request.format === 'xlsx') {
+      const fields =
+        request.options.fields.length > 0
+          ? request.options.fields
+          : collectPaths(documents, request.options.flatten)
+      return { text: xlsxPreview(documents, fields), documents: documents.length }
     }
     const sink = new MemorySink()
     const writer = createWriter(

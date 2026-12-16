@@ -127,6 +127,7 @@
     "cancelled": "Annullato.",
     "zipNoEntry": "Lo zip non contiene file JSON, NDJSON, CSV o BSON.",
     "zipEntryRequired": "Lo zip contiene più file: scegli quello da importare.",
-    "zipEntryUnreadable": "Questo file dello zip non si può leggere (assente, cifrato o con una compressione sconosciuta)."
+    "zipEntryUnreadable": "Questo file dello zip non si può leggere (assente, cifrato o con una compressione sconosciuta).",
+    "tooManyColumns": "Troppe colonne per un foglio Excel (al massimo 16.384): scegli meno campi."
   }
 }

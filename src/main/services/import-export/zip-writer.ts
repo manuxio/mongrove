@@ -39,7 +39,7 @@ interface EntryRecord {
   offset: number
 }
 
-/** Where the zip bytes go: a file of its own, or another sink. */
+/** Where the zip bytes go: a file of its own, or another sink (an Excel workbook). */
 interface ZipOutput {
   write(chunk: Buffer): Promise<void>
   end(): Promise<void>

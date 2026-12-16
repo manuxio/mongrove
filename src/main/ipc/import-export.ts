@@ -12,6 +12,7 @@ import {
   CSV_TYPE_MODES,
   DATA_FORMATS,
   EJSON_MODES,
+  EXPORT_FORMATS,
   IMPORT_MODES,
   MAX_CSV_FIELDS,
   MAX_EXPORT_NAMESPACES,
@@ -19,6 +20,7 @@ import {
   type Compression,
   type CsvDelimiter,
   type DataFormat,
+  type ExportFormat,
   type ExportOptions,
   type ExportPreviewRequest,
   type ExportRequest,
@@ -190,7 +192,7 @@ export function validateExportPreviewRequest(raw: unknown): ExportPreviewRequest
   return {
     connectionId: requireName(request, 'connectionId'),
     source: validateExportSource(request['source']),
-    format: oneOf<DataFormat>(DATA_FORMATS, request['format'], 'format'),
+    format: oneOf<ExportFormat>(EXPORT_FORMATS, request['format'], 'format'),
     options: validateExportOptions(request['options']),
     ...readPreference(request)
   }
@@ -285,7 +287,7 @@ export function validateSaveFileRequest(raw: unknown): SaveFileRequest {
   }
   return {
     defaultName: name,
-    format: oneOf([...DATA_FORMATS, 'zip'] as const, request['format'], 'format')
+    format: oneOf([...EXPORT_FORMATS, 'zip'] as const, request['format'], 'format')
   }
 }
 

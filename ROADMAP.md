@@ -89,6 +89,7 @@ See `features/server-mode.md`.
 - [x] Export JSON / NDJSON / CSV / BSON (collection, several collections, database)
 - [x] Export results from every result view (query, aggregation, SmartShell) in the same formats
 - [x] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
+- [x] Excel (.xlsx) export
 - [x] Compression choice (none / gzip / zip) for exports, ZIP64, import from a zip file
 - [x] Jobs with progress and cancel
 - [x] GridFS tab: list, search, download, preview and audio playback
