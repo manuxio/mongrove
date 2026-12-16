@@ -1,0 +1,28 @@
+{
+  "notice": {
+    "available": "{app} {version} is available",
+    "menuLabel": "{status}: update options",
+    "whatsNew": "What's new",
+    "download": "Download",
+    "skip": "Skip this version"
+  },
+  "notes": {
+    "title": "What's new in {app} {version}",
+    "published": "Published on {date}",
+    "openPage": "Open release page",
+    "empty": "This release has no notes.",
+    "manualInstall": "Mongrove does not download or install updates: download the installer with your browser and install it as usual, or ask your administrator."
+  },
+  "check": {
+    "button": "Check for updates",
+    "idle": "Updates have not been checked yet.",
+    "checking": "Checking for updates…",
+    "upToDate": "{app} is up to date.",
+    "available": "{app} {version} is available.",
+    "failedNetwork": "Could not check for updates: no connection to GitHub (offline or blocked by a proxy).",
+    "failedResponse": "Could not check for updates: GitHub sent an unexpected answer. Try again later.",
+    "lastChecked": "Last checked: {when}",
+    "automatic": "Check for updates automatically",
+    "automaticHint": "At most once a day, from GitHub Releases. Nothing is downloaded or installed. When off, Mongrove contacts GitHub only when you click Check for updates."
+  }
+}

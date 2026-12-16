@@ -118,7 +118,7 @@ See `features/server-mode.md`.
 - [ ] Settings still to add: history limit, fonts, density, copy format
 - [x] UI consistency: design tokens, base components and bundled fonts (see features/ui-consistency.md)
 - [ ] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
-- [ ] Installers for Windows, macOS, Linux
-- [ ] Release workflow: tag → build on the three systems → GitHub Release
-- [ ] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
+- [x] Installers for Windows, macOS, Linux (see docs/releasing.md)
+- [x] Release workflow: tag → build on the three systems → GitHub Release
+- [x] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
 - [x] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues), logo, splash screen and About credits (see features/branding.md)

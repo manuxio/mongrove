@@ -1,0 +1,28 @@
+{
+  "notice": {
+    "available": "È disponibile {app} {version}",
+    "menuLabel": "{status}: opzioni di aggiornamento",
+    "whatsNew": "Novità",
+    "download": "Scarica",
+    "skip": "Salta questa versione"
+  },
+  "notes": {
+    "title": "Novità di {app} {version}",
+    "published": "Pubblicata il {date}",
+    "openPage": "Apri la pagina della release",
+    "empty": "Questa release non ha note.",
+    "manualInstall": "Mongrove non scarica né installa aggiornamenti: scarica l'installer con il browser e installalo come al solito, oppure chiedi al tuo amministratore."
+  },
+  "check": {
+    "button": "Cerca aggiornamenti",
+    "idle": "Gli aggiornamenti non sono ancora stati controllati.",
+    "checking": "Ricerca aggiornamenti in corso…",
+    "upToDate": "{app} è aggiornato.",
+    "available": "È disponibile {app} {version}.",
+    "failedNetwork": "Impossibile cercare aggiornamenti: nessuna connessione a GitHub (offline o bloccata da un proxy).",
+    "failedResponse": "Impossibile cercare aggiornamenti: GitHub ha inviato una risposta inattesa. Riprova più tardi.",
+    "lastChecked": "Ultimo controllo: {when}",
+    "automatic": "Cerca aggiornamenti automaticamente",
+    "automaticHint": "Al massimo una volta al giorno, dalle release su GitHub. Non viene scaricato né installato nulla. Se disattivato, Mongrove contatta GitHub solo quando fai clic su Cerca aggiornamenti."
+  }
+}

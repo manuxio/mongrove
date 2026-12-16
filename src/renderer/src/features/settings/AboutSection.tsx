@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { BrandLogo } from '../../components/ui/BrandLogo'
+import { UpdateCheckPanel } from '../updates/UpdateCheckPanel'
 import { SettingsSection } from './SettingRow'
 import { useAppInfo } from './useAppInfo'
 
@@ -31,6 +32,7 @@ export function AboutSection(): React.JSX.Element {
           {info ? (platform ? t(`about.platforms.${platform}`) : info.platform) : fallback}
         </dd>
       </dl>
+      {info?.mode === 'desktop' && <UpdateCheckPanel />}
     </SettingsSection>
   )
 }

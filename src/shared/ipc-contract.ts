@@ -56,6 +56,7 @@ import type {
   WindowSession
 } from './types/session'
 import type { AppInfo, Settings, SettingsPatch } from './types/settings'
+import type { UpdateSkipRequest, UpdateStatus } from './types/updates'
 import type {
   DeleteDocumentsRequest,
   DeleteDocumentsResponse,
@@ -532,6 +533,14 @@ export const IPC = {
     cancelTransfer: 'gridfs:cancelTransfer',
     /** Server mode only: a one-time URL to POST a file to. */
     createUploadLink: 'gridfs:createUploadLink'
+  },
+  /** Desktop only: the update check (features/update-check.md). Never downloads anything. */
+  updates: {
+    status: 'updates:status',
+    /** Checks GitHub Releases now (Settings › About), whatever the automatic setting. */
+    check: 'updates:check',
+    /** "Skip this version": no status bar notice until a newer version comes out. */
+    skip: 'updates:skip'
   }
 } as const
 
@@ -597,6 +606,10 @@ export const IPC_EVENTS = {
   gridfs: {
     /** Progress of a desktop download or upload; sent only to the window that started it. */
     transfer: 'gridfs:transfer'
+  },
+  updates: {
+    /** Desktop: the update check state changed (every window). */
+    changed: 'updates:changed'
   }
 } as const
 
@@ -846,6 +859,9 @@ export interface InvokeContract {
     request: GridFsUploadLinkRequest
     response: GridFsUploadLinkResponse
   }
+  [IPC.updates.status]: { request: void; response: UpdateStatus }
+  [IPC.updates.check]: { request: void; response: UpdateStatus }
+  [IPC.updates.skip]: { request: UpdateSkipRequest; response: UpdateStatus }
 }
 
 export interface EventContract {
@@ -871,6 +887,7 @@ export interface EventContract {
   [IPC_EVENTS.jobs.removed]: JobRemovedEvent
   /** Sent only to the window that started the transfer. */
   [IPC_EVENTS.gridfs.transfer]: GridFsTransferProgress
+  [IPC_EVENTS.updates.changed]: UpdateStatus
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -1123,5 +1140,12 @@ export interface MongroveApi {
     /** Server mode only (rejects in the desktop app). */
     createUploadLink(request: GridFsUploadLinkRequest): Promise<GridFsUploadLinkResponse>
     onTransfer(callback: (progress: GridFsTransferProgress) => void): Unsubscribe
+  }
+  /** Desktop only (the server denies these channels). Nothing is downloaded or installed. */
+  updates: {
+    status(): Promise<UpdateStatus>
+    check(): Promise<UpdateStatus>
+    skip(version: string): Promise<UpdateStatus>
+    onChanged(callback: (status: UpdateStatus) => void): Unsubscribe
   }
 }

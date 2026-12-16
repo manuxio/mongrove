@@ -140,3 +140,7 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
 - 2026-12-15 — a global "Connection colour in the workspace" setting was tried and moved
   to each connection (see `features/connections-and-querying.md`); a `workspaceColor` field
   left in `settings.json` is ignored.
+- 2026-12-16 — new `updates` group (`checkAutomatically`, `skippedVersion`, `lastCheckAt`)
+  for the update check, validated field by field like the other groups; Settings › About
+  gets "Check for updates" and "Check for updates automatically" in the desktop app (see
+  `features/update-check.md`).

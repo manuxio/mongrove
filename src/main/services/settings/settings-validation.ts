@@ -19,8 +19,10 @@ import {
   type SettingsPatch,
   type ShellSettings,
   type ThemeSetting,
-  type UiScale
+  type UiScale,
+  type UpdateSettings
 } from '@shared/types/settings'
+import { parseSemver } from '@shared/semver'
 
 const LANGUAGES: readonly string[] = ['system', ...SUPPORTED_LANGUAGES]
 const THEMES: readonly string[] = ['system', 'light', 'dark']
@@ -67,8 +69,22 @@ const shellValidators: Validators<ShellSettings> = {
     (SHELL_LOCKED_TIME_LIMITS_MS as readonly unknown[]).includes(value)
 }
 
+/** Longest version string accepted as `updates.skippedVersion`. */
+const MAX_VERSION_LENGTH = 64
+
+const updatesValidators: Validators<UpdateSettings> = {
+  checkAutomatically: (value): value is boolean => typeof value === 'boolean',
+  skippedVersion: (value): value is string | null =>
+    value === null ||
+    (typeof value === 'string' &&
+      value.length <= MAX_VERSION_LENGTH &&
+      parseSemver(value) !== null),
+  lastCheckAt: (value): value is number | null =>
+    value === null || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 0)
+}
+
 /** Per-field validators of the flat (non-nested) settings. */
-const flatValidators: Validators<Omit<Settings, 'query' | 'reconnect' | 'shell'>> = {
+const flatValidators: Validators<Omit<Settings, 'query' | 'reconnect' | 'shell' | 'updates'>> = {
   language: isLanguageSetting,
   theme: isThemeSetting,
   accent: isAccentId,
@@ -83,7 +99,8 @@ const FLAT_KEYS = Object.keys(flatValidators) as FlatKey[]
 const groups = {
   query: queryValidators,
   reconnect: reconnectValidators,
-  shell: shellValidators
+  shell: shellValidators,
+  updates: updatesValidators
 } as const
 type GroupKey = keyof typeof groups
 const GROUP_KEYS = Object.keys(groups) as GroupKey[]
@@ -115,7 +132,8 @@ export function sanitizeSettings(raw: unknown): Settings {
       ...DEFAULT_SETTINGS.reconnect,
       ...pickValid(source['reconnect'], reconnectValidators)
     },
-    shell: { ...DEFAULT_SETTINGS.shell, ...pickValid(source['shell'], shellValidators) }
+    shell: { ...DEFAULT_SETTINGS.shell, ...pickValid(source['shell'], shellValidators) },
+    updates: { ...DEFAULT_SETTINGS.updates, ...pickValid(source['updates'], updatesValidators) }
   }
   for (const key of FLAT_KEYS) {
     if (!Object.hasOwn(source, key)) continue
@@ -150,6 +168,10 @@ export function sanitizeSettingsPatch(raw: unknown): SettingsPatch | null {
     const shell = pickValid(raw['shell'], shellValidators)
     if (Object.keys(shell).length > 0) patch.shell = shell
   }
+  if (Object.hasOwn(raw, 'updates')) {
+    const updates = pickValid(raw['updates'], updatesValidators)
+    if (Object.keys(updates).length > 0) patch.updates = updates
+  }
   return patch
 }
 
@@ -160,7 +182,8 @@ export function mergeSettings(current: Settings, patch: SettingsPatch): Settings
     ...patch,
     query: { ...current.query, ...patch.query },
     reconnect: { ...current.reconnect, ...patch.reconnect },
-    shell: { ...current.shell, ...patch.shell }
+    shell: { ...current.shell, ...patch.shell },
+    updates: { ...current.updates, ...patch.updates }
   })
 }
 
@@ -181,7 +204,8 @@ export function cloneSettings(settings: Settings): Settings {
     ...settings,
     query: { ...settings.query },
     reconnect: { ...settings.reconnect },
-    shell: { ...settings.shell }
+    shell: { ...settings.shell },
+    updates: { ...settings.updates }
   }
 }
 

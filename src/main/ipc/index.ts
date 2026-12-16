@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, webContents } from 'electron'
+import { app, BrowserWindow, ipcMain, net, webContents } from 'electron'
+import { UpdateService } from '../services/updates/update-service'
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { ShellOutputEvent } from '@shared/types/shell'
 import type { AppInfo } from '@shared/types/settings'
@@ -85,7 +86,68 @@ export function getAppInfo(): AppInfo {
     user: null,
     version: app.getVersion(),
     platform: process.platform,
-    systemLocale: app.getSystemLocale()
+    systemLocale: app.getSystemLocale(),
+    runtime: {
+      osVersion: getSystemVersion(),
+      arch: process.arch,
+      electron: process.versions.electron,
+      chrome: process.versions.chrome,
+      node: process.versions.node
+    }
+  }
+}
+
+/** The OS release as Electron reports it ("10.0.26100", "15.1.0", "6.8.0-45-generic"). */
+function getSystemVersion(): string {
+  return process.getSystemVersion()
+}
+
+/** First automatic update check this long after start, so it never slows the startup. */
+const UPDATE_START_DELAY_MS = 10_000
+
+/**
+ * The update check of the desktop app (features/update-check.md): `net.fetch` (Chromium's
+ * network stack, so the system proxy is used), events to every window. Automatic checks run
+ * only in packaged builds; the Settings button works everywhere.
+ */
+function createDesktopUpdates(settingsService: SettingsService): {
+  service: UpdateService
+  dispose: () => void
+} {
+  const service = new UpdateService({
+    currentVersion: app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    linuxPackage: process.env['APPIMAGE'] ? 'appimage' : 'deb',
+    fetch: (url, init) => net.fetch(url, init),
+    settings: {
+      get: () => settingsService.get().updates,
+      set: (patch) => settingsService.set({ updates: patch })
+    },
+    onChange: (status) => broadcastToAllWindows(IPC_EVENTS.updates.changed, status)
+  })
+  let previous = settingsService.get().updates
+  const stopFollowing = settingsService.onChange((settings) => {
+    const next = settings.updates
+    const turnedOn = next.checkAutomatically && !previous.checkAutomatically
+    const skipChanged = next.skippedVersion !== previous.skippedVersion
+    previous = next
+    if (turnedOn && app.isPackaged) void service.checkIfDue()
+    else if (skipChanged) broadcastToAllWindows(IPC_EVENTS.updates.changed, service.status())
+  })
+  let stopTimer = (): void => undefined
+  const startTimer = app.isPackaged
+    ? setTimeout(() => {
+        stopTimer = service.start()
+      }, UPDATE_START_DELAY_MS)
+    : null
+  return {
+    service,
+    dispose: () => {
+      if (startTimer) clearTimeout(startTimer)
+      stopTimer()
+      stopFollowing()
+    }
   }
 }
 
@@ -111,6 +173,7 @@ export interface RegisterIpcOptions {
   grants: PathGrants
   gridFs?: GridFsDesktopDeps
   mcp?: McpIpcDependencies
+  updates?: UpdateService
   trust: SenderTrust
 }
 
@@ -261,6 +324,8 @@ export async function setupMainProcess(
     history: historyService,
     windowManager
   })
+  // Update check (features/update-check.md): notify only, never download.
+  const updates = createDesktopUpdates(settingsService)
   const disposeIpc = registerIpc({
     settingsService,
     connections,
@@ -289,6 +354,7 @@ export async function setupMainProcess(
       emit: sendTransferProgress
     },
     mcp: { service: mcp.service, prompts: mcp.prompts, connections },
+    updates: updates.service,
     trust: { rendererDir: options.rendererDir, devServerUrl: options.devServerUrl }
   })
   const stopShellWiring = [
@@ -322,6 +388,7 @@ export async function setupMainProcess(
   }
   const dispose = (): void => {
     stopRetaining()
+    updates.dispose()
     gridFsTransfers.cancelAll()
     stopShellWiring.forEach((stop) => stop())
     disposeIpc()

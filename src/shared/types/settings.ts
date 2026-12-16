@@ -75,6 +75,15 @@ export interface ShellSettings {
   lockedTimeLimitMs: number
 }
 
+export interface UpdateSettings {
+  /** Check GitHub Releases at most once a day (features/update-check.md). */
+  checkAutomatically: boolean
+  /** "Skip this version": no status bar notice for this version (semver, no "v"). */
+  skippedVersion: string | null
+  /** Epoch ms of the last check, for the once-a-day rule. */
+  lastCheckAt: number | null
+}
+
 /** User settings persisted by main in userData/settings.json. */
 export interface Settings {
   language: LanguageSetting
@@ -86,17 +95,20 @@ export interface Settings {
   query: QuerySettings
   reconnect: ReconnectSettings
   shell: ShellSettings
+  /** Update check of the desktop app (unused in server mode). */
+  updates: UpdateSettings
 }
 
 /**
  * A settings patch: top-level fields replace the current value, nested groups (`query`,
- * `reconnect`, `shell`) are merged field by field.
+ * `reconnect`, `shell`, `updates`) are merged field by field.
  */
 export type SettingsPatch = Partial<
-  Omit<Settings, 'query' | 'reconnect' | 'shell'> & {
+  Omit<Settings, 'query' | 'reconnect' | 'shell' | 'updates'> & {
     query: Partial<QuerySettings>
     reconnect: Partial<ReconnectSettings>
     shell: Partial<ShellSettings>
+    updates: Partial<UpdateSettings>
   }
 >
 
@@ -117,6 +129,12 @@ export const DEFAULT_SHELL_SETTINGS: ShellSettings = {
   lockedTimeLimitMs: DEFAULT_SHELL_LOCKED_TIME_LIMIT_MS
 }
 
+export const DEFAULT_UPDATE_SETTINGS: UpdateSettings = {
+  checkAutomatically: true,
+  skippedVersion: null,
+  lastCheckAt: null
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   theme: 'system',
@@ -125,7 +143,8 @@ export const DEFAULT_SETTINGS: Settings = {
   tabStyle: 'raised',
   query: DEFAULT_QUERY_SETTINGS,
   reconnect: DEFAULT_RECONNECT_SETTINGS,
-  shell: DEFAULT_SHELL_SETTINGS
+  shell: DEFAULT_SHELL_SETTINGS,
+  updates: DEFAULT_UPDATE_SETTINGS
 }
 
 /** Runtime: the Electron desktop app or the web server (features/server-mode.md). */
@@ -139,4 +158,19 @@ export interface AppInfo {
   platform: string
   /** Locale reported by the OS, e.g. "it-IT". */
   systemLocale: string
+  /**
+   * Runtime details for bug reports (Settings › About). Desktop: OS release, CPU
+   * architecture and the Electron, Chrome and Node versions. Absent in server mode.
+   */
+  runtime?: AppRuntimeInfo
+}
+
+export interface AppRuntimeInfo {
+  /** OS release, e.g. "10.0.26100". */
+  osVersion: string
+  /** CPU architecture, e.g. "x64", "arm64". */
+  arch: string
+  electron: string
+  chrome: string
+  node: string
 }
