@@ -30,6 +30,8 @@
     "showHistory": "Mostra la cronologia delle query",
     "hideHistory": "Nascondi la cronologia delle query",
     "closeTab": "Chiudi la scheda",
+    "closeOtherTabs": "Chiudi le altre schede",
+    "closeAllTabs": "Chiudi tutte le schede",
     "nextTab": "Scheda successiva",
     "previousTab": "Scheda precedente",
     "moveTabToNewWindow": "Sposta la scheda corrente in una nuova finestra",

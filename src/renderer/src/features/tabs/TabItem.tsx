@@ -4,7 +4,7 @@ import { ContextMenu } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import { CloseIcon } from '../../app/icons'
 import { IconButton } from '../../components/ui/IconButton'
-import { MENU_CONTENT, MENU_ITEM } from '../../components/ui/menu'
+import { MENU_CONTENT, MENU_ITEM, MENU_SEPARATOR } from '../../components/ui/menu'
 import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useSavedConnection } from '../connections/store'
 import { tabElementId, tabPanelId } from './ids'
@@ -14,6 +14,7 @@ import { useTabsStore } from './store'
 import { beginTabDrag, endTabDrag, moveTabToNewWindow } from './transfer'
 import type { Tab } from './types'
 import { requestCloseTab } from './close-guard'
+import { TabCloseMenuItems } from './TabCloseMenuItems'
 import { useTabTitle } from './useTabTitle'
 
 const BASE = 'flex max-w-64 shrink-0 cursor-default items-center gap-1.5 pr-1 pl-3 select-none'
@@ -88,7 +89,7 @@ interface TabItemProps {
  * One tab: env label, collection name, close button; the selected tab's look follows the
  * tab style setting (connection colour bar, card, underline, tint or inverted).
  * Draggable (reorder, move to another window or out to a new one); right-click or
- * Shift+F10 opens its menu (move to a new window, close).
+ * Shift+F10 opens its menu (move to a new window, close it or several tabs).
  */
 export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): React.JSX.Element {
   const { t } = useTranslation('tabs')
@@ -156,9 +157,8 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
               {t('menu.moveToNewWindow')}
             </ContextMenu.Item>
           )}
-          <ContextMenu.Item className={MENU_ITEM} onSelect={close}>
-            {t('menu.close')}
-          </ContextMenu.Item>
+          {canMoveOut && <ContextMenu.Separator className={MENU_SEPARATOR} />}
+          <TabCloseMenuItems tabId={tab.id} />
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>

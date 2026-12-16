@@ -13,7 +13,7 @@ import { updateQueryTab } from '../query/store'
 import { useSettingsDialog } from '../settings/dialog-store'
 import { openShell } from '../shell/open'
 import { useActiveShellTarget } from '../shell/useActiveShellTarget'
-import { requestCloseTab } from '../tabs/close-guard'
+import { requestCloseTab, requestCloseTabs } from '../tabs/close-guard'
 import { useTabsStore } from '../tabs/store'
 import { canMoveToNewWindow, moveTabToNewWindow } from '../tabs/transfer'
 import type { CommandItem } from './palette-sources'
@@ -80,6 +80,12 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
   if (active) {
     const tabId = active.id
     add('closeTab', t('command.closeTab'), () => requestCloseTab(tabId), t('shortcut.closeTab'))
+    if (tabs.length > 1) {
+      add('closeOtherTabs', t('command.closeOtherTabs'), () => {
+        void requestCloseTabs(tabId, 'others')
+      })
+    }
+    add('closeAllTabs', t('command.closeAllTabs'), () => void requestCloseTabs(tabId, 'all'))
   }
   if (tabs.length > 1) {
     add(

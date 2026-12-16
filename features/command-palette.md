@@ -68,6 +68,8 @@ listed.
 | Change the tree text size | *aA* in the sidebar | always |
 | Show / Hide the query history | Ctrl+H | always |
 | Close the tab | Ctrl+W (asks first when there are pending changes) | a tab is open |
+| Close the other tabs | tab menu › *Close other tabs* (features/tab-close-actions.md) | two tabs or more |
+| Close all tabs | tab menu › *Close all tabs* | a tab is open |
 | Next tab / Previous tab | Ctrl+Tab / Ctrl+Shift+Tab | two tabs or more |
 | Move the current tab to a new window | tab menu | desktop app, two tabs or more |
 | New window | File › New window (Ctrl+Shift+N); a new browser tab in server mode | always |
@@ -144,3 +146,4 @@ non-reopenable entries left out).
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — *Close the other tabs* and *Close all tabs* commands (features/tab-close-actions.md) (@manuxio)

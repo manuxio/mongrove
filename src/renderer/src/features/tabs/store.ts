@@ -26,6 +26,7 @@ import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
   addTab,
   closeTabById,
+  closeTabsById,
   cycleTabId,
   disconnectedConnections,
   insertTabs,
@@ -66,6 +67,12 @@ export interface TabsState {
   /** The shell's current database changed (`use`): the tab follows it. */
   setShellDatabase: (id: string, database: string) => void
   closeTab: (id: string) => void
+  /**
+   * Closes several tabs at once (bulk close actions, features/tab-close-actions.md), each
+   * with the same clean-up as `closeTab`. When the active tab goes away, `activate` becomes
+   * active if it is still open. No confirmation: callers deal with pending changes first.
+   */
+  closeTabs: (ids: readonly string[], activate?: string | null) => void
   /** Closes every tab of a connection (used when it is disconnected). */
   closeConnectionTabs: (connectionId: string) => void
   activateTab: (id: string) => void
@@ -88,6 +95,15 @@ export interface TabsState {
    * effects (its state now lives in the other window).
    */
   removeMovedTab: (id: string) => void
+}
+
+/** The per-tab state a user-closed tab leaves behind. */
+function cleanUpClosedTab(id: string): void {
+  useAggregationStore.getState().removeTab(id)
+  // Closing the tab ends its shell process.
+  closeShellSession(id)
+  // Pending changes and selection live in memory only.
+  useDocumentsStore.getState().removeTab(id)
 }
 
 export function newTabId(): string {
@@ -201,11 +217,15 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
 
   closeTab(id) {
     set((state) => closeTabById(state, id))
-    useAggregationStore.getState().removeTab(id)
-    // Closing the tab ends its shell process.
-    closeShellSession(id)
-    // Pending changes and selection live in memory only.
-    useDocumentsStore.getState().removeTab(id)
+    cleanUpClosedTab(id)
+  },
+
+  closeTabs(ids, activate) {
+    const closing = new Set(ids)
+    const closed = get().tabs.filter((t) => closing.has(t.id))
+    if (closed.length === 0) return
+    set((state) => closeTabsById(state, closing, activate))
+    for (const tab of closed) cleanUpClosedTab(tab.id)
   },
 
   closeConnectionTabs(connectionId) {

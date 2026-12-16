@@ -6,7 +6,7 @@
   "tooltipShell": "{connection} › {database} › SmartShell",
   "close": "Chiudi la scheda {title}",
   "closeShortcut": "Chiudi (Ctrl+W, clic centrale)",
-  "keyboardHint": "Le frecce cambiano scheda, Ctrl+Maiusc+Sinistra/Destra sposta la scheda, Canc la chiude, Maiusc+F10 apre il suo menu (sposta in una nuova finestra).",
+  "keyboardHint": "Le frecce cambiano scheda, Ctrl+Maiusc+Sinistra/Destra sposta la scheda, Canc la chiude, Maiusc+F10 apre il suo menu (sposta in una nuova finestra, chiudi più schede).",
   "allTabs": "Tutte le schede",
   "allTabsCount": "{count, plural, one {Tutte le schede (# aperta)} other {Tutte le schede (# aperte)}}",
   "readOnly": "Sola lettura",
@@ -19,7 +19,16 @@
   "menu": {
     "label": "Azioni per la scheda {title}",
     "moveToNewWindow": "Sposta in una nuova finestra",
-    "close": "Chiudi scheda"
+    "close": "Chiudi scheda",
+    "closeAction": {
+      "others": "Chiudi le altre schede",
+      "right": "Chiudi le schede a destra",
+      "left": "Chiudi le schede a sinistra",
+      "otherCollections": "Chiudi le schede delle altre collezioni",
+      "otherDatabases": "Chiudi le schede degli altri database",
+      "otherConnections": "Chiudi le schede delle altre connessioni",
+      "all": "Chiudi tutte le schede"
+    }
   },
   "restore": {
     "title": "Ripristinare le schede?",
