@@ -13,10 +13,38 @@ export interface PipelineStageText {
   body: string
 }
 
+/**
+ * The aggregate command's options set in the editor's Options panel, as typed. Main parses the
+ * document fields again with the shared parser (`src/shared/aggregation/options.ts`).
+ * Timeout and read preference are separate (`QueryOptions`, in the toolbar).
+ */
+export interface AggregationOptionsText {
+  /** Lets stages spill to disk. On by default. */
+  allowDiskUse: boolean
+  /** Collation document in shell syntax; empty = none. */
+  collation: string
+  /** Index name, or key-pattern document in shell syntax; empty = none. */
+  hint: string
+  /** Variables document (`let`, MongoDB 5.0+) in shell syntax; empty = none. */
+  let: string
+  /** Skips document validation on the `$out` / `$merge` target (write runs only). */
+  bypassDocumentValidation: boolean
+}
+
+export const DEFAULT_AGGREGATION_OPTIONS: Readonly<AggregationOptionsText> = {
+  allowDiskUse: true,
+  collation: '',
+  hint: '',
+  let: '',
+  bypassDocumentValidation: false
+}
+
 /** Common part of every aggregation request: the collection, options and enabled stages. */
 export interface AggregationRequestBase extends CollectionRef, QueryOptions {
   /** Enabled stages, in order. */
   stages: PipelineStageText[]
+  /** Options panel; absent = `DEFAULT_AGGREGATION_OPTIONS`. */
+  options?: AggregationOptionsText
 }
 
 /** One page of the pipeline's result. `$out` / `$merge` are refused here. */

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { buildAggregateJavaCode } from './java'
-import { comments, simple, target, typed, withInvalid } from './test-helpers'
+import {
+  allOptions,
+  comments,
+  diskOnly,
+  hintDocument,
+  noOptions,
+  simple,
+  target,
+  typed,
+  withInvalid
+} from './test-helpers'
 
 describe('buildAggregateJavaCode', () => {
   it('prints a complete program for a simple pipeline', () => {
@@ -75,5 +85,81 @@ describe('buildAggregateJavaCode', () => {
     expect(buildAggregateJavaCode(target, [], comments)).toContain(
       '            List<Document> pipeline = Arrays.asList();'
     )
+  })
+
+  describe('options', () => {
+    const plain = buildAggregateJavaCode(target, simple, comments)
+
+    it('leaves the code unchanged without options to write', () => {
+      expect(buildAggregateJavaCode(target, simple, comments, undefined)).toBe(plain)
+      expect(buildAggregateJavaCode(target, simple, comments, noOptions)).toBe(plain)
+    })
+
+    it('writes allowDiskUse alone', () => {
+      const program = buildAggregateJavaCode(target, simple, comments, diskOnly)
+      expect(program).toContain(
+        [
+          '            AggregateIterable<Document> documents = collection.aggregate(pipeline)',
+          '                    .allowDiskUse(true);'
+        ].join('\n')
+      )
+      expect(program).not.toContain('com.mongodb.client.model')
+    })
+
+    it('writes every option with its BSON types', () => {
+      const program = buildAggregateJavaCode(target, simple, comments, allOptions)
+      for (const name of [
+        'com.mongodb.client.model.Collation',
+        'com.mongodb.client.model.CollationStrength',
+        'java.time.Instant',
+        'java.util.Date'
+      ]) {
+        expect(program).toContain(`import ${name};`)
+      }
+      expect(program).toContain(
+        [
+          '            Collation collation = Collation.builder()',
+          '                    .locale("en")',
+          '                    .collationStrength(CollationStrength.fromInt(2))',
+          '                    .build();',
+          '            Document variables = new Document("since", Date.from(Instant.parse("2024-01-02T03:04:05.000Z")));',
+          '',
+          '            AggregateIterable<Document> documents = collection.aggregate(pipeline)',
+          '                    .allowDiskUse(true)',
+          '                    .collation(collation)',
+          '                    .hintString("status_1")',
+          '                    .let(variables)',
+          '                    .bypassDocumentValidation(true);'
+        ].join('\n')
+      )
+    })
+
+    it('writes a key-pattern hint as a Document', () => {
+      const program = buildAggregateJavaCode(target, simple, comments, hintDocument)
+      expect(program).toContain(
+        '            Document hint = new Document("status", 1).append("at", -1);'
+      )
+      expect(program).toContain('                    .hint(hint)\n')
+    })
+
+    it('maps the enum-typed collation fields to their builder setters', () => {
+      const program = buildAggregateJavaCode(target, simple, comments, {
+        allowDiskUse: false,
+        bypassDocumentValidation: false,
+        collation: { locale: 'fr', caseFirst: 'upper', alternate: 'shifted', backwards: true }
+      })
+      expect(program).toContain('import com.mongodb.client.model.CollationAlternate;')
+      expect(program).toContain('import com.mongodb.client.model.CollationCaseFirst;')
+      expect(program).toContain(
+        [
+          '            Collation collation = Collation.builder()',
+          '                    .locale("fr")',
+          '                    .collationCaseFirst(CollationCaseFirst.fromString("upper"))',
+          '                    .collationAlternate(CollationAlternate.fromString("shifted"))',
+          '                    .backwards(true)',
+          '                    .build();'
+        ].join('\n')
+      )
+    })
   })
 })

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { buildAggregatePythonCode } from './python'
-import { comments, simple, target, typed, withInvalid } from './test-helpers'
+import {
+  allOptions,
+  comments,
+  diskOnly,
+  hintDocument,
+  noOptions,
+  simple,
+  target,
+  typed,
+  withInvalid
+} from './test-helpers'
 
 describe('buildAggregatePythonCode', () => {
   it('prints a complete program for a simple pipeline', () => {
@@ -51,5 +61,44 @@ describe('buildAggregatePythonCode', () => {
 
   it('prints an empty pipeline', () => {
     expect(buildAggregatePythonCode(target, [], comments)).toContain('\npipeline = []\n')
+  })
+
+  describe('options', () => {
+    const plain = buildAggregatePythonCode(target, simple, comments)
+
+    it('leaves the code unchanged without options to write', () => {
+      expect(buildAggregatePythonCode(target, simple, comments, undefined)).toBe(plain)
+      expect(buildAggregatePythonCode(target, simple, comments, noOptions)).toBe(plain)
+    })
+
+    it('writes allowDiskUse alone as a keyword argument', () => {
+      expect(buildAggregatePythonCode(target, simple, comments, diskOnly)).toContain(
+        'for document in collection.aggregate(pipeline, allowDiskUse=True):\n'
+      )
+    })
+
+    it('writes every option with its BSON types', () => {
+      const program = buildAggregatePythonCode(target, simple, comments, allOptions)
+      expect(program).toContain('from datetime import datetime, timezone')
+      expect(program).toContain(
+        [
+          'for document in collection.aggregate(',
+          '    pipeline,',
+          '    allowDiskUse=True,',
+          '    collation={"locale": "en", "strength": 2},',
+          '    hint="status_1",',
+          '    let={"since": datetime(2024, 1, 2, 3, 4, 5, tzinfo=timezone.utc)},',
+          '    bypassDocumentValidation=True,',
+          '):',
+          '    print(document)'
+        ].join('\n')
+      )
+    })
+
+    it('writes a key-pattern hint as a list of (key, direction)', () => {
+      expect(buildAggregatePythonCode(target, simple, comments, hintDocument)).toContain(
+        '    hint=[("status", 1), ("at", -1)],'
+      )
+    })
   })
 })

@@ -4,7 +4,7 @@
  * store. Every call gets a fresh operation id; responses of superseded calls are ignored.
  */
 import { fromIpc } from '@shared/bson-serialize'
-import type { PipelineStageText } from '@shared/types/aggregation'
+import type { AggregationOptionsText, PipelineStageText } from '@shared/types/aggregation'
 import type { ReadPreferenceMode } from '@shared/types/connection'
 import type { CollectionRef } from '@shared/types/explorer'
 import { randomId } from '@renderer/lib/random-id'
@@ -31,10 +31,11 @@ import { getAggregationTab, updateAggregationTab } from './store'
 interface RequestOptions {
   readPreference?: ReadPreferenceMode
   maxTimeMS?: number
+  options: AggregationOptionsText
 }
 
 function requestOptions(state: AggregationTabState): RequestOptions {
-  const options: RequestOptions = {}
+  const options: RequestOptions = { options: { ...state.options } }
   if (state.readPreference) options.readPreference = state.readPreference
   const timeout = parseTimeoutField(state.timeoutMs)
   if (typeof timeout === 'number') options.maxTimeMS = timeout

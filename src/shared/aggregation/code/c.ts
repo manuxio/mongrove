@@ -6,13 +6,21 @@
  */
 import { bconLines, CConverter, INDENT } from '../../query/code/c'
 import { commentText, cString } from '../../query/code/common'
-import type { AggregateCodeComments, CodeTarget, ParsedCodeStage } from './common'
+import type { ParsedAggregationOptions } from '../options'
+import {
+  aggregateCodeOptions,
+  aggregateOptionsDocument,
+  type AggregateCodeComments,
+  type CodeTarget,
+  type ParsedCodeStage
+} from './common'
 import { printStageList } from './print'
 
 export function buildAggregateCCode(
   target: CodeTarget,
   stages: ParsedCodeStage[],
-  comments: AggregateCodeComments
+  comments: AggregateCodeComments,
+  options?: ParsedAggregationOptions
 ): string {
   const converter = new CConverter()
   const two = INDENT.repeat(2)
@@ -43,6 +51,18 @@ export function buildAggregateCCode(
       ? `${INDENT}bson_t *pipeline = BCON_NEW("pipeline", "[", "]");`
       : `${INDENT}bson_t *pipeline = BCON_NEW(\n${two}${list});`
 
+  // The options are the `opts` document of `mongoc_collection_aggregate`.
+  const optionList = aggregateCodeOptions(options)
+  const optionLines: string[] = []
+  if (optionList.length > 0) {
+    const nodes = converter.document(aggregateOptionsDocument(optionList), 0)
+    const lines = bconLines(nodes, two)
+    const last = lines.length - 1
+    lines[last] = (lines[last] ?? '').replace(/,$/, ');')
+    optionLines.push(`${INDENT}bson_t *opts = BCON_NEW(`, ...lines)
+  }
+  const opts = optionList.length > 0 ? 'opts' : 'NULL'
+
   const includes = [
     ...(converter.math ? ['#include <math.h>'] : []),
     '#include <stdio.h>',
@@ -51,6 +71,7 @@ export function buildAggregateCCode(
   ]
   const cleanup = [
     'mongoc_cursor_destroy(cursor);',
+    ...(optionList.length > 0 ? ['bson_destroy(opts);'] : []),
     'bson_destroy(pipeline);',
     ...converter.cleanup,
     'mongoc_collection_destroy(collection);',
@@ -72,9 +93,10 @@ export function buildAggregateCCode(
     '',
     ...converter.declarations.map((line) => INDENT + line),
     pipeline,
+    ...optionLines,
     '',
     `${INDENT}mongoc_cursor_t *cursor =`,
-    `${two}mongoc_collection_aggregate(collection, MONGOC_QUERY_NONE, pipeline, NULL, NULL);`,
+    `${two}mongoc_collection_aggregate(collection, MONGOC_QUERY_NONE, pipeline, ${opts}, NULL);`,
     `${INDENT}const bson_t *document;`,
     `${INDENT}while (mongoc_cursor_next(cursor, &document)) {`,
     `${two}char *json = bson_as_relaxed_extended_json(document, NULL);`,

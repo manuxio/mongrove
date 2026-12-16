@@ -29,7 +29,13 @@ export const AGGREGATION_ERROR_CODES = {
   /** The connection asks for the target collection's name to be typed, and it was not. */
   confirmationRequired: 'aggregation:errors.confirmationRequired',
   /** The pasted text is not a pipeline (an array of stages). */
-  notAPipeline: 'aggregation:errors.notAPipeline'
+  notAPipeline: 'aggregation:errors.notAPipeline',
+  /** An option of the Options panel (collation, hint, let) does not parse. */
+  invalidOptions: 'aggregation:errors.invalidOptions',
+  /** An option (collation, let) must be a document `{ … }`. */
+  expectedDocument: 'aggregation:errors.expectedDocument',
+  /** The hint must be an index name or a key-pattern document. */
+  expectedHint: 'aggregation:errors.expectedHint'
 } as const
 
 export type AggregationErrorCode =

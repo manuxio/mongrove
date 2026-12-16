@@ -149,6 +149,75 @@ describe('LibraryService pipelines', () => {
     expect(reloaded.get().pipelines).toEqual([])
   })
 
+  const options = {
+    allowDiskUse: false,
+    collation: '{ locale: "it" }',
+    hint: 'status_1',
+    let: '{ min: 5 }',
+    bypassDocumentValidation: true
+  }
+
+  it('keeps the description and options, and updates only the description by id', async () => {
+    const service = createService()
+    await service.load()
+    const ref = { scope: 'global' as const, database: null, collection: null }
+    const saved = service.savePipeline({
+      ...ref,
+      name: 'Top',
+      description: 'Top customers\nby revenue',
+      stages,
+      options
+    })
+    expect(saved).toMatchObject({ description: 'Top customers\nby revenue', options })
+    // Replacing by name without a description keeps the existing one.
+    const replaced = service.savePipeline({ ...ref, name: 'Top', stages })
+    expect(replaced?.description).toBe('Top customers\nby revenue')
+    expect(replaced?.options).toBeUndefined()
+    // The Load dialog resends the pipeline unchanged with the new description.
+    const edited = service.savePipeline({
+      ...ref,
+      id: saved?.id,
+      name: 'Top',
+      description: '',
+      stages,
+      options
+    })
+    expect(edited).toMatchObject({ id: 'q1', description: '', stages, options })
+    await service.flush()
+
+    const reloaded = new LibraryService(dir)
+    await reloaded.load()
+    expect(reloaded.get().pipelines).toEqual([edited])
+  })
+
+  it('loads pipelines saved without description and options', async () => {
+    const stored = {
+      id: 'p',
+      name: 'Old',
+      scope: 'global',
+      stages,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }
+    await writeFile(
+      join(dir, LIBRARY_FILE),
+      JSON.stringify({
+        version: 1,
+        queries: [],
+        defaults: [],
+        pipelines: [
+          stored,
+          // Damaged fields fall back to none rather than dropping the pipeline.
+          { ...stored, id: 'p2', description: 3, options: { allowDiskUse: 'yes' } }
+        ]
+      })
+    )
+    const service = new LibraryService(dir)
+    await service.load()
+    const expected = { ...stored, database: null, collection: null, description: '' }
+    expect(service.get().pipelines).toEqual([expected, { ...expected, id: 'p2' }])
+  })
+
   it('drops stored pipelines with invalid stages', async () => {
     await writeFile(
       join(dir, LIBRARY_FILE),

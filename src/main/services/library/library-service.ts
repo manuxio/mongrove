@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import type { AggregationOptionsText } from '@shared/types/aggregation'
 import {
+  MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH,
   MAX_SAVED_PIPELINE_STAGES,
   MAX_SAVED_STAGE_BODY_LENGTH,
   MAX_SAVED_QUERIES,
@@ -82,6 +84,29 @@ export function sanitizePipelineStages(raw: unknown): SavedPipelineStage[] | nul
   return stages
 }
 
+/** The description of a saved pipeline, or null when it is not valid. */
+export function sanitizePipelineDescription(raw: unknown): string | null {
+  return typeof raw === 'string' && raw.length <= MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH ? raw : null
+}
+
+const isOptionText = (value: unknown): value is string =>
+  typeof value === 'string' && value.length <= MAX_SAVED_STAGE_BODY_LENGTH
+
+/**
+ * The aggregate options of a saved pipeline, as typed in the Options panel, or null when they
+ * are not valid. Only the shape is checked: the document fields are parsed when run.
+ */
+export function sanitizeAggregationOptions(raw: unknown): AggregationOptionsText | null {
+  if (!isPlainObject(raw)) return null
+  const { allowDiskUse, collation, hint, bypassDocumentValidation } = raw
+  const letText = raw['let']
+  if (typeof allowDiskUse !== 'boolean' || typeof bypassDocumentValidation !== 'boolean') {
+    return null
+  }
+  if (!isOptionText(collation) || !isOptionText(hint) || !isOptionText(letText)) return null
+  return { allowDiskUse, collation, hint, let: letText, bypassDocumentValidation }
+}
+
 function sanitizeSavedPipeline(raw: unknown): SavedPipeline | null {
   if (!isPlainObject(raw)) return null
   const { id, name, scope, database, collection, createdAt, updatedAt } = raw
@@ -92,16 +117,22 @@ function sanitizeSavedPipeline(raw: unknown): SavedPipeline | null {
   const stages = sanitizePipelineStages(raw['stages'])
   if (stages === null || !isValidTimestamp(createdAt) || !isValidTimestamp(updatedAt)) return null
   if (scope === 'collection' && !(isName(database) && isName(collection))) return null
-  return {
+  // Both fields came later: missing (older files) or damaged values fall back to none.
+  const description = sanitizePipelineDescription(raw['description']) ?? ''
+  const options = sanitizeAggregationOptions(raw['options'])
+  const pipeline: SavedPipeline = {
     id,
     name,
     scope: scope as SavedQueryScope,
     database: scope === 'collection' ? (database as string) : null,
     collection: scope === 'collection' ? (collection as string) : null,
+    description,
     stages,
     createdAt,
     updatedAt
   }
+  if (options) pipeline.options = options
+  return pipeline
 }
 
 function sanitizeDefault(raw: unknown): DefaultQuery | null {
@@ -236,10 +267,12 @@ export class LibraryService {
       scope: request.scope,
       database,
       collection,
+      description: request.description ?? existing?.description ?? '',
       stages: request.stages.map((stage) => ({ ...stage })),
       createdAt: existing?.createdAt ?? at,
       updatedAt: at
     }
+    if (request.options) saved.options = { ...request.options }
     if (existing) {
       this.pipelines = this.pipelines.map((p) => (p.id === saved.id ? saved : p))
     } else {

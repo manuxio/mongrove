@@ -36,6 +36,9 @@ is always the first thing one runs there.
   each by name with a scope badge and its query on one line; a search field filters by name
   and query text. Per query: **Load** (fills the fields), **Load and run** (also on
   double-click) and **Delete…** (confirmation). Empty state: "No saved queries".
+- Saved aggregation pipelines (`aggregation-editor.md`) use the same library with their own
+  Save / Load dialogs: a pipeline also has an optional **Description** (entered when saving,
+  edited in place from the Load dialog) and stores the editor's Options.
 - **Default query ▾**: *Use the current query as default* (enabled when the fields are valid),
   *Remove the default query* (enabled when one is set); a label at the top says when a default
   is set.
@@ -109,3 +112,4 @@ tooltips, default-query menu, Save and Load dialogs, delete confirmation.
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — saved pipelines: description (set on save, editable from Load) and Options (@manuxio)

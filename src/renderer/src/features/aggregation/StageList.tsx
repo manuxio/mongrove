@@ -9,14 +9,7 @@ import { ChevronDownIcon } from '@renderer/components/ui/icons'
 import { MENU_CONTENT, MENU_ITEM, MENU_SEPARATOR } from '@renderer/components/ui/menu'
 import { cx } from '@renderer/components/ui/cx'
 import { PlusIcon } from '../../app/icons'
-import {
-  addStage,
-  createStage,
-  moveStage,
-  removeStage,
-  updateStage,
-  type StageState
-} from './state'
+import { addStage, createStage, moveStage, updateStage, type StageState } from './state'
 import type { AggregationController } from './use-aggregation-controller'
 
 const DRAG_TYPE = 'application/x-mongrove-stage'
@@ -77,7 +70,7 @@ export function StageList({
       }
     } else if (event.key === 'Delete' && event.target === event.currentTarget) {
       event.preventDefault()
-      update((s) => removeStage(s, id))
+      controller.requestDeleteStage(id)
     }
   }
 
@@ -130,7 +123,7 @@ export function StageList({
             onSelect={() => select(stage.id)}
             onToggle={(enabled) => update((s) => updateStage(s, stage.id, { enabled }))}
             onMove={(toIndex) => move(stage.id, toIndex)}
-            onDelete={() => update((s) => removeStage(s, stage.id))}
+            onDelete={() => controller.requestDeleteStage(stage.id)}
             onDuplicate={() =>
               update((s) =>
                 addStage(

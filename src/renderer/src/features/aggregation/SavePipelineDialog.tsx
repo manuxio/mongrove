@@ -1,10 +1,16 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { SavedQueryScope } from '@shared/types/library'
+import type { AggregationOptionsText } from '@shared/types/aggregation'
+import {
+  MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH,
+  MAX_SAVED_QUERY_NAME_LENGTH,
+  type SavedQueryScope
+} from '@shared/types/library'
 import { Button } from '@renderer/components/ui/Button'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from '@renderer/components/ui/Dialog'
 import { Field } from '@renderer/components/ui/Field'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
+import { Textarea } from '@renderer/components/ui/Input'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { TextField } from '@renderer/components/ui/TextField'
 import { useLibraryStore } from '../library/library-store'
@@ -17,9 +23,14 @@ export interface SavePipelineDialogProps {
   collection: string
   /** Every stage, enabled or not, with its name. */
   stages: readonly StageState[]
+  /** The editor's Options panel, saved with the pipeline. */
+  options: AggregationOptionsText
 }
 
-/** Save pipeline: a name and where it is available (same scopes as saved queries). */
+/**
+ * Save pipeline: a name, an optional description and where it is available (same scopes as
+ * saved queries).
+ */
 export function SavePipelineDialog(props: SavePipelineDialogProps): React.JSX.Element {
   const { t } = useTranslation('aggregation')
   return (
@@ -39,24 +50,28 @@ function SavePipelineForm({
   onOpenChange,
   database,
   collection,
-  stages
+  stages,
+  options
 }: SavePipelineDialogProps): React.JSX.Element {
   const { t } = useTranslation('aggregation')
   const { t: tl } = useTranslation('library')
   const pipelines = useLibraryStore((s) => s.pipelines)
   const [name, setName] = useState('')
   const [scope, setScope] = useState<SavedQueryScope>('collection')
+  /** Typed by the user; null until then (the replaced pipeline's description is shown). */
+  const [typedDescription, setTypedDescription] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)
 
   const trimmed = name.trim()
-  const replaces = pipelines.some(
+  const replaced = pipelines.find(
     (p) =>
       p.name === trimmed &&
       p.scope === scope &&
       (scope === 'global' || (p.database === database && p.collection === collection))
   )
+  const description = typedDescription ?? replaced?.description ?? ''
 
   const submit = async (): Promise<void> => {
     setTouched(true)
@@ -69,7 +84,9 @@ function SavePipelineForm({
         scope,
         database: scope === 'collection' ? database : null,
         collection: scope === 'collection' ? collection : null,
-        stages: stagesToSaved(stages)
+        description: description.trim() === '' ? '' : description,
+        stages: stagesToSaved(stages),
+        options: { ...options }
       })
       onOpenChange(false)
     } catch {
@@ -89,11 +106,24 @@ function SavePipelineForm({
             placeholder={t('save.namePlaceholder')}
             onChange={(event) => setName(event.target.value)}
             error={touched && trimmed === '' ? tl('save.nameRequired') : undefined}
-            hint={replaces ? t('save.replaces') : undefined}
-            maxLength={200}
+            hint={replaced ? t('save.replaces') : undefined}
+            maxLength={MAX_SAVED_QUERY_NAME_LENGTH}
             autoComplete="off"
             autoFocus
           />
+          <Field label={t('save.description')}>
+            {(ids) => (
+              <Textarea
+                id={ids.id}
+                aria-describedby={ids.describedBy}
+                value={description}
+                placeholder={t('save.descriptionPlaceholder')}
+                onChange={(event) => setTypedDescription(event.target.value)}
+                maxLength={MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH}
+                rows={3}
+              />
+            )}
+          </Field>
           <Field label={tl('save.scope')}>
             {(ids) => (
               <SegmentedControl<SavedQueryScope>

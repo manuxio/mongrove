@@ -16,10 +16,11 @@ import { copyText } from '@renderer/lib/clipboard'
 import { useHistoryStore } from '../history/history-store'
 import { HistoryIcon, LoadIcon, SaveIcon } from '../history/icons'
 import { CopyIcon, PlayIcon, StopIcon } from '../results/icons'
+import { AggregationOptionsPopover } from './AggregationOptionsPopover'
 import { LoadPipelineDialog } from './LoadPipelineDialog'
 import { PastePipelineDialog } from './PastePipelineDialog'
 import { SavePipelineDialog } from './SavePipelineDialog'
-import { enabledStages, replaceStages, stagesFromSaved } from './state'
+import { enabledStages, optionsFrom, replaceStages, stagesFromSaved } from './state'
 import type { AggregationController } from './use-aggregation-controller'
 
 const DEFAULT_READ_PREFERENCE = 'default'
@@ -34,8 +35,8 @@ interface AggregationToolbarProps {
 }
 
 /**
- * Run pipeline (+ Run count), Stop, Load / Save pipeline, Query history, Copy / Paste, read
- * preference and timeout (PROJECT.md §5, mockup 03).
+ * Run pipeline (+ Run count), Stop, Load / Save pipeline, Query history, Copy / Paste, Options,
+ * read preference and timeout (PROJECT.md §5, mockup 03).
  */
 export function AggregationToolbar({
   controller,
@@ -183,6 +184,9 @@ export function AggregationToolbar({
       </ToolbarGroup>
 
       <ToolbarSpacer />
+      <ToolbarGroup>
+        <AggregationOptionsPopover controller={controller} />
+      </ToolbarGroup>
       <ToolbarGroup className="gap-2">
         <span className="text-fg-muted" aria-hidden="true">
           {tq('toolbar.readPreference')}
@@ -227,7 +231,12 @@ export function AggregationToolbar({
         onOpenChange={setLoading}
         database={target.database}
         collection={target.collection}
-        onLoad={(saved) => update((s) => replaceStages(s, stagesFromSaved(saved.stages)))}
+        onLoad={(saved) =>
+          update((s) => ({
+            ...replaceStages(s, stagesFromSaved(saved.stages)),
+            options: optionsFrom(saved.options)
+          }))
+        }
       />
       <SavePipelineDialog
         open={saving}
@@ -235,6 +244,7 @@ export function AggregationToolbar({
         database={target.database}
         collection={target.collection}
         stages={state.stages}
+        options={state.options}
       />
       <PastePipelineDialog
         open={pasting}

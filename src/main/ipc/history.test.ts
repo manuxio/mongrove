@@ -4,6 +4,10 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IPC, IPC_EVENTS, type InvokeChannel } from '@shared/ipc-contract'
 import type { NewHistoryEntry } from '@shared/types/history'
+import {
+  MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH,
+  MAX_SAVED_STAGE_BODY_LENGTH
+} from '@shared/types/library'
 import type { CurrentUser } from '@shared/types/auth'
 import { UserDataRegistry } from '../../server/users/user-data'
 import { registerServerHistoryLibraryIpc } from '../../server/ipc/history-library-ipc'
@@ -19,7 +23,11 @@ import {
   validateUpdateHistoryRequest
 } from './history'
 import { registerHistoryLibraryIpc } from './history-library'
-import { validateSaveQueryRequest, validateSetDefaultQueryRequest } from './library'
+import {
+  validateSavePipelineRequest,
+  validateSaveQueryRequest,
+  validateSetDefaultQueryRequest
+} from './library'
 
 const query = { filter: '{}', projection: '', sort: '', skip: 0, limit: 0 }
 
@@ -118,6 +126,44 @@ describe('history and library validators', () => {
         query: null
       }
     )
+  })
+})
+
+describe('validateSavePipelineRequest', () => {
+  const base = {
+    name: 'P',
+    scope: 'global',
+    database: null,
+    collection: null,
+    stages: [{ operator: '$match', body: '{}', enabled: true, name: '' }]
+  }
+  const options = {
+    allowDiskUse: true,
+    collation: '',
+    hint: '{ a: 1 }',
+    let: '',
+    bypassDocumentValidation: false
+  }
+
+  it('accepts a pipeline with or without description and options', () => {
+    expect(validateSavePipelineRequest(base)).toEqual(base)
+    expect(
+      validateSavePipelineRequest({ ...base, id: 'p1', description: 'Notes', options })
+    ).toEqual({ ...base, id: 'p1', description: 'Notes', options })
+  })
+
+  it('rejects an invalid description or options', () => {
+    const invalid = [
+      { description: 3 },
+      { description: 'x'.repeat(MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH + 1) },
+      { options: null },
+      { options: { ...options, allowDiskUse: 'yes' } },
+      { options: { ...options, let: undefined } },
+      { options: { ...options, collation: 'x'.repeat(MAX_SAVED_STAGE_BODY_LENGTH + 1) } }
+    ]
+    for (const extra of invalid) {
+      expect(() => validateSavePipelineRequest({ ...base, ...extra })).toThrow(IpcRequestError)
+    }
   })
 })
 

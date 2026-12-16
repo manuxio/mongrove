@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  AGGREGATION_OPTION_FIELDS,
+  parseAggregationOption,
+  parseAggregationOptions,
+  type AggregationOptionField
+} from '@shared/aggregation/options'
 import { formatPipelineShell, parsePipeline, parseStage } from '@shared/aggregation/pipeline'
 import type { PipelineStageText } from '@shared/types/aggregation'
 import type { CollectionRef } from '@shared/types/explorer'
@@ -6,7 +12,13 @@ import type { ShellParseResult } from '@shared/types/query'
 import { recordHistory } from '../history/record'
 import { parseTimeoutField } from '../query/state'
 import { runCount, runExplain, runPipeline, runWritePipeline, stopOperations } from './actions'
-import { enabledStages, endsWithWrite, type AggregationTabState, type StageState } from './state'
+import {
+  enabledStages,
+  endsWithWrite,
+  removeStage,
+  type AggregationTabState,
+  type StageState
+} from './state'
 import { getAggregationTab, updateAggregationTab, useAggregationTab } from './store'
 
 const VALIDATION_DELAY_MS = 250
@@ -25,7 +37,14 @@ export interface PipelineValidation {
   stages: Record<string, ShellParseResult>
   /** The timeout field holds a valid number (or is empty). */
   timeoutValid: boolean
-  /** True when the enabled stages parse and $out / $merge, if any, is last. */
+  /** Parse result of the Options panel's text fields (debounced). */
+  options: Record<AggregationOptionField, ShellParseResult>
+  /** Every option parses. */
+  optionsValid: boolean
+  /**
+   * True when the enabled stages parse, $out / $merge, if any, is last, and the timeout and
+   * options are valid.
+   */
   valid: boolean
 }
 
@@ -51,6 +70,12 @@ export interface AggregationController {
   stop: () => void
   stopCount: () => void
   stopExplain: () => void
+  /** Stage waiting for the delete confirmation, or null. */
+  deletingStageId: string | null
+  /** Asks for confirmation before deleting a stage (button, Delete key, context menu). */
+  requestDeleteStage: (id: string) => void
+  /** Closes the confirmation (`confirmed`: delete the stage). */
+  finishDeleteStage: (confirmed: boolean) => void
 }
 
 function validate(stages: readonly StageState[]): Record<string, ShellParseResult> {
@@ -65,6 +90,7 @@ function validate(stages: readonly StageState[]): Record<string, ShellParseResul
 function currentStages(tabId: string): PipelineStageText[] | null {
   const state = getAggregationTab(tabId)
   if (parseTimeoutField(state.timeoutMs) === null) return null
+  if (!parseAggregationOptions(state.options).ok) return null
   const stages = enabledStages(state.stages)
   return parsePipeline(stages).ok ? stages : null
 }
@@ -119,10 +145,21 @@ export function useAggregationController(
   const timeoutValid = parseTimeoutField(state.timeoutMs) !== null
   const enabled = useMemo(() => enabledStages(debouncedStages), [debouncedStages])
   const pipelineOk = useMemo(() => parsePipeline(enabled).ok, [enabled])
+  const debouncedOptions = useDebouncedValue(state.options, VALIDATION_DELAY_MS)
+  const options = useMemo(() => {
+    const results = {} as Record<AggregationOptionField, ShellParseResult>
+    for (const field of AGGREGATION_OPTION_FIELDS) {
+      results[field] = parseAggregationOption(field, debouncedOptions[field])
+    }
+    return results
+  }, [debouncedOptions])
+  const optionsValid = AGGREGATION_OPTION_FIELDS.every((field) => options[field].ok)
   const validation: PipelineValidation = {
     stages: parsed,
     timeoutValid,
-    valid: pipelineOk && timeoutValid
+    options,
+    optionsValid,
+    valid: pipelineOk && timeoutValid && optionsValid
   }
   const writes = endsWithWrite(enabledStages(state.stages))
 
@@ -208,6 +245,19 @@ export function useAggregationController(
     if (stages && !endsWithWrite(stages)) void runExplain(tabId, target, stages)
   }, [tabId, target])
 
+  const [deletingStageId, setDeletingStageId] = useState<string | null>(null)
+  const requestDeleteStage = useCallback((id: string) => setDeletingStageId(id), [])
+  const finishDeleteStage = useCallback(
+    (confirmed: boolean) => {
+      if (confirmed && deletingStageId) {
+        const id = deletingStageId
+        updateAggregationTab(tabId, (s) => removeStage(s, id))
+      }
+      setDeletingStageId(null)
+    },
+    [deletingStageId, tabId]
+  )
+
   const stop = useCallback(() => stopOperations(tabId, 'run'), [tabId])
   const stopCount = useCallback(() => stopOperations(tabId, 'count'), [tabId])
   const stopExplain = useCallback(() => stopOperations(tabId, 'explain'), [tabId])
@@ -229,6 +279,9 @@ export function useAggregationController(
     explain,
     stop,
     stopCount,
-    stopExplain
+    stopExplain,
+    deletingStageId,
+    requestDeleteStage,
+    finishDeleteStage
   }
 }

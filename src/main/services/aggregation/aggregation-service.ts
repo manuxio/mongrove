@@ -1,7 +1,14 @@
-import type { Collection, Document, MongoClient, ReadPreferenceMode } from 'mongodb'
+import type {
+  CollationOptions,
+  Collection,
+  Document,
+  MongoClient,
+  ReadPreferenceMode
+} from 'mongodb'
 import { toIpc } from '@shared/bson-serialize'
 import { AGGREGATION_ERROR_CODES } from '@shared/aggregation/error-codes'
 import { isWriteOperator } from '@shared/aggregation/operators'
+import { parseAggregationOptions, type ParsedAggregationOptions } from '@shared/aggregation/options'
 import { parsePipeline, writeTargetOf } from '@shared/aggregation/pipeline'
 import type {
   AggregateCountRequest,
@@ -44,6 +51,26 @@ interface CommonOptions {
   comment: string
   readPreference: ReadPreferenceMode
   signal: AbortSignal
+  /** Options panel: allowDiskUse, collation, hint, let. */
+  allowDiskUse: boolean
+  collation?: CollationOptions
+  hint?: string | Document
+  let?: Document
+}
+
+/**
+ * The Options panel parsed again (never trusted from the renderer). `bypassDocumentValidation`
+ * is returned apart: only write runs send it.
+ */
+function parseOptions(request: AggregationRequestBase): ParsedAggregationOptions {
+  const result = parseAggregationOptions(request.options)
+  if (!result.ok) {
+    throw new IpcRequestError(
+      AGGREGATION_ERROR_CODES.invalidOptions,
+      `Invalid option ${result.field}`
+    )
+  }
+  return result.value
 }
 
 /** Read options that keep every BSON type (Int32/Double/Long wrappers, BSON regexes). */
@@ -138,12 +165,7 @@ export class AggregationService {
   async explain(request: AggregateExplainRequest): Promise<AggregateExplainResponse> {
     const pipeline = readPipeline(request.stages)
     return this.run(request, async (collection, common) => {
-      const cursor = collection.aggregate(pipeline, {
-        maxTimeMS: common.maxTimeMS,
-        comment: common.comment,
-        readPreference: common.readPreference,
-        signal: common.signal
-      })
+      const cursor = collection.aggregate(pipeline, common)
       try {
         const raw = await cursor.explain('executionStats')
         return { summary: summarizeExplain(raw), raw: toIpc(raw) }
@@ -182,9 +204,13 @@ export class AggregationService {
         'The target collection name must be typed to confirm'
       )
     }
+    const bypass = parseOptions(request).bypassDocumentValidation
     return this.run({ ...request, readPreference: 'primary' }, async (collection, common) => {
       const started = performance.now()
-      await this.toArray(collection, pipeline, common)
+      await this.toArray(collection, pipeline, {
+        ...common,
+        ...(bypass ? { bypassDocumentValidation: true } : {})
+      })
       return {
         target: `${target.database}.${target.collection}`,
         durationMs: Math.round(performance.now() - started)
@@ -218,13 +244,12 @@ export class AggregationService {
   private async toArray(
     collection: Collection,
     pipeline: Document[],
-    common: CommonOptions & { preserve?: boolean }
+    common: CommonOptions & { preserve?: boolean; bypassDocumentValidation?: boolean }
   ): Promise<Document[]> {
     const { preserve = true, ...options } = common
     const cursor = collection.aggregate(pipeline, {
       ...options,
-      ...(preserve ? PRESERVE_TYPES : {}),
-      allowDiskUse: true
+      ...(preserve ? PRESERVE_TYPES : {})
     })
     try {
       return await cursor.toArray()
@@ -240,6 +265,7 @@ export class AggregationService {
     if (this.running.has(request.operationId)) {
       throw invalidRequest('operationId is already in use')
     }
+    const parsed = parseOptions(request)
     const client = this.provider.getClient(request.connectionId)
     const config = this.provider.getConfig(request.connectionId)
     const maxTimeMS = this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS)
@@ -256,7 +282,12 @@ export class AggregationService {
         ...(maxTimeMS > 0 ? { maxTimeMS } : {}),
         comment: entry.comment,
         readPreference: request.readPreference ?? config.readPreference,
-        signal: controller.signal
+        signal: controller.signal,
+        allowDiskUse: parsed.allowDiskUse,
+        // The server checks the collation's fields (locale, strength…) and reports mistakes.
+        ...(parsed.collation ? { collation: parsed.collation as unknown as CollationOptions } : {}),
+        ...(parsed.hint === undefined ? {} : { hint: parsed.hint }),
+        ...(parsed.let ? { let: parsed.let } : {})
       })
     } catch (error) {
       throw toQueryError(error, controller.signal.aborted)

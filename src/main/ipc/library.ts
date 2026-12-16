@@ -1,5 +1,6 @@
 import { IPC } from '@shared/ipc-contract'
 import {
+  MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH,
   MAX_SAVED_QUERY_NAME_LENGTH,
   SAVED_QUERY_SCOPES,
   type DeleteSavedQueryRequest,
@@ -11,7 +12,12 @@ import {
 import { MAX_HISTORY_ID_LENGTH } from '@shared/types/history'
 import type { HistoryService } from '../services/history/history-service'
 import { sanitizeQueryText } from '../services/history/history-validation'
-import { sanitizePipelineStages, type LibraryService } from '../services/library/library-service'
+import {
+  sanitizeAggregationOptions,
+  sanitizePipelineDescription,
+  sanitizePipelineStages,
+  type LibraryService
+} from '../services/library/library-service'
 import { invalidRequest } from './errors'
 import { requireName } from './explorer'
 import { noRequest, plainObjectRequest, type InvokeEventLike, type IpcRegistrar } from './handler'
@@ -51,7 +57,22 @@ export function validateSavePipelineRequest(raw: unknown): SavePipelineRequest {
   const { query: _query, ...named } = validateSaveQueryRequest({ ...request, query: EMPTY_QUERY })
   const stages = sanitizePipelineStages(request['stages'])
   if (stages === null) throw invalidRequest('stages must be a valid list of stages')
-  return { ...named, stages }
+  const result: SavePipelineRequest = { ...named, stages }
+  if (request['description'] !== undefined) {
+    const description = sanitizePipelineDescription(request['description'])
+    if (description === null) {
+      throw invalidRequest(
+        `description must be a string of at most ${MAX_SAVED_PIPELINE_DESCRIPTION_LENGTH}`
+      )
+    }
+    result.description = description
+  }
+  if (request['options'] !== undefined) {
+    const options = sanitizeAggregationOptions(request['options'])
+    if (options === null) throw invalidRequest('options must be valid aggregation options')
+    result.options = options
+  }
+  return result
 }
 
 const EMPTY_QUERY = { filter: '', projection: '', sort: '', skip: 0, limit: 0 }

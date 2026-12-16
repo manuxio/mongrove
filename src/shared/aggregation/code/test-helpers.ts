@@ -3,6 +3,7 @@
  * stage documents (`{ $limit: 5 }`), or an invalid marker.
  */
 import { parseShellField } from '../../query/parse-shell'
+import type { ParsedAggregationOptions } from '../options'
 import type { AggregateCodeComments, ParsedCodeStage } from './common'
 
 export const target = { database: 'shop', collection: 'orders' }
@@ -37,6 +38,40 @@ export const typed: ParsedCodeStage[] = [
       'big: NumberLong("9007199254740993"), price: NumberDecimal("1.5") } }'
   )
 ]
+
+/** A document from its shell text; throws when it does not parse. */
+function document(text: string): Record<string, unknown> {
+  const result = parseShellField(text, 'filter')
+  if (!result.ok) throw new Error(`Bad test document: ${text}`)
+  return result.value as Record<string, unknown>
+}
+
+/** The Options panel's defaults except `allowDiskUse` off: nothing to write. */
+export const noOptions: ParsedAggregationOptions = {
+  allowDiskUse: false,
+  bypassDocumentValidation: false
+}
+
+/** Only `allowDiskUse`. */
+export const diskOnly: ParsedAggregationOptions = {
+  allowDiskUse: true,
+  bypassDocumentValidation: false
+}
+
+/** Every option, with an index name as hint and an ISODate in `let`. */
+export const allOptions: ParsedAggregationOptions = {
+  allowDiskUse: true,
+  collation: document('{ locale: "en", strength: 2 }'),
+  hint: 'status_1',
+  let: document('{ since: ISODate("2024-01-02T03:04:05Z") }'),
+  bypassDocumentValidation: true
+}
+
+/** Like `allOptions` with a key-pattern document as hint. */
+export const hintDocument: ParsedAggregationOptions = {
+  ...allOptions,
+  hint: document('{ status: 1, at: -1 }')
+}
 
 /** `$match`, an invalid `$group` (stage 2), `$limit`. */
 export const withInvalid: ParsedCodeStage[] = [

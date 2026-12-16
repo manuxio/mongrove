@@ -6,6 +6,11 @@
   "tab": {
     "label": "Editor di aggregazione su {collection}"
   },
+  "layout": {
+    "resizeStages": "Ridimensiona l'elenco degli stage",
+    "resizePreview": "Ridimensiona l'anteprima",
+    "resizeResult": "Ridimensiona editor e risultato"
+  },
   "toolbar": {
     "label": "Barra dell'aggregazione",
     "run": "Esegui pipeline",
@@ -46,7 +51,13 @@
     "disable": "Disattiva stage",
     "enableItem": "Attiva stage",
     "duplicate": "Duplica stage",
-    "delete": "Elimina stage"
+    "delete": "Elimina stage",
+    "deleteConfirm": {
+      "title": "Eliminare lo stage?",
+      "message": "Eliminare lo stage {number} ({operator})? Il suo contenuto andrà perso.",
+      "messageNamed": "Eliminare lo stage {number} ({operator}) «{name}»? Il suo contenuto andrà perso.",
+      "confirm": "Elimina"
+    }
   },
   "editor": {
     "label": "Editor dello stage",
@@ -134,6 +145,8 @@
     "title": "Salva pipeline",
     "namePlaceholder": "es. Chiamate per cliente",
     "replaces": "Esiste già una pipeline salvata con questo nome: verrà sostituita.",
+    "description": "Descrizione (facoltativa)",
+    "descriptionPlaceholder": "Cosa fa la pipeline, quando usarla…",
     "failed": "Non è stato possibile salvare la pipeline."
   },
   "load": {
@@ -144,7 +157,14 @@
     "emptyMessage": "Salva una pipeline dalla barra degli strumenti per ritrovarla qui.",
     "noMatch": "Nessuna pipeline salvata corrisponde alla ricerca.",
     "deleteTitle": "Eliminare la pipeline salvata?",
-    "deleteMessage": "«{name}» viene rimossa dalle pipeline salvate."
+    "deleteMessage": "«{name}» viene rimossa dalle pipeline salvate.",
+    "editDescription": "Modifica descrizione",
+    "editDescriptionOf": "Modifica la descrizione di «{name}»",
+    "description": "Descrizione",
+    "descriptionPlaceholder": "Cosa fa la pipeline, quando usarla…",
+    "saveDescription": "Salva",
+    "cancelDescription": "Annulla",
+    "descriptionFailed": "Non è stato possibile salvare la descrizione."
   },
   "paste": {
     "title": "Incolla pipeline",
@@ -177,6 +197,26 @@
     "writeNotAllowed": "$out e $merge vengono eseguiti solo dopo conferma.",
     "writeMissing": "L'ultimo stage deve essere $out o $merge e indicare una collezione.",
     "confirmationRequired": "Digita il nome della collezione di destinazione per confermare.",
-    "notAPipeline": "Questa non è una pipeline: incolla un array di stage come ['{ $match: { … } }']."
+    "notAPipeline": "Questa non è una pipeline: incolla un array di stage come ['{ $match: { … } }'].",
+    "invalidOptions": "Un'opzione non è valida: controlla collation, hint e let in Opzioni.",
+    "expectedDocument": "Serve un documento '{ … }'.",
+    "expectedHint": "Scrivi il nome di un indice o un key pattern come '{ status: 1 }'."
+  },
+  "options": {
+    "button": "Opzioni",
+    "tooltip": "Opzioni del comando aggregate: allowDiskUse, collation, hint, let",
+    "changed": "{count, plural, one {# modificata} other {# modificate}}",
+    "title": "Opzioni della pipeline",
+    "allowDiskUseHint": "Permette a stage come $sort e $group di scrivere file temporanei quando superano il limite di memoria.",
+    "collationHint": "Regole di lingua per confrontare le stringhe in $match, $sort e $group. Vuoto = quella predefinita della collezione.",
+    "collationPlaceholder": "'{ locale: \"it\", strength: 2 }'",
+    "hintHint": "Indice da usare: il nome o il key pattern. Vuoto = sceglie il server.",
+    "hintPlaceholder": "status_1 oppure '{ status: 1 }'",
+    "letHint": "Variabili che gli stage leggono come $$nome (MongoDB 5.0 o successivo).",
+    "letPlaceholder": "'{ minTotal: 100 }'",
+    "bypassHint": "Scrive nella destinazione di $out / $merge anche se i documenti non rispettano le sue regole di validazione.",
+    "bypassOnlyWrites": "Vale solo per le pipeline che finiscono con $out o $merge.",
+    "toolbarNote": "Timeout e read preference sono nella toolbar.",
+    "reset": "Ripristina i valori predefiniti"
   }
 }

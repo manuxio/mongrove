@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { buildAggregateCSharpCode } from './csharp'
-import { comments, simple, target, typed, withInvalid } from './test-helpers'
+import {
+  allOptions,
+  comments,
+  diskOnly,
+  hintDocument,
+  noOptions,
+  simple,
+  target,
+  typed,
+  withInvalid
+} from './test-helpers'
 
 describe('buildAggregateCSharpCode', () => {
   it('prints a complete program for a simple pipeline', () => {
@@ -63,5 +73,46 @@ describe('buildAggregateCSharpCode', () => {
     expect(buildAggregateCSharpCode(target, [], comments)).toContain(
       'var pipeline = Array.Empty<BsonDocument>();'
     )
+  })
+
+  describe('options', () => {
+    const plain = buildAggregateCSharpCode(target, simple, comments)
+
+    it('leaves the code unchanged without options to write', () => {
+      expect(buildAggregateCSharpCode(target, simple, comments, undefined)).toBe(plain)
+      expect(buildAggregateCSharpCode(target, simple, comments, noOptions)).toBe(plain)
+    })
+
+    it('writes allowDiskUse alone', () => {
+      expect(buildAggregateCSharpCode(target, simple, comments, diskOnly)).toContain(
+        [
+          'var options = new AggregateOptions { AllowDiskUse = true };',
+          '',
+          'var documents = collection.Aggregate<BsonDocument>(pipeline, options).ToList();'
+        ].join('\n')
+      )
+    })
+
+    it('writes every option with its BSON types', () => {
+      expect(buildAggregateCSharpCode(target, simple, comments, allOptions)).toContain(
+        [
+          'var options = new AggregateOptions {',
+          '    AllowDiskUse = true,',
+          '    Collation = Collation.FromBsonDocument(new BsonDocument {',
+          '        { "locale", "en" },',
+          '        { "strength", 2 },',
+          '    }),',
+          '    Hint = new BsonString("status_1"),',
+          '    Let = new BsonDocument {',
+          '        { "since", new BsonDateTime(new DateTime(2024, 1, 2, 3, 4, 5, DateTimeKind.Utc)) },',
+          '    },',
+          '    BypassDocumentValidation = true,',
+          '};'
+        ].join('\n')
+      )
+      expect(buildAggregateCSharpCode(target, simple, comments, hintDocument)).toContain(
+        '    Hint = new BsonDocument { { "status", 1 }, { "at", -1 } },'
+      )
+    })
   })
 })

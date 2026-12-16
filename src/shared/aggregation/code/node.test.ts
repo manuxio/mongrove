@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { buildAggregateNodeCode } from './node'
-import { comments, simple, target, typed, withInvalid } from './test-helpers'
+import {
+  allOptions,
+  comments,
+  diskOnly,
+  hintDocument,
+  noOptions,
+  simple,
+  target,
+  typed,
+  withInvalid
+} from './test-helpers'
 
 describe('buildAggregateNodeCode', () => {
   it('prints a complete program for a simple pipeline', () => {
@@ -51,5 +61,40 @@ describe('buildAggregateNodeCode', () => {
 
   it('prints an empty pipeline', () => {
     expect(buildAggregateNodeCode(target, [], comments)).toContain('  const pipeline = []\n')
+  })
+
+  describe('options', () => {
+    const plain = buildAggregateNodeCode(target, simple, comments)
+
+    it('leaves the code unchanged without options to write', () => {
+      expect(buildAggregateNodeCode(target, simple, comments, undefined)).toBe(plain)
+      expect(buildAggregateNodeCode(target, simple, comments, noOptions)).toBe(plain)
+    })
+
+    it('writes allowDiskUse alone', () => {
+      expect(buildAggregateNodeCode(target, simple, comments, diskOnly)).toContain(
+        [
+          '  const options = { allowDiskUse: true }',
+          '  const documents = await collection.aggregate(pipeline, options).toArray()'
+        ].join('\n')
+      )
+    })
+
+    it('writes every option with its BSON types', () => {
+      expect(buildAggregateNodeCode(target, simple, comments, allOptions)).toContain(
+        [
+          '  const options = {',
+          '    allowDiskUse: true,',
+          "    collation: { locale: 'en', strength: 2 },",
+          "    hint: 'status_1',",
+          "    let: { since: new Date('2024-01-02T03:04:05.000Z') },",
+          '    bypassDocumentValidation: true',
+          '  }'
+        ].join('\n')
+      )
+      expect(buildAggregateNodeCode(target, simple, comments, hintDocument)).toContain(
+        '    hint: { status: 1, at: -1 },'
+      )
+    })
   })
 })

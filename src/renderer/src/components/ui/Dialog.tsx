@@ -30,6 +30,8 @@ export interface DialogProps {
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void
   size?: DialogSize
   layout?: 'default' | 'custom'
+  /** Escape pressed: call `event.preventDefault()` to keep the dialog open (inline edits). */
+  onEscapeKeyDown?: (event: KeyboardEvent) => void
 }
 
 const SIZES: Record<DialogSize, string> = {
@@ -55,7 +57,8 @@ export function Dialog({
   footer,
   onSubmit,
   size = 'md',
-  layout = 'default'
+  layout = 'default',
+  onEscapeKeyDown
 }: DialogProps): React.JSX.Element {
   const { t } = useTranslation('ui')
   const content =
@@ -76,6 +79,7 @@ export function Dialog({
           // A field that ends its editing unmounts and drops the focus: that must never close
           // the dialog (closing is Escape, the close button or a click outside).
           onFocusOutside={(event) => event.preventDefault()}
+          onEscapeKeyDown={onEscapeKeyDown}
           className={cx(
             'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-panel border border-border bg-surface text-fg shadow-2xl focus:outline-none',
             SIZES[size]

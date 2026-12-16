@@ -147,6 +147,7 @@ Scope: single collection, several collections, whole database.
 | BSON (mongodump compatible) | ✔ | ✔ | `.bson` + `.metadata.json` (indexes), optional gzip |
 
 - Export: optional query/projection, field selection, preview.
+- **Every result view can be exported** (query tab, aggregation editor, SmartShell output) in all the export formats above: the whole result is streamed again from the server with the same query or pipeline and options, not only the page on screen; "export this page only" is also offered.
 - Import: insert / upsert / drop-and-insert modes, error handling (continue or stop), type mapping for CSV.
 - Progress bar and cancel for long operations (streaming, never loading everything in memory).
 

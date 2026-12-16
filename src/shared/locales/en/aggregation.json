@@ -6,6 +6,11 @@
   "tab": {
     "label": "Aggregation editor on {collection}"
   },
+  "layout": {
+    "resizeStages": "Resize the stage list",
+    "resizePreview": "Resize the preview",
+    "resizeResult": "Resize the editor and the result"
+  },
   "toolbar": {
     "label": "Aggregation toolbar",
     "run": "Run pipeline",
@@ -46,7 +51,13 @@
     "disable": "Disable stage",
     "enableItem": "Enable stage",
     "duplicate": "Duplicate stage",
-    "delete": "Delete stage"
+    "delete": "Delete stage",
+    "deleteConfirm": {
+      "title": "Delete stage?",
+      "message": "Delete stage {number} ({operator})? Its body is lost.",
+      "messageNamed": "Delete stage {number} ({operator}) “{name}”? Its body is lost.",
+      "confirm": "Delete"
+    }
   },
   "editor": {
     "label": "Stage editor",
@@ -134,6 +145,8 @@
     "title": "Save pipeline",
     "namePlaceholder": "e.g. Calls by customer",
     "replaces": "A saved pipeline with this name exists: it will be replaced.",
+    "description": "Description (optional)",
+    "descriptionPlaceholder": "What the pipeline does, when to use it…",
     "failed": "The pipeline could not be saved."
   },
   "load": {
@@ -144,7 +157,14 @@
     "emptyMessage": "Save a pipeline from the toolbar to find it here.",
     "noMatch": "No saved pipeline matches the search.",
     "deleteTitle": "Delete the saved pipeline?",
-    "deleteMessage": "“{name}” is removed from the saved pipelines."
+    "deleteMessage": "“{name}” is removed from the saved pipelines.",
+    "editDescription": "Edit description",
+    "editDescriptionOf": "Edit the description of “{name}”",
+    "description": "Description",
+    "descriptionPlaceholder": "What the pipeline does, when to use it…",
+    "saveDescription": "Save",
+    "cancelDescription": "Cancel",
+    "descriptionFailed": "The description could not be saved."
   },
   "paste": {
     "title": "Paste pipeline",
@@ -177,6 +197,26 @@
     "writeNotAllowed": "$out and $merge run only after confirmation.",
     "writeMissing": "The last stage must be $out or $merge and name a collection.",
     "confirmationRequired": "Type the name of the target collection to confirm.",
-    "notAPipeline": "This is not a pipeline: paste an array of stages such as ['{ $match: { … } }']."
+    "notAPipeline": "This is not a pipeline: paste an array of stages such as ['{ $match: { … } }'].",
+    "invalidOptions": "An option is not valid: check collation, hint and let in Options.",
+    "expectedDocument": "A document '{ … }' is expected.",
+    "expectedHint": "Type an index name or a key pattern such as '{ status: 1 }'."
+  },
+  "options": {
+    "button": "Options",
+    "tooltip": "Options of the aggregate command: allowDiskUse, collation, hint, let",
+    "changed": "{count, plural, one {# changed} other {# changed}}",
+    "title": "Pipeline options",
+    "allowDiskUseHint": "Lets stages such as $sort and $group write temporary files when they exceed the memory limit.",
+    "collationHint": "Language rules for comparing strings in $match, $sort and $group. Empty = the collection's default.",
+    "collationPlaceholder": "'{ locale: \"en\", strength: 2 }'",
+    "hintHint": "Index to use: its name or its key pattern. Empty = let the server choose.",
+    "hintPlaceholder": "status_1 or '{ status: 1 }'",
+    "letHint": "Variables the stages can read as $$name (MongoDB 5.0 or later).",
+    "letPlaceholder": "'{ minTotal: 100 }'",
+    "bypassHint": "Writes to the $out / $merge target even if documents fail its validation rules.",
+    "bypassOnlyWrites": "Applies only to pipelines that end with $out or $merge.",
+    "toolbarNote": "Timeout and read preference are in the toolbar.",
+    "reset": "Reset to defaults"
   }
 }
