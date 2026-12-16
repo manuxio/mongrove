@@ -1,11 +1,18 @@
 import { IPC } from '@shared/ipc-contract'
 import {
   BULK_KINDS,
+  BULK_SAMPLE_ORDERS,
+  MAX_BULK_BATCH_SIZE,
   MAX_BULK_SAMPLES,
+  MIN_BULK_BATCH_SIZE,
+  type BulkBackupRequest,
   type BulkCancelRequest,
+  type BulkCountRequest,
   type BulkDeleteRequest,
   type BulkKind,
   type BulkPreviewRequest,
+  type BulkProgressRequest,
+  type BulkSampleOrder,
   type BulkUpdateRequest
 } from '@shared/types/bulk'
 import type { BulkService } from '../services/bulk/bulk-service'
@@ -16,6 +23,9 @@ import { MAX_OPERATION_ID_LENGTH, MAX_QUERY_TEXT_LENGTH } from './query'
 
 /** Upper bound of the typed collection name (as for names in the explorer requests). */
 const MAX_CONFIRM_NAME_LENGTH = 1024
+/** Upper bound of the backup path (desktop) and of the download name (server mode). */
+const MAX_BACKUP_PATH_LENGTH = 4096
+const MAX_BACKUP_FILE_NAME_LENGTH = 255
 
 function text(request: Record<string, unknown>, field: string): string {
   const value = request[field]
@@ -50,6 +60,39 @@ function confirmName(request: Record<string, unknown>): { confirmName?: string }
   return { confirmName: value }
 }
 
+function batchSize(request: Record<string, unknown>): { batchSize?: number } {
+  const value = optionalInteger(request, 'batchSize', MIN_BULK_BATCH_SIZE, MAX_BULK_BATCH_SIZE)
+  return value === undefined ? {} : { batchSize: value }
+}
+
+function maxTimeMS(request: Record<string, unknown>): { maxTimeMS?: number } {
+  const value = optionalInteger(request, 'maxTimeMS', 0, Number.MAX_SAFE_INTEGER)
+  return value === undefined ? {} : { maxTimeMS: value }
+}
+
+function sampleOrder(request: Record<string, unknown>): { sampleOrder?: BulkSampleOrder } {
+  const value = request.sampleOrder
+  if (value === undefined) return {}
+  if (!BULK_SAMPLE_ORDERS.includes(value as BulkSampleOrder)) {
+    throw invalidRequest('sampleOrder is not valid')
+  }
+  return { sampleOrder: value as BulkSampleOrder }
+}
+
+function optionalString(
+  request: Record<string, unknown>,
+  field: 'path' | 'fileName',
+  max: number,
+  check: (value: string) => boolean = () => true
+): Record<string, string> {
+  const value = request[field]
+  if (value === undefined) return {}
+  if (typeof value !== 'string' || value === '' || value.length > max || !check(value)) {
+    throw invalidRequest(`${field} is not valid`)
+  }
+  return { [field]: value }
+}
+
 function base(request: Record<string, unknown>): ReturnType<typeof validateCollectionRef> & {
   operationId: string
 } {
@@ -64,14 +107,14 @@ export function validateBulkPreviewRequest(raw: unknown): BulkPreviewRequest {
   const kind = request.kind
   if (!BULK_KINDS.includes(kind as BulkKind)) throw invalidRequest('kind is not valid')
   const sampleSize = optionalInteger(request, 'sampleSize', 1, MAX_BULK_SAMPLES)
-  const maxTimeMS = optionalInteger(request, 'maxTimeMS', 0, Number.MAX_SAFE_INTEGER)
   return {
     ...base(request),
     kind: kind as BulkKind,
     filter: text(request, 'filter'),
     ...(kind === 'update' ? { update: text(request, 'update') } : {}),
     ...(sampleSize === undefined ? {} : { sampleSize }),
-    ...(maxTimeMS === undefined ? {} : { maxTimeMS })
+    ...maxTimeMS(request),
+    ...sampleOrder(request)
   }
 }
 
@@ -81,13 +124,44 @@ export function validateBulkUpdateRequest(raw: unknown): BulkUpdateRequest {
     ...base(request),
     filter: text(request, 'filter'),
     update: text(request, 'update'),
-    ...confirmName(request)
+    ...confirmName(request),
+    ...batchSize(request)
   }
 }
 
 export function validateBulkDeleteRequest(raw: unknown): BulkDeleteRequest {
   const request = plainObjectRequest(raw)
-  return { ...base(request), filter: text(request, 'filter'), ...confirmName(request) }
+  return {
+    ...base(request),
+    filter: text(request, 'filter'),
+    ...confirmName(request),
+    ...batchSize(request)
+  }
+}
+
+export function validateBulkCountRequest(raw: unknown): BulkCountRequest {
+  const request = plainObjectRequest(raw)
+  return { ...base(request), filter: text(request, 'filter'), ...maxTimeMS(request) }
+}
+
+export function validateBulkProgressRequest(raw: unknown): BulkProgressRequest {
+  const request = plainObjectRequest(raw)
+  return { operationId: requireName(request, 'operationId', MAX_OPERATION_ID_LENGTH) }
+}
+
+export function validateBulkBackupRequest(raw: unknown): BulkBackupRequest {
+  const request = plainObjectRequest(raw)
+  return {
+    ...base(request),
+    filter: text(request, 'filter'),
+    ...optionalString(request, 'path', MAX_BACKUP_PATH_LENGTH),
+    ...optionalString(
+      request,
+      'fileName',
+      MAX_BACKUP_FILE_NAME_LENGTH,
+      (value) => !/[\\/]/.test(value)
+    )
+  }
 }
 
 export function validateBulkCancelRequest(raw: unknown): BulkCancelRequest {
@@ -104,4 +178,11 @@ export function registerBulkIpc(registrar: IpcRegistrar, bulk: BulkService): voi
     ({ operationId }) => bulk.cancel(operationId),
     validateBulkCancelRequest
   )
+  registrar.handle(IPC.bulk.count, (request) => bulk.count(request), validateBulkCountRequest)
+  registrar.handle(
+    IPC.bulk.progress,
+    ({ operationId }) => Promise.resolve(bulk.progress(operationId)),
+    validateBulkProgressRequest
+  )
+  registrar.handle(IPC.bulk.backup, (request) => bulk.backup(request), validateBulkBackupRequest)
 }

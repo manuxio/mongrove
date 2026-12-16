@@ -1,9 +1,25 @@
-import { Int32, Long, type Collection, type Document } from 'mongodb'
+import { existsSync } from 'node:fs'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  BSON,
+  Decimal128,
+  Double,
+  Int32,
+  Long,
+  ObjectId,
+  type Collection,
+  type Document
+} from 'mongodb'
 import { fromIpc } from '@shared/bson-serialize'
 import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
 import { BULK_ERROR_CODES, BULK_PREVIEW_ISSUES } from '@shared/types/bulk'
+import { DOCUMENT_ERROR_CODES } from '@shared/types/documents'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { PathGrants } from '../import-export/path-grants'
 import { startTestServer, TEST_CONNECTION_ID, type TestServer } from '../query/test-support'
+import { grantedPathBackupTarget } from './backup-target'
 import { BulkService } from './bulk-service'
 
 const DB = 'bulkdb'
@@ -287,5 +303,379 @@ describe('BulkService.update / delete', () => {
       }
     )
     await slow
+  })
+})
+
+describe('BulkService.count', () => {
+  it('counts the matching documents and flags an empty filter', async () => {
+    expect(
+      await service.count({ ...ref(), operationId: op(), filter: '{ kind: "x" }' })
+    ).toMatchObject({ count: 2, emptyFilter: false })
+    expect(await service.count({ ...ref(), operationId: op(), filter: '' })).toMatchObject({
+      count: 3,
+      emptyFilter: true
+    })
+  })
+
+  it('rejects an invalid filter', async () => {
+    await expect(
+      service.count({ ...ref(), operationId: op(), filter: '{ a: ' })
+    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.syntax })
+  })
+
+  it('is cancelled by cancel', async () => {
+    const id = op()
+    const slow = service.count({
+      ...ref(),
+      operationId: id,
+      filter:
+        '{ $expr: { $function: { body: "function () { sleep(100); return true }", args: [], lang: "js" } } }'
+    })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const outcome = expect(slow).rejects.toMatchObject({ code: QUERY_ERROR_CODES.cancelled })
+    await service.cancel(id)
+    await outcome
+    expect(service.runningOperations()).not.toContain(id)
+  })
+})
+
+describe('BulkService.preview samples', () => {
+  it('samples the first documents in _id order by default', async () => {
+    await collection.insertOne({ _id: 0, kind: 'x' } as Document)
+    const result = await previewUpdate('{}', '{ $set: { a: 1 } }', 2)
+    expect(result.samples.map((s) => s.before['_id'] as unknown)).toEqual([
+      new Int32(0),
+      new Int32(1)
+    ])
+  })
+
+  it('samples random matching documents', async () => {
+    await collection.insertMany(
+      Array.from({ length: 30 }, (_, i): Document => ({
+        _id: 100 + i,
+        group: i % 2 === 0 ? 'r' : 's'
+      }))
+    )
+    const response = await service.preview({
+      ...ref(),
+      operationId: op(),
+      kind: 'delete',
+      filter: '{ group: "r" }',
+      sampleSize: 5,
+      sampleOrder: 'random'
+    })
+    const samples = fromIpc<Sample[]>(response.samples)
+    expect(response.matchedCount).toBe(15)
+    expect(samples).toHaveLength(5)
+    expect(samples.every((s) => s.before['group'] === 'r')).toBe(true)
+    expect(response.sampleErrors).toEqual([])
+  })
+
+  it('reports the samples the server cannot compute and previews the others', async () => {
+    await collection.insertMany([
+      { _id: 's1', s: '1', group: 'conv' },
+      { _id: 's2', s: 'abc', group: 'conv' },
+      { _id: 's3', s: '3', group: 'conv' }
+    ] as Document[])
+    const response = await service.preview({
+      ...ref(),
+      operationId: op(),
+      kind: 'update',
+      filter: '{ group: "conv" }',
+      update: '[{ $set: { n: { $toInt: "$s" } } }]'
+    })
+    const samples = fromIpc<Sample[]>(response.samples)
+    expect(response.sampleErrors).toHaveLength(1)
+    expect(response.sampleErrors[0]).toMatchObject({ index: 1, code: QUERY_ERROR_CODES.server })
+    expect(response.sampleErrors[0]?.message).not.toBe('')
+    expect(samples.map((s) => s.before['_id'] as unknown)).toEqual(['s1', 's2', 's3'])
+    expect(samples[1]?.after).toBeNull()
+    // String → Int32, visible in the decoded "after".
+    expect(samples[0]?.before['s']).toBe('1')
+    expect(samples[0]?.after?.['n']).toEqual(new Int32(1))
+    expect((samples[0]?.after?.['n'] as { _bsontype?: string })._bsontype).toBe('Int32')
+    expect(samples[2]?.after?.['n']).toEqual(new Int32(3))
+  })
+
+  it('gives no error when the conversion has onError', async () => {
+    await collection.insertMany([
+      { _id: 's1', s: '1', group: 'conv' },
+      { _id: 's2', s: 'abc', group: 'conv' }
+    ] as Document[])
+    const response = await service.preview({
+      ...ref(),
+      operationId: op(),
+      kind: 'update',
+      filter: '{ group: "conv" }',
+      update: '[{ $set: { n: { $convert: { input: "$s", to: "int", onError: null } } } }]'
+    })
+    const samples = fromIpc<Sample[]>(response.samples)
+    expect(response.sampleErrors).toEqual([])
+    expect(samples.map((s) => s.after?.['n'] as unknown)).toEqual([new Int32(1), null])
+  })
+})
+
+/** ObjectId, int and string `_id`s (type-bracketed in comparisons), 11 documents. */
+function mixedDocuments(): Document[] {
+  return [
+    ...[1, 2, 3, 4].map((i) => ({ _id: i, g: 1, v: new Int32(i) })),
+    ...['a', 'b', 'c', 'd'].map((k, i) => ({ _id: k, g: i === 3 ? 2 : 1, v: new Int32(i) })),
+    ...[0, 1, 2].map((i) => ({ _id: new ObjectId(), g: 1, v: new Int32(i) }))
+  ]
+}
+
+describe('BulkService batched changes', () => {
+  it('updates batch by batch like a single run, visiting every _id type', async () => {
+    const documents = mixedDocuments()
+    await collection.deleteMany({})
+    await collection.insertMany(documents.map((d) => ({ ...d })))
+    const twinName = `${collectionName}-twin`
+    const twin = env.client.db(DB).collection(twinName)
+    await twin.insertMany(documents.map((d) => ({ ...d })))
+
+    const update = '{ $inc: { v: 10 } }'
+    const single = await service.update({
+      ...ref(),
+      collection: twinName,
+      operationId: op(),
+      filter: '{ g: 1 }',
+      update
+    })
+    const batched = await service.update({
+      ...ref(),
+      operationId: op(),
+      filter: '{ g: 1 }',
+      update,
+      batchSize: 2
+    })
+    expect(single.batch).toBeUndefined()
+    expect(batched).toMatchObject({ matchedCount: 10, modifiedCount: 10 })
+    expect(batched.matchedCount).toBe(single.matchedCount)
+    expect(batched.modifiedCount).toBe(single.modifiedCount)
+    expect(batched.batch).toEqual({
+      batches: 5,
+      failedBatches: 0,
+      failedDocuments: 0,
+      errors: [],
+      stopped: false
+    })
+    const sorted = { sort: { _id: 1 } } as const
+    expect(await collection.find({}, sorted).toArray()).toEqual(
+      await twin.find({}, sorted).toArray()
+    )
+    expect(service.progress('anything')).toBeNull()
+  })
+
+  it('deletes batch by batch', async () => {
+    await collection.deleteMany({})
+    await collection.insertMany(mixedDocuments())
+    const result = await service.delete({
+      ...ref(),
+      operationId: op(),
+      filter: '{ g: 1 }',
+      batchSize: 3
+    })
+    expect(result.deletedCount).toBe(10)
+    expect(result.batch).toMatchObject({ batches: 4, failedBatches: 0, stopped: false })
+    expect(await collection.countDocuments()).toBe(1)
+  })
+
+  it('records a failed batch and goes on with the next ones', async () => {
+    await collection.deleteMany({})
+    await collection.insertMany([
+      { _id: 1, v: 1 },
+      { _id: 2, v: 1 },
+      { _id: 3, v: 1 },
+      { _id: 4, v: 'text' },
+      { _id: 5, v: 1 },
+      { _id: 6, v: 1 }
+    ] as Document[])
+    const result = await service.update({
+      ...ref(),
+      operationId: op(),
+      filter: '{}',
+      update: '{ $inc: { v: 1 } }',
+      batchSize: 2
+    })
+    expect(result.batch).toMatchObject({ batches: 3, failedBatches: 1, failedDocuments: 2 })
+    expect(result.batch?.errors).toEqual([
+      { code: QUERY_ERROR_CODES.server, message: expect.any(String) as unknown, documents: 2 }
+    ])
+    expect(result.matchedCount).toBe(4)
+    const changed = await collection.find({ v: 2 }).toArray()
+    expect(changed.map((d) => d['_id'] as unknown).sort()).toEqual([1, 2, 3, 5, 6])
+  })
+
+  it('reports validation failures of a batch with the document code', async () => {
+    const name = `${collectionName}-validated`
+    await env.client.db(DB).createCollection(name, {
+      validator: { $expr: { $lt: ['$v', 10] } }
+    })
+    const validated = env.client.db(DB).collection(name)
+    await validated.insertMany([
+      { _id: 1, v: 1 },
+      { _id: 2, v: 8 },
+      { _id: 3, v: 2 }
+    ] as Document[])
+    const result = await service.update({
+      ...ref(),
+      collection: name,
+      operationId: op(),
+      filter: '{}',
+      update: '{ $inc: { v: 5 } }',
+      batchSize: 1
+    })
+    expect(result.batch).toMatchObject({ batches: 3, failedBatches: 1, failedDocuments: 1 })
+    expect(result.batch?.errors[0]?.code).toBe(DOCUMENT_ERROR_CODES.validationFailed)
+    expect(result.matchedCount).toBe(2)
+  })
+
+  it('stops between batches on cancel and resolves with the partial counts', async () => {
+    await collection.insertMany(
+      Array.from({ length: 500 }, (_, i): Document => ({ _id: 1000 + i, group: 'big', v: 0 }))
+    )
+    const id = op()
+    const running = service.update({
+      ...ref(),
+      operationId: id,
+      filter: '{ group: "big" }',
+      update: '{ $inc: { v: 1 } }',
+      batchSize: 1
+    })
+    for (;;) {
+      const progress = service.progress(id)
+      if (progress && progress.processed > 0) break
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    }
+    await service.cancel(id)
+    const result = await running
+    expect(result.batch?.stopped).toBe(true)
+    expect(result.matchedCount).toBeGreaterThan(0)
+    expect(result.matchedCount).toBeLessThan(500)
+    expect(result.batch?.batches).toBe(result.matchedCount)
+    // The write in flight when Stop was pressed may have been applied.
+    const changed = await collection.countDocuments({ group: 'big', v: 1 })
+    expect(changed).toBeGreaterThanOrEqual(result.matchedCount)
+    expect(changed).toBeLessThanOrEqual(result.matchedCount + 1)
+    expect(service.progress(id)).toBeNull()
+  })
+
+  it('rejects a batch size out of range', async () => {
+    await expect(
+      service.delete({ ...ref(), operationId: op(), filter: '{}', batchSize: 0 })
+    ).rejects.toMatchObject({ code: 'errors:ipc.invalidRequest' })
+  })
+})
+
+describe('BulkService.backup', () => {
+  let dir: string
+  let grants: PathGrants
+  let backups: BulkService
+
+  beforeAll(async () => {
+    dir = await mkdtemp(join(tmpdir(), 'mongrove-bulk-backup-'))
+    grants = new PathGrants()
+    backups = new BulkService(env.provider, { backupTarget: grantedPathBackupTarget(grants) })
+  })
+
+  afterAll(async () => {
+    await rm(dir, { recursive: true, force: true })
+  })
+
+  const granted = (name: string): string => {
+    const path = join(dir, name)
+    grants.grant(path, 'write')
+    return path
+  }
+
+  it('writes the matching documents as canonical EJSON, every type kept', async () => {
+    const oid = new ObjectId()
+    const date = new Date('2024-05-06T07:08:09.010Z')
+    await collection.insertOne({
+      _id: oid,
+      kind: 'types',
+      long: Long.fromString('9007199254740993'),
+      decimal: Decimal128.fromString('1.10'),
+      date,
+      int: new Int32(7),
+      double: new Double(2)
+    })
+    const path = granted('types.json')
+    const result = await backups.backup({
+      ...ref(),
+      operationId: op(),
+      filter: '{ kind: { $in: ["types", "x"] } }',
+      path
+    })
+    expect(result).toMatchObject({ documents: 3, path })
+    expect(result.bytes).toBe((await stat(path)).size)
+    const text = await readFile(path, 'utf8')
+    expect(text.startsWith('[\n')).toBe(true)
+    expect(text.endsWith('\n]\n')).toBe(true)
+    const parsed = BSON.EJSON.parse(text, { relaxed: false }) as Document[]
+    expect(parsed).toHaveLength(3)
+    const typed = parsed.find((d) => d['kind'] === 'types')
+    expect(typed?.['_id']).toBeInstanceOf(ObjectId)
+    expect((typed?.['_id'] as ObjectId).equals(oid)).toBe(true)
+    expect(typed?.['long']).toBeInstanceOf(Long)
+    expect(String(typed?.['long'])).toBe('9007199254740993')
+    expect(typed?.['decimal']).toBeInstanceOf(Decimal128)
+    expect(String(typed?.['decimal'])).toBe('1.10')
+    expect(typed?.['date']).toEqual(date)
+    expect(typed?.['int']).toBeInstanceOf(Int32)
+    expect(typed?.['double']).toBeInstanceOf(Double)
+  })
+
+  it('writes an empty array when nothing matches', async () => {
+    const path = granted('empty.json')
+    const result = await backups.backup({
+      ...ref(),
+      operationId: op(),
+      filter: '{ kind: "none" }',
+      path
+    })
+    expect(result).toMatchObject({ documents: 0, bytes: 4 })
+    expect(await readFile(path, 'utf8')).toBe('[\n]\n')
+  })
+
+  it('refuses a path not chosen in the dialog, or no destination at all', async () => {
+    const path = join(dir, 'not-granted.json')
+    await expect(
+      backups.backup({ ...ref(), operationId: op(), filter: '{}', path })
+    ).rejects.toMatchObject({ code: BULK_ERROR_CODES.backupDestination })
+    await expect(
+      backups.backup({ ...ref(), operationId: op(), filter: '{}' })
+    ).rejects.toMatchObject({ code: BULK_ERROR_CODES.backupDestination })
+    await expect(
+      service.backup({ ...ref(), operationId: op(), filter: '{}', path: granted('x.json') })
+    ).rejects.toMatchObject({ code: BULK_ERROR_CODES.backupDestination })
+    expect(existsSync(path)).toBe(false)
+  })
+
+  it('reports a file that cannot be written', async () => {
+    // A folder cannot be opened as a file.
+    const path = granted('')
+    await expect(
+      backups.backup({ ...ref(), operationId: op(), filter: '{}', path })
+    ).rejects.toMatchObject({ code: BULK_ERROR_CODES.backupFailed })
+  })
+
+  it('removes the partial file when cancelled', async () => {
+    await collection.insertMany(
+      Array.from({ length: 300 }, (_, i): Document => ({ _id: 5000 + i, group: 'slow' }))
+    )
+    const path = granted('cancelled.json')
+    const id = op()
+    const running = backups.backup({
+      ...ref(),
+      operationId: id,
+      filter: '{ group: "slow", $where: "sleep(2) || true" }',
+      path
+    })
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const outcome = expect(running).rejects.toMatchObject({ code: QUERY_ERROR_CODES.cancelled })
+    await backups.cancel(id)
+    await outcome
+    expect(existsSync(path)).toBe(false)
   })
 })

@@ -1,6 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { BulkKind } from '@shared/types/bulk'
 import type { CollectionRef } from '@shared/types/explorer'
+import { requestBulk } from '../bulk/bulk-store'
 import type { DocumentViewHandlers } from '../results/document-view'
 import { fromField } from '../results/document-view'
 import {
@@ -128,6 +130,12 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
 
   const deletable = selected.filter((i) => idOf(readDocument(page, i)).present)
   const one = selected.length === 1 ? selected[0] : undefined
+  // Bulk changes (features/bulk-changes.md): the selected `_id`s go to the editor, which
+  // starts on them from the context menu and on the tab's filter from the toolbar.
+  const bulk = (kind: BulkKind, onSelection: boolean): void => {
+    const ids = deletable.map((i) => idOf(readDocument(page, i)).id)
+    requestBulk({ tabId, kind, selection: ids, scope: onSelection ? 'selection' : 'filter' })
+  }
 
   const actions = {
     add: () => setEditor({ mode: 'add', index: null, document: {} }),
@@ -172,6 +180,7 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
     },
     deletableCount: deletable.length,
     onDelete: actions.remove,
+    onBulk: (kind) => bulk(kind, true),
     documentsForCopy
   }
 
@@ -196,6 +205,7 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
     onEdit: actions.edit,
     onView: actions.view,
     onDelete: actions.remove,
+    onBulk: (kind) => bulk(kind, false),
     onCommit: () => void commit(),
     onDiscard: () => {
       if (pendingCount(tabState.pending) > 1) setDiscarding(true)

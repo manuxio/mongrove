@@ -242,6 +242,7 @@ export async function createServerApp(
     connections,
     shared,
     uploads,
+    transfers,
     users,
     hub,
     shell,

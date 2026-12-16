@@ -160,7 +160,10 @@ const api: MongroveApi = {
     preview: (request) => invoke(IPC.bulk.preview, request),
     update: (request) => invoke(IPC.bulk.update, request),
     delete: (request) => invoke(IPC.bulk.delete, request),
-    cancel: (operationId) => invoke(IPC.bulk.cancel, { operationId })
+    cancel: (operationId) => invoke(IPC.bulk.cancel, { operationId }),
+    count: (request) => invoke(IPC.bulk.count, request),
+    progress: (operationId) => invoke(IPC.bulk.progress, { operationId }),
+    backup: (request) => invoke(IPC.bulk.backup, request)
   },
   databaseAdmin: {
     createCollection: (request) => invoke(IPC.databaseAdmin.createCollection, request),

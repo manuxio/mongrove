@@ -3,6 +3,8 @@ import { Button } from '@renderer/components/ui/Button'
 import { IconButton } from '@renderer/components/ui/IconButton'
 import { ToolbarGroup } from '@renderer/components/ui/Toolbar'
 import { AddDocumentIcon, EditIcon, TrashIcon, ViewIcon } from '../results/icons'
+import type { BulkKind } from '@shared/types/bulk'
+import { BulkDeleteIcon, BulkUpdateIcon } from '../bulk/icons'
 import type { CommitSummary } from './pending-changes'
 
 export interface DocumentToolbarProps {
@@ -18,6 +20,8 @@ export interface DocumentToolbarProps {
   onEdit: () => void
   onView: () => void
   onDelete: () => void
+  /** Opens the bulk change editor (features/bulk-changes.md). */
+  onBulk: (kind: BulkKind) => void
   onCommit: () => void
   onDiscard: () => void
 }
@@ -76,6 +80,7 @@ export function DocumentToolbar(props: DocumentToolbarProps): React.JSX.Element 
           </IconButton>
         </span>
       )}
+      <BulkButtons editable={editable} onBulk={props.onBulk} />
       {editable && pendingCount > 0 && (
         <>
           <Button
@@ -106,5 +111,44 @@ export function DocumentToolbar(props: DocumentToolbarProps): React.JSX.Element 
         </span>
       )}
     </ToolbarGroup>
+  )
+}
+
+/**
+ * Update… / Delete… (features/bulk-changes.md): the bulk change editor. Disabled while
+ * locked, with the reason as tooltip on a wrapper (a disabled button gets no pointer events).
+ */
+function BulkButtons({
+  editable,
+  onBulk
+}: {
+  editable: boolean
+  onBulk: (kind: BulkKind) => void
+}): React.JSX.Element {
+  const { t } = useTranslation('bulk')
+  const title = editable ? undefined : t('menu.locked')
+  return (
+    <span className="ml-2 inline-flex items-center gap-1" title={title}>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={!editable}
+        title={editable ? t('toolbar.updateTooltip') : undefined}
+        onClick={() => onBulk('update')}
+      >
+        <BulkUpdateIcon className="size-3.5" />
+        {t('toolbar.update')}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={!editable}
+        title={editable ? t('toolbar.deleteTooltip') : undefined}
+        onClick={() => onBulk('delete')}
+      >
+        <BulkDeleteIcon className="size-3.5" />
+        {t('toolbar.delete')}
+      </Button>
+    </span>
   )
 }

@@ -79,11 +79,17 @@ import type {
   StagePreviewResponse
 } from './types/aggregation'
 import type {
+  BulkBackupRequest,
+  BulkBackupResponse,
   BulkCancelRequest,
+  BulkCountRequest,
+  BulkCountResponse,
   BulkDeleteRequest,
   BulkDeleteResponse,
   BulkPreviewRequest,
   BulkPreviewResponse,
+  BulkProgress,
+  BulkProgressRequest,
   BulkUpdateRequest,
   BulkUpdateResponse
 } from './types/bulk'
@@ -394,7 +400,13 @@ export const IPC = {
     preview: 'bulk:preview',
     update: 'bulk:update',
     delete: 'bulk:delete',
-    cancel: 'bulk:cancel'
+    cancel: 'bulk:cancel',
+    /** Live number of matching documents while the filter is edited. */
+    count: 'bulk:count',
+    /** State of a running batched change (polled). */
+    progress: 'bulk:progress',
+    /** The matching documents to a file before a change. */
+    backup: 'bulk:backup'
   },
   /** Databases and collections (features/database-management.md). */
   databaseAdmin: {
@@ -730,6 +742,12 @@ export interface InvokeContract {
   [IPC.bulk.delete]: { request: BulkDeleteRequest; response: BulkDeleteResponse }
   /** Stops a running bulk preview or change; resolves even if it already finished. */
   [IPC.bulk.cancel]: { request: BulkCancelRequest; response: void }
+  /** countDocuments of the filter; cancellable with `bulk:cancel`. */
+  [IPC.bulk.count]: { request: BulkCountRequest; response: BulkCountResponse }
+  /** Progress of a running batched update/delete of the caller; null when none runs. */
+  [IPC.bulk.progress]: { request: BulkProgressRequest; response: BulkProgress | null }
+  /** Writes the matching documents to a file (desktop) or a download (server mode). */
+  [IPC.bulk.backup]: { request: BulkBackupRequest; response: BulkBackupResponse }
 
   [IPC.databaseAdmin.createCollection]: { request: CreateCollectionRequest; response: void }
   /** Requires `confirmName` on connections with typed confirmation. */
@@ -1006,6 +1024,9 @@ export interface MongroveApi {
     update(request: BulkUpdateRequest): Promise<BulkUpdateResponse>
     delete(request: BulkDeleteRequest): Promise<BulkDeleteResponse>
     cancel(operationId: string): Promise<void>
+    count(request: BulkCountRequest): Promise<BulkCountResponse>
+    progress(operationId: string): Promise<BulkProgress | null>
+    backup(request: BulkBackupRequest): Promise<BulkBackupResponse>
   }
   databaseAdmin: {
     createCollection(request: CreateCollectionRequest): Promise<void>

@@ -2,58 +2,366 @@
   "menu": {
     "update": "Aggiorna documenti…",
     "delete": "Elimina documenti…",
-    "locked": "La scheda è in sola lettura: sbloccala per modificare i documenti"
+    "updateSelected": "{count, plural, one {Aggiorna selezionato (#)…} other {Aggiorna selezionati (#)…}}",
+    "deleteSelected": "{count, plural, one {Elimina selezionato (#)…} other {Elimina selezionati (#)…}}",
+    "locked": "La scheda è in sola lettura: sbloccala per modificare i documenti",
+    "treeLocked": "Le modifiche sono bloccate su questa connessione: sbloccale per modificare i documenti"
   },
-  "dialog": {
+  "toolbar": {
+    "update": "Aggiorna…",
+    "delete": "Elimina…",
+    "updateTooltip": "Aggiorna i documenti che corrispondono a un filtro",
+    "deleteTooltip": "Elimina i documenti che corrispondono a un filtro"
+  },
+  "palette": {
+    "update": "Aggiorna documenti in {collection}…",
+    "delete": "Elimina documenti in {collection}…"
+  },
+  "editor": {
     "updateTitle": "Aggiorna documenti",
     "deleteTitle": "Elimina documenti",
-    "filter": "Filtro",
-    "update": "Aggiornamento",
-    "updatePlaceholder": "'{ $set: { campo: valore } }' oppure ['{ $set: … }']",
-    "updateHint": "Un documento di aggiornamento con operatori ($set, $inc, $unset, $push…) o una pipeline di aggiornamento. Applicato con updateMany.",
-    "filterHint": "Parte dalla Query della scheda. Skip, limit, sort e projection non vengono usati.",
-    "preview": "Anteprima",
-    "previewAgain": "Rifai l'anteprima",
-    "previewing": "Conteggio dei documenti corrispondenti e calcolo dell'anteprima…",
-    "stale": "Il filtro o l'aggiornamento sono cambiati: rifai l'anteprima prima di confermare.",
-    "previewRequired": "Guarda l'anteprima della modifica prima di confermare.",
-    "matched": "{count, plural, =0 {Nessun documento corrisponde al filtro.} one {# documento corrisponde al filtro.} other {# documenti corrispondono al filtro.}}",
-    "allDocuments": "Il filtro è vuoto: la modifica si applica a tutti i documenti della collezione.",
-    "samples": "{count, plural, one {Primo documento corrispondente} other {Primi # documenti corrispondenti}}",
-    "before": "Prima",
-    "after": "Dopo",
-    "afterUnavailable": "Il risultato di questo aggiornamento non può essere mostrato in anteprima.",
-    "noSamples": "Nessun documento da mostrare.",
-    "deleteSamples": "{count, plural, one {Documento che verrà eliminato} other {Primi # documenti che verranno eliminati}}",
-    "running": "Modifica in corso…",
-    "stop": "Interrompi",
+    "modeLabel": "Come descrivere le modifiche",
+    "builder": "Costruttore",
+    "code": "Codice",
     "confirmUpdate": "{count, plural, one {Aggiorna # documento} other {Aggiorna # documenti}}",
     "confirmDelete": "{count, plural, one {Elimina # documento} other {Elimina # documenti}}",
     "cancel": "Annulla",
     "close": "Chiudi",
+    "stop": "Interrompi"
+  },
+  "section": {
+    "documents": "Documenti",
+    "changes": "Modifiche",
+    "run": "Esecuzione",
+    "preview": "Anteprima"
+  },
+  "count": {
+    "counting": "Conteggio…",
+    "matched": "{count, plural, =0 {Nessun documento} one {# documento} other {# documenti}}",
+    "all": "{count, plural, one {L'unico documento} other {Tutti i # documenti}}",
+    "invalid": "Filtro non valido",
+    "failed": "Conteggio non riuscito"
+  },
+  "filter": {
+    "label": "Filtro",
+    "placeholder": "'{ stato: \"in attesa\" }'",
+    "hint": "Sintassi della shell, a partire dalla Query della scheda. Skip, limit, sort e projection non vengono usati.",
+    "empty": "Il filtro è vuoto: la modifica si applica a tutti i documenti della collezione.",
+    "scopeLabel": "Quali documenti",
+    "scopeFilter": "Filtro della query",
+    "scopeSelection": "Selezionati ({count, number})"
+  },
+  "changes": {
+    "add": "Aggiungi una modifica",
+    "count": "{count, plural, one {# modifica} other {# modifiche}}",
+    "kindOperators": "Operatori di aggiornamento",
+    "kindPipeline": "Pipeline di aggiornamento"
+  },
+  "row": {
+    "label": "Modifica {index}",
+    "field": "Campo",
+    "fieldPlaceholder": "percorso.campo",
+    "operation": "Operazione",
+    "value": "Valore",
+    "fieldOf": "Campo di {name}",
+    "operationOf": "Operazione di {name}",
+    "valueOf": "Valore di {name}",
+    "newNameOf": "Nuovo nome di {name}",
+    "moveUp": "Sposta su {name}",
+    "moveDown": "Sposta giù {name}",
+    "remove": "Rimuovi {name}"
+  },
+  "ops": {
+    "set": "Imposta un valore",
+    "compute": "Imposta da campi o da un'espressione",
+    "inc": "Incrementa di",
+    "mul": "Moltiplica per",
+    "min": "Abbassa a (se minore)",
+    "max": "Alza a (se maggiore)",
+    "rename": "Rinomina",
+    "unset": "Rimuovi il campo",
+    "currentDate": "Imposta la data corrente",
+    "push": "Aggiungi in fondo all'array",
+    "addToSet": "Aggiungi all'array se manca",
+    "pull": "Togli dall'array"
+  },
+  "argument": {
+    "set": "Nuovo valore",
+    "inc": "Quantità da aggiungere",
+    "mul": "Fattore",
+    "min": "Limite superiore",
+    "max": "Limite inferiore",
+    "push": "Valore da aggiungere in fondo",
+    "addToSet": "Valore da aggiungere",
+    "pull": "Togli gli elementi uguali a",
+    "rename": "Nuovo nome"
+  },
+  "value": {
+    "typeOf": "Tipo di {name}",
+    "shell": "Shell / EJSON",
+    "shellPlaceholder": "'{ a: 1 }', [1, 2], ISODate(\"2026-01-01\")…"
+  },
+  "field": {
+    "sampling": "Lettura dei campi della collezione…"
+  },
+  "template": {
+    "label": "Calcolato come",
+    "source": "Campo di origine",
+    "sameField": "Lo stesso campo",
+    "function": "Funzione"
+  },
+  "templates": {
+    "copy": "Copia di un altro campo",
+    "concat": "Testo unito da parti",
+    "arithmetic": "Aritmetica",
+    "convert": "Conversione di tipo",
+    "string": "Funzione di testo",
+    "date": "Funzione di data",
+    "conditional": "Condizionale (se / allora)",
+    "array": "Funzione di array",
+    "expression": "Espressione libera"
+  },
+  "templateHint": {
+    "copy": "Ogni documento riceve il valore del campo di origine ($ seguito dal percorso del campo).",
+    "concat": "Unisce testi e campi con $concat; i campi non di testo vengono convertiti in testo.",
+    "arithmetic": "Calcola il valore da un campo e un numero o un altro campo, con arrotondamento facoltativo.",
+    "convert": "Converte il valore con $convert; scegli cosa succede quando non è convertibile o manca.",
+    "string": "Trasforma il testo di un campo.",
+    "date": "Aggiunge o sottrae tempo a una data, la tronca o la interpreta da un testo.",
+    "conditional": "Sceglie il valore in base a condizioni sul documento, controllate in ordine ($switch).",
+    "array": "Modifica un campo array con un'espressione di aggregazione.",
+    "expression": "Qualsiasi espressione di aggregazione; $campo indica i campi del documento stesso."
+  },
+  "arithmetic": {
+    "left": "Operando sinistro",
+    "right": "Operando destro",
+    "operator": "Operatore",
+    "round": "Arrotondamento",
+    "noRounding": "Nessun arrotondamento",
+    "field": "Campo",
+    "number": "Numero",
+    "operandKind": "Campo o numero per {name}"
+  },
+  "convert": {
+    "to": "Converti in",
+    "onError": "Quando non è convertibile",
+    "onNull": "Quando è null o manca"
+  },
+  "fallback": {
+    "error": "Fai fallire l'aggiornamento",
+    "null": "Imposta null",
+    "keep": "Mantieni il valore attuale",
+    "remove": "Rimuovi il campo"
+  },
+  "string": {
+    "upper": "Maiuscolo",
+    "lower": "Minuscolo",
+    "trim": "Togli gli spazi",
+    "substring": "Sottostringa",
+    "replaceAll": "Sostituisci tutto",
+    "split": "Dividi in un array",
+    "start": "Inizio",
+    "length": "Lunghezza",
+    "find": "Cerca",
+    "replacement": "Sostituisci con",
+    "delimiter": "Separatore"
+  },
+  "date": {
+    "add": "Aggiungi",
+    "subtract": "Sottrai",
+    "trunc": "Tronca a",
+    "parse": "Interpreta un testo",
+    "amount": "Quantità",
+    "unit": "Unità",
+    "format": "Formato",
+    "timezone": "Fuso orario",
+    "onError": "Quando non è interpretabile",
+    "formatPlaceholder": "%Y-%m-%d (facoltativo)",
+    "timezonePlaceholder": "Europe/Rome (facoltativo)"
+  },
+  "units": {
+    "year": "Anni",
+    "quarter": "Trimestri",
+    "month": "Mesi",
+    "week": "Settimane",
+    "day": "Giorni",
+    "hour": "Ore",
+    "minute": "Minuti",
+    "second": "Secondi",
+    "millisecond": "Millisecondi"
+  },
+  "concat": {
+    "part": "Parte {index}",
+    "kind": "Campo o testo per {name}",
+    "field": "Campo",
+    "text": "Testo",
+    "textPlaceholder": "Testo",
+    "addField": "Aggiungi un campo",
+    "addText": "Aggiungi testo",
+    "remove": "Rimuovi la parte {index}"
+  },
+  "condition": {
+    "if": "Se",
+    "elseIf": "Altrimenti se",
+    "then": "allora",
+    "thenLabel": "Valore quando la condizione {index} è vera",
+    "otherwise": "Altrimenti",
+    "field": "Campo della condizione {index}",
+    "comparison": "Confronto della condizione {index}",
+    "value": "Valore della condizione {index}",
+    "add": "Aggiungi una condizione",
+    "remove": "Rimuovi la condizione {index}"
+  },
+  "comparison": {
+    "eq": "uguale a",
+    "ne": "diverso da",
+    "gt": "maggiore di",
+    "gte": "maggiore o uguale a",
+    "lt": "minore di",
+    "lte": "minore o uguale a",
+    "exists": "esiste",
+    "missing": "manca"
+  },
+  "outcome": {
+    "kind": "Origine di {name}",
+    "value": "Valore",
+    "field": "Campo",
+    "expression": "Espressione",
+    "keep": "Mantieni il valore attuale",
+    "remove": "Rimuovi il campo"
+  },
+  "array": {
+    "append": "Aggiungi i valori in fondo",
+    "remove": "Togli i valori",
+    "unique": "Togli i duplicati",
+    "size": "Numero di elementi",
+    "uniqueHint": "L'ordine degli elementi non viene mantenuto."
+  },
+  "expression": {
+    "label": "Espressione",
+    "placeholder": "'{ $multiply: [\"$prezzo\", \"$quantita\"] }'",
+    "hint": "Espressione di aggregazione nella sintassi della shell. Scrivi \"$ per inserire un campo."
+  },
+  "code": {
+    "title": "Codice",
+    "label": "Codice shell della modifica",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "openShell": "Apri in SmartShell",
+    "invalid": "Correggi le modifiche per vedere il codice."
+  },
+  "codeMode": {
+    "label": "Aggiornamento",
+    "placeholder": "'{ $set: { campo: valore } }' oppure ['{ $set: … }']",
+    "hint": "Un documento di aggiornamento con operatori ($set, $inc, $unset, $push…) o una pipeline di aggiornamento, applicato con updateMany. Torna a Costruttore per modificarlo a righe."
+  },
+  "builder": {
+    "errors": {
+      "noChanges": "Aggiungi almeno una modifica.",
+      "fieldRequired": "Inserisci il campo.",
+      "fieldInvalid": "Percorso del campo non valido: niente parti vuote e niente $ iniziale.",
+      "idImmutable": "_id non può essere modificato.",
+      "conflict": "Questo campo si sovrappone a {other}, modificato da un'altra riga.",
+      "numberRequired": "Inserisci un numero.",
+      "integerRequired": "Inserisci un numero intero.",
+      "textRequired": "Inserisci un valore.",
+      "expressionRequired": "Inserisci un'espressione.",
+      "notSingleValue": "Inserisci un solo valore.",
+      "renameSame": "Il nuovo nome è uguale al campo.",
+      "pipelinePath": "Con valori calcolati la modifica viene eseguita come pipeline, che non può modificare {detail}.",
+      "pipelineOperator": "Con valori calcolati la modifica viene eseguita come pipeline, che non supporta {detail}."
+    },
+    "notRepresentable": {
+      "invalid": "Il codice non è valido: correggilo prima di passare al costruttore.",
+      "operator": "Il costruttore non supporta {detail}: continua a modificarlo come codice.",
+      "modifier": "Il costruttore non supporta questo uso di {detail}: continua a modificarlo come codice.",
+      "stage": "Il costruttore non supporta lo stage {detail}: continua a modificarlo come codice.",
+      "stages": "Il costruttore legge solo pipeline con un $set seguito da un $unset facoltativo: continua a modificarlo come codice.",
+      "path": "Il costruttore non supporta il percorso {detail}: continua a modificarlo come codice."
+    }
+  },
+  "run": {
+    "backup": "Fai prima un backup dei documenti corrispondenti",
+    "backupHintDesktop": "Li salva in un file JSON (EJSON canonico, ogni tipo BSON mantenuto) prima della modifica.",
+    "backupHintServer": "Li scarica come file JSON (EJSON canonico, ogni tipo BSON mantenuto) prima della modifica.",
+    "batched": "Esegui a blocchi",
+    "batchedHint": "Esegue {method} su gruppi di documenti con avanzamento e Interrompi, invece di un'unica operazione.",
+    "batchSize": "Documenti per blocco",
+    "batchSizeInvalid": "Inserisci un numero intero da {min, number} a {max, number}."
+  },
+  "status": {
     "locked": "La scheda è in sola lettura: sbloccala per modificare i documenti.",
-    "noChange": "Nessun documento corrisponde: non c'è niente da modificare.",
-    "concurrent": "Il numero può cambiare prima dell'esecuzione: il server applica la modifica ai documenti che corrispondono in quel momento.",
-    "beforeLabel": "Documenti prima della modifica",
-    "afterLabel": "Documenti dopo la modifica",
-    "deleteLabel": "Documenti che verranno eliminati"
+    "invalid": "Completa il filtro e le modifiche per continuare.",
+    "preview": "In attesa dell'anteprima…",
+    "stale": "Aggiornamento dell'anteprima…",
+    "noMatch": "Nessun documento corrisponde: non c'è niente da modificare.",
+    "typed": "Scrivi il nome della collezione per confermare.",
+    "backup": "Scrittura del backup…",
+    "running": "Applicazione della modifica…",
+    "progress": "{done, number} di {total, number} documenti elaborati"
+  },
+  "preview": {
+    "idleTitle": "Ancora niente da mostrare",
+    "idle": "Completa il filtro e le modifiche per vedere come cambieranno i documenti.",
+    "running": "Calcolo dell'anteprima…",
+    "noSamples": "Nessun documento corrisponde al filtro.",
+    "matched": "Corrispondenti",
+    "changedTile": "Modificati nel campione",
+    "changedValue": "{changed, number} su {total, number}",
+    "fields": "Campi toccati",
+    "noFields": "Nessuno",
+    "problems": "Problemi",
+    "sampleTile": "Nel campione",
+    "number": "{value, number}",
+    "first": "Primi",
+    "random": "Casuali",
+    "sampleLabel": "Quali documenti mostrare in anteprima",
+    "refresh": "Aggiorna l'anteprima (Ctrl+Invio)",
+    "previous": "Documento precedente (Alt+←)",
+    "next": "Documento successivo (Alt+→)",
+    "document": "Documento {index} di {total}",
+    "changes": "{count, plural, =0 {Nessuna modifica} one {# modifica} other {# modifiche}}",
+    "error": "Errore",
+    "willDelete": "Verrà eliminato",
+    "showAll": "Mostra tutti i campi",
+    "sampleError": "Il server non riesce ad applicare la modifica a questo documento:",
+    "afterUnavailable": "Il risultato di questo aggiornamento non può essere mostrato in anteprima.",
+    "unchangedDoc": "Questo documento non cambia.",
+    "diffLabel": "Modifiche del documento",
+    "deleteLabel": "Documento che verrà eliminato",
+    "new": "Nuovo",
+    "removed": "Rimosso",
+    "warningNull": "{count, plural, one {{path} diventa null in # documento del campione.} other {{path} diventa null in # documenti del campione.}}",
+    "warningMissing": "{count, plural, one {{path} manca dopo la modifica in # documento del campione.} other {{path} manca dopo la modifica in # documenti del campione.}}",
+    "errorsSummary": "{count, plural, one {Il server rifiuta la modifica per # documento del campione: l'esecuzione reale fallirebbe su di esso.} other {Il server rifiuta la modifica per # documenti del campione: l'esecuzione reale fallirebbe su di essi.}}",
+    "concurrent": "Il conteggio può cambiare prima dell'esecuzione: il server applica la modifica ai documenti che corrispondono in quel momento."
   },
   "result": {
+    "label": "Risultato",
     "updated": "{matched, plural, one {# documento corrispondente} other {# documenti corrispondenti}}, {modified, plural, one {# modificato} other {# modificati}}.",
     "deleted": "{count, plural, one {# documento eliminato.} other {# documenti eliminati.}}",
-    "cancelled": "Interrotto. I documenti già modificati dal server restano modificati."
+    "cancelled": "Interrotto. I documenti già modificati dal server restano modificati.",
+    "batches": "{count, plural, one {# blocco} other {# blocchi}}",
+    "stoppedUpdate": "Interrotto tra un blocco e l'altro: i documenti rimanenti non sono stati aggiornati.",
+    "stoppedDelete": "Interrotto tra un blocco e l'altro: i documenti rimanenti non sono stati eliminati.",
+    "failed": "{batches, plural, one {# blocco non riuscito} other {# blocchi non riusciti}} ({documents, plural, one {# documento} other {# documenti}}):",
+    "batchError": "{documents, plural, one {# documento} other {# documenti}}: {message}",
+    "backup": "{count, plural, one {Backup di # documento: {file}} other {Backup di # documenti: {file}}}",
+    "reloaded": "I risultati della scheda sono stati ricaricati."
   },
   "previewIssue": {
     "unsupportedOperator": "L'anteprima non supporta l'operatore {detail}.",
     "unsupportedModifier": "L'anteprima non supporta questo uso di {detail}.",
-    "positionalPath": "L'anteprima non supporta i percorsi posizionali come {detail}.",
-    "numericPath": "L'anteprima non supporta i percorsi con indici di array come {detail}."
+    "positionalPath": "L'anteprima non supporta percorsi posizionali come {detail}.",
+    "numericPath": "L'anteprima non supporta percorsi con indici di array come {detail}."
   },
   "errors": {
     "updateRequired": "Inserisci un documento di aggiornamento o una pipeline di aggiornamento.",
     "updateNotDocumentOrPipeline": "L'aggiornamento deve essere un documento '{ $set: … }' o una pipeline ['{ $set: … }'].",
-    "updateNeedsOperators": "Ogni chiave dell'aggiornamento deve essere un operatore come $set o $unset.",
+    "updateNeedsOperators": "Ogni chiave dell'aggiornamento deve essere un operatore di aggiornamento come $set o $unset.",
     "pipelineStage": "Una pipeline di aggiornamento può usare solo $set, $addFields, $project, $unset, $replaceRoot e $replaceWith, uno per stage.",
-    "confirmationRequired": "Digita il nome della collezione per confermare."
+    "confirmationRequired": "Scrivi il nome della collezione per confermare.",
+    "backupDestination": "Scegli dove salvare il backup.",
+    "backupFailed": "Non è stato possibile scrivere il backup: non è stato modificato niente."
   }
 }

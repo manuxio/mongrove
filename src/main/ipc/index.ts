@@ -6,6 +6,7 @@ import type { AppInfo } from '@shared/types/settings'
 import { createConnectionServices, type ConnectionServices } from '../services/connections'
 import { DatabaseAdminService } from '../services/database-admin/database-admin-service'
 import { DocumentService } from '../services/documents/document-service'
+import { grantedPathBackupTarget } from '../services/bulk/backup-target'
 import { BulkService } from '../services/bulk/bulk-service'
 import { AggregationService } from '../services/aggregation/aggregation-service'
 import { ExplorerService } from '../services/explorer/explorer-service'
@@ -179,9 +180,13 @@ export async function setupMainProcess(
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
   })
+  // Paths chosen in the native file dialogs (import / export, bulk backups).
+  const grants = new PathGrants()
   const bulkService = new BulkService(connections.manager, {
     typedConfirmationRequired: (connectionId) =>
-      connections.store.require(connectionId).appearance.typedConfirmation
+      connections.store.require(connectionId).appearance.typedConfirmation,
+    // Backups before a bulk change: only to a file chosen in `dialog:saveFile`.
+    backupTarget: grantedPathBackupTarget(grants)
   })
   const aggregationService = new AggregationService(connections.manager, {
     defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs,
@@ -227,7 +232,6 @@ export async function setupMainProcess(
   const shellService = createDesktopShellService(settingsService, connections)
   // Import / export (features/import-export.md): jobs owned by the app, events to every
   // window, files only where the user pointed a dialog.
-  const grants = new PathGrants()
   const jobs = new JobManager({
     events: {
       changed: (_owner, job) => broadcastToAllWindows(IPC_EVENTS.jobs.changed, job),

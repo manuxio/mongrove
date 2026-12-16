@@ -206,6 +206,21 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     filter: '{}'
   },
   [IPC.bulk.cancel]: { operationId: 'op' },
+  [IPC.bulk.count]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    filter: '{}'
+  },
+  [IPC.bulk.progress]: { operationId: 'op' },
+  [IPC.bulk.backup]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    filter: '{}'
+  },
   [IPC.aggregation.aggregate]: {
     connectionId: CONNECTION_ID,
     database: 'db',
@@ -520,12 +535,19 @@ describe('CHANNEL_POLICY', () => {
     }
   })
 
-  it('needs write access for the bulk changes (cancel: the user own operations)', () => {
-    for (const channel of [IPC.bulk.preview, IPC.bulk.update, IPC.bulk.delete]) {
+  it('needs write access for the bulk changes (cancel, progress: the user own operations)', () => {
+    for (const channel of [
+      IPC.bulk.preview,
+      IPC.bulk.update,
+      IPC.bulk.delete,
+      IPC.bulk.count,
+      IPC.bulk.backup
+    ]) {
       const policy = CHANNEL_POLICY[channel]
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
     }
     expect(CHANNEL_POLICY[IPC.bulk.cancel]).toBe('user')
+    expect(CHANNEL_POLICY[IPC.bulk.progress]).toBe('user')
   })
 
   it('needs read access for aggregation, write access for $out / $merge runs', () => {

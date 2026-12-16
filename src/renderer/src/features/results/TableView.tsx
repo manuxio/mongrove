@@ -274,7 +274,12 @@ export function TableView({
       : null
 
   const menuDelete: DeleteTargetAction | null = handlers
-    ? { count: handlers.deletableCount, enabled: editable, run: handlers.onDelete }
+    ? {
+        count: handlers.deletableCount,
+        enabled: editable,
+        run: handlers.onDelete,
+        ...(handlers.onBulk ? { bulk: handlers.onBulk } : {})
+      }
     : null
 
   const totalWidth = table.getTotalSize()

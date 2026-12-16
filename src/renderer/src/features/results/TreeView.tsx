@@ -237,7 +237,12 @@ export function TreeView({
       : null
 
   const menuDelete: DeleteTargetAction | null = documents
-    ? { count: documents.deletableCount, enabled: editable, run: documents.onDelete }
+    ? {
+        count: documents.deletableCount,
+        enabled: editable,
+        run: documents.onDelete,
+        ...(documents.onBulk ? { bulk: documents.onBulk } : {})
+      }
     : null
 
   const selectedVisible = rows.some((row) => row.id === current.selectedId)

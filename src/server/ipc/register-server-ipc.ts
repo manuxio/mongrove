@@ -74,9 +74,12 @@ import type { ConnectionServices } from '../../main/services/connections'
 import { DocumentService } from '../../main/services/documents/document-service'
 import { BulkService } from '../../main/services/bulk/bulk-service'
 import {
+  validateBulkBackupRequest,
   validateBulkCancelRequest,
+  validateBulkCountRequest,
   validateBulkDeleteRequest,
   validateBulkPreviewRequest,
+  validateBulkProgressRequest,
   validateBulkUpdateRequest
 } from '../../main/ipc/bulk'
 import { AggregationService } from '../../main/services/aggregation/aggregation-service'
@@ -100,11 +103,13 @@ import type { AccessStore } from '../access/access-store'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH } from '../config'
 import { connectionViewFor, requireUploadRefs } from '../connections/connection-view'
 import type { SharedConnections } from '../connections/shared-connections'
+import type { TransferStore } from '../transfers/transfer-store'
 import type { UploadStore } from '../uploads/upload-store'
 import { validateUploadRequest } from '../uploads/upload-store'
 import type { UserData, UserDataRegistry } from '../users/user-data'
 import type { SocketHub } from '../ws/socket-hub'
 import { requireUser, type ServerRegistrar } from './server-registrar'
+import { downloadBackupTarget } from './bulk-backup-target'
 import { registerServerHistoryLibraryIpc } from './history-library-ipc'
 
 export interface ServerIpcDeps {
@@ -113,6 +118,8 @@ export interface ServerIpcDeps {
   connections: ConnectionServices
   shared: SharedConnections
   uploads: UploadStore
+  /** Files offered as downloads (bulk backups). */
+  transfers: Pick<TransferStore, 'outputPath' | 'registerDownload'>
   users: UserDataRegistry
   hub: SocketHub
   /** SmartShell sessions, owned per socket (browser tab). */
@@ -310,7 +317,7 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
         connections.store.require(connectionId).appearance.typedConfirmation
     })
   // Bulk changes: one service per user, so that `bulk:cancel` only reaches the user's own
-  // operations. Write access is checked by policy.
+  // operations. Write access is checked by policy. Backups become downloads of the user.
   const bulkServices = new Map<string, BulkService>()
   const bulk = (event: InvokeEventLike): BulkService => {
     const sub = requireUser(event).user.sub
@@ -318,7 +325,8 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     if (!service) {
       service = new BulkService(shared.providerFor(sub), {
         typedConfirmationRequired: (connectionId) =>
-          connections.store.require(connectionId).appearance.typedConfirmation
+          connections.store.require(connectionId).appearance.typedConfirmation,
+        backupTarget: downloadBackupTarget(deps.transfers, sub)
       })
       bulkServices.set(sub, service)
     }
@@ -760,6 +768,21 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.bulk.cancel,
     ({ operationId }, event) => bulk(event).cancel(operationId),
     validateBulkCancelRequest
+  )
+  registrar.handle(
+    IPC.bulk.count,
+    (request, event) => bulk(event).count(request),
+    validateBulkCountRequest
+  )
+  registrar.handle(
+    IPC.bulk.progress,
+    ({ operationId }, event) => Promise.resolve(bulk(event).progress(operationId)),
+    validateBulkProgressRequest
+  )
+  registrar.handle(
+    IPC.bulk.backup,
+    (request, event) => bulk(event).backup(request),
+    validateBulkBackupRequest
   )
 
   // databases and collections (write access checked by policy; typed confirmation from the

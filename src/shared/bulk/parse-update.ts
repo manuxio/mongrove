@@ -74,17 +74,39 @@ export function checkUpdateValue(value: unknown): UpdateParseResult {
   return { ok: true, update: { kind: 'operators', value } }
 }
 
-/** Parses the Update field. Empty text is an error (an update is required). */
-export function parseUpdateText(text: string): UpdateParseResult {
-  if (text.trim() === '') return fail(BULK_ERROR_CODES.updateRequired)
+export type ShellValueResult =
+  | { ok: true; value: unknown }
+  | { ok: false; error: { code: string; position?: ParseErrorPosition } }
+
+/**
+ * Parses any single value in shell syntax (a document, an array, a string, a number, a BSON
+ * helper call…): the update, a value or an aggregation expression of the change builder.
+ * `notSingle` is the error code used when the text is not one value (e.g. `1}, {x: 2`).
+ * Empty text is not handled here (callers decide what it means).
+ */
+export function parseShellValueText(text: string, notSingle: string): ShellValueResult {
   const parsed: ShellParseResult = parseShellField(WRAP_PREFIX + text + WRAP_SUFFIX, 'filter')
-  if (!parsed.ok) return fail(parsed.error.code, unwrapPosition(parsed.error.position, text))
+  if (!parsed.ok) {
+    const position = unwrapPosition(parsed.error.position, text)
+    return {
+      ok: false,
+      error: position ? { code: parsed.error.code, position } : { code: parsed.error.code }
+    }
+  }
   const wrapper = parsed.value
   if (!isPlainObject(wrapper) || Object.keys(wrapper).length !== 1 || !('u' in wrapper)) {
     // The text closed the wrapper early (e.g. `1}, {x: 2`): not a single value.
-    return fail(BULK_ERROR_CODES.updateNotDocumentOrPipeline)
+    return { ok: false, error: { code: notSingle } }
   }
-  return checkUpdateValue(wrapper['u'])
+  return { ok: true, value: wrapper['u'] }
+}
+
+/** Parses the Update field. Empty text is an error (an update is required). */
+export function parseUpdateText(text: string): UpdateParseResult {
+  if (text.trim() === '') return fail(BULK_ERROR_CODES.updateRequired)
+  const parsed = parseShellValueText(text, BULK_ERROR_CODES.updateNotDocumentOrPipeline)
+  if (!parsed.ok) return fail(parsed.error.code, parsed.error.position)
+  return checkUpdateValue(parsed.value)
 }
 
 /** The update parse result in the shape of the query fields' validation. */
