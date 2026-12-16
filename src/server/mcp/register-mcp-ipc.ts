@@ -1,26 +1,31 @@
 import { IPC } from '@shared/ipc-contract'
-import { ConnectionValidationError, validateMcpSettings } from '@shared/connections/validate'
 import type { CurrentUser } from '@shared/types/auth'
 import {
-  MCP_ERROR_CODES,
   MCP_TOKEN_MAX_DAYS,
   MCP_TOKEN_NAME_MAX,
   type CreateMcpTokenRequest,
   type McpActivityQuery,
   type McpAdminRevokeRequest,
   type McpCallOutcome,
-  type McpConfirmAnswer,
   type McpIdRequest,
   type McpStatus,
-  type SetMcpConnectionSettingsRequest,
   type SetMcpEnabledRequest
 } from '@shared/types/mcp'
+import {
+  applyMcpConnectionSettings,
+  idString,
+  listDatabaseNames,
+  validateConfirmAnswer,
+  validateSetConnectionSettingsRequest
+} from '../../main/services/mcp/settings-rules'
+import { AUTH_ERROR_CODES } from '@shared/types/ipc'
 import { IpcRequestError, invalidRequest } from '../../main/ipc/errors'
 import { noRequest, plainObjectRequest } from '../../main/ipc/handler'
 import { validateConnectionIdRequest } from '../../main/ipc/connections'
+import { validateApprovalAnswer, validateClientNameRequest } from '../../main/ipc/mcp'
+import { validateDesktopUpdate } from '../../main/services/mcp/desktop/desktop-settings'
 import type { ConnectionServices } from '../../main/services/connections'
 import { MCP_TOOL_NAMES } from '../../main/services/mcp/tools'
-import { toQueryError } from '../../main/services/query/mongo-errors'
 import type { ServerConfig } from '../config'
 import { connectionViewFor } from '../connections/connection-view'
 import type { SharedConnections } from '../connections/shared-connections'
@@ -41,16 +46,8 @@ export interface McpIpcDeps {
   shared: SharedConnections
 }
 
-const MAX_ID = 128
 const MAX_CONNECTION_IDS = 1000
 const OUTCOMES: readonly McpCallOutcome[] = ['ok', 'error', 'denied', 'timeout']
-
-function idString(value: unknown, field: string, max = MAX_ID): string {
-  if (typeof value !== 'string' || value === '' || value.length > max) {
-    throw invalidRequest(`${field} must be a non-empty string of at most ${max} characters`)
-  }
-  return value
-}
 
 export function validateIdRequest(raw: unknown): McpIdRequest {
   return { id: idString(plainObjectRequest(raw)['id'], 'id') }
@@ -83,49 +80,13 @@ export function validateCreateTokenRequest(raw: unknown): CreateMcpTokenRequest 
   return { name: name.trim(), expiresInDays: days, connectionIds, readOnly: o['readOnly'] }
 }
 
-export function validateConfirmAnswer(raw: unknown): McpConfirmAnswer {
-  const o = plainObjectRequest(raw)
-  const decision = o['decision']
-  if (decision !== 'allow' && decision !== 'deny') {
-    throw invalidRequest('decision must be "allow" or "deny"')
-  }
-  if (o['trust'] !== undefined && typeof o['trust'] !== 'boolean') {
-    throw invalidRequest('trust must be a boolean')
-  }
-  return { id: idString(o['id'], 'id'), decision, trust: o['trust'] === true }
-}
+// Shared with the desktop app.
+export { validateConfirmAnswer, validateSetConnectionSettingsRequest }
 
 export function validateSetEnabledRequest(raw: unknown): SetMcpEnabledRequest {
   const o = plainObjectRequest(raw)
   if (typeof o['enabled'] !== 'boolean') throw invalidRequest('enabled must be a boolean')
   return { enabled: o['enabled'] }
-}
-
-export function validateSetConnectionSettingsRequest(
-  raw: unknown
-): SetMcpConnectionSettingsRequest {
-  const o = plainObjectRequest(raw)
-  const result: SetMcpConnectionSettingsRequest = {
-    connectionId: idString(o['connectionId'], 'connectionId'),
-    // The environment is checked against the stored configuration by the handler.
-    settings: validateSettings(o['settings'])
-  }
-  if (o['confirmName'] !== undefined && o['confirmName'] !== null) {
-    if (typeof o['confirmName'] !== 'string' || o['confirmName'].length > 1000) {
-      throw invalidRequest('confirmName must be a string')
-    }
-    result.confirmName = o['confirmName']
-  }
-  return result
-}
-
-function validateSettings(raw: unknown): SetMcpConnectionSettingsRequest['settings'] {
-  try {
-    return validateMcpSettings(raw, 'none', 'settings')
-  } catch (error) {
-    if (error instanceof ConnectionValidationError) throw invalidRequest(error.message)
-    throw error
-  }
 }
 
 export function validateAdminRevokeRequest(raw: unknown): McpAdminRevokeRequest {
@@ -225,17 +186,7 @@ export function registerMcpIpc(registrar: ServerRegistrar, deps: McpIpcDeps): vo
     IPC.mcp.setConnectionSettings,
     async ({ connectionId, settings, confirmName }, event) => {
       const config = connections.store.require(connectionId)
-      const production = config.appearance.environment === 'production'
-      const wasWritable = config.mcp?.level === 'readwrite'
-      if (
-        production &&
-        settings.level === 'readwrite' &&
-        !wasWritable &&
-        confirmName !== config.name
-      ) {
-        throw new IpcRequestError(MCP_ERROR_CODES.confirmName, 'Type the connection name')
-      }
-      const mcp = validateMcpSettings(settings, config.appearance.environment)
+      const mcp = applyMcpConnectionSettings(config, { settings, confirmName })
       const saved = await connections.store.save({ ...config, mcp })
       return connectionViewFor(user(event), saved, connections.secrets.flags(saved.id), 'readwrite')
     },
@@ -245,20 +196,7 @@ export function registerMcpIpc(registrar: ServerRegistrar, deps: McpIpcDeps): vo
     IPC.mcp.connectionDatabases,
     async ({ connectionId }) => {
       connections.store.require(connectionId)
-      const client = await deps.shared.serviceClient(connectionId)
-      const admin = client.db('admin').admin()
-      try {
-        let listed: { name: string }[]
-        try {
-          listed = (await admin.listDatabases({ nameOnly: true })).databases
-        } catch {
-          listed = (await admin.listDatabases({ nameOnly: true, authorizedDatabases: true }))
-            .databases
-        }
-        return listed.map((db) => db.name).sort()
-      } catch (error) {
-        throw toQueryError(error)
-      }
+      return listDatabaseNames(await deps.shared.serviceClient(connectionId))
     },
     validateConnectionIdRequest
   )
@@ -274,4 +212,16 @@ export function registerMcpIpc(registrar: ServerRegistrar, deps: McpIpcDeps): vo
     validateAdminRevokeRequest
   )
   registrar.handle(IPC.mcp.listActivity, (query) => deps.audit.query(query), validateActivityQuery)
+
+  // The desktop MCP server's channels: refused by policy (`denied`), registered for safety.
+  const desktopOnly = (): never => {
+    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Not available in server mode')
+  }
+  registrar.handle(IPC.mcp.desktopStatus, desktopOnly, noRequest)
+  registrar.handle(IPC.mcp.desktopUpdate, desktopOnly, validateDesktopUpdate)
+  registrar.handle(IPC.mcp.revealToken, desktopOnly, noRequest)
+  registrar.handle(IPC.mcp.rotateToken, desktopOnly, noRequest)
+  registrar.handle(IPC.mcp.revokeClient, desktopOnly, validateClientNameRequest)
+  registrar.handle(IPC.mcp.answerClientApproval, desktopOnly, validateApprovalAnswer)
+  registrar.handle(IPC.mcp.pendingPrompts, desktopOnly, noRequest)
 }

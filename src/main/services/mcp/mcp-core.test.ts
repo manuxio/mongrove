@@ -262,7 +262,8 @@ describe('read tools through an MCP client', () => {
   it('lists every tool', async () => {
     const h = await harness()
     const { tools } = await h.client.listTools()
-    expect(tools.map((t) => t.name)).toEqual(MCP_TOOL_NAMES)
+    // query_history needs a query history (desktop runtime only).
+    expect(tools.map((t) => t.name)).toEqual(MCP_TOOL_NAMES.filter((n) => n !== 'query_history'))
     expect(tools.find((t) => t.name === 'find')?.annotations?.readOnlyHint).toBe(true)
   })
 

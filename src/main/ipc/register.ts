@@ -24,12 +24,14 @@ import type { SchemaService } from '../services/schema/schema-service'
 import { registerIndexesIpc } from './indexes'
 import type { IndexService } from '../services/indexes/index-service'
 import { registerQueryIpc } from './query'
+import { registerMcpIpc, type McpIpcDependencies } from './mcp'
 import { registerHistoryLibraryIpc, type HistoryLibraryDependencies } from './history-library'
 import type { Broadcaster, IpcRegistrar } from './handler'
 import { registerSessionIpc, type SessionStore } from './session'
 import { registerSettingsIpc } from './settings'
 import { registerShellIpc, type ShellIpcDependencies } from './shell'
 import { registerWindowsIpc, type WindowRegistry } from './windows'
+import { registerGridFsDesktopIpc, type GridFsDesktopDeps } from './gridfs'
 
 export interface IpcDependencies {
   registrar: IpcRegistrar
@@ -57,6 +59,10 @@ export interface IpcDependencies {
   shell?: ShellIpcDependencies
   /** Import / export jobs (features/import-export.md). */
   importExport?: ImportExportIpcDeps
+  /** GridFS buckets (features/gridfs.md). */
+  gridFs?: GridFsDesktopDeps
+  /** Desktop MCP server (features/mcp-server.md). */
+  mcp?: McpIpcDependencies
 }
 
 /**
@@ -98,6 +104,8 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
   if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
   if (deps.importExport) registerImportExportIpc(deps.registrar, deps.importExport)
+  if (deps.gridFs) registerGridFsDesktopIpc(deps.registrar, deps.gridFs)
+  if (deps.mcp) registerMcpIpc(deps.registrar, deps.mcp)
   if (deps.historyLibrary) {
     unsubscribers.push(
       registerHistoryLibraryIpc(deps.registrar, {

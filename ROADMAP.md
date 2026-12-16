@@ -44,7 +44,7 @@ See `features/server-mode.md`.
 - [x] Group provider names: claim values (any strings) mapped to groups, "From sign-in"
   values linked or turned into groups, last sign-in details
 - [x] MCP in server mode: `/mcp` endpoint, OAuth 2.1 (built-in authorization server for the mock provider), personal access tokens, confirmation in the browser (see `features/mcp-server.md`)
-- [ ] Real OIDC provider (authorization code + PKCE), with the group-claim settings
+- [x] Real OIDC provider (authorization code + PKCE), with the group-claim settings
   (`MONGROVE_OIDC_GROUPS_*`: claim location, formats, normalisation) of
   `features/server-mode.md`, "Groups from an OpenID Connect provider"
 
@@ -81,7 +81,7 @@ See `features/server-mode.md`.
 ## Phase 4 — SmartShell
 - [x] mongosh runtime integration per tab
 - [x] Autocompletion in Monaco
-- [ ] History in SmartShell (↑/↓, Ctrl+R)
+- [x] History in SmartShell (↑/↓, Ctrl+R)
 - [x] Run all / selection / line, text output + tree/table views
 - [x] "Open query in… → SmartShell"
 
@@ -90,7 +90,7 @@ See `features/server-mode.md`.
 - [x] Export results from every result view (query, aggregation, SmartShell) in the same formats
 - [x] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
 - [x] Jobs with progress and cancel
-- [ ] GridFS tab: list, search, download, preview and audio playback
+- [x] GridFS tab: list, search, download, preview and audio playback
 
 ## Phase 5b — Users and server status
 - [ ] Users and roles tab: list, filter, user detail
@@ -105,13 +105,13 @@ See `features/server-mode.md`.
 - [ ] Import/export connections (list of URIs, JSON file without secrets)
 
 ## Phase 5c — MCP server
-- [ ] MCP server in main (Streamable HTTP on 127.0.0.1 with token) and stdio launcher
-- [ ] MCP settings page: on/off, ready-made client configurations, limits
-- [ ] Access per connection (hidden / read / read and write) with production rules
-- [ ] Exposed databases per connection: all / selection (admin, local, config excluded by default)
-- [ ] Read tools, write tools with confirmation, schema resource
-- [ ] New-client approval, pause, activity in the history
-- [ ] Tests: permission matrix, limits, no secrets in results
+- [x] MCP server in main (Streamable HTTP on 127.0.0.1 with token) and stdio launcher
+- [x] MCP settings page: on/off, ready-made client configurations, limits
+- [x] Access per connection (hidden / read / read and write) with production rules
+- [x] Exposed databases per connection: all / selection (admin, local, config excluded by default)
+- [x] Read tools, write tools with confirmation, schema resource
+- [x] New-client approval, pause, activity in the history
+- [x] Tests: permission matrix, limits, no secrets in results
 
 ## Phase 6 — Polish and distribution
 - [x] Settings window: language, theme, accent colour, text size, query defaults, reconnect behaviour

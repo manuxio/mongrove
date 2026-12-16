@@ -32,7 +32,8 @@ describe('appCsp', () => {
     const desktop = directives(desktopCsp())
     for (const [name, value] of desktop) {
       if (name === 'connect-src') continue
-      expect(csp.get(name), name).toBe(value)
+      // The desktop's GridFS media protocol is the only difference (features/gridfs.md).
+      expect(csp.get(name), name).toBe(value.replace(/ mongrove-media:/g, ''))
     }
     expect(csp.get('connect-src')).toBe("'self' ws://localhost:8080 wss://mongrove.example")
     expect(csp.get('frame-ancestors')).toBe("'none'")
@@ -40,6 +41,14 @@ describe('appCsp', () => {
     expect([...csp.keys()].sort()).toEqual(
       [...desktop.keys(), 'frame-ancestors', 'form-action'].sort()
     )
+  })
+
+  it('allows GridFS images and media from the same origin only; the desktop adds its scheme', () => {
+    expect(csp.get('media-src')).toBe("'self'")
+    expect(csp.get('img-src')).toBe("'self' data: blob:")
+    const desktop = directives(desktopCsp())
+    expect(desktop.get('media-src')).toBe("'self' mongrove-media:")
+    expect(desktop.get('img-src')).toBe("'self' data: blob: mongrove-media:")
   })
 
   it('allows only bundled scripts and workers (SmartShell Monaco worker)', () => {

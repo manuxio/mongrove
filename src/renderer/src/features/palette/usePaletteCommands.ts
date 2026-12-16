@@ -17,6 +17,7 @@ import { openShell } from '../shell/open'
 import { useActiveShellTarget } from '../shell/useActiveShellTarget'
 import { requestCloseTab, requestCloseTabs } from '../tabs/close-guard'
 import { useTabsStore } from '../tabs/store'
+import { isCollectionTab } from '../tabs/types'
 import { canMoveToNewWindow, moveTabToNewWindow } from '../tabs/transfer'
 import type { CommandItem } from './palette-sources'
 
@@ -69,7 +70,7 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
     )
   }
   // Import / export (features/import-export.md) of the active tab's collection.
-  if (active && active.kind !== 'shell') {
+  if (active && isCollectionTab(active)) {
     const { connectionId, database, collection } = active
     const writable = canWrite(
       access,

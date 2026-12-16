@@ -5,14 +5,22 @@ import type { AddressInfo } from 'node:net'
 import { extname, resolve } from 'node:path'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import type { ServerApp } from '../app'
-import type { AuthProvider } from '../auth/auth-provider'
+import type { AuthProvider, SignInResult } from '../auth/auth-provider'
+import { sendAuthPage } from '../auth/auth-page'
 import { languageFromAcceptLanguage } from '../auth/language'
-import { MockAuthProvider, sendLoginPage } from '../auth/mock-provider'
+import { MockAuthProvider } from '../auth/mock-provider'
+import { OidcAuthProvider } from '../auth/oidc-provider'
 import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from '../auth/session-store'
 import { combineAccess } from '../../main/services/mcp/access'
+import { AUTHORIZE_PATH } from '../mcp/auth/consent-page'
 import { MCP_PATH, handleOAuthRequest, type OAuthContext } from '../mcp/auth/oauth-routes'
 import { createWebSocketEndpoint, type WebSocketEndpoint } from '../ws/ws-server'
 import { handleTransferRequest, type TransferRouteContext } from '../transfers/transfer-routes'
+import {
+  GRIDFS_ROUTE_PREFIX,
+  handleGridFsRoute,
+  type GridFsRouteDeps
+} from '../gridfs/gridfs-routes'
 import { RETURN_TO_PARAM, cookieOf, isSameOrigin, requestOrigin, safeNextPath } from './request'
 import { PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
 import { resolveStaticFile, sendStaticFile } from './static-files'
@@ -20,6 +28,8 @@ import { resolveStaticFile, sendStaticFile } from './static-files'
 export interface HttpServerOptions {
   pingIntervalMs?: number
   log?: (message: string) => void
+  /** Replaces the provider of `config.auth` (tests). */
+  provider?: AuthProvider
 }
 
 export interface RunningServer {
@@ -30,10 +40,21 @@ export interface RunningServer {
   close(): Promise<void>
 }
 
-export function createAuthProvider(app: ServerApp): AuthProvider {
+export function createAuthProvider(
+  app: ServerApp,
+  log: (message: string) => void = (message) => console.warn(message)
+): AuthProvider {
   switch (app.config.auth) {
     case 'mock':
       return new MockAuthProvider(app.config.mockUsers, app.config.admins, app.config.adminGroups)
+    case 'oidc': {
+      if (!app.config.oidc) throw new Error('MONGROVE_AUTH=oidc without OpenID Connect settings')
+      return new OidcAuthProvider({
+        config: app.config.oidc,
+        cookieSecure: app.config.cookieSecure,
+        log
+      })
+    }
   }
 }
 
@@ -123,10 +144,22 @@ export function createRequestHandler(
   options: HttpServerOptions = {}
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
   const log = options.log ?? ((message: string) => console.warn(message))
-  const provider = createAuthProvider(app)
+  const provider = options.provider ?? createAuthProvider(app, log)
+  provider.prepare?.()
   const csp = appCsp(app.config.allowedOrigins)
   const oauth = oauthContext(app, log)
   const transferContext = transferRouteContext(app, log)
+  const gridFs: GridFsRouteDeps = {
+    sessions: app.sessions,
+    access: app.access,
+    connections: app.connections,
+    shared: app.shared,
+    users: app.users,
+    links: app.gridFsLinks,
+    allowedOrigins: app.config.allowedOrigins,
+    maxUploadBytes: app.gridFsMaxUploadBytes,
+    log
+  }
   let warnedOrigin = false
 
   const refuseCrossOrigin = (request: IncomingMessage, response: ServerResponse): void => {
@@ -138,14 +171,36 @@ export function createRequestHandler(
           'If this is unexpected, check MONGROVE_PUBLIC_URL, MONGROVE_EXTRA_ORIGINS and MONGROVE_TRUST_PROXY.'
       )
     }
-    sendLoginPage(response, 403, {
-      language: languageFromAcceptLanguage(request.headers['accept-language']),
-      users: app.config.mockUsers,
-      admins: app.config.admins,
-      adminGroups: app.config.adminGroups,
-      next: '/',
-      error: 'badOrigin'
-    })
+    provider.refuse(response, languageFromAcceptLanguage(request.headers['accept-language']))
+  }
+
+  /** Opens the session of a completed sign-in and goes on to its return path. */
+  const finishSignIn = async (
+    request: IncomingMessage,
+    response: ServerResponse,
+    result: SignInResult
+  ): Promise<void> => {
+    const { identity, next } = result
+    // The claim groups are recorded first: they decide admin status and access.
+    await app.access.recordSignIn(identity)
+    const user = app.userFor(identity)
+    // A new id on every sign-in (no session fixation); the previous session ends.
+    app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
+    const session = app.sessions.create(
+      user,
+      identity.groups ?? [],
+      result.idToken === undefined ? {} : { idToken: result.idToken }
+    )
+    // Back from the identity provider's pages to the MCP authorization: ask for consent.
+    if (provider.name === 'oidc' && next.split('?')[0] === AUTHORIZE_PATH) {
+      session.consentAfterSignIn = true
+    }
+    response.setHeader(
+      'Set-Cookie',
+      sessionCookie(app, session.id, Math.floor(SESSION_ABSOLUTE_MS / 1000))
+    )
+    log(`[auth] signed in: ${user.sub}${user.isAdmin ? ' (admin)' : ''}`)
+    return redirect(response, next)
   }
 
   return async (request, response) => {
@@ -172,24 +227,35 @@ export function createRequestHandler(
       if (method === 'GET' || method === 'HEAD') {
         return provider.start({ request, response, language, next })
       }
-      if (method !== 'POST') return sendText(response, 405, 'Method Not Allowed')
+      // Only the simulated sign-in has a form; OIDC completes on the callback.
+      if (method !== 'POST' || provider.name !== 'mock') {
+        return sendText(response, 405, 'Method Not Allowed')
+      }
       if (!isSameOrigin(request, app.config.allowedOrigins)) {
         return refuseCrossOrigin(request, response)
       }
-      const identity = await provider.complete({ request, response, language, next })
-      if (!identity) return
-      // The claim groups are recorded first: they decide admin status and access.
-      await app.access.recordSignIn(identity)
-      const user = app.userFor(identity)
-      // A new id on every sign-in (no session fixation); the previous session ends.
-      app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
-      const session = app.sessions.create(user, identity.groups ?? [])
-      response.setHeader(
-        'Set-Cookie',
-        sessionCookie(app, session.id, Math.floor(SESSION_ABSOLUTE_MS / 1000))
-      )
-      log(`[auth] signed in: ${user.sub}${user.isAdmin ? ' (admin)' : ''}`)
-      return redirect(response, next)
+      const result = await provider.complete({ request, response, language, next })
+      if (!result) return
+      return finishSignIn(request, response, result)
+    }
+
+    if (path === SERVER_HTTP.callback && provider.name === 'oidc') {
+      // A top-level GET from the identity provider: no Origin check; `state`, the browser
+      // binding cookie, PKCE and the nonce protect it.
+      if (method !== 'GET') return sendText(response, 405, 'Method Not Allowed')
+      const result = await provider.complete({ request, response, language, next: '/' })
+      if (!result) return
+      return finishSignIn(request, response, result)
+    }
+
+    if (path === SERVER_HTTP.signedOut) {
+      if (!isRead) return sendText(response, 405, 'Method Not Allowed')
+      return sendAuthPage(response, 200, {
+        language,
+        titleKey: 'oidc.signedOutTitle',
+        messageKey: 'oidc.signedOutMessage',
+        action: { href: SERVER_HTTP.login, labelKey: 'session.signIn' }
+      })
     }
 
     if (path === SERVER_HTTP.logout) {
@@ -197,9 +263,25 @@ export function createRequestHandler(
       if (!isSameOrigin(request, app.config.allowedOrigins)) {
         return refuseCrossOrigin(request, response)
       }
-      app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
+      const sessionId = cookieOf(request, SESSION_COOKIE)
+      const idToken = app.sessions.get(sessionId)?.idToken
+      app.sessions.destroy(sessionId, 'signedOut')
       response.setHeader('Set-Cookie', sessionCookie(app, '', 0))
-      return redirect(response, SERVER_HTTP.login)
+      const target = await provider.signOutTarget?.(
+        idToken === undefined ? { language } : { language, idToken }
+      )
+      if (target === undefined) return redirect(response, SERVER_HTTP.login)
+      if (target.startsWith('/')) return redirect(response, target)
+      // The identity provider's end-session endpoint. Not a redirect: the sign-out form's
+      // page has `form-action 'self'`, which browsers also apply to the redirects of the
+      // form submission; a page that navigates on its own is not affected.
+      return sendAuthPage(response, 200, {
+        language,
+        titleKey: 'oidc.signingOutTitle',
+        messageKey: 'oidc.signingOutMessage',
+        action: { href: target, labelKey: 'oidc.continue' },
+        autoFollow: true
+      })
     }
 
     // Import / export files (features/import-export.md).
@@ -208,6 +290,11 @@ export function createRequestHandler(
     // MCP: the endpoint, then the OAuth authorization server and metadata.
     if (path === MCP_PATH) return app.handleMcp(request, response)
     if (await handleOAuthRequest(oauth, request, response, url)) return
+
+    // GridFS file streaming and uploads (features/gridfs.md).
+    if (path.startsWith(GRIDFS_ROUTE_PREFIX)) {
+      return handleGridFsRoute(gridFs, request, response, path)
+    }
 
     if (path.startsWith('/api/') || path.startsWith('/auth/')) {
       return sendText(response, 404, 'Not Found')

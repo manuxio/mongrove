@@ -57,7 +57,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Settings window and accent colour](settings.md) | implemented | settings |
 | [Update check](update-check.md) | accepted | settings |
 | [UI consistency — design tokens and base components](ui-consistency.md) | implemented | other |
-| [Server mode (Docker / Kubernetes)](server-mode.md) | accepted | other |
+| [Server mode (Docker / Kubernetes)](server-mode.md) | implemented | other |
 | [Branding — logo, app icon, splash screen and About credits](branding.md) | implemented | other |
 | [Document editing](document-editing.md) | implemented | documents |
 | [Query code in driver languages](query-code-languages.md) | implemented | query |
@@ -70,6 +70,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Command palette](command-palette.md) | implemented | other |
 | [Aggregation editor](aggregation-editor.md) | implemented | aggregation |
 | [Selected tab styles](tab-styles.md) | implemented | settings |
-| [SmartShell](smartshell.md) | accepted | shell |
+| [SmartShell](smartshell.md) | implemented | shell |
 | [Tab close actions](tab-close-actions.md) | implemented | other |
 | [Import and export with background jobs](import-export.md) | implemented | import-export |
+| [GridFS buckets](gridfs.md) | implemented | gridfs |

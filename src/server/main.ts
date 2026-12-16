@@ -6,6 +6,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createServerApp } from './app'
 import { ConfigError, loadConfig } from './config'
+import { gridFsMaxUploadBytes } from './gridfs/limits'
 import { startHttpServer, type RunningServer } from './http/server'
 import { SERVER_VERSION } from './version'
 
@@ -13,9 +14,11 @@ const SHUTDOWN_TIMEOUT_MS = 10_000
 
 async function main(): Promise<void> {
   let config
+  let gridFsUploadLimit
   try {
     // The web build sits next to the server build: out/server + out/web.
     config = loadConfig(process.env, { staticDir: join(import.meta.dirname, '..', 'web') })
+    gridFsUploadLimit = gridFsMaxUploadBytes(process.env)
   } catch (error) {
     if (error instanceof ConfigError) {
       console.error(`[server] ${error.message}`)
@@ -30,12 +33,27 @@ async function main(): Promise<void> {
         'Do not use it in production.'
     )
   }
-  if (config.admins.size === 0) {
-    console.warn('[server] MONGROVE_ADMINS is empty: nobody can manage connections.')
+  if (config.oidc) {
+    const oidc = config.oidc
+    console.log(
+      `[server] OpenID Connect sign-in: issuer ${oidc.issuer}, client ${oidc.clientId} ` +
+        `(${oidc.clientSecret === undefined ? 'public client, PKCE' : 'confidential client'}), ` +
+        `redirect URI ${oidc.redirectUri}`
+    )
+    if (oidc.issuer.startsWith('http:')) {
+      console.warn(
+        '[server] WARNING: MONGROVE_OIDC_ISSUER is plain http: tokens travel unencrypted.'
+      )
+    }
+  }
+  if (config.admins.size === 0 && config.adminGroups.size === 0) {
+    console.warn(
+      '[server] MONGROVE_ADMINS and MONGROVE_ADMIN_GROUPS are empty: nobody can manage connections.'
+    )
   }
   await mkdir(config.dataDir, { recursive: true })
 
-  const app = await createServerApp(config)
+  const app = await createServerApp(config, { gridFsMaxUploadBytes: gridFsUploadLimit })
   const warnMcpHttp = (enabled: boolean): void => {
     if (enabled && !config.publicUrl.startsWith('https:')) {
       console.warn(

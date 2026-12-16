@@ -26,8 +26,11 @@ export interface TabItem extends PaletteItem {
 
 export interface CollectionItem extends PaletteItem {
   kind: 'collection'
+  /** For a GridFS bucket, `collection` is the bucket name. */
   ref: CollectionRef
   connectionName: string
+  /** A GridFS bucket (features/gridfs.md): opens the GridFS tab instead of a query tab. */
+  bucket?: true
 }
 
 export interface HistoryItem extends PaletteItem {
@@ -46,8 +49,9 @@ export interface PaletteConnection {
 
 /**
  * Collections (and views) of the databases already loaded in the tree, for the connected
- * connections, in connection order, then database and collection name. System collections
- * are left out. Nothing is fetched: what the tree has not loaded is not listed.
+ * connections, in connection order, then database and collection name, followed by the
+ * database's GridFS buckets. System collections are left out. Nothing is fetched: what the
+ * tree has not loaded is not listed.
  */
 export function collectionItems(
   connections: readonly PaletteConnection[],
@@ -78,6 +82,19 @@ export function collectionItems(
           keywords: `${database}.${collection} ${connection.name}`,
           ref,
           connectionName: connection.name
+        })
+      }
+      const buckets = [...dbContents.gridFsBuckets].sort((a, b) => a.localeCompare(b))
+      for (const bucket of buckets) {
+        const ref = { connectionId: connection.connectionId, database, collection: bucket }
+        items.push({
+          id: `bucket:${JSON.stringify([ref.connectionId, database, bucket])}`,
+          kind: 'collection',
+          label: bucket,
+          keywords: `${database}.${bucket} ${connection.name} GridFS`,
+          ref,
+          connectionName: connection.name,
+          bucket: true
         })
       }
     }

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { SpinnerIcon } from '../../components/ui/icons'
 import { useOpenConnections } from '../../features/connections/store'
 import { JobsIndicator } from '../../features/import-export/JobsIndicator'
+import { McpStatusItem } from '../../features/mcp/desktop/McpStatusItem'
 import { useServerConnection } from '../../platform/server-connection'
 import { useCollectionCount } from './use-collection-count'
 
@@ -40,6 +41,7 @@ export function StatusBar(): React.JSX.Element {
             })}
           </span>
         )}
+        <McpStatusItem />
         <span>{t('statusBar.connections', { count: openCount })}</span>
       </span>
     </footer>

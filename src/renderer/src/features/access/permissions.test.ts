@@ -22,10 +22,12 @@ const read = { access: 'read' as const }
 const readwrite = { access: 'readwrite' as const }
 
 describe('permissions', () => {
-  it('SmartShell: desktop and server admins only', () => {
+  it('SmartShell: desktop, server admins and granted users', () => {
     expect(canUseShell(desktop)).toBe(true)
     expect(canUseShell(serverAdmin)).toBe(true)
     expect(canUseShell(serverUser)).toBe(false)
+    expect(canUseShell({ mode: 'server', user: { ...user, canUseShell: false } })).toBe(false)
+    expect(canUseShell({ mode: 'server', user: { ...user, canUseShell: true } })).toBe(true)
     expect(canUseShell({ mode: 'server', user: null })).toBe(false)
   })
 

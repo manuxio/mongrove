@@ -5,6 +5,7 @@ import { PasteDialogHost } from '../features/documents/paste/PasteDialogHost'
 import { ConnectionManager } from '../features/connections/ConnectionManager'
 import { McpConfirmDialog } from '../features/mcp/McpConfirmDialog'
 import { McpUserDialog } from '../features/mcp/McpUserDialog'
+import { McpApprovalDialog } from '../features/mcp/desktop/McpApprovalDialog'
 import { CommandPalette } from '../features/palette/CommandPalette'
 import { useUnloadGuard } from '../features/documents/useUnloadGuard'
 import { RestoreTabsDialog } from '../features/session/RestoreTabsDialog'
@@ -26,6 +27,7 @@ export function App(): React.JSX.Element {
       <AdminDialog />
       <McpUserDialog />
       <McpConfirmDialog />
+      <McpApprovalDialog />
       <SessionEndedNotice />
       <PasteDialogHost />
       <CommandPalette theme={theme} />

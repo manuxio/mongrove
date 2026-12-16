@@ -1,0 +1,141 @@
+{
+  "tabTitle": "GridFS: {bucket}",
+  "tabTooltip": "{connection} › {database} › GridFS bucket {bucket}",
+  "breadcrumb": "GridFS buckets",
+  "menu": {
+    "open": "Open bucket"
+  },
+  "palette": {
+    "detail": "GridFS bucket · {database} · {connection}"
+  },
+  "tab": {
+    "label": "Files of the GridFS bucket {bucket}"
+  },
+  "search": {
+    "label": "Search files",
+    "filename": "Filename",
+    "filenamePlaceholder": "Filename",
+    "mode": "Filename match",
+    "contains": "Contains",
+    "regex": "Regex",
+    "query": "Metadata query",
+    "queryPlaceholder": "'{ \"metadata.customerId\": 20117 }'",
+    "uploaded": "Uploaded",
+    "anyTime": "Any time",
+    "withinDays": "{count, plural, =1 {Last 24 hours} =365 {Last year} other {Last # days}}",
+    "run": "Search",
+    "refresh": "Refresh",
+    "refreshTooltip": "Reload the list (F5)"
+  },
+  "actions": {
+    "label": "File actions",
+    "selected": "{count, plural, one {# file selected} other {# files selected}}",
+    "selectFirst": "Select one or more files first",
+    "locked": "Unlock the tab to change files",
+    "download": "Download",
+    "upload": "Upload…",
+    "delete": "Delete…",
+    "rename": "Rename…",
+    "copyId": "Copy _id"
+  },
+  "summary": {
+    "range": "Files {from} to {to}",
+    "rangeOf": "Files {from} to {to} of {total}",
+    "bucket": "{count, plural, one {{formatted} file} other {{formatted} files}} in the bucket, {size}"
+  },
+  "table": {
+    "label": "Files",
+    "selectAll": "Select every file of the page",
+    "select": "Select {name}",
+    "play": "Play",
+    "playFile": "Play {name}",
+    "filename": "Filename",
+    "size": "Size",
+    "type": "Type",
+    "uploaded": "Uploaded",
+    "metadata": "Metadata",
+    "sortBy": "Sort by {column}",
+    "noName": "(no name)",
+    "typeGuessed": "Guessed from the file extension"
+  },
+  "pager": {
+    "label": "Pages",
+    "page": "Page {page}",
+    "previous": "Previous page",
+    "next": "Next page",
+    "pageSize": "Files per page"
+  },
+  "detail": {
+    "label": "Details of {name}",
+    "resize": "Resize the details panel",
+    "size": "Size",
+    "bytes": "({formatted} {count, plural, one {byte} other {bytes}})",
+    "type": "Type",
+    "unknownType": "Unknown",
+    "guessed": "(guessed from the extension)",
+    "uploaded": "Uploaded",
+    "chunkSize": "Chunk size",
+    "md5": "MD5",
+    "aliases": "Aliases",
+    "document": "File document",
+    "documentTitle": "File document",
+    "documentLabel": "File document"
+  },
+  "preview": {
+    "label": "Preview",
+    "title": "Preview",
+    "loading": "Loading the preview…",
+    "none": "No preview for this type. Download the file to open it.",
+    "binary": "This file is not text: no preview.",
+    "truncated": "Only the first 256 KiB are shown.",
+    "imageAlt": "Preview of {name}",
+    "imageFailed": "The image cannot be shown. Download the file to open it.",
+    "mediaFailed": "This format cannot be played here. Download the file to play it.",
+    "audioLabel": "Audio player for {name}",
+    "videoLabel": "Video player for {name}",
+    "textLabel": "Text of {name}"
+  },
+  "delete": {
+    "title": "{count, plural, one {Delete file} other {Delete files}}",
+    "message": "{count, plural, one {Delete # file from the bucket {bucket}?} other {Delete # files from the bucket {bucket}?}} The file documents and their chunks are removed.",
+    "more": "{count, plural, one {and # more file} other {and # more files}}",
+    "confirm": "{count, plural, one {Delete file} other {Delete # files}}"
+  },
+  "rename": {
+    "title": "Rename file",
+    "newName": "New file name",
+    "cancel": "Cancel",
+    "confirm": "Rename"
+  },
+  "transfer": {
+    "downloadStarting": "Preparing the download…",
+    "uploadStarting": "Preparing the upload…",
+    "downloadProgress": "Downloading {index} of {count}: {name} ({bytes} of {total})",
+    "uploadProgress": "Uploading {index} of {count}: {name} ({bytes} of {total})",
+    "progressLabel": "Transfer progress",
+    "cancel": "Cancel",
+    "downloadDone": "{count, plural, =0 {No file downloaded.} one {# file downloaded.} other {# files downloaded.}}",
+    "uploadDone": "{count, plural, =0 {No file uploaded.} one {# file uploaded ({bytes}).} other {# files uploaded ({bytes}).}}",
+    "downloadCancelled": "{count, plural, =0 {Download cancelled.} one {Download cancelled after # file.} other {Download cancelled after # files.}}",
+    "uploadCancelled": "{count, plural, =0 {Upload cancelled.} one {Upload cancelled after # file.} other {Upload cancelled after # files.}}",
+    "dismiss": "Dismiss"
+  },
+  "state": {
+    "loading": "Loading the files…",
+    "errorTitle": "The files could not be listed",
+    "retry": "Retry",
+    "emptyTitle": "No files in this bucket",
+    "emptyMessage": "Upload files with Upload… (unlock the tab first).",
+    "noMatchTitle": "No files match the search",
+    "noMatchMessage": "Change the filename, the metadata query or the upload date."
+  },
+  "errors": {
+    "failed": "The operation failed.",
+    "detail": "Details"
+  },
+  "dialog": {
+    "saveTitle": "Save file",
+    "folderTitle": "Choose a folder for the files",
+    "uploadTitle": "Choose files to upload"
+  }
+}

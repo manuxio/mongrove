@@ -85,7 +85,17 @@
     "locked": "This connection is locked: the shell can only read. Unlock it to write.",
     "interrupted": "Stopped.",
     "restarted": "The shell was restarted: variables were lost.",
-    "timeLimit": "Stopped by the time limit of locked connections."
+    "timeLimit": "Stopped by the time limit of locked connections.",
+    "runFailed": "The code failed:"
+  },
+  "gridfs": {
+    "fileNotFound": "The file no longer exists (it was deleted meanwhile).",
+    "confirmationRequired": "Type the bucket name to confirm.",
+    "tooLarge": "The file is larger than the server accepts.",
+    "filenameRequired": "Enter a file name.",
+    "notAvailable": "This action is not available here.",
+    "uploadFailed": "The upload failed.",
+    "transferNotFound": "The transfer is already over."
   },
   "importExport": {
     "pathNotAllowed": "This file was not chosen in a file dialog. Choose it again.",

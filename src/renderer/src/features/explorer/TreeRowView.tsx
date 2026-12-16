@@ -117,7 +117,8 @@ function NodeRow({
       node.kind === 'collection' ||
       node.kind === 'indexes' ||
       node.kind === 'index' ||
-      node.kind === 'history'
+      node.kind === 'history' ||
+      node.kind === 'bucket'
     ) {
       onActivate(node)
     } else if (expandable) onToggle(node.id, !expanded)
