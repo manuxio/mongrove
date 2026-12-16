@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import {
+  MAX_SAVED_PIPELINE_STAGES,
+  MAX_SAVED_STAGE_BODY_LENGTH,
   MAX_SAVED_QUERIES,
   MAX_SAVED_QUERY_NAME_LENGTH,
   SAVED_QUERY_SCOPES,
   type DefaultQuery,
   type Library,
+  type SavePipelineRequest,
+  type SavedPipeline,
+  type SavedPipelineStage,
   type SaveQueryRequest,
   type SavedQuery,
   type SavedQueryScope,
@@ -53,6 +58,52 @@ function sanitizeSavedQuery(raw: unknown): SavedQuery | null {
   }
 }
 
+/** A stage of a saved pipeline, or null when it is not valid. */
+export function sanitizePipelineStage(raw: unknown): SavedPipelineStage | null {
+  if (!isPlainObject(raw)) return null
+  const { operator, body, enabled, name } = raw
+  if (typeof operator !== 'string' || !/^\$[A-Za-z][A-Za-z0-9]*$/.test(operator)) return null
+  if (operator.length > 64) return null
+  if (typeof body !== 'string' || body.length > MAX_SAVED_STAGE_BODY_LENGTH) return null
+  if (typeof enabled !== 'boolean') return null
+  if (typeof name !== 'string' || name.length > MAX_SAVED_QUERY_NAME_LENGTH) return null
+  return { operator, body, enabled, name }
+}
+
+/** The stages of a saved pipeline, or null when any is invalid. */
+export function sanitizePipelineStages(raw: unknown): SavedPipelineStage[] | null {
+  if (!Array.isArray(raw) || raw.length > MAX_SAVED_PIPELINE_STAGES) return null
+  const stages: SavedPipelineStage[] = []
+  for (const item of raw as unknown[]) {
+    const stage = sanitizePipelineStage(item)
+    if (!stage) return null
+    stages.push(stage)
+  }
+  return stages
+}
+
+function sanitizeSavedPipeline(raw: unknown): SavedPipeline | null {
+  if (!isPlainObject(raw)) return null
+  const { id, name, scope, database, collection, createdAt, updatedAt } = raw
+  if (typeof id !== 'string' || id === '' || id.length > 128) return null
+  if (typeof name !== 'string' || name.trim() === '' || name.length > MAX_SAVED_QUERY_NAME_LENGTH)
+    return null
+  if (!(SAVED_QUERY_SCOPES as readonly unknown[]).includes(scope)) return null
+  const stages = sanitizePipelineStages(raw['stages'])
+  if (stages === null || !isValidTimestamp(createdAt) || !isValidTimestamp(updatedAt)) return null
+  if (scope === 'collection' && !(isName(database) && isName(collection))) return null
+  return {
+    id,
+    name,
+    scope: scope as SavedQueryScope,
+    database: scope === 'collection' ? (database as string) : null,
+    collection: scope === 'collection' ? (collection as string) : null,
+    stages,
+    createdAt,
+    updatedAt
+  }
+}
+
 function sanitizeDefault(raw: unknown): DefaultQuery | null {
   if (!isPlainObject(raw)) return null
   const { database, collection, updatedAt } = raw
@@ -75,6 +126,7 @@ export class LibraryService {
   private readonly store: JsonStore
   private queries: SavedQuery[] = []
   private defaults: DefaultQuery[] = []
+  private pipelines: SavedPipeline[] = []
   private readonly listeners = new Set<LibraryListener>()
   private writing: Promise<void> | null = null
   private dirty = false
@@ -91,6 +143,7 @@ export class LibraryService {
     const raw = await this.store.read(LIBRARY_FILE, null)
     const queries = isPlainObject(raw) && Array.isArray(raw['queries']) ? raw['queries'] : []
     const defaults = isPlainObject(raw) && Array.isArray(raw['defaults']) ? raw['defaults'] : []
+    const pipelines = isPlainObject(raw) && Array.isArray(raw['pipelines']) ? raw['pipelines'] : []
     const ids = new Set<string>()
     this.queries = []
     for (const item of queries as unknown[]) {
@@ -104,10 +157,21 @@ export class LibraryService {
       const value = sanitizeDefault(item)
       if (value && !this.defaults.some((d) => sameCollection(d, value))) this.defaults.push(value)
     }
+    this.pipelines = []
+    for (const item of pipelines as unknown[]) {
+      const pipeline = sanitizeSavedPipeline(item)
+      if (pipeline === null || ids.has(pipeline.id)) continue
+      ids.add(pipeline.id)
+      this.pipelines.push(pipeline)
+    }
   }
 
   get(): Library {
-    return structuredClone({ queries: this.queries, defaults: this.defaults })
+    return structuredClone({
+      queries: this.queries,
+      defaults: this.defaults,
+      pipelines: this.pipelines
+    })
   }
 
   /** Creates, updates (by id) or replaces (same name and scope) a saved query. */
@@ -147,11 +211,54 @@ export class LibraryService {
     return structuredClone(saved)
   }
 
-  /** Returns false for an unknown id. */
+  /**
+   * Creates, updates (by id) or replaces (same name and scope) a saved aggregation pipeline
+   * (features/aggregation-editor.md).
+   */
+  savePipeline(request: SavePipelineRequest): SavedPipeline | null {
+    const at = this.now().toISOString()
+    const name = request.name.trim()
+    const database = request.scope === 'collection' ? request.database : null
+    const collection = request.scope === 'collection' ? request.collection : null
+    const existing =
+      request.id !== undefined
+        ? this.pipelines.find((p) => p.id === request.id)
+        : this.pipelines.find(
+            (p) =>
+              p.scope === request.scope &&
+              p.name === name &&
+              sameCollection(p, { database, collection })
+          )
+    if (request.id !== undefined && !existing) return null
+    const saved: SavedPipeline = {
+      id: existing?.id ?? this.newId(),
+      name,
+      scope: request.scope,
+      database,
+      collection,
+      stages: request.stages.map((stage) => ({ ...stage })),
+      createdAt: existing?.createdAt ?? at,
+      updatedAt: at
+    }
+    if (existing) {
+      this.pipelines = this.pipelines.map((p) => (p.id === saved.id ? saved : p))
+    } else {
+      if (this.pipelines.length >= MAX_SAVED_QUERIES) return null
+      this.pipelines = [...this.pipelines, saved]
+    }
+    this.changed()
+    return structuredClone(saved)
+  }
+
+  /** Deletes a saved query or pipeline. Returns false for an unknown id. */
   delete(id: string): boolean {
     const kept = this.queries.filter((q) => q.id !== id)
-    if (kept.length === this.queries.length) return false
+    const keptPipelines = this.pipelines.filter((p) => p.id !== id)
+    if (kept.length === this.queries.length && keptPipelines.length === this.pipelines.length) {
+      return false
+    }
     this.queries = kept
+    this.pipelines = keptPipelines
     this.changed()
     return true
   }
@@ -204,7 +311,8 @@ export class LibraryService {
         await this.store.write(LIBRARY_FILE, {
           version: FILE_VERSION,
           queries: this.queries,
-          defaults: this.defaults
+          defaults: this.defaults,
+          pipelines: this.pipelines
         })
       }
     } catch (error) {

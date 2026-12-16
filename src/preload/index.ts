@@ -68,6 +68,7 @@ const api: MongroveApi = {
   library: {
     get: () => invoke(IPC.library.get),
     save: (request) => invoke(IPC.library.save, request),
+    savePipeline: (request) => invoke(IPC.library.savePipeline, request),
     delete: (id) => invoke(IPC.library.delete, { id }),
     setDefault: (request) => invoke(IPC.library.setDefault, request),
     onChanged: (callback) => subscribe(IPC_EVENTS.library.changed, callback)
@@ -135,6 +136,14 @@ const api: MongroveApi = {
     replace: (request) => invoke(IPC.documents.replace, request),
     delete: (request) => invoke(IPC.documents.delete, request),
     paste: (request) => invoke(IPC.documents.paste, request)
+  },
+  aggregation: {
+    aggregate: (request) => invoke(IPC.aggregation.aggregate, request),
+    preview: (request) => invoke(IPC.aggregation.preview, request),
+    count: (request) => invoke(IPC.aggregation.count, request),
+    explain: (request) => invoke(IPC.aggregation.explain, request),
+    write: (request) => invoke(IPC.aggregation.write, request),
+    cancel: (operationId) => invoke(IPC.aggregation.cancel, { operationId })
   },
   bulk: {
     preview: (request) => invoke(IPC.bulk.preview, request),

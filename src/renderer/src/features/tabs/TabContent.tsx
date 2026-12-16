@@ -1,5 +1,6 @@
 import { useIsServerMode } from '@renderer/platform/mode'
 import { NoAccessState } from '../access/NoAccessState'
+import { AggregationTabView } from '../aggregation/AggregationTabView'
 import { IndexesTabView } from '../indexes/IndexesTabView'
 import { PendingGuardDialog } from '../documents/PendingGuardDialog'
 import { useConnectionsStore } from '../connections/store'
@@ -38,6 +39,8 @@ export function TabContent(): React.JSX.Element {
           <NoAccessState />
         ) : tab.kind === 'indexes' ? (
           <IndexesTabView key={tab.id} tab={tab} />
+        ) : tab.kind === 'aggregation' ? (
+          <AggregationTabView key={tab.id} tab={tab} />
         ) : (
           <QueryTabView key={tab.id} tab={tab} />
         )}

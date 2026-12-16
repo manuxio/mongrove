@@ -6,6 +6,8 @@ import type { DatabaseAdminService } from '../services/database-admin/database-a
 import type { DocumentService } from '../services/documents/document-service'
 import type { BulkService } from '../services/bulk/bulk-service'
 import { registerBulkIpc } from './bulk'
+import type { AggregationService } from '../services/aggregation/aggregation-service'
+import { registerAggregationIpc } from './aggregation'
 import type { ExplorerService } from '../services/explorer/explorer-service'
 import type { QueryService } from '../services/query/query-service'
 import type { SettingsService } from '../services/settings/settings-service'
@@ -39,6 +41,7 @@ export interface IpcDependencies {
   queryService?: QueryService
   documentService?: DocumentService
   bulkService?: BulkService
+  aggregationService?: AggregationService
   databaseAdminService?: DatabaseAdminService
   indexService?: IndexService
   windows?: WindowRegistry
@@ -73,6 +76,9 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   if (deps.queryService) registerQueryIpc(deps.registrar, deps.queryService)
   if (deps.documentService) registerDocumentsIpc(deps.registrar, deps.documentService)
   if (deps.bulkService) registerBulkIpc(deps.registrar, deps.bulkService)
+  if (deps.aggregationService) {
+    registerAggregationIpc(deps.registrar, deps.aggregationService)
+  }
   if (deps.databaseAdminService) {
     registerDatabaseAdminIpc(deps.registrar, deps.databaseAdminService)
   }

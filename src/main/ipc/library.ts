@@ -3,6 +3,7 @@ import {
   MAX_SAVED_QUERY_NAME_LENGTH,
   SAVED_QUERY_SCOPES,
   type DeleteSavedQueryRequest,
+  type SavePipelineRequest,
   type SaveQueryRequest,
   type SavedQueryScope,
   type SetDefaultQueryRequest
@@ -10,7 +11,7 @@ import {
 import { MAX_HISTORY_ID_LENGTH } from '@shared/types/history'
 import type { HistoryService } from '../services/history/history-service'
 import { sanitizeQueryText } from '../services/history/history-validation'
-import type { LibraryService } from '../services/library/library-service'
+import { sanitizePipelineStages, type LibraryService } from '../services/library/library-service'
 import { invalidRequest } from './errors'
 import { requireName } from './explorer'
 import { noRequest, plainObjectRequest, type InvokeEventLike, type IpcRegistrar } from './handler'
@@ -45,6 +46,16 @@ export function validateSaveQueryRequest(raw: unknown): SaveQueryRequest {
   return result
 }
 
+export function validateSavePipelineRequest(raw: unknown): SavePipelineRequest {
+  const request = plainObjectRequest(raw)
+  const { query: _query, ...named } = validateSaveQueryRequest({ ...request, query: EMPTY_QUERY })
+  const stages = sanitizePipelineStages(request['stages'])
+  if (stages === null) throw invalidRequest('stages must be a valid list of stages')
+  return { ...named, stages }
+}
+
+const EMPTY_QUERY = { filter: '', projection: '', sort: '', skip: 0, limit: 0 }
+
 export function validateDeleteSavedQueryRequest(raw: unknown): DeleteSavedQueryRequest {
   return { id: requireName(plainObjectRequest(raw), 'id', MAX_HISTORY_ID_LENGTH) }
 }
@@ -77,6 +88,15 @@ export function registerLibraryIpc(registrar: IpcRegistrar, resolve: LibraryReso
       return saved
     },
     validateSaveQueryRequest
+  )
+  registrar.handle(
+    IPC.library.savePipeline,
+    async (request, event) => {
+      const saved = (await resolve(event)).library.savePipeline(request)
+      if (saved === null) throw invalidRequest('Unknown saved pipeline or library full')
+      return saved
+    },
+    validateSavePipelineRequest
   )
   registrar.handle(
     IPC.library.delete,

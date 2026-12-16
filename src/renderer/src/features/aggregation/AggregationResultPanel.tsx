@@ -1,0 +1,67 @@
+import { Tabs } from 'radix-ui'
+import { useTranslation } from 'react-i18next'
+import type { TabLock } from '../documents/useTabLock'
+import { AggregationCodeView } from './AggregationCodeView'
+import { AggregationExplainView } from './AggregationExplainView'
+import { AggregationResultView } from './AggregationResultView'
+import type { ResultTab } from './state'
+import type { AggregationController } from './use-aggregation-controller'
+
+const TAB_TRIGGER =
+  'inline-flex h-control-sm items-center rounded-control px-3 text-fg-muted hover:text-fg data-[state=active]:bg-hover data-[state=active]:font-medium data-[state=active]:text-fg'
+
+function isResultTab(value: string): value is ResultTab {
+  return value === 'result' || value === 'code' || value === 'explain'
+}
+
+/** Overall result of the pipeline: Result / Query code / Explain, with "Took N ms". */
+export function AggregationResultPanel({
+  controller,
+  lock
+}: {
+  controller: AggregationController
+  lock: TabLock
+}): React.JSX.Element {
+  const { t } = useTranslation('results')
+  const { state, update } = controller
+  const took =
+    state.run.status === 'running' || state.run.status === 'error'
+      ? undefined
+      : (state.run.result?.durationMs ?? state.run.written?.durationMs)
+
+  return (
+    <Tabs.Root
+      value={state.resultTab}
+      onValueChange={(value) => {
+        if (isResultTab(value)) update((s) => ({ ...s, resultTab: value }))
+      }}
+      className="flex min-h-48 flex-[2] flex-col overflow-hidden rounded-panel border border-border bg-surface"
+    >
+      <div className="flex min-h-10 flex-wrap items-center gap-2 border-b border-border px-2 py-1">
+        <Tabs.List aria-label={t('tabs.label')} className="flex items-center gap-1">
+          <Tabs.Trigger value="result" className={TAB_TRIGGER}>
+            {t('tabs.result')}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="code" className={TAB_TRIGGER}>
+            {t('tabs.queryCode')}
+          </Tabs.Trigger>
+          <Tabs.Trigger value="explain" className={TAB_TRIGGER}>
+            {t('tabs.explain')}
+          </Tabs.Trigger>
+        </Tabs.List>
+        {took !== undefined && (
+          <span className="ml-auto text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
+        )}
+      </div>
+      <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
+        <AggregationResultView controller={controller} lock={lock} />
+      </Tabs.Content>
+      <Tabs.Content value="code" className="min-h-0 flex-1 focus-visible:outline-none">
+        <AggregationCodeView controller={controller} />
+      </Tabs.Content>
+      <Tabs.Content value="explain" className="min-h-0 flex-1 focus-visible:outline-none">
+        <AggregationExplainView controller={controller} />
+      </Tabs.Content>
+    </Tabs.Root>
+  )
+}

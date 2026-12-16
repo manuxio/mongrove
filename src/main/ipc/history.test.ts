@@ -184,7 +184,11 @@ describe('registerServerHistoryLibraryIpc (server mode)', () => {
     await call(IPC.history.add, entry, as(alice))
     await call(IPC.library.setDefault, { database: 'shop', collection: 'orders', query }, as(alice))
     expect(await call(IPC.history.list, undefined, as(bob))).toEqual([])
-    expect(await call(IPC.library.get, undefined, as(bob))).toEqual({ queries: [], defaults: [] })
+    expect(await call(IPC.library.get, undefined, as(bob))).toEqual({
+      queries: [],
+      defaults: [],
+      pipelines: []
+    })
     expect(((await call(IPC.history.list, undefined, as(alice))) as unknown[]).length).toBe(1)
     expect(hub.sendToUser).toHaveBeenCalledWith(
       'alice',

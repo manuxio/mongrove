@@ -26,7 +26,7 @@ import {
   type PrintStyle
 } from './common'
 
-const STYLE: PrintStyle = { indent: 2, maxWidth: 80, trailingComma: false }
+export const STYLE: PrintStyle = { indent: 2, maxWidth: 80, trailingComma: false }
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
 
 /** A single-quoted JavaScript string literal. */
@@ -52,7 +52,7 @@ function jsNumber(value: number): string {
   return String(value)
 }
 
-class NodeConverter {
+export class NodeConverter {
   readonly imports = new Set<string>()
 
   private use(name: string): string {

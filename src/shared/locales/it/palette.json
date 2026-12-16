@@ -1,0 +1,52 @@
+{
+  "title": "Palette dei comandi",
+  "searchLabel": "Cerca comandi, schede, collezioni e cronologia delle query",
+  "placeholder": "Cerca comandi, schede, collezioni e query",
+  "listLabel": "Risultati",
+  "empty": "Nessun risultato per questa ricerca.",
+  "resultCount": "{count, plural, =0 {Nessun risultato} one {# risultato} other {# risultati}}",
+  "hint": "↑ ↓ per spostarti, Invio per aprire, Esc per chiudere. Inizia con > per i comandi, # per le schede, @ per le collezioni, ! per la cronologia delle query.",
+  "group": {
+    "command": "Comandi",
+    "tab": "Schede aperte",
+    "collection": "Collezioni",
+    "history": "Cronologia delle query"
+  },
+  "tab": {
+    "detail": "{database} · {connection}",
+    "current": "{database} · {connection} · scheda corrente"
+  },
+  "collection": {
+    "detail": "{database} · {connection}"
+  },
+  "history": {
+    "detail": "{database}.{collection} · {connection} · {time}"
+  },
+  "command": {
+    "connect": "Connetti… (gestione connessioni)",
+    "runQuery": "Esegui la query",
+    "refreshTree": "Aggiorna l'albero",
+    "treeTextSize": "Cambia la dimensione del testo dell'albero",
+    "showHistory": "Mostra la cronologia delle query",
+    "hideHistory": "Nascondi la cronologia delle query",
+    "closeTab": "Chiudi la scheda",
+    "nextTab": "Scheda successiva",
+    "previousTab": "Scheda precedente",
+    "moveTabToNewWindow": "Sposta la scheda corrente in una nuova finestra",
+    "newWindow": "Nuova finestra",
+    "lightTheme": "Passa al tema chiaro",
+    "darkTheme": "Passa al tema scuro",
+    "settings": "Apri le impostazioni",
+    "mcp": "MCP",
+    "administration": "Amministrazione"
+  },
+  "shortcut": {
+    "runQuery": "Ctrl+Invio",
+    "toggleHistory": "Ctrl+H",
+    "closeTab": "Ctrl+W",
+    "nextTab": "Ctrl+Tab",
+    "previousTab": "Ctrl+Maiusc+Tab",
+    "newWindow": "Ctrl+Maiusc+N",
+    "settings": "Ctrl+,"
+  }
+}

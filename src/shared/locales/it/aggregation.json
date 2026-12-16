@@ -1,0 +1,182 @@
+{
+  "tabTitle": "Aggregazione: {collection}",
+  "menu": {
+    "open": "Apri editor di aggregazione"
+  },
+  "tab": {
+    "label": "Editor di aggregazione su {collection}"
+  },
+  "toolbar": {
+    "label": "Barra dell'aggregazione",
+    "run": "Esegui pipeline",
+    "runTooltip": "Esegue la pipeline (Ctrl+Invio o F5)",
+    "runInvalid": "Correggi gli stage evidenziati per eseguire la pipeline",
+    "runMenu": "Altre opzioni di esecuzione",
+    "runCount": "Esegui conteggio",
+    "load": "Carica pipeline",
+    "loadTooltip": "Carica una pipeline salvata",
+    "save": "Salva pipeline",
+    "saveTooltip": "Salva la pipeline con i nomi degli stage e gli stage disattivati",
+    "copy": "Copia",
+    "copyTooltip": "Copia gli stage attivi",
+    "copyShell": "Copia in sintassi shell",
+    "copyJson": "Copia come JSON (Extended JSON)",
+    "copied": "Copiata",
+    "copyFailed": "Copia non riuscita: correggi prima gli stage",
+    "paste": "Incolla",
+    "pasteTooltip": "Incolla una pipeline in sintassi shell o JSON"
+  },
+  "pipeline": {
+    "label": "Pipeline",
+    "title": "Pipeline",
+    "stages": "Stage",
+    "count": "{count, plural, =0 {Nessuno stage} one {# stage} other {# stage}}",
+    "add": "Aggiungi stage",
+    "addMenu": "Operatori di stage",
+    "hint": "Trascina per riordinare (o Alt+↑ / Alt+↓). Togli la spunta a uno stage per saltarlo senza eliminarlo."
+  },
+  "stage": {
+    "rowLabel": "Stage {number}: {operator}",
+    "enable": "Esegui lo stage {number}",
+    "off": "(disattivato)",
+    "invalid": "Questo stage contiene un errore",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "menu": "Stage {number}: {operator}",
+    "disable": "Disattiva stage",
+    "enableItem": "Attiva stage",
+    "duplicate": "Duplica stage",
+    "delete": "Elimina stage"
+  },
+  "editor": {
+    "label": "Editor dello stage",
+    "operator": "Operatore",
+    "title": "Stage {number}",
+    "titleNamed": "Stage {number} · {name}",
+    "rename": "Rinomina stage",
+    "renameSave": "Salva",
+    "nameLabel": "Nome dello stage",
+    "namePlaceholder": "es. In entrata, dicembre",
+    "delete": "Elimina",
+    "bodyLabel": "Corpo dello stage {operator}",
+    "valid": "Valido",
+    "disabled": "Disattivato: la pipeline salta questo stage.",
+    "writes": "Scrive in una collezione: viene eseguito solo dopo conferma, mai nelle anteprime.",
+    "emptyTitle": "La pipeline è vuota",
+    "emptyMessage": "Aggiungi uno stage per iniziare. Senza stage la pipeline restituisce tutti i documenti.",
+    "addMatch": "Aggiungi uno stage $match"
+  },
+  "preview": {
+    "label": "Anteprima dello stage",
+    "side": "Anteprima di",
+    "input": "Input dello stage",
+    "output": "Output dello stage",
+    "first": "{count, plural, =0 {nessun documento} one {primo documento} other {primi # documenti}}",
+    "size": "Dimensione anteprima",
+    "sizeOption": "{count, plural, one {# doc.} other {# doc.}}",
+    "refresh": "Aggiorna anteprima",
+    "documents": "Documenti dell'anteprima",
+    "noStage": "Seleziona uno stage per vederne l'anteprima",
+    "disabledTitle": "Questo stage è disattivato",
+    "disabledMessage": "Il suo output è uguale al suo input. Attivalo per vedere che cosa restituisce.",
+    "writeTitle": "Nessuna anteprima",
+    "writeMessage": "$out e $merge scrivono in una collezione, quindi non vengono mai eseguiti in anteprima. Passa a Input dello stage per vedere che cosa riceverebbero.",
+    "invalidTitle": "Nessuna anteprima",
+    "invalidMessage": "Questo stage, o uno precedente, contiene un errore.",
+    "waiting": "Aggiornamento dell'anteprima…",
+    "running": "Anteprima in esecuzione…",
+    "stop": "Interrompi",
+    "stopped": "Anteprima interrotta",
+    "empty": "Nessun documento arriva a questo punto"
+  },
+  "result": {
+    "idleTitle": "Esegui la pipeline per vedere il risultato",
+    "idleMessage": "Premi Esegui pipeline o Ctrl+Invio. Gli stage disattivati vengono saltati.",
+    "running": "Pipeline in esecuzione…",
+    "writing": "Esecuzione della pipeline e scrittura…",
+    "failed": "La pipeline non è riuscita",
+    "stoppedTitle": "Pipeline interrotta",
+    "stoppedMessage": "Eseguila di nuovo per vedere il risultato.",
+    "emptyTitle": "Nessun documento",
+    "emptyMessage": "La pipeline è stata eseguita in {ms, number} ms e non ha restituito nulla.",
+    "writtenTitle": "Pipeline scritta",
+    "writtenMessage": "Il risultato è stato scritto in {target} in {ms, number} ms.",
+    "countTooltip": "Conta i documenti restituiti dalla pipeline"
+  },
+  "count": {
+    "result": "{count, plural, =0 {La pipeline non restituisce documenti.} one {La pipeline restituisce # documento.} other {La pipeline restituisce # documenti.}}",
+    "running": "Conteggio dei documenti…",
+    "failed": "Il conteggio non è riuscito."
+  },
+  "code": {
+    "label": "Codice della pipeline in {language}",
+    "invalidStage": "Lo stage {number} ({operator}) contiene un errore: correggilo in Mongrove per includerlo in questo codice."
+  },
+  "explain": {
+    "idleTitle": "Scopri come MongoDB esegue la pipeline",
+    "idleMessage": "Explain mostra il piano scelto dal server, l'indice usato e quanti documenti sono stati esaminati.",
+    "writeMessage": "Explain non è disponibile per le pipeline che terminano con $out o $merge.",
+    "stale": "La pipeline è cambiata da quando è stato eseguito questo explain.",
+    "rawLabel": "explain(\"executionStats\")"
+  },
+  "write": {
+    "title": "Eseguire {operator}?",
+    "outMessage": "La pipeline sostituisce la collezione {target} con il suo risultato. I documenti attuali vanno persi.",
+    "mergeMessage": "La pipeline unisce il suo risultato alla collezione {target}: i documenti corrispondenti possono essere sostituiti o modificati.",
+    "stages": "{count, plural, one {# stage} other {# stage}} su {connection}.",
+    "confirm": "Esegui {operator}",
+    "lockedTitle": "La scheda è in sola lettura",
+    "lockedMessage": "$out e $merge scrivono in una collezione. Sblocca la scheda (Sola lettura nella barra del risultato) per eseguirli.",
+    "invalidTitle": "Lo stage di scrittura non è valido",
+    "invalidMessage": "Correggi gli stage e indica in $out o $merge la collezione in cui scrivere."
+  },
+  "save": {
+    "title": "Salva pipeline",
+    "namePlaceholder": "es. Chiamate per cliente",
+    "replaces": "Esiste già una pipeline salvata con questo nome: verrà sostituita.",
+    "failed": "Non è stato possibile salvare la pipeline."
+  },
+  "load": {
+    "title": "Carica pipeline",
+    "search": "Cerca nelle pipeline salvate",
+    "list": "Pipeline salvate",
+    "emptyTitle": "Nessuna pipeline salvata",
+    "emptyMessage": "Salva una pipeline dalla barra degli strumenti per ritrovarla qui.",
+    "noMatch": "Nessuna pipeline salvata corrisponde alla ricerca.",
+    "deleteTitle": "Eliminare la pipeline salvata?",
+    "deleteMessage": "«{name}» viene rimossa dalle pipeline salvate."
+  },
+  "paste": {
+    "title": "Incolla pipeline",
+    "message": "Incolla una pipeline in sintassi shell o JSON: un array di stage oppure un singolo stage.",
+    "field": "Pipeline da incollare",
+    "placeholder": "['{ $match: { status: \"A\" } }, { $limit: 20 }']",
+    "valid": "{count, plural, one {# stage pronto.} other {# stage pronti.}}",
+    "cancel": "Annulla",
+    "append": "Aggiungi alla pipeline",
+    "replace": "Sostituisci la pipeline"
+  },
+  "openIn": {
+    "label": "Apri query in…",
+    "tooltip": "Apre la query digitata in un altro editor",
+    "aggregation": "Editor di aggregazione"
+  },
+  "history": {
+    "openTooltip": "Apre questa pipeline in un editor di aggregazione"
+  },
+  "errors": {
+    "invalidOperator": "L'operatore dello stage non è valido: deve avere la forma $nome.",
+    "emptyStage": "Lo stage è vuoto.",
+    "expectedObject": "Questo stage richiede un documento '{ … }'.",
+    "expectedNumber": "Questo stage richiede un numero.",
+    "expectedString": "Questo stage richiede una stringa.",
+    "expectedStringOrObject": "Questo stage richiede una stringa o un documento '{ … }'.",
+    "expectedStringOrArray": "Questo stage richiede un nome di campo o un array di nomi di campo.",
+    "extraValue": "Lo stage contiene più di un valore.",
+    "writeNotLast": "$out e $merge devono essere l'ultimo stage.",
+    "writeNotAllowed": "$out e $merge vengono eseguiti solo dopo conferma.",
+    "writeMissing": "L'ultimo stage deve essere $out o $merge e indicare una collezione.",
+    "confirmationRequired": "Digita il nome della collezione di destinazione per confermare.",
+    "notAPipeline": "Questa non è una pipeline: incolla un array di stage come ['{ $match: { … } }']."
+  }
+}

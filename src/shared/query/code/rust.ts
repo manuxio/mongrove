@@ -33,7 +33,7 @@ import {
 } from './common'
 
 /** No trailing commas: the `doc!` macro of older 2.x releases does not accept them. */
-const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: false }
+export const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: false }
 
 const RUST_ESCAPES: Record<string, string> = {
   '\\': '\\\\',
@@ -81,7 +81,7 @@ function binarySubtype(subtype: number): string {
     : `BinarySubtype::Reserved(${subtype})`
 }
 
-class RustConverter {
+export class RustConverter {
   /** Names imported from `mongodb::bson`. */
   readonly bson = new Set<string>(['doc', 'Document'])
 
@@ -221,7 +221,7 @@ function useOrder(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-function bsonUse(names: string[]): string {
+export function bsonUse(names: string[]): string {
   const sorted = [...names].sort(useOrder)
   const line = `use mongodb::bson::{${sorted.join(', ')}};`
   if (line.length <= STYLE.maxWidth) return line

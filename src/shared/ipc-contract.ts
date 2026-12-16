@@ -57,6 +57,19 @@ import type {
 } from './types/documents'
 import type { PasteDocumentsRequest, PasteDocumentsResponse } from './types/paste'
 import type {
+  AggregateCountRequest,
+  AggregateCountResponse,
+  AggregateExplainRequest,
+  AggregateExplainResponse,
+  AggregateRequest,
+  AggregateResponse,
+  AggregateWriteRequest,
+  AggregateWriteResponse,
+  AggregationCancelRequest,
+  StagePreviewRequest,
+  StagePreviewResponse
+} from './types/aggregation'
+import type {
   BulkCancelRequest,
   BulkDeleteRequest,
   BulkDeleteResponse,
@@ -123,7 +136,9 @@ import type {
 import type {
   DeleteSavedQueryRequest,
   Library,
+  SavePipelineRequest,
   SaveQueryRequest,
+  SavedPipeline,
   SavedQuery,
   SetDefaultQueryRequest
 } from './types/library'
@@ -176,6 +191,8 @@ export const IPC = {
   library: {
     get: 'library:get',
     save: 'library:save',
+    /** Saved aggregation pipelines (features/aggregation-editor.md); deleted with `delete`. */
+    savePipeline: 'library:savePipeline',
     delete: 'library:delete',
     setDefault: 'library:setDefault'
   },
@@ -249,6 +266,16 @@ export const IPC = {
     delete: 'documents:delete',
     /** One batch of pasted documents (features/paste-documents.md). */
     paste: 'documents:paste'
+  },
+  /** Aggregation editor (features/aggregation-editor.md). */
+  aggregation: {
+    aggregate: 'aggregation:aggregate',
+    preview: 'aggregation:preview',
+    count: 'aggregation:count',
+    explain: 'aggregation:explain',
+    /** Pipelines ending with $out / $merge, after confirmation (write access). */
+    write: 'aggregation:write',
+    cancel: 'aggregation:cancel'
   },
   /** Bulk changes by query (features/bulk-changes.md). */
   bulk: {
@@ -360,6 +387,7 @@ export interface InvokeContract {
   [IPC.history.import]: { request: ImportHistoryRequest; response: ImportHistoryResponse }
   [IPC.library.get]: { request: void; response: Library }
   [IPC.library.save]: { request: SaveQueryRequest; response: SavedQuery }
+  [IPC.library.savePipeline]: { request: SavePipelineRequest; response: SavedPipeline }
   [IPC.library.delete]: { request: DeleteSavedQueryRequest; response: void }
   [IPC.library.setDefault]: { request: SetDefaultQueryRequest; response: void }
 
@@ -426,6 +454,20 @@ export interface InvokeContract {
   [IPC.documents.delete]: { request: DeleteDocumentsRequest; response: DeleteDocumentsResponse }
   /** One batch of pasted documents; `confirmName` needed for `replace` on protected connections. */
   [IPC.documents.paste]: { request: PasteDocumentsRequest; response: PasteDocumentsResponse }
+
+  /** One page of a pipeline's result; refuses $out / $merge. */
+  [IPC.aggregation.aggregate]: { request: AggregateRequest; response: AggregateResponse }
+  /** First N documents leaving the given stages (per-stage preview); refuses $out / $merge. */
+  [IPC.aggregation.preview]: { request: StagePreviewRequest; response: StagePreviewResponse }
+  [IPC.aggregation.count]: { request: AggregateCountRequest; response: AggregateCountResponse }
+  [IPC.aggregation.explain]: {
+    request: AggregateExplainRequest
+    response: AggregateExplainResponse
+  }
+  /** Runs a pipeline ending with $out / $merge; `confirmName` on typed-confirmation connections. */
+  [IPC.aggregation.write]: { request: AggregateWriteRequest; response: AggregateWriteResponse }
+  /** Stops a running aggregation operation; resolves even if it already finished. */
+  [IPC.aggregation.cancel]: { request: AggregationCancelRequest; response: void }
 
   /** Count and before/after samples of a bulk change; never writes. */
   [IPC.bulk.preview]: { request: BulkPreviewRequest; response: BulkPreviewResponse }
@@ -522,6 +564,7 @@ export interface MongroveApi {
   library: {
     get(): Promise<Library>
     save(request: SaveQueryRequest): Promise<SavedQuery>
+    savePipeline(request: SavePipelineRequest): Promise<SavedPipeline>
     delete(id: string): Promise<void>
     setDefault(request: SetDefaultQueryRequest): Promise<void>
     onChanged(callback: (library: Library) => void): Unsubscribe
@@ -589,6 +632,14 @@ export interface MongroveApi {
     replace(request: ReplaceDocumentsRequest): Promise<ReplaceDocumentsResponse>
     delete(request: DeleteDocumentsRequest): Promise<DeleteDocumentsResponse>
     paste(request: PasteDocumentsRequest): Promise<PasteDocumentsResponse>
+  }
+  aggregation: {
+    aggregate(request: AggregateRequest): Promise<AggregateResponse>
+    preview(request: StagePreviewRequest): Promise<StagePreviewResponse>
+    count(request: AggregateCountRequest): Promise<AggregateCountResponse>
+    explain(request: AggregateExplainRequest): Promise<AggregateExplainResponse>
+    write(request: AggregateWriteRequest): Promise<AggregateWriteResponse>
+    cancel(operationId: string): Promise<void>
   }
   bulk: {
     preview(request: BulkPreviewRequest): Promise<BulkPreviewResponse>

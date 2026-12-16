@@ -48,6 +48,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.history.import]: 'user',
   [IPC.library.get]: 'user',
   [IPC.library.save]: 'user',
+  [IPC.library.savePipeline]: 'user',
   [IPC.library.delete]: 'user',
   [IPC.library.setDefault]: 'user',
 
@@ -104,6 +105,16 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.documents.replace]: write(byConnectionId),
   [IPC.documents.delete]: write(byConnectionId),
   [IPC.documents.paste]: write(byConnectionId),
+
+  // Aggregation editor (features/aggregation-editor.md): reading pipelines need read access
+  // (the service refuses $out / $merge on them); a pipeline ending with $out / $merge runs
+  // only on its own channel, which needs write access.
+  [IPC.aggregation.aggregate]: read(byConnectionId),
+  [IPC.aggregation.preview]: read(byConnectionId),
+  [IPC.aggregation.count]: read(byConnectionId),
+  [IPC.aggregation.explain]: read(byConnectionId),
+  [IPC.aggregation.write]: write(byConnectionId),
+  [IPC.aggregation.cancel]: 'user',
 
   // Bulk changes (features/bulk-changes.md): the preview is part of a write, so it needs
   // write access too; cancel only stops the user's own operations.

@@ -31,7 +31,7 @@ import {
   type PrintStyle
 } from './common'
 
-const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
+export const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: true }
 
 /** Names of the `BsonBinarySubType` members, by subtype. */
 const BINARY_SUBTYPES: Record<number, string> = {
@@ -72,7 +72,7 @@ function csDouble(value: number): string {
   return floatLiteral(value)
 }
 
-class CSharpConverter {
+export class CSharpConverter {
   convert(value: unknown, depth = 0): CodeNode {
     switch (typeof value) {
       case 'string':

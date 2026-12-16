@@ -64,19 +64,19 @@ See `features/server-mode.md`.
 - [x] History in the Query field (recent-queries menu, Alt+↑/↓)
 - [x] History: collection/database/connection/all scopes, filters, reopen on another connection, notes, export
 - [x] History: start page of a newly opened connection with its latest queries
-- [ ] Command palette (Ctrl+K): search commands, collections and history
+- [x] Command palette (Ctrl+K): search commands, collections and history
 - [x] Indexes: list with usage, create, drop, hide
 - [x] Create / rename / drop databases and collections, capped collections, views, validation
 - [x] Bulk changes with preview and typed confirmation
 - [x] Field name autocompletion
 
 ## Phase 3 — Aggregation editor
-- [ ] Stage list with checkboxes, add/rename/delete/reorder
-- [ ] Per-stage editor with operator templates
-- [ ] Per-stage input/output preview
-- [ ] Load/Save pipeline, Copy/Paste, history
-- [ ] Query Code and Explain for the pipeline
-- [ ] "Open query in… → Aggregation editor" from the query tab
+- [x] Stage list with checkboxes, add/rename/delete/reorder
+- [x] Per-stage editor with operator templates
+- [x] Per-stage input/output preview
+- [x] Load/Save pipeline, Copy/Paste, history
+- [x] Query Code and Explain for the pipeline
+- [x] "Open query in… → Aggregation editor" from the query tab
 
 ## Phase 4 — SmartShell
 - [ ] mongosh runtime integration per tab

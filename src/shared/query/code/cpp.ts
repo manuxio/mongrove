@@ -31,7 +31,7 @@ import {
   type PrintStyle
 } from './common'
 
-const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: false }
+export const STYLE: PrintStyle = { indent: 4, maxWidth: 80, trailingComma: false }
 const INT64_MIN = '-9223372036854775808'
 const TYPES = 'bsoncxx::types::'
 
@@ -57,7 +57,7 @@ function cppPattern(value: string): string {
   return `R"${delimiter}(${value})${delimiter}"`
 }
 
-class CppConverter {
+export class CppConverter {
   /** Headers to include. */
   readonly headers = new Set<string>(['bsoncxx/builder/basic/document.hpp'])
   /** Declarations written before the statement being built. */

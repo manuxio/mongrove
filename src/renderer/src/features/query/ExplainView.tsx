@@ -87,7 +87,7 @@ export function ExplainView({ controller }: { controller: QueryController }): Re
   )
 }
 
-function ExplainSummaryView({ summary }: { summary: ExplainSummary }): React.JSX.Element {
+export function ExplainSummaryView({ summary }: { summary: ExplainSummary }): React.JSX.Element {
   const { t } = useTranslation('results')
   const { formatNumber } = useFormat()
   const items: { label: string; value: string }[] = [
