@@ -24,7 +24,7 @@ export function AppShell({ theme }: AppShellProps): React.JSX.Element {
   const [sidebarWidth, setSidebarWidth] = useSidebarWidth()
 
   return (
-    <div className="flex h-full flex-col bg-surface text-fg">
+    <div data-workspace-part="shell" className="flex h-full flex-col bg-surface text-fg">
       <TopBar
         isDark={theme.isDark}
         onToggleTheme={() => theme.setTheme(theme.isDark ? 'light' : 'dark')}
