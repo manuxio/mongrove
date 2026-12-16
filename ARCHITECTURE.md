@@ -60,12 +60,17 @@ src/
       secrets/               # SecretStore (safeStorage-encrypted secrets.json)
       explorer/              # databases, collections, GridFS buckets, indexes
       query/                 # find, count, explain, cancel
-      documents/             # paste parser, paste job, document CRUD helpers
-      aggregation/
+      documents/             # document CRUD, guarded replace, paste batches
+      indexes/               # list with size and $indexStats usage, create, drop, hide
+      database-admin/        # create/rename/drop databases and collections, validation
+      bulk/                  # updateMany/deleteMany with a write-free before/after preview
+      schema/                # $sample field paths and types for autocompletion
+      aggregation/           # pipelines: run, per-stage preview, count, explain, $out/$merge
+      library/               # saved queries and pipelines, default queries
       shell/
       import-export/         # json, ndjson, csv, bson
       gridfs/
-      history/
+      history/               # query history (history.json), limit, export/import
       mcp/                   # MCP core (features/mcp-server.md): tools, effective access,
                              # EJSON in/out with limits, guards, write service; ports for
                              # principal, MongoDB clients, confirmation and audit
@@ -113,12 +118,18 @@ src/
         environment/         # workspace colour, warning bar
         query/
         results/             # tree view, table view, document editor
-        documents/           # PasteDialog, copy
-        aggregation/
+        documents/           # editing, copy, paste/ (PasteDialog, file drop)
+        indexes/             # Indexes tab
+        database-admin/      # tree menu items and dialogs for databases/collections
+        bulk/                # bulk update/delete dialog
+        autocomplete/        # field-name completion and unknown-field warnings
+        palette/             # command palette (Ctrl+K)
+        library/             # saved queries and pipelines
+        aggregation/         # aggregation editor tab
         shell/
         import-export/
         gridfs/
-        history/
+        history/             # history panel, recent-queries menu, start page
         session/             # session restore, recent tabs on reconnect
         settings/            # Settings window
       components/ui/         # base components (Radix UI + Tailwind), see features/ui-consistency.md
