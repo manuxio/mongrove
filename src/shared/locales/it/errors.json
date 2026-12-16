@@ -85,6 +85,16 @@
     "locked": "Questa connessione è bloccata: la shell può solo leggere. Sbloccala per scrivere.",
     "interrupted": "Interrotto.",
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
-    "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate."
+    "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate.",
+    "runFailed": "Il codice non è riuscito:"
+  },
+  "gridfs": {
+    "fileNotFound": "Il file non esiste più (è stato eliminato nel frattempo).",
+    "confirmationRequired": "Digita il nome del bucket per confermare.",
+    "tooLarge": "Il file è più grande di quanto il server accetti.",
+    "filenameRequired": "Inserisci un nome file.",
+    "notAvailable": "Questa azione non è disponibile qui.",
+    "uploadFailed": "Il caricamento non è riuscito.",
+    "transferNotFound": "Il trasferimento è già terminato."
   }
 }

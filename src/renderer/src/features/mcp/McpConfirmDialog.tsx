@@ -20,7 +20,8 @@ import { ChevronRightIcon, PlugIcon } from './icons'
 const TICK_MS = 250
 
 /**
- * Write confirmation for MCP clients (server mode, features/mcp-server.md): listens for
+ * Write confirmation for MCP clients (features/mcp-server.md; desktop: the focused window,
+ * server mode: the most recently active tab): listens for
  * `mcp:confirmRequest`, queues the requests and shows the first one with a countdown. Deny
  * has the focus and is what Esc and the close button do; Enter never allows.
  */
@@ -29,9 +30,15 @@ export function McpConfirmDialog(): React.JSX.Element | null {
   const { queue, add, remove } = useMcpConfirmStore()
 
   useEffect(() => {
-    if (!serverMode) return
     const offRequest = window.api.mcp.onConfirmRequest(add)
     const offClosed = window.api.mcp.onConfirmClosed(({ id }) => remove(id))
+    // Desktop: a window opened to show a confirmation asks for it once its page is ready.
+    if (!serverMode) {
+      window.api.mcp
+        .pendingPrompts()
+        .then(({ confirmations }) => confirmations.forEach(add))
+        .catch(() => undefined)
+    }
     return () => {
       offRequest()
       offClosed()
@@ -39,7 +46,7 @@ export function McpConfirmDialog(): React.JSX.Element | null {
   }, [serverMode, add, remove])
 
   const current = queue[0]
-  if (!serverMode || !current) return null
+  if (!current) return null
   return (
     <ConfirmRequestDialog key={current.id} request={current} onDone={() => remove(current.id)} />
   )

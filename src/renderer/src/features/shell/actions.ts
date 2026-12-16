@@ -2,8 +2,15 @@
  * Commands of a SmartShell tab (features/smartshell.md). They run outside React, so a run
  * goes on (and its output is kept) while another tab is shown.
  */
-import type { ShellCompletion, ShellOutputEvent } from '@shared/types/shell'
+import type { HistoryError } from '@shared/types/history'
+import {
+  SHELL_ERROR_CODES,
+  type ShellCompletion,
+  type ShellError,
+  type ShellOutputEvent
+} from '@shared/types/shell'
 import { randomId } from '@renderer/lib/random-id'
+import { recordHistory } from '../history/record'
 import { toOperationError } from '../query/actions'
 import { useTabsStore } from '../tabs/store'
 import {
@@ -19,7 +26,8 @@ import {
   sessionStarted,
   startingSession,
   startMore,
-  startRun
+  startRun,
+  stripAnsi
 } from './state'
 import { findShellTab, getShellTab, updateShellTab, useShellStore } from './store'
 
@@ -77,19 +85,68 @@ export async function startShellSession(
   }
 }
 
-/** Runs code in the tab's session (the caller already asked for any confirmation). */
-export async function runShellCode(tabId: string, code: string): Promise<void> {
+/** The history form of a runtime error: Mongrove's own by code, the runtime's as text. */
+export function shellHistoryError(error: ShellError): HistoryError {
+  if (error.mongroveCode) return { code: error.mongroveCode, message: '' }
+  const message = stripAnsi(error.message).trim()
+  return {
+    code: SHELL_ERROR_CODES.runFailed,
+    message: error.name ? `${error.name}: ${message}` : message
+  }
+}
+
+/** The tab's connection and database when a run starts (where the history records it). */
+function runTarget(tabId: string): { connectionId: string; database: string } | null {
+  const tab = useTabsStore.getState().tabs.find((t) => t.id === tabId)
+  return tab?.kind === 'shell' ? { connectionId: tab.connectionId, database: tab.database } : null
+}
+
+export interface RunOptions {
+  /** Record the run in the query history (default true; not for the context selector). */
+  record?: boolean
+}
+
+/**
+ * Runs code in the tab's session (the caller already asked for any confirmation). The run
+ * is recorded in the query history with type `shell` (features/smartshell.md, "History").
+ */
+export async function runShellCode(
+  tabId: string,
+  code: string,
+  options: RunOptions = {}
+): Promise<void> {
   const state = getShellTab(tabId)
   const session = state.session
   if (!session || !canRun(state) || code.trim() === '') return
+  const target = options.record === false ? null : runTarget(tabId)
   const runId = randomId()
+  const started = performance.now()
   updateShellTab(tabId, (s) => startRun(s, runId, code))
   try {
     const response = await window.api.shell.evaluate({ sessionId: session.id, runId, code })
     updateShellTab(tabId, (s) => finishRun(s, runId, code, response))
     followDatabase(tabId, response.database)
+    if (target) {
+      void recordHistory({
+        type: 'shell',
+        ...target,
+        text: code,
+        durationMs: response.durationMs,
+        error: response.ok ? null : shellHistoryError(response.error)
+      })
+    }
   } catch (error) {
-    updateShellTab(tabId, (s) => runFailed(s, runId, toOperationError(error)))
+    const failure = toOperationError(error)
+    updateShellTab(tabId, (s) => runFailed(s, runId, failure))
+    if (target) {
+      void recordHistory({
+        type: 'shell',
+        ...target,
+        text: code,
+        durationMs: Math.round(performance.now() - started),
+        error: { code: failure.code, message: failure.message }
+      })
+    }
   }
 }
 

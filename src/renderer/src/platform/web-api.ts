@@ -114,6 +114,7 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       get: () => invoke(IPC.library.get),
       save: (request) => invoke(IPC.library.save, request),
       savePipeline: (request) => invoke(IPC.library.savePipeline, request),
+      saveScript: (request) => invoke(IPC.library.saveScript, request),
       delete: (id) => invoke(IPC.library.delete, { id }),
       setDefault: (request) => invoke(IPC.library.setDefault, request),
       onChanged: (callback) => subscribe(IPC_EVENTS.library.changed, callback)
@@ -166,6 +167,7 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       removeUser: (sub) => invoke(IPC.admin.removeUser, { sub }),
       listAssignments: () => invoke(IPC.admin.listAssignments),
       setAssignment: (request) => invoke(IPC.admin.setAssignment, request),
+      setShellGrant: (request) => invoke(IPC.admin.setShellGrant, request),
       listGroups: () => invoke(IPC.admin.listGroups),
       saveGroup: (request) => invoke(IPC.admin.saveGroup, request),
       deleteGroup: (id) => invoke(IPC.admin.deleteGroup, { id }),
@@ -214,6 +216,20 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       drop: (request) => invoke(IPC.indexes.drop, request),
       setHidden: (request) => invoke(IPC.indexes.setHidden, request)
     },
+    users: {
+      list: (scope) => invoke(IPC.users.list, scope),
+      get: (ref) => invoke(IPC.users.get, ref),
+      create: (request) => invoke(IPC.users.create, request),
+      update: (request) => invoke(IPC.users.update, request),
+      grantRoles: (request) => invoke(IPC.users.grantRoles, request),
+      revokeRoles: (request) => invoke(IPC.users.revokeRoles, request),
+      drop: (request) => invoke(IPC.users.drop, request),
+      listRoles: (request) => invoke(IPC.users.listRoles, request),
+      getRole: (ref) => invoke(IPC.users.getRole, ref),
+      createRole: (request) => invoke(IPC.users.createRole, request),
+      updateRole: (request) => invoke(IPC.users.updateRole, request),
+      dropRole: (request) => invoke(IPC.users.dropRole, request)
+    },
     mcp: {
       status: () => invoke(IPC.mcp.status),
       listTokens: () => invoke(IPC.mcp.listTokens),
@@ -230,7 +246,19 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       listActivity: (query) => invoke(IPC.mcp.listActivity, query),
       onConfirmRequest: (callback) => subscribe(IPC_EVENTS.mcp.confirmRequest, callback),
       onConfirmClosed: (callback) => subscribe(IPC_EVENTS.mcp.confirmClosed, callback),
-      onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback())
+      onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback()),
+      // Desktop only: the server refuses these channels (policy `denied`).
+      desktopStatus: () => invoke(IPC.mcp.desktopStatus),
+      desktopUpdate: (update) => invoke(IPC.mcp.desktopUpdate, update),
+      revealToken: () => invoke(IPC.mcp.revealToken),
+      rotateToken: () => invoke(IPC.mcp.rotateToken),
+      revokeClient: (name) => invoke(IPC.mcp.revokeClient, { name }),
+      answerClientApproval: (answer) => invoke(IPC.mcp.answerClientApproval, answer),
+      pendingPrompts: () => invoke(IPC.mcp.pendingPrompts),
+      onDesktopChanged: (callback) => subscribe(IPC_EVENTS.mcp.desktopChanged, callback),
+      onClientApprovalRequest: (callback) =>
+        subscribe(IPC_EVENTS.mcp.clientApprovalRequest, callback),
+      onClientApprovalClosed: (callback) => subscribe(IPC_EVENTS.mcp.clientApprovalClosed, callback)
     },
     shell: {
       start: (request) => invoke(IPC.shell.start, request),
@@ -252,6 +280,22 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       status: (ref) => invoke(IPC.profiler.status, ref),
       setLevel: (request) => invoke(IPC.profiler.setLevel, request),
       slowQueries: (request) => invoke(IPC.profiler.slowQueries, request)
+    },
+    // GridFS: downloads and uploads go through the browser with links (`createLink`,
+    // `createUploadLink`); the desktop-only transfer channels are denied by policy.
+    gridfs: {
+      list: (request) => invoke(IPC.gridfs.list, request),
+      count: (request) => invoke(IPC.gridfs.count, request),
+      stats: (ref) => invoke(IPC.gridfs.stats, ref),
+      previewText: (request) => invoke(IPC.gridfs.previewText, request),
+      createLink: (request) => invoke(IPC.gridfs.createLink, request),
+      delete: (request) => invoke(IPC.gridfs.delete, request),
+      rename: (request) => invoke(IPC.gridfs.rename, request),
+      download: (request) => invoke(IPC.gridfs.download, request),
+      upload: (request) => invoke(IPC.gridfs.upload, request),
+      cancelTransfer: (transferId) => invoke(IPC.gridfs.cancelTransfer, { transferId }),
+      createUploadLink: (request) => invoke(IPC.gridfs.createUploadLink, request),
+      onTransfer: (callback) => subscribe(IPC_EVENTS.gridfs.transfer, callback)
     }
   }
 

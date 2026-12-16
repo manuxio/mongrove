@@ -7,7 +7,7 @@ import type { CollectionRef } from '@shared/types/explorer'
 import { useExplorerStore } from '../explorer/store'
 import { loadKeys, type ConnectionNode, type DatabaseNode } from '../explorer/tree-model'
 import { useTabsStore } from '../tabs/store'
-import type { CollectionTab, Tab } from '../tabs/types'
+import { isCollectionTab, type CollectionTab, type Tab } from '../tabs/types'
 
 const NODE_BASE = { name: '', children: null, loadKey: null, loaded: false } as const
 
@@ -47,13 +47,10 @@ export function wasLastCollection(connectionId: string, database: string): boole
   return count <= 1
 }
 
-function isCollectionTab(tab: Tab): tab is CollectionTab {
-  return tab.kind !== 'shell' && tab.kind !== 'serverStatus' && tab.kind !== 'profiler'
-}
-
 /**
  * Closes the collection tabs that match (their collection no longer exists). SmartShell
- * tabs stay: a shell works on any database, even a dropped one.
+ * tabs stay (a shell works on any database, even a dropped one), and so do GridFS tabs (an
+ * empty bucket just lists no files).
  */
 export function closeTabsWhere(match: (tab: CollectionRef) => boolean): void {
   const store = useTabsStore.getState()

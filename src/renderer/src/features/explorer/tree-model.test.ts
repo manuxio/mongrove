@@ -54,7 +54,7 @@ const labels = (rows: TreeRow[]): string[] =>
   rows.map((r) =>
     r.type === 'status'
       ? `${'  '.repeat(r.depth)}<${r.load.state}>`
-      : `${'  '.repeat(r.depth)}${r.node.kind === 'group' ? `[${r.node.group}]` : r.node.kind === 'indexes' ? '[indexes]' : r.node.kind === 'history' ? '[history]' : r.node.name}${r.expanded ? ' -' : r.expandable ? ' +' : ''}`
+      : `${'  '.repeat(r.depth)}${r.node.kind === 'group' ? `[${r.node.group}]` : r.node.kind === 'indexes' ? '[indexes]' : r.node.kind === 'history' ? '[history]' : r.node.kind === 'users' ? '[users]' : r.node.name}${r.expanded ? ' -' : r.expandable ? ' +' : ''}`
   )
 
 describe('flattenTree', () => {
@@ -96,8 +96,9 @@ describe('flattenTree', () => {
     const { rows, pending } = flattenTree(roots, { expanded: all(roots), loads: {}, filter: '' })
     expect(labels(rows)).toEqual([
       'Local -',
-      // The Server status node (no name) comes first under a connection.
+      // The Server status node (no name) comes first under a connection, then Users and roles.
       '  ',
+      '  [users]',
       '  admin -',
       '    <loading>',
       '  shop -',
@@ -199,7 +200,8 @@ describe('server status node', () => {
   it('comes first under a connection once its databases are loaded', () => {
     const [local, remote] = tree()
     expect(local?.children?.[0]).toMatchObject({ kind: 'serverStatus', connectionId: 'c1' })
-    expect(local?.children?.[1]?.kind).toBe('database')
+    expect(local?.children?.[1]).toMatchObject({ kind: 'users', connectionId: 'c1' })
+    expect(local?.children?.[2]?.kind).toBe('database')
     // Not loaded yet: no children at all (the loading row shows instead).
     expect(remote?.children).toBeNull()
     expect(refreshScope(local!.children![0]!)).toEqual(['c1'])

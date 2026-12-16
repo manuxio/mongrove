@@ -16,6 +16,7 @@ import { useActiveShellTarget } from '../shell/useActiveShellTarget'
 import { requestCloseTab, requestCloseTabs } from '../tabs/close-guard'
 import { useTabsStore } from '../tabs/store'
 import { canMoveToNewWindow, moveTabToNewWindow } from '../tabs/transfer'
+import { ALL_DATABASES } from '../tabs/types'
 import type { CommandItem } from './palette-sources'
 
 /** Drops the cached tree of every connected connection; expanded nodes reload. */
@@ -42,10 +43,10 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
   )
   const historyOpen = useHistoryStore((s) => s.panelOpen)
   const statuses = useConnectionsStore((s) => s.statuses)
-  const connectedNamed = useOpenConnections()
-    .filter((c) => statuses[c.config.id]?.state === 'connected')
-    .map((c) => ({ id: c.config.id, name: c.config.name }))
-  const connected = connectedNamed.map((c) => c.id)
+  const openConnections = useOpenConnections()
+  const connected = openConnections
+    .map((c) => c.config.id)
+    .filter((id) => statuses[id]?.state === 'connected')
   const active = tabs.find((tab) => tab.id === activeTabId) ?? null
   const shellTarget = useActiveShellTarget()
 
@@ -69,19 +70,33 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
     const target = shellTarget
     add('openShell', t('command.openShell'), () => void openShell(target))
   }
+  // Users and roles of every connected connection (features/users-and-roles.md).
+  for (const connection of openConnections) {
+    const connectionId = connection.config.id
+    if (statuses[connectionId]?.state !== 'connected') continue
+    add(
+      `openUsers:${connectionId}`,
+      t('command.openUsers', { connection: connection.config.name }),
+      () => useTabsStore.getState().openUsersTab({ connectionId, database: ALL_DATABASES })
+    )
+  }
   if (connected.length > 0)
     add('refreshTree', t('command.refreshTree'), () => refreshTree(connected))
   // Server status of each connected connection, profiler of the active tab's database.
-  for (const connection of connectedNamed) {
+  for (const connection of openConnections) {
+    const connectionId = connection.config.id
+    if (statuses[connectionId]?.state !== 'connected') continue
     add(
-      `serverStatus:${connection.id}`,
-      t('command.serverStatus', { connection: connection.name }),
-      () => void useTabsStore.getState().openServerStatusTab(connection.id)
+      `serverStatus:${connectionId}`,
+      t('command.serverStatus', { connection: connection.config.name }),
+      () => void useTabsStore.getState().openServerStatusTab(connectionId)
     )
   }
+  // Server status and Users and roles tabs have no real database of their own.
   if (
     active &&
     active.kind !== 'serverStatus' &&
+    active.kind !== 'users' &&
     statuses[active.connectionId]?.state === 'connected'
   ) {
     const ref = { connectionId: active.connectionId, database: active.database }

@@ -136,6 +136,8 @@ export interface ShellTabState {
    * that run that arrive after its response go before that entry.
    */
   lastRun: { id: string; tailEntryId: number } | null
+  /** The saved script the editor text was loaded from or saved as (Save updates it). */
+  scriptId: string | null
 }
 
 export const CONSOLE_OUTPUT = 'console'
@@ -157,7 +159,8 @@ export function createShellTabState(text = ''): ShellTabState {
     outputSize: null,
     restored: false,
     viewMode: 'tree',
-    lastRun: null
+    lastRun: null,
+    scriptId: null
   }
 }
 
@@ -655,13 +658,15 @@ export function destructiveConfirmation(
 export interface ShellTabSnapshot {
   text: string
   outputSize: number | null
+  /** Absent in older snapshots. */
+  scriptId?: string | null
 }
 
 /** Longest editor text kept in a snapshot (the script limit). */
 const MAX_SNAPSHOT_TEXT = 1_000_000
 
 export function toShellTabSnapshot(state: ShellTabState): ShellTabSnapshot {
-  return { text: state.text, outputSize: state.outputSize }
+  return { text: state.text, outputSize: state.outputSize, scriptId: state.scriptId }
 }
 
 /** A tab state from a (validated) snapshot: no session yet, marked as restored. */
@@ -679,5 +684,8 @@ export function fromShellTabSnapshot(value: unknown): ShellTabState {
     typeof size === 'number' && Number.isFinite(size) && size >= MIN_OUTPUT_SIZE
       ? Math.round(size)
       : null
-  return { ...createShellTabState(text), outputSize, restored: true }
+  const script = record['scriptId']
+  const scriptId =
+    typeof script === 'string' && script !== '' && script.length <= 128 ? script : null
+  return { ...createShellTabState(text), outputSize, restored: true, scriptId }
 }

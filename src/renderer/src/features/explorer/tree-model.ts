@@ -85,8 +85,15 @@ export interface ServerStatusNode extends NodeBase {
   connectionId: string
 }
 
+/** *Users and roles* under a connection (PROJECT.md §2, §11): opens the users tab. */
+export interface UsersNode extends NodeBase {
+  kind: 'users'
+  connectionId: string
+}
+
 export type TreeNode =
   | ServerStatusNode
+  | UsersNode
   | ConnectionNode
   | DatabaseNode
   | GroupNode
@@ -229,6 +236,32 @@ function databaseChildren(
   ]
 }
 
+/**
+ * The connection's own entries, shown before its databases: *Server status*, then *Users and
+ * roles*.
+ */
+function connectionEntries(connectionId: string): TreeNode[] {
+  const serverStatus: ServerStatusNode = {
+    kind: 'serverStatus',
+    id: nodeId('status', connectionId),
+    name: '',
+    connectionId,
+    children: [],
+    loadKey: null,
+    loaded: true
+  }
+  const users: UsersNode = {
+    kind: 'users',
+    id: nodeId('users', connectionId),
+    name: '',
+    connectionId,
+    children: [],
+    loadKey: null,
+    loaded: true
+  }
+  return [serverStatus, users]
+}
+
 /** Builds the tree of open connections from the cached data. */
 export function buildTree(connections: TreeConnection[], data: TreeData): ConnectionNode[] {
   return connections.map(({ connectionId, name, connected }) => {
@@ -243,44 +276,30 @@ export function buildTree(connections: TreeConnection[], data: TreeData): Connec
       loadKey: connected ? key : null,
       loaded: databases !== undefined,
       children: connected
-        ? withServerStatus(
-            connectionId,
-            databases?.map((db): DatabaseNode => {
-              const contentsKey = loadKeys.contents(connectionId, db.name)
-              const contents = data.contents[contentsKey]
-              return {
-                kind: 'database',
-                id: nodeId('db', connectionId, db.name),
-                name: db.name,
-                connectionId,
-                database: db.name,
-                loadKey: contentsKey,
-                loaded: contents !== undefined,
-                children: contents ? databaseChildren(connectionId, db.name, contents, data) : null
-              }
-            }) ?? null
-          )
+        ? databases
+          ? [
+              ...connectionEntries(connectionId),
+              ...databases.map((db): DatabaseNode => {
+                const contentsKey = loadKeys.contents(connectionId, db.name)
+                const contents = data.contents[contentsKey]
+                return {
+                  kind: 'database',
+                  id: nodeId('db', connectionId, db.name),
+                  name: db.name,
+                  connectionId,
+                  database: db.name,
+                  loadKey: contentsKey,
+                  loaded: contents !== undefined,
+                  children: contents
+                    ? databaseChildren(connectionId, db.name, contents, data)
+                    : null
+                }
+              })
+            ]
+          : null
         : []
     }
   })
-}
-
-/** The *Server status* node of a connection. */
-function serverStatusNode(connectionId: string): ServerStatusNode {
-  return {
-    kind: 'serverStatus',
-    id: nodeId('status', connectionId),
-    name: '',
-    connectionId,
-    children: [],
-    loadKey: null,
-    loaded: true
-  }
-}
-
-/** A connection's children once its databases are loaded: *Server status*, then databases. */
-function withServerStatus(connectionId: string, databases: TreeNode[] | null): TreeNode[] | null {
-  return databases === null ? null : [serverStatusNode(connectionId), ...databases]
 }
 
 /** Whether a node can be expanded (shows + / −). */
@@ -393,6 +412,7 @@ export function refreshScope(node: TreeNode): string[] {
   switch (node.kind) {
     case 'connection':
     case 'serverStatus':
+    case 'users':
       return [node.connectionId]
     case 'database':
     case 'group':

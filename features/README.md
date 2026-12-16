@@ -70,8 +70,10 @@ Maintainers update `status` and `since` when they merge and release.
 | [Command palette](command-palette.md) | implemented | other |
 | [Aggregation editor](aggregation-editor.md) | implemented | aggregation |
 | [Selected tab styles](tab-styles.md) | implemented | settings |
-| [SmartShell](smartshell.md) | accepted | shell |
+| [SmartShell](smartshell.md) | implemented | shell |
 | [Tab close actions](tab-close-actions.md) | implemented | other |
+| [Users and roles](users-and-roles.md) | implemented | users |
+| [GridFS buckets](gridfs.md) | implemented | gridfs |
 | [Server status and current operations](server-status.md) | implemented | server-status |
 | [Profiler and slow queries](profiler.md) | implemented | server-status |
 | [Index suggestions for collection scans](index-suggestions.md) | implemented | query |

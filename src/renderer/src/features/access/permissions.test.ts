@@ -4,6 +4,7 @@ import {
   accessBadgeLevel,
   canAdminister,
   canManageConnections,
+  canManageMongoUsers,
   canUseShell,
   canWrite,
   connectionAccess,
@@ -22,11 +23,20 @@ const read = { access: 'read' as const }
 const readwrite = { access: 'readwrite' as const }
 
 describe('permissions', () => {
-  it('SmartShell: desktop and server admins only', () => {
+  it('SmartShell: desktop, server admins and granted users', () => {
     expect(canUseShell(desktop)).toBe(true)
     expect(canUseShell(serverAdmin)).toBe(true)
     expect(canUseShell(serverUser)).toBe(false)
+    expect(canUseShell({ mode: 'server', user: { ...user, canUseShell: false } })).toBe(false)
+    expect(canUseShell({ mode: 'server', user: { ...user, canUseShell: true } })).toBe(true)
     expect(canUseShell({ mode: 'server', user: null })).toBe(false)
+  })
+
+  it('MongoDB users and roles: desktop, and server admins with write access', () => {
+    expect(canManageMongoUsers(desktop, undefined)).toBe(true)
+    expect(canManageMongoUsers(serverAdmin, readwrite)).toBe(true)
+    expect(canManageMongoUsers(serverUser, readwrite)).toBe(false)
+    expect(canManageMongoUsers(serverUser, read)).toBe(false)
   })
 
   it('desktop: everything, no badges', () => {

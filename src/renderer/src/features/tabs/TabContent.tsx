@@ -8,6 +8,8 @@ import { QueryTabView } from '../query/QueryTabView'
 import { ShellTabView } from '../shell/ShellTabView'
 import { ServerStatusTabView } from '../server-status/ServerStatusTabView'
 import { ProfilerTabView } from '../server-status/profiler/ProfilerTabView'
+import { UsersTabView } from '../users/UsersTabView'
+import { GridFsTabView } from '../gridfs/GridFsTabView'
 import { tabElementId, tabPanelId } from './ids'
 import { useActiveTab } from './store'
 import { TabBreadcrumb } from './TabBreadcrumb'
@@ -50,6 +52,10 @@ export function TabContent(): React.JSX.Element {
           <ServerStatusTabView key={tab.id} tab={tab} />
         ) : tab.kind === 'profiler' ? (
           <ProfilerTabView key={tab.id} tab={tab} />
+        ) : tab.kind === 'users' ? (
+          <UsersTabView key={tab.id} tab={tab} />
+        ) : tab.kind === 'gridfs' ? (
+          <GridFsTabView key={tab.id} tab={tab} />
         ) : (
           <QueryTabView key={tab.id} tab={tab} />
         )}

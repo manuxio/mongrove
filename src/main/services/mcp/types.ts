@@ -131,6 +131,29 @@ export class McpTrustStore {
   }
 }
 
+/** One recent query, as `query_history` returns it (query texts only, no secrets). */
+export interface McpHistoryItem {
+  at: string
+  type: string
+  /** find / count / explain: filter, projection, sort, skip and limit as typed. */
+  query: { filter: string; projection: string; sort: string; skip: number; limit: number } | null
+  /** aggregate: the pipeline as typed. */
+  text: string | null
+  durationMs: number | null
+  resultCount: number | null
+  outcome: string
+}
+
+/** The user's query history (desktop app); server mode has none yet. */
+export interface McpHistoryPort {
+  recent(
+    connectionId: string,
+    database: string,
+    collection: string,
+    limit: number
+  ): McpHistoryItem[]
+}
+
 /** Everything a tool call needs. */
 export interface McpRuntime {
   principal: McpPrincipal
@@ -139,6 +162,8 @@ export interface McpRuntime {
   audit: McpAuditSink
   trust: McpTrustStore
   limits: McpLimits
+  /** Enables `query_history`. */
+  history?: McpHistoryPort
   now?: () => number
 }
 

@@ -1,0 +1,237 @@
+{
+  "tabTitle": "Utenti: {connection}",
+  "tabTooltip": "{connection} › Utenti e ruoli",
+  "paletteKeywords": "utenti ruoli users roles",
+  "treeNode": "Utenti e ruoli",
+  "title": "Utenti e ruoli",
+  "subtitle": "{connection} · {scope}",
+  "tab": {
+    "label": "Utenti e ruoli di {connection}"
+  },
+  "menu": {
+    "open": "Apri",
+    "openHere": "Utenti e ruoli"
+  },
+  "section": {
+    "label": "Mostra",
+    "users": "Utenti",
+    "usersCount": "Utenti · {count, number}",
+    "roles": "Ruoli personalizzati",
+    "rolesCount": "Ruoli personalizzati · {count, number}"
+  },
+  "scope": {
+    "label": "Database",
+    "all": "Tutti i database"
+  },
+  "toolbar": {
+    "refresh": "Aggiorna",
+    "refreshTooltip": "Ricarica l'elenco (F5)"
+  },
+  "locked": {
+    "readOnly": "La scheda è in sola lettura: sbloccala per creare, modificare o eliminare utenti e ruoli.",
+    "notAdmin": "Solo gli amministratori possono creare, modificare o eliminare utenti e ruoli MongoDB."
+  },
+  "users": {
+    "toolbar": "Utenti",
+    "filter": "Filtra utenti o ruoli",
+    "filterPlaceholder": "Filtra utenti o ruoli",
+    "add": "Aggiungi utente",
+    "loading": "Caricamento degli utenti…",
+    "emptyTitle": "Nessun utente",
+    "emptyMessage": "Qui non è definito nessun utente. Aggiungine uno per controllare chi può connettersi.",
+    "noMatchTitle": "Nessun utente corrisponde",
+    "noMatchMessage": "Nessun nome utente o ruolo contiene il testo del filtro.",
+    "mechanismsExternal": "esterno",
+    "sha1Only": "solo SHA-1",
+    "sha1OnlyTooltip": "Questo utente può accedere solo con SCRAM-SHA-1, il meccanismo più debole.",
+    "columns": {
+      "user": "Utente",
+      "authDatabase": "Database di autenticazione",
+      "roles": "Ruoli",
+      "mechanisms": "Meccanismo"
+    }
+  },
+  "roles": {
+    "toolbar": "Ruoli",
+    "filter": "Filtra ruoli",
+    "filterPlaceholder": "Filtra ruoli",
+    "showBuiltin": "Ruoli predefiniti",
+    "add": "Aggiungi ruolo",
+    "loading": "Caricamento dei ruoli…",
+    "emptyTitle": "Nessun ruolo personalizzato",
+    "emptyMessage": "I ruoli personalizzati raggruppano privilegi e altri ruoli sotto un unico nome.",
+    "noMatchTitle": "Nessun ruolo corrisponde",
+    "noMatchMessage": "Nessun nome di ruolo o ruolo ereditato contiene il testo del filtro.",
+    "builtin": "predefinito",
+    "skipped": "{count, plural, one {Non è stato possibile elencare i ruoli di # database} other {Non è stato possibile elencare i ruoli di # database}} (privilegi mancanti): {list}.",
+    "columns": {
+      "role": "Ruolo",
+      "database": "Database",
+      "inherits": "Eredita"
+    }
+  },
+  "role": {
+    "none": "—",
+    "customTooltip": "Ruolo personalizzato"
+  },
+  "roleList": {
+    "empty": "Nessun ruolo.",
+    "on": "su",
+    "new": "nuovo",
+    "remove": "Rimuovi {role} su {db}"
+  },
+  "picker": {
+    "role": "Ruolo",
+    "rolePlaceholder": "Ruolo, per esempio read",
+    "database": "Database del ruolo",
+    "grant": "Concedi",
+    "add": "Aggiungi"
+  },
+  "mechanisms": {
+    "label": "Meccanismi"
+  },
+  "customData": {
+    "label": "Dati personalizzati",
+    "hint": "Un documento qualsiasi, in sintassi shell. Lascia vuoto per nessuno.",
+    "placeholder": "'{ owner: \"team\" }'"
+  },
+  "password": {
+    "title": "Cambia la password di {user}",
+    "new": "Nuova password",
+    "generate": "Genera",
+    "show": "Mostra",
+    "hide": "Nascondi",
+    "copy": "Copia",
+    "copied": "Copiata",
+    "mechanisms": "L'utente accederà con: {mechanisms}.",
+    "confirm": "Cambia password",
+    "strength": {
+      "weak": "Password debole: usa almeno 12 caratteri con lettere, cifre e simboli.",
+      "fair": "Password discreta: una più lunga è più sicura.",
+      "strong": "Password robusta."
+    }
+  },
+  "create": {
+    "title": "Aggiungi utente",
+    "name": "Nome utente",
+    "nameRequired": "Inserisci un nome utente.",
+    "authDatabase": "Database di autenticazione",
+    "authDatabaseHint": "Dove l'utente è definito; i client lo usano come authSource.",
+    "password": "Password",
+    "passwordRequired": "Inserisci una password o generane una.",
+    "roles": "Ruoli",
+    "rolesHint": "Ruoli predefiniti, o ruoli personalizzati del database scelto.",
+    "creating": "Creazione dell'utente…",
+    "confirm": "Aggiungi utente"
+  },
+  "dialog": {
+    "cancel": "Annulla"
+  },
+  "detail": {
+    "userLabel": "Utente {user}",
+    "roleLabel": "Ruolo {role}",
+    "authenticatesOn": "si autentica su {db}",
+    "builtinIn": "ruolo predefinito su {db}",
+    "customIn": "ruolo personalizzato su {db}",
+    "close": "Chiudi il dettaglio",
+    "loading": "Caricamento…",
+    "password": "Password",
+    "changePassword": "Cambia…",
+    "mechanismNeedsPassword": "Un nuovo meccanismo richiede una nuova password: usa Cambia… per impostarla.",
+    "grantedRoles": "Ruoli concessi",
+    "inheritedRoles": "Tutti i ruoli (diretti ed ereditati)",
+    "directRoles": "Eredita da",
+    "privileges": "Privilegi",
+    "inheritedPrivileges": "{count, plural, one {# privilegio in totale} other {# privilegi in totale}}",
+    "restrictions": "Restrizioni di autenticazione",
+    "drop": "Elimina utente…",
+    "dropRole": "Elimina ruolo…",
+    "editRole": "Modifica…",
+    "discard": "Annulla modifiche",
+    "save": "Salva modifiche"
+  },
+  "privileges": {
+    "none": "Nessun privilegio.",
+    "add": "Aggiungi privilegio",
+    "rowLabel": "Privilegio {number, number}",
+    "resource": "Risorsa del privilegio {number, number}",
+    "database": "Database del privilegio {number, number}",
+    "collection": "Collezione del privilegio {number, number}",
+    "anyDatabase": "qualsiasi database",
+    "anyCollection": "qualsiasi collezione",
+    "remove": "Rimuovi il privilegio {number, number}",
+    "action": "Azione da aggiungere al privilegio {number, number}",
+    "actionPlaceholder": "Azione, per esempio find",
+    "addAction": "Aggiungi azione",
+    "removeAction": "Rimuovi l'azione {action}",
+    "noActions": "Ancora nessuna azione.",
+    "kind": {
+      "database": "Database o collezione",
+      "cluster": "Cluster",
+      "anyResource": "Qualsiasi risorsa"
+    }
+  },
+  "resource": {
+    "cluster": "Cluster",
+    "anyResource": "Qualsiasi risorsa",
+    "everything": "Ogni collezione di ogni database",
+    "database": "Ogni collezione di {db}",
+    "collectionAnyDb": "{collection} in ogni database",
+    "collection": "{namespace}"
+  },
+  "restrictions": {
+    "none": "Nessuna.",
+    "clientSource": "Origine del client: {list}",
+    "serverAddress": "Indirizzo del server: {list}"
+  },
+  "roleForm": {
+    "createTitle": "Aggiungi ruolo personalizzato",
+    "editTitle": "Modifica il ruolo {role}",
+    "name": "Nome del ruolo",
+    "nameRequired": "Inserisci un nome di ruolo.",
+    "database": "Database",
+    "databaseHint": "I ruoli in admin possono avere privilegi sul cluster ed essere concessi su qualsiasi database.",
+    "privileges": "Privilegi",
+    "actionsRequired": "Il privilegio {number, number} richiede almeno un'azione.",
+    "inheritedRoles": "Ruoli ereditati",
+    "saving": "Salvataggio del ruolo…",
+    "create": "Aggiungi ruolo",
+    "save": "Salva ruolo"
+  },
+  "revoke": {
+    "title": "Revoca ruoli",
+    "message": "{count, plural, one {Revocare questo ruolo a {user}?} other {Revocare questi # ruoli a {user}?}} Le applicazioni che accedono con questo utente potrebbero smettere di funzionare.",
+    "confirm": "Revoca e salva"
+  },
+  "dropUser": {
+    "title": "Elimina utente",
+    "message": "Eliminare l'utente {user} da {db}? Le applicazioni che accedono con questo utente non potranno più connettersi.",
+    "confirm": "Elimina utente"
+  },
+  "dropRole": {
+    "title": "Elimina ruolo",
+    "message": "Eliminare il ruolo {role} da {db}? Gli utenti e i ruoli che lo ereditano perdono i suoi privilegi.",
+    "confirm": "Elimina ruolo"
+  },
+  "state": {
+    "errorTitle": "Non è stato possibile caricare l'elenco",
+    "retry": "Riprova",
+    "notAllowedTitle": "Non consentito con questo utente",
+    "notAllowedAs": "Hai effettuato l'accesso come {user}, che non ha il privilegio {privilege} su {database}. Chiedi a un amministratore, o connettiti con un altro utente.",
+    "notAllowedAnonymous": "Questa connessione non effettua l'accesso, e il server richiede il privilegio {privilege} su {database}. Chiedi a un amministratore, o connettiti con un utente.",
+    "anyDatabase": "tutti i database",
+    "editConnection": "Modifica connessione",
+    "copyError": "Copia errore"
+  },
+  "errors": {
+    "failed": "L'operazione non è riuscita.",
+    "serverMessage": "Messaggio del server",
+    "notAuthorized": "L'utente connesso non è autorizzato a farlo: serve un ruolo come userAdmin o userAdminAnyDatabase.",
+    "userNotFound": "L'utente non esiste più.",
+    "userExists": "In questo database esiste già un utente con questo nome.",
+    "roleNotFound": "Il ruolo non esiste.",
+    "roleExists": "In questo database esiste già un ruolo con questo nome.",
+    "builtinRole": "I ruoli predefiniti non possono essere modificati o eliminati.",
+    "confirmationRequired": "Digita il nome per confermare."
+  }
+}

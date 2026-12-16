@@ -81,7 +81,7 @@ See `features/server-mode.md`.
 ## Phase 4 — SmartShell
 - [x] mongosh runtime integration per tab
 - [x] Autocompletion in Monaco
-- [ ] History in SmartShell (↑/↓, Ctrl+R)
+- [x] History in SmartShell (↑/↓, Ctrl+R)
 - [x] Run all / selection / line, text output + tree/table views
 - [x] "Open query in… → SmartShell"
 
@@ -90,12 +90,12 @@ See `features/server-mode.md`.
 - [ ] Export results from every result view (query, aggregation, SmartShell) in the same formats
 - [ ] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
 - [ ] Jobs with progress and cancel
-- [ ] GridFS tab: list, search, download, preview and audio playback
+- [x] GridFS tab: list, search, download, preview and audio playback
 
 ## Phase 5b — Users and server status
-- [ ] Users and roles tab: list, filter, user detail
-- [ ] Create / edit / drop users, grant and revoke roles
-- [ ] Custom roles
+- [x] Users and roles tab: list, filter, user detail
+- [x] Create / edit / drop users, grant and revoke roles
+- [x] Custom roles
 - [x] Server status tab: header, indicators, auto-refresh
 - [x] Operations/s chart, replica set members
 - [x] Current operations with filter and Kill
@@ -105,13 +105,13 @@ See `features/server-mode.md`.
 - [ ] Import/export connections (list of URIs, JSON file without secrets)
 
 ## Phase 5c — MCP server
-- [ ] MCP server in main (Streamable HTTP on 127.0.0.1 with token) and stdio launcher
-- [ ] MCP settings page: on/off, ready-made client configurations, limits
-- [ ] Access per connection (hidden / read / read and write) with production rules
-- [ ] Exposed databases per connection: all / selection (admin, local, config excluded by default)
-- [ ] Read tools, write tools with confirmation, schema resource
-- [ ] New-client approval, pause, activity in the history
-- [ ] Tests: permission matrix, limits, no secrets in results
+- [x] MCP server in main (Streamable HTTP on 127.0.0.1 with token) and stdio launcher
+- [x] MCP settings page: on/off, ready-made client configurations, limits
+- [x] Access per connection (hidden / read / read and write) with production rules
+- [x] Exposed databases per connection: all / selection (admin, local, config excluded by default)
+- [x] Read tools, write tools with confirmation, schema resource
+- [x] New-client approval, pause, activity in the history
+- [x] Tests: permission matrix, limits, no secrets in results
 
 ## Phase 6 — Polish and distribution
 - [x] Settings window: language, theme, accent colour, text size, query defaults, reconnect behaviour

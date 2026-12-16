@@ -147,4 +147,5 @@ non-reopenable entries left out).
 
 - 2026-12-16 — first version (@manuxio)
 - 2026-12-16 — *Close the other tabs* and *Close all tabs* commands (features/tab-close-actions.md) (@manuxio)
+- 2026-12-16 — *Users and roles: ‹connection›* command per connected connection (features/users-and-roles.md) (@manuxio)
 - 2026-12-16 — *Server status: <connection>* and *Profiler and slow queries: <database>* commands (features/server-status.md, features/profiler.md) (@manuxio)

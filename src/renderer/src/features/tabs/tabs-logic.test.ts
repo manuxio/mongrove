@@ -150,6 +150,22 @@ describe('tabsToClose', () => {
     expect(tabsToClose(strip, 's', 'others')).toEqual(['a', 'b', 'c', 'd', 'e'])
   })
 
+  it('treats a GridFS tab as its <bucket>.files collection', () => {
+    const withBucket: Tab[] = [
+      ...strip,
+      {
+        id: 'g',
+        kind: 'gridfs',
+        connectionId: 'c1',
+        database: 'db1',
+        bucket: 'fs',
+        readOnly: false
+      },
+      q('f', 'c1', 'db1', 'fs.files')
+    ]
+    expect(tabsToClose(withBucket, 'g', 'otherCollections')).toEqual(['a', 'b', 'c', 's', 'd', 'e'])
+  })
+
   it('closes nothing at the edges', () => {
     expect(tabsToClose(strip, 'a', 'left')).toEqual([])
     expect(tabsToClose(strip, 'e', 'right')).toEqual([])

@@ -13,7 +13,8 @@
   "breadcrumb": {
     "label": "Location",
     "address": "({address})",
-    "shell": "SmartShell"
+    "shell": "SmartShell",
+    "users": "Users and roles"
   },
   "moveActiveToNewWindow": "Move current tab to new window",
   "menu": {

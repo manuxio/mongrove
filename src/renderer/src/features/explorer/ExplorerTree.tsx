@@ -33,6 +33,7 @@ import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
 import { ServerStatusMenuItems } from '../server-status/ServerStatusMenuItems'
+import { openUsers, UsersMenuItem } from '../users/UsersMenuItem'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -49,6 +50,16 @@ function openCollection(node: TreeNode): void {
   // Server status of the connection (features/server-status.md).
   else if (node.kind === 'serverStatus') {
     useTabsStore.getState().openServerStatusTab(node.connectionId)
+  }
+  // Users and roles of the connection, all databases (features/users-and-roles.md).
+  else if (node.kind === 'users') openUsers(node)
+  // A GridFS bucket opens its files (features/gridfs.md).
+  else if (node.kind === 'bucket') {
+    useTabsStore.getState().openGridFsTab({
+      connectionId: node.connectionId,
+      database: node.database,
+      bucket: node.name
+    })
   }
 }
 
@@ -207,7 +218,9 @@ export function ExplorerTree(): React.JSX.Element {
         if (
           row?.node.kind === 'collection' ||
           row?.node.kind === 'history' ||
-          row?.node.kind === 'serverStatus'
+          row?.node.kind === 'serverStatus' ||
+          row?.node.kind === 'users' ||
+          row?.node.kind === 'bucket'
         ) {
           openCollection(row.node)
         } else if (row?.expandable) setExpanded(row.node.id, !row.expanded)
@@ -346,6 +359,11 @@ function TreeContextMenu({
           {t('menu.open')}
         </ContextMenu.Item>
       )}
+      {node.kind === 'bucket' && (
+        <ContextMenu.Item className={MENU_ITEM} onSelect={() => openCollection(node)}>
+          {t('gridfs:menu.open')}
+        </ContextMenu.Item>
+      )}
       {node.kind === 'collection' && (
         <ContextMenu.Item
           className={MENU_ITEM}
@@ -369,6 +387,7 @@ function TreeContextMenu({
           {t('indexes:menu.manage')}
         </ContextMenu.Item>
       )}
+      <UsersMenuItem node={node} />
       <ContextMenu.Item className={MENU_ITEM} onSelect={() => onRefresh(node)}>
         {t('menu.refresh')}
       </ContextMenu.Item>

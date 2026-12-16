@@ -21,14 +21,18 @@ import { registerSchemaIpc } from './schema'
 import type { SchemaService } from '../services/schema/schema-service'
 import { registerIndexesIpc } from './indexes'
 import type { IndexService } from '../services/indexes/index-service'
+import { registerUsersIpc } from './users'
+import type { UsersService } from '../services/users/users-service'
 import { registerQueryIpc } from './query'
 import { registerServerStatusIpc, type ServerStatusIpcServices } from './server-status'
+import { registerMcpIpc, type McpIpcDependencies } from './mcp'
 import { registerHistoryLibraryIpc, type HistoryLibraryDependencies } from './history-library'
 import type { Broadcaster, IpcRegistrar } from './handler'
 import { registerSessionIpc, type SessionStore } from './session'
 import { registerSettingsIpc } from './settings'
 import { registerShellIpc, type ShellIpcDependencies } from './shell'
 import { registerWindowsIpc, type WindowRegistry } from './windows'
+import { registerGridFsDesktopIpc, type GridFsDesktopDeps } from './gridfs'
 
 export interface IpcDependencies {
   registrar: IpcRegistrar
@@ -48,12 +52,18 @@ export interface IpcDependencies {
   indexService?: IndexService
   /** Server status, current operations and profiler (features/server-status.md). */
   serverStatus?: ServerStatusIpcServices
+  /** MongoDB users and roles (features/users-and-roles.md). */
+  usersService?: UsersService
   windows?: WindowRegistry
   sessions?: SessionStore
   /** Query history and saved queries (features/query-history.md, saved-queries.md). */
   historyLibrary?: Omit<HistoryLibraryDependencies, 'settings' | 'broadcast'>
   /** SmartShell sessions (features/smartshell.md). */
   shell?: ShellIpcDependencies
+  /** GridFS buckets (features/gridfs.md). */
+  gridFs?: GridFsDesktopDeps
+  /** Desktop MCP server (features/mcp-server.md). */
+  mcp?: McpIpcDependencies
 }
 
 /**
@@ -90,7 +100,10 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   }
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
   if (deps.serverStatus) registerServerStatusIpc(deps.registrar, deps.serverStatus)
+  if (deps.usersService) registerUsersIpc(deps.registrar, deps.usersService)
   if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
+  if (deps.gridFs) registerGridFsDesktopIpc(deps.registrar, deps.gridFs)
+  if (deps.mcp) registerMcpIpc(deps.registrar, deps.mcp)
   if (deps.historyLibrary) {
     unsubscribers.push(
       registerHistoryLibraryIpc(deps.registrar, {

@@ -1,7 +1,7 @@
 ---
 title: SmartShell
 slug: smartshell
-status: accepted
+status: implemented
 area: shell
 authors: ["@manuxio"]
 created: 2026-12-16
@@ -81,11 +81,22 @@ types, the connection's protections and the history are lost.
 
 - Every run is recorded in the query history with type `shell`: the code that ran, the
   database, the duration and the outcome or error.
+  - The database is the one the run started on.
+  - The `use <db>` sent by the context selector is not recorded, and neither is **More**
+    (`it`).
 - **↑ / ↓** recall earlier commands only when the cursor is on the first / last line of the
   editor; elsewhere they move the cursor.
+  - The list is this connection's shell runs, newest first, each code once.
+  - Like a terminal, the text typed before the first ↑ is kept: ↓ past the newest entry
+    brings it back. A run starts the navigation again from the newest entry.
+  - A recalled entry replaces the editor text as one undoable edit.
 - **Ctrl+R** opens a search over this connection's shell history; Enter puts the entry in
-  the editor.
-- The History button opens the docked history panel filtered on the tab.
+  the editor (undoable), Esc cancels. ↑ / ↓ choose an entry in the list.
+- The History button opens the docked history panel filtered on the tab: it follows the
+  tab, on the tab's connection, with the `shell` type chip on.
+- In the history panel, a `shell` entry has **Open**: a new SmartShell tab on its
+  connection and database with the code, not run. The connection is opened first when
+  needed. Users without SmartShell (server mode) do not get the button.
 
 ### States
 
@@ -124,7 +135,18 @@ types, the connection's protections and the history are lost.
 - **Saved scripts**:
   - Stored in the saved-queries library as a new `scripts` list, with a name, an optional
     description and a scope (this connection / every connection).
-  - Load replaces the editor text after a confirmation when the editor is not empty.
+  - **Save script ▾** has three items:
+    - **Save** updates the script the editor was loaded from or last saved as; it asks
+      for a name like Save as when there is none.
+    - **Save as…** asks for a name, a description and the scope. Saving with the name of a
+      script in the same scope (and, for "this connection", the same connection) replaces
+      it.
+    - **Load…** lists this connection's scripts, then the global ones, with a search and
+      Delete (after a confirmation).
+  - Load replaces the editor text after a confirmation when the editor is not empty. The
+    replacement can be undone (Ctrl+Z).
+  - The link between the tab and its script is kept in the tab snapshot.
+  - In server mode, scripts are per user, like the rest of the library.
 
 ## Translations
 
@@ -240,7 +262,14 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
 - BSON types: results travel to the renderer as canonical EJSON, like every other result.
   The console prints them in mongosh's format (`ObjectId('…')`, `ISODate('…')`).
 - New tab kind `shell` in tab snapshots: `{ connectionId, database, text, outputSize }`.
-- New library list `scripts`. Older library files load with an empty list.
+- New library list `scripts`: `{ id, name, scope: 'connection' | 'global', connectionId,
+  description, code, createdAt, updatedAt }`. Older library files load with an empty list.
+  The script limit is the SmartShell's (`MAX_SHELL_CODE_LENGTH`).
+- New invoke channel `library:saveScript` (policy `user`); scripts are deleted with
+  `library:delete`.
+- Shell tab snapshots also keep `scriptId`, the saved script the editor is linked to.
+- History entries of failed runs: Mongrove's own errors keep their code; runtime errors get
+  `errors:shell.runFailed` with the runtime's message (`MongoServerError: …`).
 - History type `shell` already exists in `HISTORY_ENTRY_TYPES`.
 - Server versions: whatever the bundled mongosh runtime supports (MongoDB 4.2+).
 
@@ -351,3 +380,7 @@ None.
   result tabs (Tree / Table / JSON, More), Stop / Restart, destructive-call confirmation, read-only
   lock and time limit, entry points (tree, Open query in…, aggregation Open in…, palette, top bar)
 - 2026-12-16 — autocompletion: mongosh completions in the editor and field names from a sample
+- 2026-12-16 — history (runs recorded as `shell`, ↑ / ↓ with the draft kept, Ctrl+R search,
+  History button, reopening from the history panel), saved scripts (Save / Save as / Load),
+  per-user SmartShell permission in server mode (Admin → Users and Groups, `access.json`
+  version 4, shell channels need the permission); implemented

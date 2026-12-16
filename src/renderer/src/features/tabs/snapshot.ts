@@ -5,7 +5,7 @@
  */
 import type { JsonValue } from '@shared/bson-serialize'
 import type { TabSnapshot } from '@shared/types/session'
-import { isNoCollectionTab, type Tab } from './types'
+import { isCollectionTab, type Tab } from './types'
 
 /** Drag-and-drop type carrying a dragged tab (`DraggedTab` as JSON). */
 export const TAB_DRAG_TYPE = 'application/x-mongrove-tab'
@@ -33,7 +33,10 @@ function isText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_TEXT
 }
 
-/** The tab model as plain JSON (a SmartShell tab has no collection). */
+/**
+ * The tab model as plain JSON (SmartShell and Users and roles tabs have no collection, a GridFS
+ * tab a bucket).
+ */
 export function tabToJson(tab: Tab): JsonValue {
   const json: Record<string, JsonValue> = {
     id: tab.id,
@@ -42,7 +45,8 @@ export function tabToJson(tab: Tab): JsonValue {
     database: tab.database,
     readOnly: tab.readOnly
   }
-  if (!isNoCollectionTab(tab)) json['collection'] = tab.collection
+  if (tab.kind === 'gridfs') json['bucket'] = tab.bucket
+  else if (isCollectionTab(tab)) json['collection'] = tab.collection
   return json
 }
 
@@ -50,9 +54,20 @@ export function tabToJson(tab: Tab): JsonValue {
 export function parseTab(value: unknown): Tab | null {
   if (!isRecord(value)) return null
   const { id, kind, connectionId, database, collection, readOnly } = value
-  if (!isText(id) || !isText(connectionId) || !isText(database)) return null
+  if (!isText(id) || !isText(connectionId)) return null
+  // A Users and roles tab may list every database (`database` is then '').
+  if (kind === 'users') {
+    if (typeof database !== 'string' || database.length > MAX_TEXT) return null
+    return { id, kind, connectionId, database, readOnly: readOnly === true }
+  }
+  if (!isText(database)) return null
   if (kind === 'shell' || kind === 'serverStatus' || kind === 'profiler') {
     return { id, kind, connectionId, database, readOnly: readOnly === true }
+  }
+  if (kind === 'gridfs') {
+    const bucket = value['bucket']
+    if (!isText(bucket)) return null
+    return { id, kind, connectionId, database, bucket, readOnly: readOnly === true }
   }
   if (kind !== 'query' && kind !== 'indexes' && kind !== 'aggregation') return null
   if (!isText(collection)) return null

@@ -24,6 +24,8 @@ import { IndexService } from '../../main/services/indexes/index-service'
 import { registerServerStatusIpc } from '../../main/ipc/server-status'
 import { ProfilerService } from '../../main/services/server-status/profiler-service'
 import { ServerStatusService } from '../../main/services/server-status/server-status-service'
+import { registerUsersIpc } from '../../main/ipc/users'
+import { UsersService } from '../../main/services/users/users-service'
 import { noRequest, plainObjectRequest, type InvokeEventLike } from '../../main/ipc/handler'
 import {
   validateCancelRequest,
@@ -54,7 +56,8 @@ import {
   type RemoveUserRequest,
   type SaveGroupRequest,
   type SetAssignmentRequest,
-  type SetGroupMembersRequest
+  type SetGroupMembersRequest,
+  type SetShellGrantRequest
 } from '@shared/types/auth'
 import type { ConnectionConfig, SavedConnection } from '@shared/types/connection'
 import { AUTH_ERROR_CODES } from '@shared/types/ipc'
@@ -201,6 +204,13 @@ export function validateSetAssignmentRequest(raw: unknown): SetAssignmentRequest
     connectionId: requiredString(request, 'connectionId', 128),
     access: access as AccessLevel | null
   }
+}
+
+export function validateSetShellGrantRequest(raw: unknown): SetShellGrantRequest {
+  const request = plainObjectRequest(raw)
+  const granted = request['granted']
+  if (typeof granted !== 'boolean') throw invalidRequest('granted must be a boolean')
+  return { subject: validateSubject(request['subject']), granted }
 }
 
 export function validateSaveGroupRequest(raw: unknown): SaveGroupRequest {
@@ -351,7 +361,10 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.app.getInfo,
     (_request, event): AppInfo => ({
       mode: 'server',
-      user: event.user ? { ...event.user.user } : null,
+      // The SmartShell permission is read live (the session copy is refreshed on changes too).
+      user: event.user
+        ? { ...event.user.user, canUseShell: access.canUseShell(event.user.user.sub) }
+        : null,
       version: deps.version,
       platform: 'web',
       systemLocale: event.user ? (hub.get(event.user.socketId)?.locale ?? 'en') : 'en'
@@ -553,6 +566,11 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     },
     validateSetAssignmentRequest
   )
+  registrar.handle(
+    IPC.admin.setShellGrant,
+    ({ subject, granted }) => access.setShellGrant(subject, granted),
+    validateSetShellGrantRequest
+  )
   registrar.handle(IPC.admin.listGroups, () => access.listGroups(), noRequest)
   registrar.handle(
     IPC.admin.saveGroup,
@@ -680,6 +698,17 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     registrar,
     (event) =>
       new DatabaseAdminService(shared.providerFor(requireUser(event).user.sub), {
+        typedConfirmationRequired: (connectionId) =>
+          connections.store.require(connectionId).appearance.typedConfirmation
+      })
+  )
+
+  // MongoDB users and roles (features/users-and-roles.md): listing needs read access to
+  // the connection; every change needs write access and global admin (checked by policy).
+  registerUsersIpc(
+    registrar,
+    (event) =>
+      new UsersService(shared.providerFor(requireUser(event).user.sub), {
         typedConfirmationRequired: (connectionId) =>
           connections.store.require(connectionId).appearance.typedConfirmation
       })
