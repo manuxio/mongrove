@@ -60,7 +60,7 @@ types, the connection's protections and the history are lost.
 3. **Output panel**
    - A **Console** tab: everything printed, in order, as mongosh shows it (`print`,
      `printjson`, results of expressions, warnings, errors with their line).
-   - One **Result N · <operation>** tab per document or cursor result of the run, with the
+   - One **Result N · *operation*** tab per document or cursor result of the run, with the
      same Tree / Table / JSON views, document count and duration as the query tab (results
      are read-only).
    - A cursor result shows its first batch, with **More** to fetch the next one (like `it`).
