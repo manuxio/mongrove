@@ -7,6 +7,7 @@ import { AlertIcon, ExpandBoxIcon } from './icons'
 import type { TreeRow } from './tree-model'
 import { typeName, useContainerSummary, ValueText } from './value-display'
 
+/** Row height in px at comfortable density (app/density.ts). */
 export const ROW_HEIGHT = 28
 const INDENT = 18
 export const TREE_GRID = 'grid grid-cols-[minmax(12rem,2fr)_minmax(10rem,3fr)_minmax(6.5rem,9rem)]'
@@ -18,6 +19,8 @@ export interface TreeRowItemProps {
   id: string
   row: TreeRow
   top: number
+  /** Row height in px at the current density. */
+  height: number
   expanded: boolean
   focused: boolean
   /** Highlighted (selected document, or the focused row in a plain tree). */
@@ -62,7 +65,7 @@ export function TreeRowItem(props: TreeRowItemProps): React.JSX.Element {
       onClick={props.onClick}
       onDoubleClick={props.onDoubleClick}
       onContextMenu={props.onContextMenu}
-      style={{ height: ROW_HEIGHT, transform: `translateY(${props.top}px)` }}
+      style={{ height: props.height, transform: `translateY(${props.top}px)` }}
       className={`${TREE_GRID} absolute top-0 left-0 w-full items-center border-b border-border/60 px-2 select-none ${
         selected ? 'bg-accent-subtle' : 'hover:bg-hover'
       } ${outlined ? 'outline outline-1 -outline-offset-1 outline-accent' : ''} ${

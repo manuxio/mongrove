@@ -45,7 +45,8 @@ export const useSettingsStore = create<SettingsStoreState>((set, get) => ({
       ...patch,
       query: { ...current.query, ...patch.query },
       reconnect: { ...current.reconnect, ...patch.reconnect },
-      shell: { ...current.shell, ...patch.shell }
+      shell: { ...current.shell, ...patch.shell },
+      updates: { ...current.updates, ...patch.updates }
     }
     set({ settings: next })
     // Main merges nested groups field by field, so the patch is sent as it is.

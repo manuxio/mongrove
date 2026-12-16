@@ -8,10 +8,21 @@ import {
   type UiScale
 } from '@shared/types/settings'
 import { accentCss } from './accents'
+import { applyCodeFont } from './code-font'
+import { applyDensity } from './density'
 
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
-type AppearanceSettings = Pick<Settings, 'theme' | 'accent' | 'uiScale'>
+type AppearanceSettings = Pick<
+  Settings,
+  'theme' | 'accent' | 'uiScale' | 'density' | 'codeFont' | 'codeFontSize'
+>
+
+/** Applies density and code font (DOM writes only, so repeating them is harmless). */
+function applyDisplay(settings: AppearanceSettings): void {
+  applyDensity(settings.density)
+  applyCodeFont(settings.codeFont, settings.codeFontSize)
+}
 
 /** The subset of the preload settings API the theme needs. */
 interface SettingsApi {
@@ -103,7 +114,7 @@ export interface ThemeState {
 
 /**
  * Keeps <html> in sync with the appearance stored in settings (theme, accent colour,
- * interface text size): reads it at start-up and follows changes made anywhere (Settings
+ * interface text size, density, code font): reads it at start-up and follows changes made anywhere (Settings
  * window, other windows), live.
  */
 export function useThemeSync(): ThemeState {
@@ -135,6 +146,7 @@ export function useThemeSync(): ThemeState {
         setSetting(s.theme)
         setAccent(s.accent)
         setUiScale(s.uiScale)
+        applyDisplay(s)
       })
       .catch(() => {
         // Keep the 'system' default if settings cannot be read.
@@ -143,6 +155,7 @@ export function useThemeSync(): ThemeState {
       setSetting(s.theme)
       setAccent(s.accent)
       setUiScale(s.uiScale)
+      applyDisplay(s)
     })
     return () => {
       active = false

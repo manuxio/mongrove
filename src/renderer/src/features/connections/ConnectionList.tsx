@@ -150,7 +150,7 @@ export function ConnectionList({
                   aria-selected={selected}
                   onClick={() => onSelect(config.id)}
                   onDoubleClick={() => onConnect(config.id)}
-                  className={`flex h-control cursor-default items-center gap-2 rounded-control px-2 ${selected ? 'bg-accent-subtle text-fg group-focus-visible:inset-ring-2 group-focus-visible:inset-ring-focus' : 'hover:bg-hover'}`}
+                  className={`flex h-row cursor-default items-center gap-2 rounded-control px-2 ${selected ? 'bg-accent-subtle text-fg group-focus-visible:inset-ring-2 group-focus-visible:inset-ring-focus' : 'hover:bg-hover'}`}
                 >
                   <ColorSwatch color={config.appearance.color} />
                   <EnvironmentBadge environment={config.appearance.environment} />

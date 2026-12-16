@@ -89,6 +89,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   },
   [IPC.connections.connect]: { connectionId: CONNECTION_ID },
   [IPC.connections.disconnect]: { connectionId: CONNECTION_ID },
+  [IPC.connections.reconnect]: { connectionId: CONNECTION_ID },
   [IPC.connections.statuses]: undefined,
   [IPC.connectionTransfer.openImportFile]: { format: 'auto' },
   [IPC.connectionTransfer.preview]: { text: 'mongodb://localhost:27017' },
@@ -407,7 +408,10 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.gridfs.download]: { ...bucket, transferId: 't', fileIds: [{ $numberInt: '1' }] },
   [IPC.gridfs.upload]: { ...bucket, transferId: 't' },
   [IPC.gridfs.cancelTransfer]: { transferId: 't' },
-  [IPC.gridfs.createUploadLink]: { ...bucket, filename: 'a.txt', contentType: '', size: 1 }
+  [IPC.gridfs.createUploadLink]: { ...bucket, filename: 'a.txt', contentType: '', size: 1 },
+  [IPC.updates.status]: undefined,
+  [IPC.updates.check]: undefined,
+  [IPC.updates.skip]: { version: '1.2.3' }
 }
 
 /**
@@ -708,6 +712,14 @@ describe('gridfs channels', () => {
 
   it('denies the desktop-only native-dialog transfers', () => {
     for (const channel of [IPC.gridfs.download, IPC.gridfs.upload, IPC.gridfs.cancelTransfer]) {
+      expect(CHANNEL_POLICY[channel], channel).toBe('denied')
+    }
+  })
+})
+
+describe('updates channels', () => {
+  it('denies the desktop-only update check (the server never contacts GitHub for users)', () => {
+    for (const channel of [IPC.updates.status, IPC.updates.check, IPC.updates.skip]) {
       expect(CHANNEL_POLICY[channel], channel).toBe('denied')
     }
   })

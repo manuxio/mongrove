@@ -52,10 +52,10 @@ Maintainers update `status` and `since` when they merge and release.
 | Feature | Status | Area |
 |---|---|---|
 | [Paste documents](paste-documents.md) | implemented | documents |
-| [MCP server](mcp-server.md) | accepted | mcp |
+| [MCP server](mcp-server.md) | implemented | mcp |
 | [Connections, explorer tree and collection queries](connections-and-querying.md) | implemented | connections |
 | [Settings window and accent colour](settings.md) | implemented | settings |
-| [Update check](update-check.md) | accepted | settings |
+| [Update check](update-check.md) | implemented | settings |
 | [UI consistency — design tokens and base components](ui-consistency.md) | implemented | other |
 | [Server mode (Docker / Kubernetes)](server-mode.md) | implemented | other |
 | [Branding — logo, app icon, splash screen and About credits](branding.md) | implemented | other |
@@ -79,3 +79,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Profiler and slow queries](profiler.md) | implemented | server-status |
 | [Index suggestions for collection scans](index-suggestions.md) | implemented | query |
 | [Connection import and export](connection-import-export.md) | implemented | connections |
+| [Error and waiting states](error-states.md) | implemented | other |

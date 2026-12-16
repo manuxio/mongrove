@@ -13,14 +13,24 @@ import type { ErrorInfo } from '../explorer/errors'
 const SERVER_MESSAGE_CODES: readonly string[] = [
   QUERY_ERROR_CODES.server,
   QUERY_ERROR_CODES.timeout,
+  QUERY_ERROR_CODES.notAuthorized,
+  QUERY_ERROR_CODES.connectionLost,
   SERVER_STATUS_ERROR_CODES.notAllowed,
   SERVER_STATUS_ERROR_CODES.notSupported
 ]
 
+/** Missing privileges, from the server status commands or from any other request. */
+function isNotAllowed(error: ErrorInfo): boolean {
+  return (
+    error.code === SERVER_STATUS_ERROR_CODES.notAllowed ||
+    error.code === QUERY_ERROR_CODES.notAuthorized
+  )
+}
+
 function useErrorTexts(error: ErrorInfo): { title: string; message: string; detail?: string } {
   const { t, i18n } = useTranslation('serverStatus')
   const detail = SERVER_MESSAGE_CODES.includes(error.code) ? error.message : undefined
-  if (error.code === SERVER_STATUS_ERROR_CODES.notAllowed) {
+  if (isNotAllowed(error)) {
     return { title: t('errors.notAllowedTitle'), message: t('errors.notAllowed'), detail }
   }
   if (error.code === SERVER_STATUS_ERROR_CODES.notSupported) {
@@ -43,7 +53,7 @@ export function StatusErrorState({
 }): React.JSX.Element {
   const { t } = useTranslation('serverStatus')
   const texts = useErrorTexts(error)
-  const notAllowed = error.code === SERVER_STATUS_ERROR_CODES.notAllowed
+  const notAllowed = isNotAllowed(error)
   return (
     <div role="alert" className="h-full">
       <EmptyState

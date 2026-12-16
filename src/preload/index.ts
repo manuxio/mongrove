@@ -87,6 +87,7 @@ const api: MongroveApi = {
     test: (request) => invoke(IPC.connections.test, request),
     connect: (connectionId) => invoke(IPC.connections.connect, { connectionId }),
     disconnect: (connectionId) => invoke(IPC.connections.disconnect, { connectionId }),
+    reconnect: (connectionId) => invoke(IPC.connections.reconnect, { connectionId }),
     statuses: () => invoke(IPC.connections.statuses),
     onChanged: (callback) => subscribe(IPC_EVENTS.connections.changed, callback),
     onStatus: (callback) => subscribe(IPC_EVENTS.connections.status, callback)
@@ -267,6 +268,12 @@ const api: MongroveApi = {
     // Server mode only: the desktop app registers no handler, so this rejects.
     createUploadLink: (request) => invoke(IPC.gridfs.createUploadLink, request),
     onTransfer: (callback) => subscribe(IPC_EVENTS.gridfs.transfer, callback)
+  },
+  updates: {
+    status: () => invoke(IPC.updates.status),
+    check: () => invoke(IPC.updates.check),
+    skip: (version) => invoke(IPC.updates.skip, { version }),
+    onChanged: (callback) => subscribe(IPC_EVENTS.updates.changed, callback)
   }
 }
 

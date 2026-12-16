@@ -16,6 +16,7 @@ import { CloseIcon, PlayIcon, SearchIcon, SpinnerIcon, StopIcon } from '../resul
 import { TableView } from '../results/TableView'
 import { documentRoots } from '../results/tree-model'
 import { TreeView, type TreeViewState } from '../results/TreeView'
+import { EmptyResultState } from '../states/EmptyResultState'
 import { ErrorState, RunningState } from './OperationStates'
 import { ResultToolbar } from './ResultToolbar'
 import { sameQuery, type CountState } from './state'
@@ -82,9 +83,17 @@ export function ResultView({
 
   let body: React.ReactNode
   if (runningNewQuery || (find.status === 'running' && !result)) {
-    body = <RunningState title={t('states.runningTitle')} onStop={controller.stop} />
+    body = (
+      <RunningState
+        title={t('states.runningTitle')}
+        onStop={controller.stop}
+        startedAt={find.startedAt}
+      />
+    )
   } else if (find.status === 'error' && find.error) {
-    body = <ErrorState error={find.error} />
+    body = (
+      <ErrorState error={find.error} connectionId={tab.connectionId} onRetry={controller.run} />
+    )
   } else if (!result) {
     body =
       find.status === 'cancelled' ? (
@@ -94,7 +103,7 @@ export function ResultView({
           message={t('states.stoppedMessage')}
         />
       ) : (
-        <IdleState count={count} />
+        <IdleState count={count} connectionId={tab.connectionId} />
       )
   } else if (result.documents.length === 0) {
     body =
@@ -105,11 +114,11 @@ export function ResultView({
           </Button>
         </EmptyState>
       ) : (
-        <EmptyState
-          icon={<SearchIcon />}
-          tone="accent"
-          title={t('states.noResultsTitle')}
+        <EmptyResultState
+          target={controller.target}
+          filter={result.query.filter}
           message={t('states.noResultsMessage', { ms: result.durationMs })}
+          onUseFilter={(filter) => controller.loadQuery({ ...result.query, filter }, { run: true })}
         />
       )
   } else {
@@ -167,7 +176,13 @@ export function ResultView({
 }
 
 /** Before the first run; shows the result of "Run count" when there is one. */
-function IdleState({ count }: { count: CountState }): React.JSX.Element {
+function IdleState({
+  count,
+  connectionId
+}: {
+  count: CountState
+  connectionId: string
+}): React.JSX.Element {
   const { t } = useTranslation('results')
   const { t: tq } = useTranslation('query')
   if (count.status === 'running') {
@@ -188,7 +203,7 @@ function IdleState({ count }: { count: CountState }): React.JSX.Element {
     )
   }
   if (count.status === 'error' && count.error) {
-    return <ErrorState title={tq('count.failed')} error={count.error} />
+    return <ErrorState title={tq('count.failed')} error={count.error} connectionId={connectionId} />
   }
   return (
     <EmptyState

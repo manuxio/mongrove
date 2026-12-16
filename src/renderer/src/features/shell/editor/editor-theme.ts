@@ -1,15 +1,16 @@
 /**
  * Monaco themes that follow the app's appearance: colours from the CSS tokens of
- * app/styles.css (theme and accent preset, see app/theme.ts) and the code font size of the
- * interface text size. Part of the lazy ShellEditor chunk.
+ * app/styles.css (theme and accent preset, see app/theme.ts), the code font and the code font
+ * size (`--font-mono`, `--text-code`, see app/code-font.ts). Part of the lazy ShellEditor chunk.
  */
 import { monaco } from './monaco'
 import { cssColorToHex, editorTheme, PALETTE_VARIABLES, type EditorPalette } from './editor-logic'
 
 const LIGHT_THEME = 'mongrove-light'
 const DARK_THEME = 'mongrove-dark'
-/** `text-ui` of app/styles.css, in rem. */
+/** Fallback when the tokens cannot be read: `text-code` of app/styles.css, in rem. */
 const CODE_FONT_REM = 0.8125
+const FALLBACK_FONT_FAMILY = "'JetBrains Mono Variable', ui-monospace, monospace"
 /** The accent preset's <style> element (app/theme.ts). */
 const ACCENT_STYLE_ID = 'mg-accent'
 
@@ -39,15 +40,34 @@ export function applyEditorTheme(): void {
   monaco.editor.setTheme(name)
 }
 
-/** The code font size in px: `text-ui` at the current interface text size. */
+/**
+ * The code font size in px: the `--text-code` token (Settings › Code font size, or `text-ui`
+ * at the current interface text size), resolved by a hidden probe element.
+ */
 export function codeFontSize(): number {
+  const probe = document.createElement('span')
+  probe.style.display = 'none'
+  probe.style.fontSize = `var(--text-code, ${CODE_FONT_REM}rem)`
+  document.body.appendChild(probe)
+  try {
+    const px = parseFloat(getComputedStyle(probe).fontSize)
+    if (px > 0) return Math.round(px * 10) / 10
+  } finally {
+    probe.remove()
+  }
   const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
   return Math.round(root * CODE_FONT_REM * 10) / 10
 }
 
+/** The code font (Settings › Code font): the `--font-mono` token of <html>. */
+export function codeFontFamily(): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim()
+  return value === '' ? FALLBACK_FONT_FAMILY : value
+}
+
 /**
- * Calls `onChange` when the appearance changes: the `dark` class and the interface text size
- * on <html>, or the accent <style> in <head>. Returns the function that stops watching.
+ * Calls `onChange` when the appearance changes: the `dark` class, the interface text size and
+ * the code font on <html>, or the accent <style> in <head>. Returns the function that stops watching.
  */
 export function watchAppearance(onChange: () => void): () => void {
   let frame = 0

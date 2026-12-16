@@ -1,9 +1,9 @@
 import { memo, type MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { ConnectionState, SavedConnection } from '@shared/types/connection'
+import type { SavedConnection } from '@shared/types/connection'
 import { connectionLabelParts } from '@shared/connections/label'
 import { ExpanderIcon } from '../../app/icons'
-import { Badge, StatusDot } from '../../components/ui/Badge'
+import { Badge, StatusDot, type StatusDotState } from '../../components/ui/Badge'
 import { useFormat } from '../../lib/i18n'
 import { AccessBadge } from '../access/AccessBadge'
 import { useAccessContext } from '../access/hooks'
@@ -29,7 +29,8 @@ export interface TreeRowViewProps {
   domId: string
   selected: boolean
   connection: SavedConnection | undefined
-  connectionState: ConnectionState | undefined
+  /** `lost`: connected, but no server answers (features/error-states.md). */
+  connectionState: StatusDotState | undefined
   onToggle: (id: string, expand: boolean) => void
   onSelect: (id: string) => void
   onActivate: (node: TreeNode) => void
@@ -197,7 +198,8 @@ function NodeLabel({
 }: {
   node: TreeNode
   connection: SavedConnection | undefined
-  connectionState: ConnectionState | undefined
+  /** `lost`: connected, but no server answers (features/error-states.md). */
+  connectionState: StatusDotState | undefined
 }): React.JSX.Element {
   const { t } = useTranslation('explorer')
   const tagOf = useConnectionTag()

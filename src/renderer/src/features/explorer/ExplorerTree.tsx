@@ -16,6 +16,8 @@ import { MENU_CONTENT, MENU_ITEM, MENU_SEPARATOR } from '../../components/ui/men
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { DatabaseIcon } from '../../components/ui/icons'
+import type { StatusDotState } from '../../components/ui/Badge'
+import type { ConnectionStatus } from '@shared/types/connection'
 import { useConnectionsStore, useOpenConnections } from '../connections/store'
 import {
   dropFiles,
@@ -27,6 +29,7 @@ import { useTabsStore } from '../tabs/store'
 import { useExplorerStore } from './store'
 import { buildTree, flattenTree, type TreeNode, type TreeRow } from './tree-model'
 import { TREE_SIZES, TreeRowView } from './TreeRowView'
+import { useDensity, rowHeight } from '../../app/density'
 import { copyText } from '@renderer/lib/clipboard'
 import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
@@ -65,6 +68,12 @@ function openCollection(node: TreeNode): void {
 }
 
 /** Nodes whose menu offers *Manage indexes* (views have no indexes). */
+/** The dot of a connection row: a lost connection (still open) shows amber. */
+function dotState(status: ConnectionStatus | undefined): StatusDotState | undefined {
+  if (!status) return undefined
+  return status.state === 'connected' && status.lostSince !== undefined ? 'lost' : status.state
+}
+
 function hasIndexes(node: TreeNode): boolean {
   if (node.kind === 'collection') return node.collectionType !== 'view'
   return node.kind === 'indexes' || node.kind === 'index'
@@ -146,14 +155,16 @@ export function ExplorerTree(): React.JSX.Element {
   )
 
   const size = TREE_SIZES[textSize] ?? TREE_SIZES[1]
+  const density = useDensity()
+  const height = rowHeight(size.height, density)
   const scrollRef = useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => size.height,
+    estimateSize: () => height,
     overscan: 12
   })
-  useEffect(() => virtualizer.measure(), [size.height, virtualizer])
+  useEffect(() => virtualizer.measure(), [height, virtualizer])
 
   const selectedIndex = rows.findIndex((r) => isNodeRow(r) && r.node.id === selectedId)
   const selectedRow = rows[selectedIndex]
@@ -318,14 +329,14 @@ export function ExplorerTree(): React.JSX.Element {
                   key={row.type === 'node' ? row.node.id : row.id}
                   role="none"
                   className="absolute top-0 left-0 w-full"
-                  style={{ height: size.height, transform: `translateY(${item.start}px)` }}
+                  style={{ height, transform: `translateY(${item.start}px)` }}
                 >
                   <TreeRowView
                     row={row}
                     domId={node ? domIdOf(node.id) : ''}
                     selected={node !== null && node.id === selectedId}
                     connection={connectionId ? connectionsById.get(connectionId) : undefined}
-                    connectionState={connectionId ? statuses[connectionId]?.state : undefined}
+                    connectionState={connectionId ? dotState(statuses[connectionId]) : undefined}
                     onToggle={onToggle}
                     onSelect={select}
                     onActivate={openCollection}

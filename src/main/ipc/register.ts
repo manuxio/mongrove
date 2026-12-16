@@ -37,6 +37,8 @@ import { registerSettingsIpc } from './settings'
 import { registerShellIpc, type ShellIpcDependencies } from './shell'
 import { registerWindowsIpc, type WindowRegistry } from './windows'
 import { registerGridFsDesktopIpc, type GridFsDesktopDeps } from './gridfs'
+import { registerUpdatesIpc } from './updates'
+import type { UpdateService } from '../services/updates/update-service'
 
 export interface IpcDependencies {
   registrar: IpcRegistrar
@@ -74,6 +76,8 @@ export interface IpcDependencies {
   gridFs?: GridFsDesktopDeps
   /** Desktop MCP server (features/mcp-server.md). */
   mcp?: McpIpcDependencies
+  /** Desktop update check (features/update-check.md). */
+  updates?: UpdateService
 }
 
 /**
@@ -129,6 +133,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   if (deps.importExport) registerImportExportIpc(deps.registrar, deps.importExport)
   if (deps.gridFs) registerGridFsDesktopIpc(deps.registrar, deps.gridFs)
   if (deps.mcp) registerMcpIpc(deps.registrar, deps.mcp)
+  if (deps.updates) registerUpdatesIpc(deps.registrar, deps.updates)
   if (deps.historyLibrary) {
     unsubscribers.push(
       registerHistoryLibraryIpc(deps.registrar, {

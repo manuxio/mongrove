@@ -6,6 +6,7 @@ import {
   validateTestRequest
 } from '../../main/ipc/connections'
 import { validateOpenFileRequest } from '../../main/ipc/dialog-handlers'
+import { validateUpdateSkipRequest } from '../../main/ipc/updates'
 import { validateSaveFileRequest } from '../../main/ipc/import-export'
 import {
   validateExportRequest,
@@ -419,6 +420,15 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     noRequest
   )
 
+  // Update check (features/update-check.md): desktop only, refused by policy too. The
+  // server is updated by its administrator.
+  const desktopOnly = (): never => {
+    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Not available in server mode')
+  }
+  registrar.handle(IPC.updates.status, desktopOnly, noRequest)
+  registrar.handle(IPC.updates.check, desktopOnly, noRequest)
+  registrar.handle(IPC.updates.skip, desktopOnly, validateUpdateSkipRequest)
+
   // connections
   registrar.handle(
     IPC.connections.list,
@@ -474,6 +484,11 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       await deps.cancelUserOperations(sub, connectionId)
       await shared.disconnect(sub, connectionId)
     },
+    validateConnectionIdRequest
+  )
+  registrar.handle(
+    IPC.connections.reconnect,
+    ({ connectionId }, event) => shared.reconnect(requireUser(event).user.sub, connectionId),
     validateConnectionIdRequest
   )
   registrar.handle(

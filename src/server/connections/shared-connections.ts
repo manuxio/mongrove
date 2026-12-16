@@ -68,6 +68,15 @@ export class SharedConnections {
     return this.manager.connect(connectionId)
   }
 
+  /**
+   * "Reconnect now" (features/error-states.md): checks the shared client again (which every
+   * user of the connection benefits from), or opens it for `sub` when they had not.
+   */
+  reconnect(sub: string, connectionId: string): Promise<ConnectionStatus> {
+    if (!this.isConnected(sub, connectionId)) return this.connect(sub, connectionId)
+    return this.manager.reconnect(connectionId)
+  }
+
   /** Closes the connection for `sub` only; the shared client may stay open for others. */
   disconnect(sub: string, connectionId: string): Promise<void> {
     if (this.leave(sub, connectionId)) {
