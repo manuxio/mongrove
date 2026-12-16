@@ -1,0 +1,18 @@
+{
+  "list": {
+    "label": "Field suggestions",
+    "operator": "operator",
+    "presence": "In {count, number} of {total, number} sampled documents",
+    "loading": "Sampling documents…",
+    "failed": "Could not read a sample of the collection.",
+    "sampled": "{count, plural, =0 {No documents sampled} one {Fields from # sampled document} other {Fields from # sampled documents}}",
+    "truncated": "Too many fields: some are not listed.",
+    "refresh": "Refresh",
+    "refreshTooltip": "Sample the collection again"
+  },
+  "warning": {
+    "unknownField": "“{field}” does not appear in the sampled documents.",
+    "didYouMean": "Did you mean",
+    "useSuggestion": "Use {field}"
+  }
+}

@@ -1,5 +1,6 @@
 import { SUPPORTED_LANGUAGES } from '@shared/locales/languages'
 import { COPY_FORMATS } from '@shared/types/documents'
+import { HISTORY_LIMITS } from '@shared/types/history'
 import {
   ACCENT_IDS,
   DEFAULT_SETTINGS,
@@ -50,7 +51,8 @@ const queryValidators: Validators<QuerySettings> = {
   defaultTimeoutMs: (value): value is number =>
     (QUERY_TIMEOUTS_MS as readonly unknown[]).includes(value),
   countInBackground: (value): value is boolean => typeof value === 'boolean',
-  copyFormat: oneOf(COPY_FORMATS)
+  copyFormat: oneOf(COPY_FORMATS),
+  historyLimit: (value): value is number => (HISTORY_LIMITS as readonly unknown[]).includes(value)
 }
 
 const reconnectValidators: Validators<ReconnectSettings> = {

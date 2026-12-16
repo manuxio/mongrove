@@ -101,6 +101,22 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       set: (patch) => invoke(IPC.settings.set, patch),
       onChanged: (callback) => subscribe(IPC_EVENTS.settings.changed, callback)
     },
+    history: {
+      list: () => invoke(IPC.history.list),
+      add: (entry) => invoke(IPC.history.add, entry),
+      update: (request) => invoke(IPC.history.update, request),
+      remove: (ids) => invoke(IPC.history.remove, { ids }),
+      clear: () => invoke(IPC.history.clear),
+      import: (request) => invoke(IPC.history.import, request),
+      onChanged: (callback) => subscribe(IPC_EVENTS.history.changed, callback)
+    },
+    library: {
+      get: () => invoke(IPC.library.get),
+      save: (request) => invoke(IPC.library.save, request),
+      delete: (id) => invoke(IPC.library.delete, { id }),
+      setDefault: (request) => invoke(IPC.library.setDefault, request),
+      onChanged: (callback) => subscribe(IPC_EVENTS.library.changed, callback)
+    },
     dialog: {
       // No native dialog in the browser: file fields upload instead (admin.uploadFile).
       openFile: () => Promise.resolve(null)
@@ -122,6 +138,9 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),
       listIndexes: (ref) => invoke(IPC.explorer.listIndexes, ref),
       estimatedCount: (ref) => invoke(IPC.explorer.estimatedCount, ref)
+    },
+    schema: {
+      sample: (request) => invoke(IPC.schema.sample, request)
     },
     windows: {
       current: () => invoke(IPC.windows.current),
@@ -163,7 +182,28 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
     documents: {
       insert: (request) => invoke(IPC.documents.insert, request),
       replace: (request) => invoke(IPC.documents.replace, request),
-      delete: (request) => invoke(IPC.documents.delete, request)
+      delete: (request) => invoke(IPC.documents.delete, request),
+      paste: (request) => invoke(IPC.documents.paste, request)
+    },
+    bulk: {
+      preview: (request) => invoke(IPC.bulk.preview, request),
+      update: (request) => invoke(IPC.bulk.update, request),
+      delete: (request) => invoke(IPC.bulk.delete, request),
+      cancel: (operationId) => invoke(IPC.bulk.cancel, { operationId })
+    },
+    databaseAdmin: {
+      createCollection: (request) => invoke(IPC.databaseAdmin.createCollection, request),
+      dropDatabase: (request) => invoke(IPC.databaseAdmin.dropDatabase, request),
+      dropCollection: (request) => invoke(IPC.databaseAdmin.dropCollection, request),
+      renameCollection: (request) => invoke(IPC.databaseAdmin.renameCollection, request),
+      collectionOptions: (ref) => invoke(IPC.databaseAdmin.collectionOptions, ref),
+      setValidation: (request) => invoke(IPC.databaseAdmin.setValidation, request)
+    },
+    indexes: {
+      list: (ref) => invoke(IPC.indexes.list, ref),
+      create: (request) => invoke(IPC.indexes.create, request),
+      drop: (request) => invoke(IPC.indexes.drop, request),
+      setHidden: (request) => invoke(IPC.indexes.setHidden, request)
     },
     mcp: {
       status: () => invoke(IPC.mcp.status),

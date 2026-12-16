@@ -1,5 +1,8 @@
 import { updateQueryTab } from '../query/store'
 import { OPEN_COLLECTION_SORT } from '../query/state'
+import { defaultQueryFor } from '../library/library-store'
+import { queryToFields } from '../history/history-model'
+import { skipNextRecord } from '../history/record'
 import { create } from 'zustand'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { TabSnapshot } from '@shared/types/session'
@@ -19,7 +22,7 @@ import {
   removeTabs,
   setTabReadOnly
 } from './tabs-logic'
-import type { QueryTab, Tab } from './types'
+import type { IndexesTab, QueryTab, Tab } from './types'
 import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
@@ -31,6 +34,11 @@ export interface TabsState {
    * "open read-only" default. Returns the new tab id.
    */
   openQueryTab: (ref: CollectionRef) => string
+  /**
+   * Opens the index management of a collection (features/indexes.md), or activates the one
+   * already open. Locked like a query tab. Returns the tab id.
+   */
+  openIndexesTab: (ref: CollectionRef) => string
   closeTab: (id: string) => void
   /** Closes every tab of a connection (used when it is disconnected). */
   closeConnectionTabs: (connectionId: string) => void
@@ -78,12 +86,44 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         !canWrite(useAppMode.getState(), saved)
     }
     set((state) => addTab(state, tab))
-    // Opening a collection shows its newest documents at once.
+    // Opening a collection shows its newest documents at once, or runs its default query
+    // (features/saved-queries.md). That automatic run is not recorded in the history.
+    const defaultQuery = defaultQueryFor(ref)
+    skipNextRecord(tab.id)
     updateQueryTab(tab.id, (s) => ({
       ...s,
-      fields: { ...s.fields, sort: OPEN_COLLECTION_SORT },
+      fields: defaultQuery
+        ? queryToFields(defaultQuery.query)
+        : { ...s.fields, sort: OPEN_COLLECTION_SORT },
       autoRun: true
     }))
+    return tab.id
+  },
+
+  openIndexesTab(ref) {
+    const open = get().tabs.find(
+      (t) =>
+        t.kind === 'indexes' &&
+        t.connectionId === ref.connectionId &&
+        t.database === ref.database &&
+        t.collection === ref.collection
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const saved = useConnectionsStore.getState().saved.find((c) => c.config.id === ref.connectionId)
+    const tab: IndexesTab = {
+      id: newTabId(),
+      kind: 'indexes',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      collection: ref.collection,
+      readOnly:
+        (saved?.config.appearance.readOnlyByDefault ?? false) ||
+        !canWrite(useAppMode.getState(), saved)
+    }
+    set((state) => addTab(state, tab))
     return tab.id
   },
 

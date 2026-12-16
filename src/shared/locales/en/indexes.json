@@ -1,0 +1,101 @@
+{
+  "tabTitle": "{collection} · indexes",
+  "menu": {
+    "manage": "Manage indexes"
+  },
+  "tab": {
+    "label": "Indexes of {collection}"
+  },
+  "toolbar": {
+    "label": "Indexes",
+    "create": "Create index…",
+    "createLocked": "The tab is read-only: unlock it to create indexes",
+    "refresh": "Refresh",
+    "refreshTooltip": "Reload the indexes (F5)",
+    "count": "{count, plural, one {# index} other {# indexes}}",
+    "open": "Indexes",
+    "openTooltip": "Manage the indexes of this collection"
+  },
+  "table": {
+    "name": "Name",
+    "keys": "Keys",
+    "options": "Options",
+    "size": "Size",
+    "usage": "Usage",
+    "actions": "Actions",
+    "partialFilter": "partial: {filter}",
+    "ops": "{count, plural, one {# operation} other {# operations}}",
+    "since": "since {date}",
+    "unknown": "—",
+    "sizeUnknown": "The size is not available (missing privileges or a sharded collection that does not report it).",
+    "usageUnknown": "Usage statistics are not available (they need the indexStats privilege)."
+  },
+  "badge": {
+    "unique": "unique",
+    "sparse": "sparse",
+    "ttl": "TTL {seconds, number}s",
+    "partial": "partial",
+    "hidden": "hidden",
+    "building": "building"
+  },
+  "actions": {
+    "hide": "Hide",
+    "unhide": "Unhide",
+    "hideTooltip": "Hide the index from the query planner (it is still maintained)",
+    "unhideTooltip": "Let the query planner use the index again",
+    "drop": "Drop…"
+  },
+  "state": {
+    "loading": "Loading indexes…",
+    "errorTitle": "The indexes could not be loaded",
+    "retry": "Retry",
+    "emptyTitle": "No indexes",
+    "emptyMessage": "Views and collections that do not exist yet have no indexes."
+  },
+  "create": {
+    "title": "Create index",
+    "keys": "Keys",
+    "keysHint": "One field per key: 1 ascending, -1 descending, or \"text\", \"2dsphere\", \"2d\", \"hashed\".",
+    "keysPlaceholder": "'{ field: 1 }'",
+    "name": "Name",
+    "nameHint": "Leave empty for the default name (for example status_1_date_-1).",
+    "unique": "Unique",
+    "uniqueHint": "Refuse documents with a key that is already used.",
+    "sparse": "Sparse",
+    "sparseHint": "Only index documents that have the indexed fields.",
+    "hidden": "Hidden",
+    "hiddenHint": "Build the index but keep it hidden from the query planner.",
+    "ttl": "Expire after (seconds)",
+    "ttlHint": "TTL index: documents are deleted this many seconds after the date in the field. Leave empty for none.",
+    "partialFilter": "Partial filter",
+    "partialFilterHint": "Only index the documents that match this filter. Leave empty for all documents.",
+    "partialFilterPlaceholder": "'{ status: \"active\" }'",
+    "preview": "Command",
+    "building": "Building the index…",
+    "cancel": "Cancel",
+    "confirm": "Create index"
+  },
+  "drop": {
+    "title": "Drop index",
+    "message": "Drop the index {name} from {namespace}? Queries that use it will become slower.",
+    "confirm": "Drop index"
+  },
+  "form": {
+    "keysRequired": "Enter at least one key, for example '{ field: 1 }'.",
+    "keyValueInvalid": "The value of {field} must be 1, -1 or an index type such as \"text\".",
+    "nameTooLong": "The name can have at most {max, number} characters.",
+    "ttlInvalid": "Enter a whole number of seconds from 0 to {max, number}.",
+    "ttlSingleField": "A TTL index must have exactly one key.",
+    "partialEmpty": "The partial filter must have at least one condition.",
+    "sparseAndPartial": "An index cannot be sparse and partial at the same time."
+  },
+  "errors": {
+    "failed": "The operation failed.",
+    "serverMessage": "Server message",
+    "confirmationRequired": "Type the collection name to confirm.",
+    "idIndex": "The _id index cannot be dropped or hidden.",
+    "notFound": "The index no longer exists.",
+    "conflict": "An index with the same name or the same keys already exists with other options.",
+    "buildFailed": "The index could not be built: some documents do not satisfy it."
+  }
+}

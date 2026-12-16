@@ -1,0 +1,59 @@
+{
+  "menu": {
+    "update": "Aggiorna documenti…",
+    "delete": "Elimina documenti…",
+    "locked": "La scheda è in sola lettura: sbloccala per modificare i documenti"
+  },
+  "dialog": {
+    "updateTitle": "Aggiorna documenti",
+    "deleteTitle": "Elimina documenti",
+    "filter": "Filtro",
+    "update": "Aggiornamento",
+    "updatePlaceholder": "'{ $set: { campo: valore } }' oppure ['{ $set: … }']",
+    "updateHint": "Un documento di aggiornamento con operatori ($set, $inc, $unset, $push…) o una pipeline di aggiornamento. Applicato con updateMany.",
+    "filterHint": "Parte dalla Query della scheda. Skip, limit, sort e projection non vengono usati.",
+    "preview": "Anteprima",
+    "previewAgain": "Rifai l'anteprima",
+    "previewing": "Conteggio dei documenti corrispondenti e calcolo dell'anteprima…",
+    "stale": "Il filtro o l'aggiornamento sono cambiati: rifai l'anteprima prima di confermare.",
+    "previewRequired": "Guarda l'anteprima della modifica prima di confermare.",
+    "matched": "{count, plural, =0 {Nessun documento corrisponde al filtro.} one {# documento corrisponde al filtro.} other {# documenti corrispondono al filtro.}}",
+    "allDocuments": "Il filtro è vuoto: la modifica si applica a tutti i documenti della collezione.",
+    "samples": "{count, plural, one {Primo documento corrispondente} other {Primi # documenti corrispondenti}}",
+    "before": "Prima",
+    "after": "Dopo",
+    "afterUnavailable": "Il risultato di questo aggiornamento non può essere mostrato in anteprima.",
+    "noSamples": "Nessun documento da mostrare.",
+    "deleteSamples": "{count, plural, one {Documento che verrà eliminato} other {Primi # documenti che verranno eliminati}}",
+    "running": "Modifica in corso…",
+    "stop": "Interrompi",
+    "confirmUpdate": "{count, plural, one {Aggiorna # documento} other {Aggiorna # documenti}}",
+    "confirmDelete": "{count, plural, one {Elimina # documento} other {Elimina # documenti}}",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "locked": "La scheda è in sola lettura: sbloccala per modificare i documenti.",
+    "noChange": "Nessun documento corrisponde: non c'è niente da modificare.",
+    "concurrent": "Il numero può cambiare prima dell'esecuzione: il server applica la modifica ai documenti che corrispondono in quel momento.",
+    "beforeLabel": "Documenti prima della modifica",
+    "afterLabel": "Documenti dopo la modifica",
+    "deleteLabel": "Documenti che verranno eliminati"
+  },
+  "result": {
+    "updated": "{matched, plural, one {# documento corrispondente} other {# documenti corrispondenti}}, {modified, plural, one {# modificato} other {# modificati}}.",
+    "deleted": "{count, plural, one {# documento eliminato.} other {# documenti eliminati.}}",
+    "cancelled": "Interrotto. I documenti già modificati dal server restano modificati."
+  },
+  "previewIssue": {
+    "unsupportedOperator": "L'anteprima non supporta l'operatore {detail}.",
+    "unsupportedModifier": "L'anteprima non supporta questo uso di {detail}.",
+    "positionalPath": "L'anteprima non supporta i percorsi posizionali come {detail}.",
+    "numericPath": "L'anteprima non supporta i percorsi con indici di array come {detail}."
+  },
+  "errors": {
+    "updateRequired": "Inserisci un documento di aggiornamento o una pipeline di aggiornamento.",
+    "updateNotDocumentOrPipeline": "L'aggiornamento deve essere un documento '{ $set: … }' o una pipeline ['{ $set: … }'].",
+    "updateNeedsOperators": "Ogni chiave dell'aggiornamento deve essere un operatore come $set o $unset.",
+    "pipelineStage": "Una pipeline di aggiornamento può usare solo $set, $addFields, $project, $unset, $replaceRoot e $replaceWith, uno per stage.",
+    "confirmationRequired": "Digita il nome della collezione per confermare."
+  }
+}

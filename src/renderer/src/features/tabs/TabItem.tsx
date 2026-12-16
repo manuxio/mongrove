@@ -71,7 +71,11 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
           }`}
         >
           {appearance && <EnvironmentBadge environment={appearance.environment} />}
-          <span className="truncate">{tab.collection}</span>
+          <span className="truncate">
+            {tab.kind === 'indexes'
+              ? t('indexes:tabTitle', { collection: tab.collection })
+              : tab.collection}
+          </span>
           <IconButton
             size="xs"
             tabIndex={-1}

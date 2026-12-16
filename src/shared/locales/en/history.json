@@ -1,0 +1,141 @@
+{
+  "panel": {
+    "title": "Query history",
+    "close": "Close the query history",
+    "hint": "Ctrl+H keeps this panel open beside your work",
+    "follow": "Follow the active tab",
+    "contextCollection": "{collection} in {database}",
+    "contextDatabase": "Database {database}",
+    "list": "History entries"
+  },
+  "scope": {
+    "label": "Scope",
+    "collection": "Collection",
+    "database": "Database",
+    "connection": "Connection",
+    "all": "All"
+  },
+  "search": {
+    "label": "Search in queries",
+    "placeholder": "Search in queries"
+  },
+  "filters": {
+    "label": "Filters",
+    "all": "All · {count, number}",
+    "type": "{name} · {count, number}",
+    "saved": "Saved",
+    "errors": "Errors",
+    "slow": "Slower than 1 s",
+    "date": {
+      "label": "Date",
+      "any": "Any date",
+      "today": "Today",
+      "week": "Last 7 days",
+      "month": "Last 30 days"
+    },
+    "environment": {
+      "label": "Environment",
+      "all": "Any environment"
+    },
+    "outcome": {
+      "label": "Outcome",
+      "all": "Any outcome",
+      "success": "Successful",
+      "error": "Errors"
+    }
+  },
+  "type": {
+    "find": "Find",
+    "count": "Count",
+    "explain": "Explain",
+    "aggregate": "Aggregate",
+    "shell": "SmartShell",
+    "bulk": "Bulk change",
+    "export": "Export",
+    "import": "Import"
+  },
+  "day": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "entry": {
+    "error": "Error",
+    "durationMs": "{ms, number} ms",
+    "durationS": "{seconds, number} s",
+    "documents": "{count, plural, one {# document} other {# documents}}",
+    "documentsMore": "{count, number}+ documents",
+    "open": "Open",
+    "openTooltip": "Open in this tab when it is on the same collection, otherwise in a new tab, and run",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
+    "star": "Save to saved queries",
+    "unstar": "Remove from saved queries",
+    "savedAs": "Saved as “{name}”",
+    "more": "More actions",
+    "openCurrent": "Open in current tab",
+    "openNew": "Open in new tab",
+    "openOn": "Open on another connection",
+    "noOtherConnections": "No other open connection",
+    "addNote": "Add note…",
+    "editNote": "Edit note…",
+    "delete": "Delete entry"
+  },
+  "empty": {
+    "title": "No queries yet",
+    "message": "Queries you run appear here, including those that fail.",
+    "noMatchTitle": "No matching queries",
+    "noMatchMessage": "Change the scope, the search or the filters."
+  },
+  "note": {
+    "title": "Note",
+    "label": "Note on this query",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "unstar": {
+    "title": "Remove from saved queries?",
+    "message": "“{name}” is deleted from the saved queries. The history entry is kept.",
+    "confirm": "Remove"
+  },
+  "clear": {
+    "button": "Clear history…",
+    "title": "Clear the query history?",
+    "message": "Every entry is deleted, in every window. Saved queries are kept.",
+    "confirm": "Clear history"
+  },
+  "export": {
+    "button": "Export"
+  },
+  "import": {
+    "button": "Import",
+    "done": "{imported, plural, one {# entry imported} other {# entries imported}}, {skipped, plural, =0 {none skipped} one {# skipped} other {# skipped}}",
+    "invalid": "This file is not a Mongrove history export.",
+    "failed": "The history could not be imported."
+  },
+  "toolbar": {
+    "history": "History",
+    "historyTooltip": "Query history of this collection (Ctrl+H)"
+  },
+  "recent": {
+    "button": "Recent queries on this collection (Alt+↑ / Alt+↓)",
+    "title": "Recent queries",
+    "empty": "No queries run on this collection yet",
+    "showAll": "Show the query history"
+  },
+  "start": {
+    "title": "Latest queries on {connection}",
+    "showAll": "Show all"
+  },
+  "tree": {
+    "showHistory": "Show history",
+    "openHistory": "Open the collection history"
+  },
+  "settings": {
+    "limit": {
+      "label": "Query history",
+      "hint": "Entries kept, newest first; older ones are deleted",
+      "option": "{count, plural, one {# query} other {# queries}}"
+    }
+  }
+}

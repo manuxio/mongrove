@@ -1,0 +1,103 @@
+{
+  "menu": {
+    "createDatabase": "Create database…",
+    "createCollection": "Create collection…",
+    "dropDatabase": "Drop database…",
+    "renameCollection": "Rename collection…",
+    "validation": "Validation rules…",
+    "dropCollection": "Drop collection…",
+    "dropView": "Drop view…",
+    "unlock": "Unlock database changes",
+    "lock": "Lock database changes",
+    "noAccess": "Read-only access: no database changes"
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "create": "Create",
+    "save": "Save"
+  },
+  "create": {
+    "databaseTitle": "Create database",
+    "collectionTitle": "Create collection",
+    "databaseName": "Database name",
+    "databaseHint": "MongoDB creates a database together with its first collection.",
+    "firstCollectionName": "First collection name",
+    "collectionName": "Name",
+    "kind": "Type",
+    "kinds": {
+      "collection": "Collection",
+      "capped": "Capped collection",
+      "view": "View"
+    },
+    "size": "Maximum size (bytes)",
+    "sizeHint": "Required. The oldest documents are removed beyond this size.",
+    "max": "Maximum documents",
+    "maxHint": "Optional.",
+    "positiveInteger": "Enter a whole number greater than 0.",
+    "viewOn": "Source collection or view",
+    "pipeline": "Pipeline",
+    "pipelineHint": "An array of aggregation stages in shell syntax, e.g. ['{ $match: { status: \"active\" } }'].",
+    "withValidation": "Validation rules",
+    "withValidationHint": "Refuse or report documents that do not match a validator."
+  },
+  "drop": {
+    "databaseTitle": "Drop database?",
+    "collectionTitle": "Drop collection?",
+    "viewTitle": "Drop view?",
+    "databaseMessage": "The database {database} of {connection} and all its collections and documents will be deleted. This cannot be undone.",
+    "collectionMessage": "The collection {namespace}, its documents and its indexes will be deleted. This cannot be undone.",
+    "viewMessage": "The view {namespace} will be deleted. Its source collection is not changed.",
+    "tabsNote": "Open query tabs on it will be closed, and their unsaved changes discarded.",
+    "typeToConfirm": "Type {name} to confirm",
+    "confirm": "Drop"
+  },
+  "rename": {
+    "title": "Rename collection",
+    "newName": "New name",
+    "dropTarget": "Replace an existing collection with this name",
+    "dropTargetHint": "The existing collection and its documents will be deleted. This cannot be undone.",
+    "tabsNote": "Open query tabs on this collection will follow it to its new name.",
+    "confirm": "Rename"
+  },
+  "validation": {
+    "title": "Validation rules",
+    "hint": "Applies to inserts and updates from now on; existing documents are not checked. An empty document removes the rules.",
+    "loading": "Loading the current rules…",
+    "validator": "Validator",
+    "validatorHint": "A query document or '{ $jsonSchema: { … } }' in shell syntax.",
+    "level": "Validation level",
+    "levels": {
+      "off": "Off",
+      "strict": "Strict: every insert and update",
+      "moderate": "Moderate: only documents that already match"
+    },
+    "action": "Validation action",
+    "actions": {
+      "error": "Error: refuse the write",
+      "warn": "Warn: write it and log a warning"
+    },
+    "noAccess": "Read-only access: the rules cannot be changed.",
+    "locked": "This connection opens read-only: unlock database changes from the tree to edit the rules."
+  },
+  "unlock": {
+    "title": "Unlock database changes?",
+    "message": "{connection} is a production connection. Databases and collections can then be created, renamed and dropped from the tree until it is disconnected.",
+    "confirm": "Unlock changes"
+  },
+  "errors": {
+    "nameEmpty": "Enter a name.",
+    "nameInvalidChars": "The name contains a character MongoDB does not allow here.",
+    "nameTooLong": "The name is too long.",
+    "nameSystem": "Names starting with \"system.\" are reserved by MongoDB.",
+    "protectedDatabase": "The admin, config and local databases cannot be dropped.",
+    "confirmationRequired": "Type the name to confirm.",
+    "alreadyExists": "A collection or view with this name already exists.",
+    "notFound": "The collection does not exist any more.",
+    "sameName": "The new name is the same as the current one.",
+    "invalidOptions": "These options do not fit this type of collection.",
+    "pipelineNotArray": "The pipeline must be an array of stages, e.g. ['{ $match: { … } }'].",
+    "withServerMessage": "{error} {message}",
+    "atPosition": "{error} (line {line}, column {column})"
+  }
+}

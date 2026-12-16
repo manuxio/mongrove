@@ -98,7 +98,6 @@ function NodeRow({
 }: TreeRowViewProps & { row: Extract<TreeRow, { type: 'node' }> }): React.JSX.Element {
   const { t } = useTranslation('explorer')
   const { node, depth, expanded, expandable } = row
-  const disabled = node.kind === 'history'
 
   const onClick = (e: MouseEvent): void => {
     onSelect(node.id)
@@ -114,8 +113,14 @@ function NodeRow({
 
   const onDoubleClick = (e: MouseEvent): void => {
     if ((e.target as Element).closest('[data-expander]')) return
-    if (node.kind === 'collection') onActivate(node)
-    else if (expandable) onToggle(node.id, !expanded)
+    if (
+      node.kind === 'collection' ||
+      node.kind === 'indexes' ||
+      node.kind === 'index' ||
+      node.kind === 'history'
+    ) {
+      onActivate(node)
+    } else if (expandable) onToggle(node.id, !expanded)
   }
 
   return (
@@ -125,8 +130,6 @@ function NodeRow({
       aria-level={depth + 1}
       aria-selected={selected}
       aria-expanded={expandable ? expanded : undefined}
-      aria-disabled={disabled || undefined}
-      title={disabled ? t('historyLater') : undefined}
       data-node-id={node.id}
       onMouseDown={onMouseDown}
       onClick={onClick}
@@ -136,7 +139,7 @@ function NodeRow({
         selected
           ? 'bg-accent-subtle text-fg group-focus-visible:inset-ring-2 group-focus-visible:inset-ring-focus'
           : 'hover:bg-hover'
-      } ${disabled ? 'text-fg-muted' : ''}`}
+      }`}
     >
       {expandable ? (
         <span

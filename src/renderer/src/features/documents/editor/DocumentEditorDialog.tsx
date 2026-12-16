@@ -53,6 +53,8 @@ import {
   type DocumentEditorMode
 } from './editor-model'
 import { FieldsGrid } from './FieldsGrid'
+import { pasteIntoDocument } from '../paste/editor-paste'
+import { isTextField } from '../paste/paste-events'
 import { PlusIcon } from './icons'
 import { JsonTab } from './JsonTab'
 
@@ -117,6 +119,8 @@ function EditorDialog({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  /** Outcome of the last paste into the Fields tab. */
+  const [pasteNote, setPasteNote] = useState<{ ok: boolean; text: string } | null>(null)
 
   const changes = useMemo(() => diffDocuments(original, draft), [original, draft])
   const statuses = useMemo(() => changeStatuses(changes), [changes])
@@ -154,6 +158,7 @@ function EditorDialog({
       return
     }
     setTabMessage(null)
+    setPasteNote(null)
     setEditingKeyId(null)
     if (next === 'json' && draft !== jsonDraft) {
       setJsonText(documentToText(draft))
@@ -264,6 +269,46 @@ function EditorDialog({
     setEditingKeyId(addsElement ? null : pathId(path))
   }
 
+  // ----- paste ------------------------------------------------------------------------------
+
+  /** Ctrl+V in the Fields tab (outside a field): adds or replaces the pasted fields. */
+  const pasteFields = (event: React.ClipboardEvent): void => {
+    if (readOnly || isTextField(event.target)) return
+    const text = event.clipboardData.getData('text/plain')
+    if (text.trim() === '') return
+    event.preventDefault()
+    const result = pasteIntoDocument(draft, text, mode === 'edit')
+    if (!result.ok) {
+      const message =
+        result.reason === 'notOne'
+          ? t('paste:editor.notOne')
+          : t('paste:editor.invalid', {
+              message: t('paste:errorAt', {
+                ...result.error.position,
+                message: i18n.exists(result.error.code)
+                  ? t(result.error.code, result.error.values ?? {})
+                  : t('errors:query.invalidValue')
+              })
+            })
+      setPasteNote({ ok: false, text: message })
+      return
+    }
+    updateDraft(result.document)
+    for (const key of result.keys) {
+      setValueErrors((map) => dropPrefix(map, [key]))
+      setKeyErrors((map) => dropPrefix(map, [key]))
+    }
+    setPasteNote({
+      ok: true,
+      text: [
+        t('paste:editor.pasted', { count: result.keys.length }),
+        result.idKept ? t('paste:editor.idKept') : null
+      ]
+        .filter(Boolean)
+        .join(' ')
+    })
+  }
+
   // ----- save -------------------------------------------------------------------------------
 
   const save = async (): Promise<void> => {
@@ -354,10 +399,20 @@ function EditorDialog({
               {tabMessage}
             </InlineStatus>
           )}
+          {pasteNote && (
+            <InlineStatus
+              tone={pasteNote.ok ? 'success' : 'danger'}
+              role={pasteNote.ok ? 'status' : 'alert'}
+              className="shrink-0 px-5 pt-3"
+            >
+              {pasteNote.text}
+            </InlineStatus>
+          )}
           <DialogBody flush>
             <Tabs.Content
               value="fields"
               forceMount
+              onPaste={pasteFields}
               className="min-h-0 flex-1 overflow-auto focus-visible:outline-none data-[state=inactive]:hidden"
             >
               <FieldsGrid

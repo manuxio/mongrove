@@ -7,6 +7,7 @@ import {
   type InsertDocumentsRequest,
   type ReplaceDocumentsRequest
 } from '@shared/types/documents'
+import { PASTE_ID_MODES, type PasteDocumentsRequest, type PasteIdMode } from '@shared/types/paste'
 import type { DocumentService } from '../services/documents/document-service'
 import { invalidRequest } from './errors'
 import { validateCollectionRef } from './explorer'
@@ -84,6 +85,31 @@ export function validateDeleteDocumentsRequest(raw: unknown): DeleteDocumentsReq
   }
 }
 
+export function validatePasteDocumentsRequest(raw: unknown): PasteDocumentsRequest {
+  const request = plainObjectRequest(raw)
+  const documents = boundedArray(request.documents, 'documents')
+  documents.forEach((document, index) => documentPayload(document, `documents[${index}]`))
+  const idMode = request.idMode
+  if (typeof idMode !== 'string' || !(PASTE_ID_MODES as readonly string[]).includes(idMode)) {
+    throw invalidRequest(`idMode must be one of ${PASTE_ID_MODES.join(', ')}`)
+  }
+  const { confirmName } = request
+  if (
+    confirmName !== undefined &&
+    (typeof confirmName !== 'string' || confirmName.length > MAX_CONFIRM_NAME_LENGTH)
+  ) {
+    throw invalidRequest(
+      `confirmName must be a string of at most ${MAX_CONFIRM_NAME_LENGTH} characters`
+    )
+  }
+  return {
+    ...validateCollectionRef(request),
+    documents: documents as EjsonPayload,
+    idMode: idMode as PasteIdMode,
+    ...(confirmName === undefined ? {} : { confirmName })
+  }
+}
+
 export function registerDocumentsIpc(registrar: IpcRegistrar, documents: DocumentService): void {
   registrar.handle(
     IPC.documents.insert,
@@ -99,5 +125,10 @@ export function registerDocumentsIpc(registrar: IpcRegistrar, documents: Documen
     IPC.documents.delete,
     (request) => documents.delete(request),
     validateDeleteDocumentsRequest
+  )
+  registrar.handle(
+    IPC.documents.paste,
+    (request) => documents.paste(request),
+    validatePasteDocumentsRequest
   )
 }

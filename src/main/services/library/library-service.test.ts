@@ -1,0 +1,125 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Library } from '@shared/types/library'
+import { LIBRARY_FILE, LibraryService } from './library-service'
+
+let dir: string
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'mongrove-library-'))
+})
+
+afterEach(async () => {
+  await rm(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 })
+})
+
+const query = { filter: '{ status: "failed" }', projection: '', sort: '', skip: 0, limit: 20 }
+
+function createService(): LibraryService {
+  let id = 0
+  return new LibraryService(dir, {
+    newId: () => `q${++id}`,
+    now: () => new Date('2026-12-16T10:00:00.000Z')
+  })
+}
+
+describe('LibraryService', () => {
+  it('saves collection and global queries and reloads them', async () => {
+    const service = createService()
+    await service.load()
+    const own = service.save({
+      name: ' Failed ',
+      scope: 'collection',
+      database: 'shop',
+      collection: 'orders',
+      query
+    })
+    const global = service.save({
+      name: 'Recent',
+      scope: 'global',
+      // Ignored for global queries.
+      database: 'shop',
+      collection: 'orders',
+      query
+    })
+    expect(own).toMatchObject({ id: 'q1', name: 'Failed', database: 'shop', type: 'find' })
+    expect(global).toMatchObject({ id: 'q2', database: null, collection: null })
+    await service.flush()
+
+    const reloaded = new LibraryService(dir)
+    await reloaded.load()
+    expect(reloaded.get().queries).toEqual([own, global])
+  })
+
+  it('replaces a query with the same name and scope, or updates by id', async () => {
+    const service = createService()
+    await service.load()
+    const ref = { scope: 'collection' as const, database: 'shop', collection: 'orders' }
+    const first = service.save({ ...ref, name: 'A', query })
+    const replaced = service.save({ ...ref, name: 'A', query: { ...query, limit: 5 } })
+    expect(replaced?.id).toBe(first?.id)
+    expect(service.get().queries).toHaveLength(1)
+    // Same name on another collection is another query.
+    service.save({ ...ref, collection: 'users', name: 'A', query })
+    expect(service.get().queries).toHaveLength(2)
+    const renamed = service.save({ ...ref, id: first?.id, name: 'B', query })
+    expect(renamed).toMatchObject({ id: first?.id, name: 'B' })
+    expect(service.save({ ...ref, id: 'missing', name: 'C', query })).toBeNull()
+  })
+
+  it('deletes queries and sets / removes default queries, notifying listeners', async () => {
+    const service = createService()
+    await service.load()
+    const seen: Library[] = []
+    service.onChange((library) => seen.push(library))
+    const saved = service.save({
+      name: 'A',
+      scope: 'global',
+      database: null,
+      collection: null,
+      query
+    })
+    expect(service.delete(saved?.id ?? '')).toBe(true)
+    expect(service.delete('missing')).toBe(false)
+    service.setDefault({ database: 'shop', collection: 'orders', query })
+    service.setDefault({ database: 'shop', collection: 'orders', query: { ...query, limit: 1 } })
+    expect(service.get().defaults).toEqual([
+      {
+        database: 'shop',
+        collection: 'orders',
+        query: { ...query, limit: 1 },
+        updatedAt: '2026-12-16T10:00:00.000Z'
+      }
+    ])
+    service.setDefault({ database: 'shop', collection: 'orders', query: null })
+    expect(service.get().defaults).toEqual([])
+    expect(seen).toHaveLength(5)
+  })
+
+  it('drops invalid stored queries and defaults', async () => {
+    await writeFile(
+      join(dir, LIBRARY_FILE),
+      JSON.stringify({
+        version: 1,
+        queries: [
+          { id: 'x', name: 'No type', scope: 'global', query },
+          {
+            id: 'y',
+            name: 'Collection without names',
+            scope: 'collection',
+            type: 'find',
+            query,
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z'
+          }
+        ],
+        defaults: [{ database: 'shop', collection: 'orders', query: {}, updatedAt: 'x' }]
+      })
+    )
+    const service = new LibraryService(dir)
+    await service.load()
+    expect(service.get()).toEqual({ queries: [], defaults: [] })
+  })
+})

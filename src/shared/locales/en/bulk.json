@@ -1,0 +1,59 @@
+{
+  "menu": {
+    "update": "Update documents…",
+    "delete": "Delete documents…",
+    "locked": "The tab is read-only: unlock it to change documents"
+  },
+  "dialog": {
+    "updateTitle": "Update documents",
+    "deleteTitle": "Delete documents",
+    "filter": "Filter",
+    "update": "Update",
+    "updatePlaceholder": "'{ $set: { field: value } }' or ['{ $set: … }']",
+    "updateHint": "An update document with operators ($set, $inc, $unset, $push…) or an update pipeline. Applied with updateMany.",
+    "filterHint": "Starts from the Query of the tab. Skip, limit, sort and projection are not used.",
+    "preview": "Preview",
+    "previewAgain": "Preview again",
+    "previewing": "Counting the matching documents and computing the preview…",
+    "stale": "The filter or the update changed: preview again before confirming.",
+    "previewRequired": "Preview the change before confirming.",
+    "matched": "{count, plural, =0 {No document matches the filter.} one {# document matches the filter.} other {# documents match the filter.}}",
+    "allDocuments": "The filter is empty: the change applies to all documents in the collection.",
+    "samples": "{count, plural, one {First matching document} other {First # matching documents}}",
+    "before": "Before",
+    "after": "After",
+    "afterUnavailable": "The result cannot be previewed for this update.",
+    "noSamples": "No document to preview.",
+    "deleteSamples": "{count, plural, one {Document that will be deleted} other {First # documents that will be deleted}}",
+    "running": "Applying the change…",
+    "stop": "Stop",
+    "confirmUpdate": "{count, plural, one {Update # document} other {Update # documents}}",
+    "confirmDelete": "{count, plural, one {Delete # document} other {Delete # documents}}",
+    "cancel": "Cancel",
+    "close": "Close",
+    "locked": "The tab is read-only: unlock it to change documents.",
+    "noChange": "No document matches: there is nothing to change.",
+    "concurrent": "The count may change before the change runs: the server applies it to the documents that match at that moment.",
+    "beforeLabel": "Documents before the change",
+    "afterLabel": "Documents after the change",
+    "deleteLabel": "Documents that will be deleted"
+  },
+  "result": {
+    "updated": "{matched, plural, one {# document matched} other {# documents matched}}, {modified, plural, one {# modified} other {# modified}}.",
+    "deleted": "{count, plural, one {# document deleted.} other {# documents deleted.}}",
+    "cancelled": "Stopped. Documents already changed by the server stay changed."
+  },
+  "previewIssue": {
+    "unsupportedOperator": "The preview does not support the operator {detail}.",
+    "unsupportedModifier": "The preview does not support this use of {detail}.",
+    "positionalPath": "The preview does not support positional paths such as {detail}.",
+    "numericPath": "The preview does not support array index paths such as {detail}."
+  },
+  "errors": {
+    "updateRequired": "Enter an update document or an update pipeline.",
+    "updateNotDocumentOrPipeline": "The update must be a document '{ $set: … }' or a pipeline ['{ $set: … }'].",
+    "updateNeedsOperators": "Every key of the update must be an update operator such as $set or $unset.",
+    "pipelineStage": "An update pipeline can only use $set, $addFields, $project, $unset, $replaceRoot and $replaceWith, one per stage.",
+    "confirmationRequired": "Type the collection name to confirm."
+  }
+}

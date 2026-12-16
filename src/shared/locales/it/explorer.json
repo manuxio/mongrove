@@ -24,7 +24,6 @@
   },
   "indexes": "Indici",
   "history": "Cronologia della collezione",
-  "historyLater": "La cronologia delle query arriverà in una versione successiva.",
   "index": {
     "unique": "univoco",
     "sparse": "sparse",

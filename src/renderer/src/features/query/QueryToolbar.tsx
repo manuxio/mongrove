@@ -10,6 +10,10 @@ import { MENU_ITEM } from '@renderer/components/ui/menu'
 import { SplitButton } from '@renderer/components/ui/SplitButton'
 import { ToolbarGroup, ToolbarSpacer } from '@renderer/components/ui/Toolbar'
 import { PlayIcon, StopIcon } from '../results/icons'
+import {
+  SavedQueriesToolbarGroup,
+  type SavedQueriesToolbarGroupProps
+} from '../library/SavedQueriesToolbarGroup'
 
 const DEFAULT_READ_PREFERENCE = 'default'
 type ReadPreferenceChoice = ReadPreferenceMode | typeof DEFAULT_READ_PREFERENCE
@@ -27,6 +31,12 @@ interface QueryToolbarProps {
   connectionTimeoutMs: number | undefined
   timeoutValid: boolean
   onTimeoutChange: (value: string) => void
+  /** Opens the index management of the collection (features/indexes.md). */
+  onOpenIndexes?: () => void
+  /** More items of the Run menu (bulk changes, features/bulk-changes.md). */
+  extraRunMenu?: React.ReactNode
+  /** Load / Save query, default query and history (features/saved-queries.md). */
+  savedQueries?: SavedQueriesToolbarGroupProps
 }
 
 /** Run (+ Run count), Stop, read preference and timeout of the tab (§4, §16). */
@@ -42,7 +52,10 @@ export function QueryToolbar({
   timeoutMs,
   connectionTimeoutMs,
   timeoutValid,
-  onTimeoutChange
+  onTimeoutChange,
+  onOpenIndexes,
+  extraRunMenu,
+  savedQueries
 }: QueryToolbarProps): React.JSX.Element {
   const { t } = useTranslation('query')
   const timeoutId = useId()
@@ -72,9 +85,12 @@ export function QueryToolbar({
           title={canRun ? t('toolbar.runTooltip') : t('toolbar.runInvalid')}
           menuLabel={t('toolbar.runMenu')}
           menu={
-            <DropdownMenu.Item disabled={!canRun} onSelect={onRunCount} className={MENU_ITEM}>
-              {t('toolbar.runCount')}
-            </DropdownMenu.Item>
+            <>
+              <DropdownMenu.Item disabled={!canRun} onSelect={onRunCount} className={MENU_ITEM}>
+                {t('toolbar.runCount')}
+              </DropdownMenu.Item>
+              {extraRunMenu}
+            </>
           }
         >
           <PlayIcon className="size-3.5" />
@@ -88,6 +104,14 @@ export function QueryToolbar({
           </Button>
         )}
       </ToolbarGroup>
+      {onOpenIndexes && (
+        <ToolbarGroup>
+          <Button variant="ghost" onClick={onOpenIndexes} title={t('indexes:toolbar.openTooltip')}>
+            {t('indexes:toolbar.open')}
+          </Button>
+        </ToolbarGroup>
+      )}
+      {savedQueries && <SavedQueriesToolbarGroup {...savedQueries} />}
 
       <ToolbarSpacer />
       <ToolbarGroup className="gap-2">

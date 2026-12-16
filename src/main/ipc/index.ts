@@ -1,11 +1,17 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { AppInfo } from '@shared/types/settings'
 import { createConnectionServices, type ConnectionServices } from '../services/connections'
+import { DatabaseAdminService } from '../services/database-admin/database-admin-service'
 import { DocumentService } from '../services/documents/document-service'
+import { BulkService } from '../services/bulk/bulk-service'
 import { ExplorerService } from '../services/explorer/explorer-service'
+import { SchemaService } from '../services/schema/schema-service'
+import { IndexService } from '../services/indexes/index-service'
 import { QueryService } from '../services/query/query-service'
 import { electronEncryptor } from '../services/secrets/electron-encryptor'
 import { SessionService } from '../services/session/session-service'
+import { HistoryService } from '../services/history/history-service'
+import { LibraryService } from '../services/library/library-service'
 import { SettingsService } from '../services/settings/settings-service'
 import { WindowManager } from '../windows/window-manager'
 import { electronShowOpenDialog } from './dialog'
@@ -48,10 +54,15 @@ export interface RegisterIpcOptions {
   settingsService: SettingsService
   connections: ConnectionServices
   explorerService: ExplorerService
+  schemaService: SchemaService
   queryService: QueryService
   documentService: DocumentService
+  bulkService: BulkService
+  databaseAdminService: DatabaseAdminService
+  indexService: IndexService
   windowManager: WindowManager
   sessionService: SessionService
+  historyLibrary?: { history: HistoryService; library: LibraryService }
   trust: SenderTrust
 }
 
@@ -101,6 +112,7 @@ export async function setupMainProcess(
   // safeStorage is only usable after app 'ready', which callers guarantee.
   const connections = await createConnectionServices(options.userDataDir, electronEncryptor())
   const explorerService = new ExplorerService(connections.manager)
+  const schemaService = new SchemaService(connections.manager)
   const queryService = new QueryService(connections.manager, {
     // Settings › Query timeout, used when neither the tab nor the connection sets one.
     defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs
@@ -109,8 +121,26 @@ export async function setupMainProcess(
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
   })
+  const bulkService = new BulkService(connections.manager, {
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
+  const indexService = new IndexService(connections.manager, {
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
+  const databaseAdminService = new DatabaseAdminService(connections.manager, {
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
   const sessionService = new SessionService(options.userDataDir)
   await sessionService.load()
+  // Query history (Settings › History limit) and saved queries, shared by every window.
+  const historyService = new HistoryService(options.userDataDir, {
+    limit: () => settingsService.get().query.historyLimit
+  })
+  const libraryService = new LibraryService(options.userDataDir)
+  await Promise.all([historyService.load(), libraryService.load()])
   // Recent tabs of deleted connections are dropped (now and whenever the list changes).
   const connectionIds = (): string[] => connections.store.list().map((config) => config.id)
   sessionService.retainRecentTabs(connectionIds())
@@ -127,10 +157,15 @@ export async function setupMainProcess(
     settingsService,
     connections,
     explorerService,
+    schemaService,
     queryService,
     documentService,
+    bulkService,
+    databaseAdminService,
+    indexService,
     windowManager,
     sessionService,
+    historyLibrary: { history: historyService, library: libraryService },
     trust: { rendererDir: options.rendererDir, devServerUrl: options.devServerUrl }
   })
   const dispose = (): void => {

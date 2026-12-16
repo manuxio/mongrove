@@ -3,7 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { canWrite } from '../access/permissions'
 import { useAccessContext } from '../access/hooks'
 import { useSavedConnection } from '../connections/store'
+import { dropFiles, draggingFiles, handlePasteEvent } from '../documents/paste/paste-events'
+import { useBulkChanges } from '../bulk/useBulkChanges'
+import { useTabsStore } from '../tabs/store'
 import type { QueryTab } from '../tabs/types'
+import { RecentQueriesMenu } from '../history/RecentQueriesMenu'
 import { QueryFieldsForm } from './QueryFieldsForm'
 import { QueryToolbar } from './QueryToolbar'
 import { ResultPanel } from './ResultPanel'
@@ -27,6 +31,7 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
   const access = useAccessContext()
   // Read-only access locks the tab whatever its own lock says.
   const writable = canWrite(access, connection)
+  const bulk = useBulkChanges(tab, controller, connection, tab.readOnly || !writable)
 
   // A tab opened from the tree runs its query once, when first shown.
   const { autoRun } = state
@@ -53,6 +58,17 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
       role="region"
       aria-label={t('tab.label', { collection: tab.collection })}
       onKeyDown={onKeyDown}
+      // Paste documents (features/paste-documents.md): Ctrl+V outside the fields, or files
+      // dropped on the tab.
+      onPaste={(event) => handlePasteEvent(event, tab, tab.id)}
+      onDragOver={(event) => {
+        if (draggingFiles(event)) event.preventDefault()
+      }}
+      onDrop={(event) => {
+        if (!draggingFiles(event)) return
+        event.preventDefault()
+        void dropFiles(event, tab, tab.id)
+      }}
       className="flex h-full min-h-0 flex-col gap-3 px-4 pt-2 pb-4"
     >
       <QueryToolbar
@@ -68,11 +84,27 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
         connectionTimeoutMs={connection?.config.maxTimeMS}
         timeoutValid={validation.timeoutValid}
         onTimeoutChange={(timeoutMs) => update((s) => ({ ...s, timeoutMs }))}
+        onOpenIndexes={() => useTabsStore.getState().openIndexesTab(tab)}
+        extraRunMenu={bulk.menuItems}
+        savedQueries={{
+          target: controller.target,
+          currentQuery: controller.validQuery,
+          onLoadQuery: controller.loadQuery
+        }}
       />
+      {bulk.dialog}
       <QueryFieldsForm
         fields={state.fields}
         validation={validation}
         onChange={controller.setFields}
+        target={controller.target}
+        queryAddon={
+          <RecentQueriesMenu
+            target={controller.target}
+            onPick={(query) => controller.loadQuery(query)}
+          />
+        }
+        onHistoryStep={controller.stepHistory}
       />
       <ResultPanel
         controller={controller}

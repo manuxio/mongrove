@@ -1,0 +1,18 @@
+{
+  "list": {
+    "label": "Suggerimenti di campi",
+    "operator": "operatore",
+    "presence": "In {count, number} documenti campione su {total, number}",
+    "loading": "Campionamento dei documenti…",
+    "failed": "Impossibile leggere un campione della collezione.",
+    "sampled": "{count, plural, =0 {Nessun documento campionato} one {Campi da # documento campionato} other {Campi da # documenti campionati}}",
+    "truncated": "Troppi campi: alcuni non sono elencati.",
+    "refresh": "Aggiorna",
+    "refreshTooltip": "Campiona di nuovo la collezione"
+  },
+  "warning": {
+    "unknownField": "«{field}» non compare nei documenti campionati.",
+    "didYouMean": "Forse intendevi",
+    "useSuggestion": "Usa {field}"
+  }
+}

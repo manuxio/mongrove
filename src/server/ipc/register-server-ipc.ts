@@ -9,10 +9,18 @@ import { validateOpenFileRequest } from '../../main/ipc/dialog-handlers'
 import {
   validateDeleteDocumentsRequest,
   validateInsertDocumentsRequest,
+  validatePasteDocumentsRequest,
   validateReplaceDocumentsRequest
 } from '../../main/ipc/documents'
+import { registerDatabaseAdminIpc } from '../../main/ipc/database-admin'
 import { IpcRequestError, invalidRequest } from '../../main/ipc/errors'
 import { validateCollectionRef, validateDatabaseRef } from '../../main/ipc/explorer'
+import {
+  validateCreateIndexRequest,
+  validateDropIndexRequest,
+  validateSetIndexHiddenRequest
+} from '../../main/ipc/indexes'
+import { IndexService } from '../../main/services/indexes/index-service'
 import { noRequest, plainObjectRequest, type InvokeEventLike } from '../../main/ipc/handler'
 import {
   validateCancelRequest,
@@ -50,7 +58,17 @@ import { AUTH_ERROR_CODES } from '@shared/types/ipc'
 import type { AppInfo } from '@shared/types/settings'
 import type { ConnectionServices } from '../../main/services/connections'
 import { DocumentService } from '../../main/services/documents/document-service'
+import { BulkService } from '../../main/services/bulk/bulk-service'
+import {
+  validateBulkCancelRequest,
+  validateBulkDeleteRequest,
+  validateBulkPreviewRequest,
+  validateBulkUpdateRequest
+} from '../../main/ipc/bulk'
+import { DatabaseAdminService } from '../../main/services/database-admin/database-admin-service'
 import { ExplorerService } from '../../main/services/explorer/explorer-service'
+import { SchemaService } from '../../main/services/schema/schema-service'
+import { validateSchemaSampleRequest } from '../../main/ipc/schema'
 import type { QueryService } from '../../main/services/query/query-service'
 import type { AccessStore } from '../access/access-store'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH } from '../config'
@@ -61,6 +79,7 @@ import { validateUploadRequest } from '../uploads/upload-store'
 import type { UserData, UserDataRegistry } from '../users/user-data'
 import type { SocketHub } from '../ws/socket-hub'
 import { requireUser, type ServerRegistrar } from './server-registrar'
+import { registerServerHistoryLibraryIpc } from './history-library-ipc'
 
 export interface ServerIpcDeps {
   version: string
@@ -255,6 +274,27 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       typedConfirmationRequired: (connectionId) =>
         connections.store.require(connectionId).appearance.typedConfirmation
     })
+  // Bulk changes: one service per user, so that `bulk:cancel` only reaches the user's own
+  // operations. Write access is checked by policy.
+  const bulkServices = new Map<string, BulkService>()
+  const bulk = (event: InvokeEventLike): BulkService => {
+    const sub = requireUser(event).user.sub
+    let service = bulkServices.get(sub)
+    if (!service) {
+      service = new BulkService(shared.providerFor(sub), {
+        typedConfirmationRequired: (connectionId) =>
+          connections.store.require(connectionId).appearance.typedConfirmation
+      })
+      bulkServices.set(sub, service)
+    }
+    return service
+  }
+  // Indexes: read or write access checked by policy (list is read, the rest write).
+  const indexes = (event: InvokeEventLike): IndexService =>
+    new IndexService(shared.providerFor(requireUser(event).user.sub), {
+      typedConfirmationRequired: (connectionId) =>
+        connections.store.require(connectionId).appearance.typedConfirmation
+    })
 
   /** Uploaded files referenced by a configuration must exist. */
   const checkUploads = async (config: ConnectionConfig): Promise<void> => {
@@ -294,6 +334,9 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     async (patch, event) => (await userData(event)).settings.set(patch),
     validateSettingsPatch
   )
+
+  // query history and saved queries (per user)
+  registerServerHistoryLibraryIpc(registrar, { users, hub })
 
   // dialog: refused by policy; uploads replace local paths.
   registrar.handle(
@@ -387,6 +430,13 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.explorer.estimatedCount,
     (ref, event) => explorer(event).estimatedCount(ref),
     validateCollectionRef
+  )
+  // schema sample for autocompletion (read access checked by policy)
+  registrar.handle(
+    IPC.schema.sample,
+    (request, event) =>
+      new SchemaService(shared.providerFor(requireUser(event).user.sub)).sample(request),
+    validateSchemaSampleRequest
   )
 
   // windows: one per browser tab. New windows are opened by the browser itself.
@@ -527,5 +577,65 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.documents.delete,
     (request, event) => documents(event).delete(request),
     validateDeleteDocumentsRequest
+  )
+  registrar.handle(
+    IPC.documents.paste,
+    (request, event) => documents(event).paste(request),
+    validatePasteDocumentsRequest
+  )
+
+  // bulk changes (write access checked by policy; cancel only the user's own operations)
+  registrar.handle(
+    IPC.bulk.preview,
+    (request, event) => bulk(event).preview(request),
+    validateBulkPreviewRequest
+  )
+  registrar.handle(
+    IPC.bulk.update,
+    (request, event) => bulk(event).update(request),
+    validateBulkUpdateRequest
+  )
+  registrar.handle(
+    IPC.bulk.delete,
+    (request, event) => bulk(event).delete(request),
+    validateBulkDeleteRequest
+  )
+  registrar.handle(
+    IPC.bulk.cancel,
+    ({ operationId }, event) => bulk(event).cancel(operationId),
+    validateBulkCancelRequest
+  )
+
+  // databases and collections (write access checked by policy; typed confirmation from the
+  // shared configuration)
+  registerDatabaseAdminIpc(
+    registrar,
+    (event) =>
+      new DatabaseAdminService(shared.providerFor(requireUser(event).user.sub), {
+        typedConfirmationRequired: (connectionId) =>
+          connections.store.require(connectionId).appearance.typedConfirmation
+      })
+  )
+
+  // indexes (read / write access checked by policy)
+  registrar.handle(
+    IPC.indexes.list,
+    (ref, event) => indexes(event).list(ref),
+    validateCollectionRef
+  )
+  registrar.handle(
+    IPC.indexes.create,
+    (request, event) => indexes(event).create(request),
+    validateCreateIndexRequest
+  )
+  registrar.handle(
+    IPC.indexes.drop,
+    (request, event) => indexes(event).drop(request),
+    validateDropIndexRequest
+  )
+  registrar.handle(
+    IPC.indexes.setHidden,
+    (request, event) => indexes(event).setHidden(request),
+    validateSetIndexHiddenRequest
   )
 }

@@ -1,0 +1,44 @@
+{
+  "toolbar": {
+    "load": "Load",
+    "loadTooltip": "Load a saved query",
+    "save": "Save",
+    "saveTooltip": "Save the current query",
+    "default": "Default query",
+    "defaultTooltip": "Query filled in and run when this collection is opened",
+    "defaultActive": "Default query is set",
+    "setDefault": "Use the current query as default",
+    "clearDefault": "Remove the default query",
+    "label": "Saved queries"
+  },
+  "save": {
+    "title": "Save query",
+    "name": "Name",
+    "namePlaceholder": "e.g. Failed orders today",
+    "nameRequired": "Enter a name.",
+    "scope": "Available on",
+    "scopeCollection": "This collection ({collection})",
+    "scopeGlobal": "Every collection",
+    "replaces": "A saved query with this name exists: it will be replaced.",
+    "submit": "Save",
+    "cancel": "Cancel",
+    "failed": "The query could not be saved."
+  },
+  "load": {
+    "title": "Load query",
+    "search": "Search saved queries",
+    "list": "Saved queries",
+    "emptyTitle": "No saved queries",
+    "emptyMessage": "Save a query from the toolbar to find it here.",
+    "noMatch": "No saved query matches the search.",
+    "load": "Load",
+    "loadRun": "Load and run",
+    "delete": "Delete…",
+    "close": "Close",
+    "scopeCollection": "This collection",
+    "scopeGlobal": "Global",
+    "deleteTitle": "Delete the saved query?",
+    "deleteMessage": "“{name}” is removed from the saved queries.",
+    "deleteConfirm": "Delete"
+  }
+}

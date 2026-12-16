@@ -27,6 +27,7 @@ import type {
   SavedConnection
 } from './types/connection'
 import type { CollectionRef, DatabaseContents, DatabaseInfo, IndexInfo } from './types/explorer'
+import type { SchemaSample, SchemaSampleRequest } from './types/schema-sample'
 import type {
   CancelRequest,
   CountRequest,
@@ -54,6 +55,31 @@ import type {
   ReplaceDocumentsRequest,
   ReplaceDocumentsResponse
 } from './types/documents'
+import type { PasteDocumentsRequest, PasteDocumentsResponse } from './types/paste'
+import type {
+  BulkCancelRequest,
+  BulkDeleteRequest,
+  BulkDeleteResponse,
+  BulkPreviewRequest,
+  BulkPreviewResponse,
+  BulkUpdateRequest,
+  BulkUpdateResponse
+} from './types/bulk'
+import type {
+  CollectionOptionsInfo,
+  CreateCollectionRequest,
+  DropCollectionRequest,
+  DropDatabaseRequest,
+  RenameCollectionRequest,
+  SetValidationRequest
+} from './types/database-admin'
+import type {
+  CreateIndexRequest,
+  CreateIndexResponse,
+  DropIndexRequest,
+  ListIndexDetailsResponse,
+  SetIndexHiddenRequest
+} from './types/indexes'
 import type {
   AddUserRequest,
   AdminGroup,
@@ -85,6 +111,22 @@ import type {
   SetMcpConnectionSettingsRequest,
   SetMcpEnabledRequest
 } from './types/mcp'
+import type {
+  HistoryChange,
+  HistoryEntry,
+  ImportHistoryRequest,
+  ImportHistoryResponse,
+  NewHistoryEntry,
+  RemoveHistoryEntriesRequest,
+  UpdateHistoryEntryRequest
+} from './types/history'
+import type {
+  DeleteSavedQueryRequest,
+  Library,
+  SaveQueryRequest,
+  SavedQuery,
+  SetDefaultQueryRequest
+} from './types/library'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -121,6 +163,22 @@ export const IPC = {
     get: 'settings:get',
     set: 'settings:set'
   },
+  /** Query history (features/query-history.md), shared by all windows; per user in server mode. */
+  history: {
+    list: 'history:list',
+    add: 'history:add',
+    update: 'history:update',
+    remove: 'history:remove',
+    clear: 'history:clear',
+    import: 'history:import'
+  },
+  /** Saved and default queries (features/saved-queries.md); per user in server mode. */
+  library: {
+    get: 'library:get',
+    save: 'library:save',
+    delete: 'library:delete',
+    setDefault: 'library:setDefault'
+  },
   dialog: {
     openFile: 'dialog:openFile'
   },
@@ -140,6 +198,10 @@ export const IPC = {
     listIndexes: 'explorer:listIndexes',
     /** Estimated number of documents of a collection (status bar). */
     estimatedCount: 'explorer:estimatedCount'
+  },
+  /** Field names sampled from a collection (autocompletion in the query fields). */
+  schema: {
+    sample: 'schema:sample'
   },
   windows: {
     /** This window's id (BrowserWindow id). */
@@ -184,7 +246,35 @@ export const IPC = {
   documents: {
     insert: 'documents:insert',
     replace: 'documents:replace',
-    delete: 'documents:delete'
+    delete: 'documents:delete',
+    /** One batch of pasted documents (features/paste-documents.md). */
+    paste: 'documents:paste'
+  },
+  /** Bulk changes by query (features/bulk-changes.md). */
+  bulk: {
+    preview: 'bulk:preview',
+    update: 'bulk:update',
+    delete: 'bulk:delete',
+    cancel: 'bulk:cancel'
+  },
+  /** Databases and collections (features/database-management.md). */
+  databaseAdmin: {
+    /** Creates a collection, capped collection or view (and so a new database). */
+    createCollection: 'databaseAdmin:createCollection',
+    dropDatabase: 'databaseAdmin:dropDatabase',
+    dropCollection: 'databaseAdmin:dropCollection',
+    renameCollection: 'databaseAdmin:renameCollection',
+    /** Type, capped options, view source and validation rules of a collection. */
+    collectionOptions: 'databaseAdmin:collectionOptions',
+    /** Changes the validation rules (`collMod`). */
+    setValidation: 'databaseAdmin:setValidation'
+  },
+  /** Index management (features/indexes.md). */
+  indexes: {
+    list: 'indexes:list',
+    create: 'indexes:create',
+    drop: 'indexes:drop',
+    setHidden: 'indexes:setHidden'
   },
   /** MCP server (features/mcp-server.md). Server mode only for now. */
   mcp: {
@@ -214,6 +304,14 @@ export const IPC = {
 export const IPC_EVENTS = {
   settings: {
     changed: 'settings:changed'
+  },
+  history: {
+    /** The query history changed (any window; server mode: the user's own tabs). */
+    changed: 'history:changed'
+  },
+  library: {
+    /** Saved or default queries changed (any window; server mode: the user's own tabs). */
+    changed: 'library:changed'
   },
   connections: {
     /** The list of saved connections changed (any window). */
@@ -253,6 +351,18 @@ export interface InvokeContract {
   /** Merges the patch into the current settings; returns the merged, validated result. */
   [IPC.settings.set]: { request: SettingsPatch; response: Settings }
 
+  /** Every entry, newest first. */
+  [IPC.history.list]: { request: void; response: HistoryEntry[] }
+  [IPC.history.add]: { request: NewHistoryEntry; response: HistoryEntry }
+  [IPC.history.update]: { request: UpdateHistoryEntryRequest; response: HistoryEntry }
+  [IPC.history.remove]: { request: RemoveHistoryEntriesRequest; response: void }
+  [IPC.history.clear]: { request: void; response: void }
+  [IPC.history.import]: { request: ImportHistoryRequest; response: ImportHistoryResponse }
+  [IPC.library.get]: { request: void; response: Library }
+  [IPC.library.save]: { request: SaveQueryRequest; response: SavedQuery }
+  [IPC.library.delete]: { request: DeleteSavedQueryRequest; response: void }
+  [IPC.library.setDefault]: { request: SetDefaultQueryRequest; response: void }
+
   /** Native open-file dialog; returns the chosen path or null. */
   [IPC.dialog.openFile]: { request: OpenFileRequest; response: string | null }
 
@@ -272,6 +382,8 @@ export interface InvokeContract {
   [IPC.explorer.listIndexes]: { request: CollectionRef; response: IndexInfo[] }
   /** From collection metadata (fast, no scan); null for views and missing collections. */
   [IPC.explorer.estimatedCount]: { request: CollectionRef; response: number | null }
+  /** `$sample` of the collection: field paths, BSON type names and counts, never values. */
+  [IPC.schema.sample]: { request: SchemaSampleRequest; response: SchemaSample }
 
   [IPC.windows.current]: { request: void; response: { windowId: number } }
   [IPC.windows.open]: { request: OpenWindowRequest; response: void }
@@ -312,6 +424,34 @@ export interface InvokeContract {
   [IPC.documents.replace]: { request: ReplaceDocumentsRequest; response: ReplaceDocumentsResponse }
   /** Deletes by `_id`; requires `confirmName` on connections with typed confirmation. */
   [IPC.documents.delete]: { request: DeleteDocumentsRequest; response: DeleteDocumentsResponse }
+  /** One batch of pasted documents; `confirmName` needed for `replace` on protected connections. */
+  [IPC.documents.paste]: { request: PasteDocumentsRequest; response: PasteDocumentsResponse }
+
+  /** Count and before/after samples of a bulk change; never writes. */
+  [IPC.bulk.preview]: { request: BulkPreviewRequest; response: BulkPreviewResponse }
+  /** updateMany by filter; requires `confirmName` on connections with typed confirmation. */
+  [IPC.bulk.update]: { request: BulkUpdateRequest; response: BulkUpdateResponse }
+  /** deleteMany by filter; requires `confirmName` on connections with typed confirmation. */
+  [IPC.bulk.delete]: { request: BulkDeleteRequest; response: BulkDeleteResponse }
+  /** Stops a running bulk preview or change; resolves even if it already finished. */
+  [IPC.bulk.cancel]: { request: BulkCancelRequest; response: void }
+
+  [IPC.databaseAdmin.createCollection]: { request: CreateCollectionRequest; response: void }
+  /** Requires `confirmName` on connections with typed confirmation. */
+  [IPC.databaseAdmin.dropDatabase]: { request: DropDatabaseRequest; response: void }
+  /** Requires `confirmName` on connections with typed confirmation. */
+  [IPC.databaseAdmin.dropCollection]: { request: DropCollectionRequest; response: void }
+  /** With `dropTarget`, requires `confirmName` (the target) on typed-confirmation connections. */
+  [IPC.databaseAdmin.renameCollection]: { request: RenameCollectionRequest; response: void }
+  [IPC.databaseAdmin.collectionOptions]: { request: CollectionRef; response: CollectionOptionsInfo }
+  [IPC.databaseAdmin.setValidation]: { request: SetValidationRequest; response: void }
+
+  /** Indexes with options, size and usage; empty for views and missing collections. */
+  [IPC.indexes.list]: { request: CollectionRef; response: ListIndexDetailsResponse }
+  [IPC.indexes.create]: { request: CreateIndexRequest; response: CreateIndexResponse }
+  /** Requires `confirmName` on connections with typed confirmation. */
+  [IPC.indexes.drop]: { request: DropIndexRequest; response: void }
+  [IPC.indexes.setHidden]: { request: SetIndexHiddenRequest; response: void }
 
   [IPC.mcp.status]: { request: void; response: McpStatus }
   /** The caller's own personal access tokens. */
@@ -337,6 +477,8 @@ export interface InvokeContract {
 export interface EventContract {
   /** Broadcast to every window after the settings change. */
   [IPC_EVENTS.settings.changed]: Settings
+  [IPC_EVENTS.history.changed]: HistoryChange
+  [IPC_EVENTS.library.changed]: Library
   [IPC_EVENTS.connections.changed]: SavedConnection[]
   [IPC_EVENTS.connections.status]: ConnectionStatus
   [IPC_EVENTS.tabs.removed]: TabRemovedEvent
@@ -368,6 +510,22 @@ export interface MongroveApi {
     set(patch: SettingsPatch): Promise<Settings>
     onChanged(callback: (settings: Settings) => void): Unsubscribe
   }
+  history: {
+    list(): Promise<HistoryEntry[]>
+    add(entry: NewHistoryEntry): Promise<HistoryEntry>
+    update(request: UpdateHistoryEntryRequest): Promise<HistoryEntry>
+    remove(ids: string[]): Promise<void>
+    clear(): Promise<void>
+    import(request: ImportHistoryRequest): Promise<ImportHistoryResponse>
+    onChanged(callback: (change: HistoryChange) => void): Unsubscribe
+  }
+  library: {
+    get(): Promise<Library>
+    save(request: SaveQueryRequest): Promise<SavedQuery>
+    delete(id: string): Promise<void>
+    setDefault(request: SetDefaultQueryRequest): Promise<void>
+    onChanged(callback: (library: Library) => void): Unsubscribe
+  }
   dialog: {
     openFile(request: OpenFileRequest): Promise<string | null>
   }
@@ -388,6 +546,9 @@ export interface MongroveApi {
     databaseContents(ref: DatabaseRef): Promise<DatabaseContents>
     listIndexes(ref: CollectionRef): Promise<IndexInfo[]>
     estimatedCount(ref: CollectionRef): Promise<number | null>
+  }
+  schema: {
+    sample(request: SchemaSampleRequest): Promise<SchemaSample>
   }
   windows: {
     current(): Promise<{ windowId: number }>
@@ -427,6 +588,27 @@ export interface MongroveApi {
     insert(request: InsertDocumentsRequest): Promise<InsertDocumentsResponse>
     replace(request: ReplaceDocumentsRequest): Promise<ReplaceDocumentsResponse>
     delete(request: DeleteDocumentsRequest): Promise<DeleteDocumentsResponse>
+    paste(request: PasteDocumentsRequest): Promise<PasteDocumentsResponse>
+  }
+  bulk: {
+    preview(request: BulkPreviewRequest): Promise<BulkPreviewResponse>
+    update(request: BulkUpdateRequest): Promise<BulkUpdateResponse>
+    delete(request: BulkDeleteRequest): Promise<BulkDeleteResponse>
+    cancel(operationId: string): Promise<void>
+  }
+  databaseAdmin: {
+    createCollection(request: CreateCollectionRequest): Promise<void>
+    dropDatabase(request: DropDatabaseRequest): Promise<void>
+    dropCollection(request: DropCollectionRequest): Promise<void>
+    renameCollection(request: RenameCollectionRequest): Promise<void>
+    collectionOptions(ref: CollectionRef): Promise<CollectionOptionsInfo>
+    setValidation(request: SetValidationRequest): Promise<void>
+  }
+  indexes: {
+    list(ref: CollectionRef): Promise<ListIndexDetailsResponse>
+    create(request: CreateIndexRequest): Promise<CreateIndexResponse>
+    drop(request: DropIndexRequest): Promise<void>
+    setHidden(request: SetIndexHiddenRequest): Promise<void>
   }
   /** Server mode only for now: every call rejects in the desktop app. */
   mcp: {

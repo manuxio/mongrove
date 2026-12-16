@@ -31,6 +31,11 @@ describe('tab snapshots', () => {
     ).toEqual({ tab: t, state: { x: 1 } })
   })
 
+  it('round-trips an indexes tab', () => {
+    const t: Tab = { ...tab('a'), kind: 'indexes' }
+    expect(parseSnapshot({ tab: tabToJson(t), state: null })).toEqual({ tab: t, state: null })
+  })
+
   it('drops invalid or unknown tabs', () => {
     const good = { tab: tabToJson(tab('a')), state: null }
     const list = [

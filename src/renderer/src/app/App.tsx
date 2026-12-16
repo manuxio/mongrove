@@ -1,6 +1,7 @@
 import { ErrorBoundary } from '../components/ui/ErrorBoundary'
 import { SessionEndedNotice } from '../features/account/SessionEndedNotice'
 import { AdminDialog } from '../features/admin/AdminDialog'
+import { PasteDialogHost } from '../features/documents/paste/PasteDialogHost'
 import { ConnectionManager } from '../features/connections/ConnectionManager'
 import { McpConfirmDialog } from '../features/mcp/McpConfirmDialog'
 import { McpUserDialog } from '../features/mcp/McpUserDialog'
@@ -23,6 +24,7 @@ export function App(): React.JSX.Element {
       <McpUserDialog />
       <McpConfirmDialog />
       <SessionEndedNotice />
+      <PasteDialogHost />
     </ErrorBoundary>
   )
 }

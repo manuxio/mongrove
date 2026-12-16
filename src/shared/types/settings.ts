@@ -1,5 +1,6 @@
 import type { CurrentUser } from './auth'
 import type { CopyFormat } from './documents'
+import { DEFAULT_HISTORY_LIMIT } from './history'
 import type { LanguageCode } from '../locales/languages'
 
 export type LanguageSetting = 'system' | LanguageCode
@@ -42,6 +43,8 @@ export interface QuerySettings {
   countInBackground: boolean
   /** Text format of copied documents (features/document-editing.md, "Copy"). */
   copyFormat: CopyFormat
+  /** Query history entries kept (features/query-history.md). One of HISTORY_LIMITS. */
+  historyLimit: number
 }
 
 export const RESTORE_TABS_MODES = ['ask', 'always', 'never'] as const
@@ -78,7 +81,8 @@ export const DEFAULT_QUERY_SETTINGS: QuerySettings = {
   pageSize: 50,
   defaultTimeoutMs: 60000,
   countInBackground: true,
-  copyFormat: 'shell'
+  copyFormat: 'shell',
+  historyLimit: DEFAULT_HISTORY_LIMIT
 }
 
 export const DEFAULT_RECONNECT_SETTINGS: ReconnectSettings = {

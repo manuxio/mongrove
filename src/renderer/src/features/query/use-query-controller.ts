@@ -6,11 +6,22 @@ import type { CollectionRef } from '@shared/types/explorer'
 import type { QueryText, ShellParseResult } from '@shared/types/query'
 import { guarded } from '../documents/guard'
 import type { QueryTab } from '../tabs/types'
-import { runCount, runExplain, runFind, stopOperations, validateFields } from './actions'
+import { consumeSkipRecord, recordHistory } from '../history/record'
+import { useHistoryStore } from '../history/history-store'
+import { queryToFields, recentQueries, sameFields, stepIndex } from '../history/history-model'
+import {
+  SHELL_FIELDS,
+  runCount,
+  runExplain,
+  runFind,
+  stopOperations,
+  validateFields
+} from './actions'
 import {
   knownTotal,
   parseCountField,
   parseTimeoutField,
+  toQueryText,
   type OperationError,
   type QueryFields,
   type QueryTabState
@@ -43,6 +54,8 @@ export interface QueryController {
   state: QueryTabState
   target: CollectionRef
   validation: FieldValidation
+  /** The typed query when it is valid (Save query, default query), else null. */
+  validQuery: QueryText | null
   setFields: (patch: Partial<QueryFields>) => void
   update: (reducer: (state: QueryTabState) => QueryTabState) => void
   /** Runs the typed query from the first page, then counts in the background. */
@@ -61,6 +74,90 @@ export interface QueryController {
   stop: () => void
   stopCount: () => void
   stopExplain: () => void
+  /** Puts a query (history, saved query) in the fields; `run` runs it at once. */
+  loadQuery: (query: QueryText, options?: { run?: boolean }) => void
+  /**
+   * Alt+↑ (1, older) / Alt+↓ (-1, newer): the previous queries run on this collection.
+   * Returns false when there is nothing further in that direction.
+   */
+  stepHistory: (direction: 1 | -1) => boolean
+}
+
+/** Alt+↑ / Alt+↓ position per tab: the queries stepped through and the text typed before. */
+interface HistoryStep {
+  index: number
+  draft: QueryFields
+  queries: QueryText[]
+}
+const historySteps = new Map<string, HistoryStep>()
+
+/** Records a find in the history once it ended (not when superseded or stopped). */
+function recordFind(tabId: string, target: CollectionRef, query: QueryText): void {
+  const find = getQueryTab(tabId).find
+  if (find.request?.query !== query) return
+  if (find.status === 'done' && find.result) {
+    void recordHistory({
+      type: 'find',
+      ...target,
+      query,
+      durationMs: find.result.durationMs,
+      resultCount: find.result.documents.length,
+      hasMore: find.result.hasMore
+    })
+  } else if (find.status === 'error' && find.error) {
+    void recordHistory({ type: 'find', ...target, query, error: find.error })
+  }
+}
+
+function recordCount(tabId: string, target: CollectionRef, query: QueryText): void {
+  const count = getQueryTab(tabId).count
+  if (count.query !== query) return
+  if (count.status === 'done') {
+    void recordHistory({
+      type: 'count',
+      ...target,
+      query,
+      durationMs: count.durationMs,
+      resultCount: count.value
+    })
+  } else if (count.status === 'error' && count.error) {
+    void recordHistory({ type: 'count', ...target, query, error: count.error })
+  }
+}
+
+function recordExplain(tabId: string, target: CollectionRef, query: QueryText): void {
+  const explain = getQueryTab(tabId).explain
+  if (explain.query !== query) return
+  if (explain.status === 'done' && explain.result) {
+    void recordHistory({
+      type: 'explain',
+      ...target,
+      query,
+      durationMs: explain.result.summary.executionTimeMs,
+      resultCount: explain.result.summary.docsReturned
+    })
+  } else if (explain.status === 'error' && explain.error) {
+    void recordHistory({ type: 'explain', ...target, query, error: explain.error })
+  }
+}
+
+/** A run refused because a shell field does not parse is recorded as failed. */
+function recordInvalid(type: 'find' | 'count', fields: QueryFields, target: CollectionRef): void {
+  const { results } = validateFields(fields)
+  const failed = SHELL_FIELDS.map((name) => results[name]).find((result) => !result.ok)
+  if (!failed || failed.ok) return
+  void recordHistory({
+    type,
+    ...target,
+    query: {
+      filter: fields.filter,
+      projection: fields.projection,
+      sort: fields.sort,
+      skip: parseCountField(fields.skip) ?? 0,
+      limit: parseCountField(fields.limit) ?? 0
+    },
+    error: { code: failed.error.code, message: '' }
+  })
 }
 
 /** State and commands of a query tab. */
@@ -110,8 +207,14 @@ export function useQueryController(tab: QueryTab): QueryController {
   }, [tabId])
 
   const run = useCallback(() => {
+    // The automatic run of a collection just opened from the tree is not recorded.
+    const record = !consumeSkipRecord(tabId)
+    historySteps.delete(tabId)
     const query = currentQuery()
-    if (!query) return
+    if (!query) {
+      if (record) recordInvalid('find', getQueryTab(tabId).fields, target)
+      return
+    }
     const current = getQueryTab(tabId)
     if (current.resultTab === 'code') {
       updateQueryTab(tabId, (s) => ({ ...s, resultTab: 'result' }))
@@ -119,13 +222,18 @@ export function useQueryController(tab: QueryTab): QueryController {
     // Settings › "Count all matching documents in the background" (on by default).
     const countAfter = useSettingsStore.getState().settings?.query.countInBackground ?? true
     guarded(tabId, 'navigate', () => {
-      void runFind(tabId, target, query, 0, getQueryTab(tabId).pageSize, { countAfter })
+      const done = runFind(tabId, target, query, 0, getQueryTab(tabId).pageSize, { countAfter })
+      if (record) void done.then(() => recordFind(tabId, target, query))
     })
   }, [currentQuery, tabId, target])
 
   const runCountOnly = useCallback(() => {
     const query = currentQuery()
-    if (query) void runCount(tabId, target, query)
+    if (!query) {
+      recordInvalid('count', getQueryTab(tabId).fields, target)
+      return
+    }
+    void runCount(tabId, target, query).then(() => recordCount(tabId, target, query))
   }, [currentQuery, tabId, target])
 
   const shown = useCallback(() => {
@@ -172,17 +280,61 @@ export function useQueryController(tab: QueryTab): QueryController {
 
   const explain = useCallback(() => {
     const query = getQueryTab(tabId).find.result?.query ?? currentQuery()
-    if (query) void runExplain(tabId, target, query)
+    if (query) {
+      void runExplain(tabId, target, query).then(() => recordExplain(tabId, target, query))
+    }
   }, [currentQuery, tabId, target])
 
   const stop = useCallback(() => stopOperations(tabId), [tabId])
   const stopCount = useCallback(() => stopOperations(tabId, 'count'), [tabId])
   const stopExplain = useCallback(() => stopOperations(tabId, 'explain'), [tabId])
 
+  const loadQuery = useCallback(
+    (query: QueryText, options: { run?: boolean } = {}) => {
+      historySteps.delete(tabId)
+      updateQueryTab(tabId, (s) => ({ ...s, fields: queryToFields(query) }))
+      if (options.run) run()
+    },
+    [tabId, run]
+  )
+
+  const stepHistory = useCallback(
+    (direction: 1 | -1): boolean => {
+      const fields = getQueryTab(tabId).fields
+      let step = historySteps.get(tabId)
+      const fieldsAt = (current: HistoryStep, index: number): QueryFields => {
+        const query = index === -1 ? undefined : current.queries[index]
+        return query ? queryToFields(query) : current.draft
+      }
+      const shown = step ? fieldsAt(step, step.index) : null
+      // Typing after stepping starts again from the newest query.
+      if (!step || !shown || !sameFields(shown, fields)) {
+        const queries = recentQueries(useHistoryStore.getState().entries, target)
+          .map((entry) => entry.query)
+          .filter((query): query is QueryText => query !== null)
+        step = { index: -1, draft: fields, queries }
+      }
+      let next = stepIndex(step.index, direction, step.queries.length)
+      // Skip a query equal to what is already in the fields.
+      while (next !== null && next >= 0) {
+        const candidate = step.queries[next]
+        if (!candidate || !sameFields(queryToFields(candidate), fields)) break
+        next = stepIndex(next, direction, step.queries.length)
+      }
+      if (next === null) return false
+      const nextFields = fieldsAt(step, next)
+      historySteps.set(tabId, { ...step, index: next })
+      updateQueryTab(tabId, (s) => ({ ...s, fields: nextFields }))
+      return true
+    },
+    [tabId, target]
+  )
+
   return {
     state,
     target,
     validation,
+    validQuery: validation.valid ? toQueryText(state.fields) : null,
     setFields,
     update,
     run,
@@ -195,7 +347,9 @@ export function useQueryController(tab: QueryTab): QueryController {
     explain,
     stop,
     stopCount,
-    stopExplain
+    stopExplain,
+    loadQuery,
+    stepHistory
   }
 }
 
