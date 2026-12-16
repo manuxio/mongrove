@@ -24,6 +24,7 @@ import { mongoshRuntimeVersion } from '../services/shell/runtime-version'
 import { ShellService } from '../services/shell/shell-service'
 import { utilityLauncher } from '../services/shell/utility-launcher'
 import { WindowManager } from '../windows/window-manager'
+import { electronTransferFiles } from './connection-transfer-files'
 import { electronFileDialogs } from './dialog'
 import { DesktopFilePorts } from '../services/import-export/file-ports'
 import { ImportExportService } from '../services/import-export/import-export-service'
@@ -126,6 +127,7 @@ export function registerIpc({
     windows: windowManager,
     sessions: sessionService,
     ...electronFileDialogs(grants),
+    transferFiles: electronTransferFiles,
     registrar: createElectronRegistrar(trust),
     broadcast: broadcastToAllWindows,
     getAppInfo

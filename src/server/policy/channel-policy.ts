@@ -85,6 +85,14 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.connections.disconnect]: 'user',
   [IPC.connections.statuses]: 'user',
 
+  // Connection import and export (features/connection-import-export.md): connections are
+  // owned by the server and managed by admins. The browser reads files itself: no native
+  // dialog. Passwords are never exported in server mode (checked by the handler).
+  [IPC.connectionTransfer.openImportFile]: 'denied',
+  [IPC.connectionTransfer.preview]: 'admin',
+  [IPC.connectionTransfer.apply]: 'admin',
+  [IPC.connectionTransfer.export]: 'admin',
+
   [IPC.explorer.listDatabases]: read(byConnectionId),
   [IPC.explorer.databaseContents]: read(byConnectionId),
   [IPC.explorer.listIndexes]: read(byConnectionId),

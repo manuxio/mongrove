@@ -78,3 +78,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Server status and current operations](server-status.md) | implemented | server-status |
 | [Profiler and slow queries](profiler.md) | implemented | server-status |
 | [Index suggestions for collection scans](index-suggestions.md) | implemented | query |
+| [Connection import and export](connection-import-export.md) | implemented | connections |

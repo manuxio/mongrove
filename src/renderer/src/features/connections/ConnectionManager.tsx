@@ -23,6 +23,11 @@ import { SafetyAppearance } from './SafetyAppearance'
 import { useConnectionsStore, useSavedConnection } from './store'
 import { UnsavedChangesDialog } from './UnsavedChangesDialog'
 import { randomId } from '@renderer/lib/random-id'
+import type { ImportFormatHint } from '@shared/types/connection-transfer'
+import { ExportDialog } from './transfer/ExportDialog'
+import { ImportDialog } from './transfer/ImportDialog'
+import { MissingSecretsDialog } from './transfer/MissingSecretsDialog'
+import { hasMissingSecrets } from './transfer/missing-secrets'
 
 /** The pieces of the connection manager, laid out by its container. */
 export interface ConnectionManagerParts {
@@ -58,6 +63,7 @@ export function ConnectionManagerPanel({
   children
 }: ConnectionManagerPanelProps): React.JSX.Element {
   const { t } = useTranslation('connections')
+  const { t: tt } = useTranslation('connectionTransfer')
   const errorText = useErrorText()
   const canManage = useCanManageConnections()
   const init = useConnectionsStore((state) => state.init)
@@ -67,6 +73,9 @@ export function ConnectionManagerPanel({
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [dialogTarget, setDialogTarget] = useState<ConnectionDialogTarget | null>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
+  const [importFormat, setImportFormat] = useState<ImportFormatHint | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [secretsFor, setSecretsFor] = useState<SavedConnection | null>(null)
   const [connectingId, setConnectingId] = useState<string | null>(null)
   const [connectError, setConnectError] = useState<{ id: string; text: string } | null>(null)
   // Action waiting for Save / Discard / Cancel because the panel has unsaved changes.
@@ -115,6 +124,13 @@ export function ConnectionManagerPanel({
     if (connection) setDialogTarget({ mode: 'edit', connection })
   }
 
+  /** Asks first for the secrets an imported connection lacks (managers only). */
+  const requestConnect = (id: string): void => {
+    const connection = useConnectionsStore.getState().saved.find((c) => c.config.id === id)
+    if (canManage && connection && hasMissingSecrets(connection)) setSecretsFor(connection)
+    else void connect(id)
+  }
+
   const connect = async (id: string): Promise<void> => {
     setConnectingId(id)
     setConnectError(null)
@@ -136,7 +152,7 @@ export function ConnectionManagerPanel({
 
   const onSaved = (connection: SavedConnection, andConnect: boolean): void => {
     setChosenId(connection.config.id)
-    if (andConnect) void connect(connection.config.id)
+    if (andConnect) requestConnect(connection.config.id)
   }
 
   const newConnection = (): void =>
@@ -144,6 +160,13 @@ export function ConnectionManagerPanel({
 
   const headerActions = canManage ? (
     <>
+      <Button onClick={() => guard(() => setImportFormat('studio3t'))}>
+        {tt('header.importStudio3t')}
+      </Button>
+      <Button onClick={() => guard(() => setImportFormat('auto'))}>{tt('header.import')}</Button>
+      <Button onClick={() => guard(() => setExportOpen(true))} disabled={saved.length === 0}>
+        {tt('header.export')}
+      </Button>
       <Button onClick={() => guard(() => setPasteOpen(true))}>{t('manager.pasteUri')}</Button>
       <Button variant="primary" onClick={newConnection}>
         {t('manager.newConnection')}
@@ -161,7 +184,7 @@ export function ConnectionManagerPanel({
           onSelect={(id) => {
             if (id !== selectedId) guard(() => setChosenId(id))
           }}
-          onConnect={(id) => guard(() => void connect(id))}
+          onConnect={(id) => guard(() => requestConnect(id))}
         />
         <p className="border-t border-border px-4 py-3 text-ui-sm break-words text-fg-muted">
           {t('manager.hint')}
@@ -184,7 +207,7 @@ export function ConnectionManagerPanel({
                 connecting={connectingId === selected.config.id}
                 error={connectError?.id === selected.config.id ? connectError.text : null}
                 guard={guard}
-                onConnect={() => guard(() => void connect(selected.config.id))}
+                onConnect={() => guard(() => requestConnect(selected.config.id))}
                 onEdit={() => guard(() => openEdit(selected.config.id))}
                 onDuplicated={(copy) => setChosenId(copy.config.id)}
                 onDeleted={() => setChosenId(null)}
@@ -240,6 +263,22 @@ export function ConnectionManagerPanel({
             open={pasteOpen}
             onOpenChange={setPasteOpen}
             onParsed={(config, secrets) => openCreate(config, secrets)}
+          />
+          <ImportDialog
+            format={importFormat}
+            onClose={() => setImportFormat(null)}
+            onImported={(ids) => {
+              if (ids[0]) setChosenId(ids[0])
+            }}
+          />
+          <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+          <MissingSecretsDialog
+            connection={secretsFor}
+            onCancel={() => setSecretsFor(null)}
+            onConnect={(id) => {
+              setSecretsFor(null)
+              void connect(id)
+            }}
           />
         </>
       )}

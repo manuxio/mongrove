@@ -138,6 +138,13 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       onChanged: (callback) => subscribe(IPC_EVENTS.connections.changed, callback),
       onStatus: (callback) => subscribe(IPC_EVENTS.connections.status, callback)
     },
+    connectionTransfer: {
+      // No native dialog in the browser: the page reads the file and calls `preview`.
+      openImportFile: () => Promise.resolve(null),
+      preview: (request) => invoke(IPC.connectionTransfer.preview, request),
+      apply: (request) => invoke(IPC.connectionTransfer.apply, request),
+      export: (request) => invoke(IPC.connectionTransfer.export, request)
+    },
     explorer: {
       listDatabases: (connectionId) => invoke(IPC.explorer.listDatabases, { connectionId }),
       databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),

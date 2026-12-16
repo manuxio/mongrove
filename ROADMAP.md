@@ -101,8 +101,8 @@ See `features/server-mode.md`.
 - [x] Current operations with filter and Kill
 - [x] Index suggestion when a query does a COLLSCAN (from Explain and server status)
 - [x] Profiler and slow query view
-- [ ] Import connections from Studio 3T
-- [ ] Import/export connections (list of URIs, JSON file without secrets)
+- [x] Import connections from Studio 3T
+- [x] Import/export connections (list of URIs, JSON file without secrets)
 
 ## Phase 5c — MCP server
 - [x] MCP server in main (Streamable HTTP on 127.0.0.1 with token) and stdio launcher

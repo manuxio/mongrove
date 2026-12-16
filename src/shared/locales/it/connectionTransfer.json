@@ -1,0 +1,100 @@
+{
+  "header": {
+    "importStudio3t": "Importa da Studio 3T",
+    "import": "Importa…",
+    "export": "Esporta…"
+  },
+  "import": {
+    "title": "Importa connessioni",
+    "titleStudio3t": "Importa da Studio 3T",
+    "intro": "Importa un file di connessioni di Mongrove, un'esportazione delle connessioni di Studio 3T o un elenco di stringhe di connessione. Vedrai cosa è stato trovato prima che venga salvato qualcosa.",
+    "introStudio3t": "In Studio 3T apri il Connection Manager, seleziona le connessioni ed esportale in un file JSON, poi scegli quel file qui. Le password sono cifrate da Studio 3T e non vengono mai importate: ti verranno chieste quando ti connetti. La lettura di questo formato è al meglio delle possibilità: controlla l'anteprima.",
+    "chooseFile": "Scegli file…",
+    "reading": "Lettura…",
+    "pasteLabel": "Oppure incolla stringhe di connessione",
+    "pasteHint": "Una stringa di connessione mongodb:// o mongodb+srv:// per riga. Le righe che iniziano con # sono commenti; un commento subito prima di una stringa di connessione le dà il nome.",
+    "pastePlaceholder": "# Locale\nmongodb://localhost:27017",
+    "previewButton": "Anteprima",
+    "tooLarge": "Il file supera 1 MiB.",
+    "cancel": "Annulla",
+    "format": {
+      "uriList": "Stringhe di connessione",
+      "mongrove": "File di connessioni di Mongrove",
+      "studio3t": "Esportazione di Studio 3T (al meglio delle possibilità)"
+    },
+    "found": "{count, plural, =0 {Nessuna connessione trovata} one {# connessione trovata} other {# connessioni trovate}}",
+    "foundIn": "{format} · {fileName}",
+    "empty": "Non è stata trovata nessuna connessione.",
+    "listLabel": "Connessioni trovate",
+    "selectAll": "Seleziona tutto",
+    "selectNone": "Deseleziona tutto",
+    "selectItem": "Importa {name}",
+    "duplicateByName": "Già salvata come «{name}» (stesso nome).",
+    "duplicateByHost": "Già salvata come «{name}» (stessi host).",
+    "resolution": "Cosa fare con {name}",
+    "resolutions": {
+      "skip": "Salta",
+      "rename": "Importa come copia",
+      "replace": "Sostituisci"
+    },
+    "problemsTitle": "{count, plural, one {# voce non importata} other {# voci non importate}}",
+    "problemLine": "Riga {line, number}: {reason}",
+    "problemEntry": "Voce {entry, number}: {reason}",
+    "problemField": "{reason} ({field})",
+    "back": "Indietro",
+    "submit": "{count, plural, =0 {Importa} one {Importa # connessione} other {Importa # connessioni}}",
+    "importing": "Importazione…",
+    "summary": "Importate: {imported, number} · Sostituite: {replaced, number} · Saltate: {skipped, number}",
+    "close": "Chiudi"
+  },
+  "warnings": {
+    "passwordMissing": "Password non importata: ti verrà chiesta quando ti connetti.",
+    "sshPasswordMissing": "Password SSH non importata: ti verrà chiesta quando ti connetti.",
+    "sshPassphraseMissing": "Passphrase della chiave SSH non importata: aggiungila nelle impostazioni della connessione se la chiave ne ha bisogno.",
+    "tlsPassphraseMissing": "Passphrase della chiave del certificato non importata: aggiungila nelle impostazioni della connessione.",
+    "passwordIncluded": "La stringa di connessione contiene una password: verrà salvata cifrata.",
+    "unsupportedOption": "Opzioni non supportate, ignorate: {detail}",
+    "unsupportedAuth": "Metodo di autenticazione non supportato ({detail}): importata senza autenticazione.",
+    "fileDropped": "File non disponibile qui, rimosso: {field}.",
+    "sshDisabled": "Tunnel SSH disattivato: scegli di nuovo la chiave privata, poi riattivalo."
+  },
+  "fileFields": {
+    "caFile": "file CA",
+    "certificateFile": "certificato client",
+    "keyFile": "chiave client",
+    "sshKey": "chiave privata SSH"
+  },
+  "export": {
+    "title": "Esporta connessioni",
+    "format": "Formato",
+    "formats": {
+      "mongrove": "File Mongrove (JSON)",
+      "uriList": "Stringhe di connessione"
+    },
+    "mongroveHint": "Tutte le impostazioni delle connessioni, senza password né passphrase. Importalo in Mongrove su un altro computer o condividilo con il tuo team.",
+    "uriListHint": "Una stringa di connessione per riga, con il nome come commento. I nomi utente sono inclusi; tunnel SSH, ambiente e colori non si possono scrivere in una stringa di connessione.",
+    "sshNote": "{count, plural, one {# connessione selezionata usa} other {# connessioni selezionate usano}} un tunnel SSH, che non fa parte di una stringa di connessione.",
+    "includePasswords": "Includi le password",
+    "includePasswordsHint": "Scrive le password salvate nelle stringhe di connessione.",
+    "passwordsWarning": "Il file conterrà password in chiaro. Conservalo al sicuro ed eliminalo quando non ti serve più.",
+    "selected": "{count, number} di {total, number} selezionate",
+    "listLabel": "Connessioni da esportare",
+    "selectAll": "Seleziona tutto",
+    "selectNone": "Deseleziona tutto",
+    "cancel": "Annulla",
+    "submit": "{count, plural, =0 {Esporta} one {Esporta # connessione} other {Esporta # connessioni}}",
+    "exporting": "Esportazione…",
+    "saved": "{count, plural, one {# connessione esportata} other {# connessioni esportate}} in {fileName}.",
+    "downloaded": "{count, plural, one {# connessione esportata} other {# connessioni esportate}}: {fileName} è stato scaricato.",
+    "close": "Chiudi"
+  },
+  "secrets": {
+    "title": "Credenziali per {name}",
+    "intro": "Questa connessione non ha una password salvata. Inseriscila per connetterti: viene salvata cifrata.",
+    "password": "Password per {user}",
+    "sshPassword": "Password SSH per {user}",
+    "connectWithout": "Connetti senza",
+    "cancel": "Annulla",
+    "saveAndConnect": "Salva e connetti"
+  }
+}

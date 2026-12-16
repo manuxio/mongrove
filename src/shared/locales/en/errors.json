@@ -27,6 +27,19 @@
   "secrets": {
     "unavailable": "Passwords cannot be saved because the system's secure storage is unavailable."
   },
+  "transfer": {
+    "tooLarge": "The file is larger than 1 MiB.",
+    "tooMany": "The file has more than 500 connections.",
+    "invalidJson": "The file is not valid JSON.",
+    "notMongroveFile": "This is not a Mongrove connections file.",
+    "unsupportedVersion": "This connections file was written by a newer version of Mongrove.",
+    "invalidEntry": "The connection settings are not valid.",
+    "noHost": "No host or connection string.",
+    "previewExpired": "This preview expired. Open the file again.",
+    "credentialsNotAllowed": "Passwords cannot be exported here.",
+    "unreadableFile": "The file could not be read.",
+    "unwritableFile": "The file could not be written."
+  },
   "uri": {
     "invalidScheme": "The connection string must start with mongodb:// or mongodb+srv://.",
     "noHost": "The connection string has no host.",
