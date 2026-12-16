@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SavedConnection } from '@shared/types/connection'
 import type { ShellTab } from '../tabs/types'
-import type { ShellEditorHandle } from './editor/types'
+import type { ShellEditorCompletion, ShellEditorHandle } from './editor/types'
 import {
+  completeShellCode,
   fetchMoreResults,
   restartShell,
   runShellCode,
@@ -48,6 +49,8 @@ export interface ShellController {
   /** Starts the session again after it failed to start or was lost. */
   start: () => void
   more: (resultId: string) => void
+  /** Autocompletion for the editor. */
+  getCompletions: (codeBeforeCursor: string) => Promise<ShellEditorCompletion[]>
 }
 
 /**
@@ -121,6 +124,8 @@ export function useShellController(
     [database, tabId]
   )
 
+  const getCompletions = useCallback((code: string) => completeShellCode(tabId, code), [tabId])
+
   return {
     tabId,
     state,
@@ -136,6 +141,7 @@ export function useShellController(
     stop: () => stopShellRun(tabId),
     restart: () => void restartShell(tabId),
     start,
-    more: (resultId: string) => void fetchMoreResults(tabId, resultId)
+    more: (resultId: string) => void fetchMoreResults(tabId, resultId),
+    getCompletions
   }
 }

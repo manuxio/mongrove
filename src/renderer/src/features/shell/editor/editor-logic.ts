@@ -16,6 +16,21 @@ export function completionReplaceLength(lineBeforeCursor: string, completion: st
   return 0
 }
 
+/**
+ * What the suggestion list shows for a completion: only the part from the word being typed
+ * on (`find`, `address.city`), not the whole expression mongosh returns.
+ */
+export function completionLabel(
+  lineBeforeCursor: string,
+  completion: string,
+  replaceLength: number
+): string {
+  const typedWord = /[\w$]*$/.exec(lineBeforeCursor)?.[0] ?? ''
+  const start = replaceLength - typedWord.length
+  const label = start > 0 && start < completion.length ? completion.slice(start) : completion
+  return label === '' ? completion : label
+}
+
 /** The text of the last line of `code` (the line of the cursor when `code` ends there). */
 export function lastLine(code: string): string {
   return code.slice(code.lastIndexOf('\n') + 1)

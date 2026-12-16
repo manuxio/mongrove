@@ -76,6 +76,7 @@ export function ShellTabView({ tab }: { tab: ShellTab }): React.JSX.Element {
             onRunSelection={() => controller.requestRun('selection')}
             onRunLine={() => controller.requestRun('line')}
             onSelectionChange={controller.setHasSelection}
+            getCompletions={controller.getCompletions}
             ariaLabel={t('editor.label')}
             handleRef={controller.editorRef}
           />

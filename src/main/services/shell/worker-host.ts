@@ -53,9 +53,7 @@ export function runWorker(port: WorkerPort, runtimeVersion: string): void {
         return
       case 'interrupt':
         // Not queued: it must reach the running evaluation.
-        void (runtime?.interrupt() ?? Promise.resolve()).then(() =>
-          port.post({ t: 'interrupted' })
-        )
+        void (runtime?.interrupt() ?? Promise.resolve()).then(() => port.post({ t: 'interrupted' }))
         return
       case 'close':
         void (runtime?.close() ?? Promise.resolve()).finally(() => {

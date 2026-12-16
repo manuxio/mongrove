@@ -80,7 +80,7 @@ See `features/server-mode.md`.
 
 ## Phase 4 — SmartShell
 - [x] mongosh runtime integration per tab
-- [ ] Autocompletion in Monaco
+- [x] Autocompletion in Monaco
 - [ ] History in SmartShell (↑/↓, Ctrl+R)
 - [x] Run all / selection / line, text output + tree/table views
 - [x] "Open query in… → SmartShell"

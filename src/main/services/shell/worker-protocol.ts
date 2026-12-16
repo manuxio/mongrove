@@ -3,11 +3,7 @@
  * structured-clone data; BSON results are already canonical EJSON (`ShellValue`).
  */
 import type { MongoClientOptions } from 'mongodb'
-import type {
-  ShellCompletion,
-  ShellEvaluateResponse,
-  ShellValue
-} from '@shared/types/shell'
+import type { ShellCompletion, ShellEvaluateResponse, ShellValue } from '@shared/types/shell'
 import type { GuardState } from './read-only-guard'
 
 export interface WorkerInit {
