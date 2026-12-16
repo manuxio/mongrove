@@ -21,6 +21,14 @@ import { mongoshRuntimeVersion } from '../services/shell/runtime-version'
 import { ShellService } from '../services/shell/shell-service'
 import { utilityLauncher } from '../services/shell/utility-launcher'
 import { WindowManager } from '../windows/window-manager'
+import { mainT } from '../i18n'
+import { DesktopMcpService } from '../services/mcp/desktop/desktop-mcp-service'
+import { DesktopPrompts } from '../services/mcp/desktop/desktop-prompts'
+import { McpDesktopSettingsStore } from '../services/mcp/desktop/desktop-settings'
+import { historyAuditSink, historyPort } from '../services/mcp/desktop/history-bridge'
+import { mcpPipePath } from '../services/mcp/desktop/pipe-server'
+import { mcpPromptTarget } from '../windows/mcp-prompt-target'
+import type { McpIpcDependencies } from './mcp'
 import { electronShowOpenDialog } from './dialog'
 import { createInvokeListener, type Broadcaster, type IpcRegistrar } from './handler'
 import { registerIpcWith } from './register'
@@ -73,6 +81,7 @@ export interface RegisterIpcOptions {
   sessionService: SessionService
   historyLibrary?: { history: HistoryService; library: LibraryService }
   shell?: ShellIpcDependencies
+  mcp?: McpIpcDependencies
   trust: SenderTrust
 }
 
@@ -99,6 +108,8 @@ export interface SetupMainProcessOptions extends SenderTrust {
   userDataDir: string
   /** Absolute path of the built preload script. */
   preloadPath: string
+  /** The command MCP clients run to reach Mongrove over stdio. */
+  mcpStdioCommand: () => { command: string; args: string[]; env: Record<string, string> }
 }
 
 export interface MainProcessServices {
@@ -108,6 +119,8 @@ export interface MainProcessServices {
   sessionService: SessionService
   /** SmartShell sessions; close them all on quit. */
   shellService: ShellService
+  /** Desktop MCP server; stop it on quit. */
+  mcpService: DesktopMcpService
   /** Removes event wiring (call on quit if needed). */
   dispose: () => void
 }
@@ -171,6 +184,11 @@ export async function setupMainProcess(
     devServerUrl: options.devServerUrl,
     sessions: sessionService
   })
+  const mcp = await createDesktopMcp(options, {
+    connections,
+    history: historyService,
+    windowManager
+  })
   const disposeIpc = registerIpc({
     settingsService,
     connections,
@@ -186,6 +204,7 @@ export async function setupMainProcess(
     sessionService,
     historyLibrary: { history: historyService, library: libraryService },
     shell: { shell: shellService, onStarted: (_owner, event) => watchShellOwner(event.sender?.id) },
+    mcp: { service: mcp.service, prompts: mcp.prompts, connections },
     trust: { rendererDir: options.rendererDir, devServerUrl: options.devServerUrl }
   })
   const stopShellWiring = [
@@ -220,7 +239,65 @@ export async function setupMainProcess(
     stopShellWiring.forEach((stop) => stop())
     disposeIpc()
   }
-  return { settingsService, connections, windowManager, sessionService, shellService, dispose }
+  void mcp.service.start()
+  return {
+    settingsService,
+    connections,
+    windowManager,
+    sessionService,
+    shellService,
+    mcpService: mcp.service,
+    dispose
+  }
+}
+
+/** The desktop MCP server: settings (token in safeStorage), prompts in the windows, history. */
+async function createDesktopMcp(
+  options: SetupMainProcessOptions,
+  deps: { connections: ConnectionServices; history: HistoryService; windowManager: WindowManager }
+): Promise<{ service: DesktopMcpService; prompts: DesktopPrompts }> {
+  const settings = new McpDesktopSettingsStore(options.userDataDir, electronEncryptor())
+  await settings.load()
+  const prompts = new DesktopPrompts({
+    confirm: mcpPromptTarget({
+      windows: deps.windowManager,
+      channel: IPC_EVENTS.mcp.confirmRequest,
+      closedChannel: IPC_EVENTS.mcp.confirmClosed,
+      broadcast: broadcastToAllWindows,
+      notification: (request) => ({
+        title: mainT('mcp:confirm.title', { client: request.client }),
+        body: mainT('mcp:desktop.notification.confirm')
+      })
+    }),
+    approval: mcpPromptTarget({
+      windows: deps.windowManager,
+      channel: IPC_EVENTS.mcp.clientApprovalRequest,
+      closedChannel: IPC_EVENTS.mcp.clientApprovalClosed,
+      broadcast: broadcastToAllWindows,
+      notification: (request) => ({
+        title: mainT('mcp:approval.title', { client: request.client }),
+        body: mainT('mcp:desktop.notification.approval')
+      })
+    })
+  })
+  const { store, manager } = deps.connections
+  const service = new DesktopMcpService({
+    version: app.getVersion(),
+    settings,
+    prompts,
+    connections: {
+      list: () => store.list(),
+      require: (id) => store.require(id),
+      connect: (id) => manager.connect(id),
+      getClient: (id) => manager.getClient(id)
+    },
+    audit: historyAuditSink(deps.history, () => store.list()),
+    history: historyPort(deps.history),
+    pipePath: mcpPipePath(options.userDataDir),
+    stdioCommand: options.mcpStdioCommand,
+    onChange: (status) => broadcastToAllWindows(IPC_EVENTS.mcp.desktopChanged, status)
+  })
+  return { service, prompts }
 }
 
 /** Sends a shell event to the webContents that owns the session, and to nobody else. */

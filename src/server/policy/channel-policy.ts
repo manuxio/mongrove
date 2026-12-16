@@ -162,6 +162,14 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.mcp.listAllCredentials]: 'admin',
   [IPC.mcp.adminRevoke]: 'admin',
   [IPC.mcp.listActivity]: 'admin',
+  // Desktop MCP server (127.0.0.1, bearer token, stdio, client approval): not in server mode.
+  [IPC.mcp.desktopStatus]: 'denied',
+  [IPC.mcp.desktopUpdate]: 'denied',
+  [IPC.mcp.revealToken]: 'denied',
+  [IPC.mcp.rotateToken]: 'denied',
+  [IPC.mcp.revokeClient]: 'denied',
+  [IPC.mcp.answerClientApproval]: 'denied',
+  [IPC.mcp.pendingPrompts]: 'denied',
 
   // SmartShell (features/smartshell.md, rule 6): users with the SmartShell permission
   // (granted by an admin to them or to one of their groups; admins always). Starting also

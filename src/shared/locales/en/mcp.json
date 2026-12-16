@@ -205,5 +205,89 @@
       "size": "Size",
       "ms": "{value} ms"
     }
+  },
+  "approval": {
+    "title": "{client} wants to connect",
+    "message": "{client} is connecting to Mongrove {transport} for the first time.",
+    "via": {
+      "http": "over HTTP",
+      "stdio": "through the stdio launcher"
+    },
+    "hint": "If you allow it, it can use the connections exposed in Settings › MCP server. Writes are still confirmed one by one. You can revoke it at any time.",
+    "timeLeft": "{time} left to answer, then denied",
+    "deny": "Deny",
+    "allow": "Allow"
+  },
+  "desktop": {
+    "title": "MCP server",
+    "enabled": "On",
+    "description": "Lets AI assistants and other MCP clients query the connections you expose below. Passwords and hosts are never shared, and every call is saved in the query history.",
+    "state": {
+      "off": "Off",
+      "running": "Running · {address} · {count, plural, one {# client} other {# clients}}",
+      "paused": "Paused · {address} · {count, plural, one {# client} other {# clients}}",
+      "portInUse": "Port {port} is in use",
+      "failed": "Could not start"
+    },
+    "pause": "Pause all calls",
+    "resume": "Resume calls",
+    "pausedHint": "Paused: every call is refused at once with a clear message. Clients stay connected.",
+    "portInUseHint": "Another program uses this port. Choose another port below.",
+    "failedHint": "The MCP server could not start. Try another port.",
+    "saveError": "The change was not saved: {error}",
+    "loadError": "The MCP settings could not be loaded: {error}",
+    "connectionsHint": "What MCP clients may do on each connection. Hidden connections are invisible to them.",
+    "token": {
+      "label": "HTTP token",
+      "valueLabel": "Bearer token of the HTTP server",
+      "show": "Show",
+      "hide": "Hide",
+      "copy": "Copy token",
+      "regenerate": "Regenerate",
+      "regenerateTitle": "Regenerate the token?",
+      "regenerateMessage": "Clients configured with the current token are refused until you give them the new one. Clients started through stdio are not affected.",
+      "notPersistent": "This system offers no secure storage: the token changes every time Mongrove starts."
+    },
+    "clients": {
+      "title": "Allowed clients",
+      "empty": "No client allowed yet.",
+      "connected": "Connected",
+      "lastCall": "Last call {date}",
+      "neverCalled": "No calls yet",
+      "revokeLabel": "Revoke {name}",
+      "revokeTitle": "Revoke client",
+      "revokeMessage": "Revoke {name}? Its open sessions are closed and it must be allowed again to connect.",
+      "approvalHint": "New clients must be approved in Mongrove the first time they connect.",
+      "stdioHint": "Claude Desktop runs Mongrove's stdio launcher, which starts Mongrove if needed; no token is needed. Restart Claude Desktop after changing its configuration.",
+      "httpHint": "Copy puts the real token in the configuration. Keep it private.",
+      "claudeCodeStdio": "Or through stdio, without a token:",
+      "claudeCodeStdioLabel": "Claude Code command with stdio"
+    },
+    "port": {
+      "label": "Port",
+      "apply": "Apply",
+      "invalid": "The port must be a number from {min} to {max}."
+    },
+    "limits": {
+      "title": "Limits",
+      "maxDocuments": "Max documents",
+      "maxResponse": "Max response",
+      "timeout": "Timeout",
+      "KB": "{value} KB",
+      "MB": "{value} MB",
+      "seconds": "{count, plural, one {# second} other {# seconds}}"
+    },
+    "statusBar": {
+      "clients": "MCP · {count, plural, one {# client} other {# clients}}",
+      "paused": "MCP · paused",
+      "error": "MCP · not running",
+      "menuLabel": "MCP server: {status}",
+      "activity": "Open activity",
+      "settings": "MCP settings"
+    },
+    "notification": {
+      "confirm": "Open Mongrove to allow or deny the change within 60 seconds.",
+      "approval": "Open Mongrove to allow or deny the new MCP client within 60 seconds."
+    }
   }
 }
