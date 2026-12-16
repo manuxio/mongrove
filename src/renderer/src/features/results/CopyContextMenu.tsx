@@ -10,6 +10,7 @@ import {
   copyKey,
   copyValue
 } from '../documents/copy'
+import type { BulkKind } from '@shared/types/bulk'
 import { isPlainObject } from './bson-types'
 
 /** What a right-click refers to: a value, the document containing it and its key. */
@@ -40,6 +41,8 @@ export interface DeleteTargetAction {
   count: number
   enabled: boolean
   run: () => void
+  /** *Update selected (N)…* / *Delete selected (N)…*: the bulk change editor. */
+  bulk?: (kind: BulkKind) => void
 }
 
 interface CopyContextMenuProps {
@@ -65,7 +68,7 @@ export function CopyContextMenu({
   remove,
   children
 }: CopyContextMenuProps): React.JSX.Element {
-  const { t } = useTranslation(['results', 'documents'])
+  const { t } = useTranslation(['results', 'documents', 'bulk'])
   // An inline editor opened from the menu keeps the focus when the menu closes.
   const keepFocus = useRef(false)
   const documents = target ? (documentsFor?.(target) ?? [target.document]) : []
@@ -135,10 +138,45 @@ export function CopyContextMenu({
                 remove.enabled && remove.count > 0 ? remove.run : null,
                 { title: remove.enabled ? undefined : t('documents:menu.deleteLocked') }
               )}
+              {remove.bulk && remove.count > 0 && (
+                <BulkItems
+                  enabled={remove.enabled}
+                  bulk={remove.bulk}
+                  item={item}
+                  lockedTitle={t('bulk:menu.locked')}
+                  labels={{
+                    update: t('bulk:menu.updateSelected', { count: remove.count }),
+                    delete: t('bulk:menu.deleteSelected', { count: remove.count })
+                  }}
+                />
+              )}
             </>
           )}
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>
+  )
+}
+
+/** The bulk change items of the menu, for the selected documents. */
+function BulkItems({
+  enabled,
+  bulk,
+  item,
+  lockedTitle,
+  labels
+}: {
+  enabled: boolean
+  bulk: (kind: BulkKind) => void
+  item: (label: string, onSelect: (() => void) | null, options?: { title?: string }) => ReactNode
+  lockedTitle: string
+  labels: { update: string; delete: string }
+}): React.JSX.Element {
+  const title = enabled ? undefined : lockedTitle
+  return (
+    <>
+      {item(labels.update, enabled ? () => bulk('update') : null, { title })}
+      {item(labels.delete, enabled ? () => bulk('delete') : null, { title })}
+    </>
   )
 }

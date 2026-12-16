@@ -145,12 +145,16 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.aggregation.write]: write(byConnectionId),
   [IPC.aggregation.cancel]: 'user',
 
-  // Bulk changes (features/bulk-changes.md): the preview is part of a write, so it needs
-  // write access too; cancel only stops the user's own operations.
+  // Bulk changes (features/bulk-changes.md): the preview, the live count and the backup are
+  // part of a write, so they need write access too; cancel and progress only reach the
+  // user's own operations (one service per user).
   [IPC.bulk.preview]: write(byConnectionId),
   [IPC.bulk.update]: write(byConnectionId),
   [IPC.bulk.delete]: write(byConnectionId),
   [IPC.bulk.cancel]: 'user',
+  [IPC.bulk.count]: write(byConnectionId),
+  [IPC.bulk.progress]: 'user',
+  [IPC.bulk.backup]: write(byConnectionId),
 
   // Collection options (validation rules) are read like the explorer; every change writes.
   [IPC.databaseAdmin.createCollection]: write(byConnectionId),

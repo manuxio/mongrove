@@ -66,7 +66,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Indexes](indexes.md) | implemented | explorer |
 | [Field name autocompletion](field-autocompletion.md) | implemented | query |
 | [Databases and collections](database-management.md) | implemented | explorer |
-| [Bulk changes with preview and typed confirmation](bulk-changes.md) | implemented | documents |
+| [Bulk changes with a change builder, diff preview and typed confirmation](bulk-changes.md) | implemented | documents |
 | [Command palette](command-palette.md) | implemented | other |
 | [Aggregation editor](aggregation-editor.md) | implemented | aggregation |
 | [Selected tab styles](tab-styles.md) | implemented | settings |

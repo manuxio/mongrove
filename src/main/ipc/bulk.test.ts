@@ -3,9 +3,12 @@ import { describe, expect, it, vi } from 'vitest'
 import type { BulkService } from '../services/bulk/bulk-service'
 import {
   registerBulkIpc,
+  validateBulkBackupRequest,
   validateBulkCancelRequest,
+  validateBulkCountRequest,
   validateBulkDeleteRequest,
   validateBulkPreviewRequest,
+  validateBulkProgressRequest,
   validateBulkUpdateRequest
 } from './bulk'
 import { IpcRequestError } from './errors'
@@ -59,14 +62,59 @@ describe('bulk request validation', () => {
       [validateBulkDeleteRequest, { ...ref, operationId: '', filter: '{}' }],
       [validateBulkDeleteRequest, { ...ref, filter: 'x'.repeat(1_000_001) }],
       [validateBulkDeleteRequest, []],
-      [validateBulkCancelRequest, {}]
+      [validateBulkCancelRequest, {}],
+      [validateBulkPreviewRequest, { ...ref, kind: 'delete', filter: '{}', sampleOrder: 'last' }],
+      [validateBulkUpdateRequest, { ...ref, filter: '{}', update: '{}', batchSize: 0 }],
+      [validateBulkUpdateRequest, { ...ref, filter: '{}', update: '{}', batchSize: 100_001 }],
+      [validateBulkDeleteRequest, { ...ref, filter: '{}', batchSize: 1.5 }],
+      [validateBulkDeleteRequest, { ...ref, filter: '{}', batchSize: '10' }],
+      [validateBulkCountRequest, { ...ref }],
+      [validateBulkCountRequest, { ...ref, filter: '{}', maxTimeMS: -1 }],
+      [validateBulkProgressRequest, { operationId: '' }],
+      [validateBulkBackupRequest, { ...ref, filter: '{}', path: 5 }],
+      [validateBulkBackupRequest, { ...ref, filter: '{}', path: '' }],
+      [validateBulkBackupRequest, { ...ref, filter: '{}', path: 'x'.repeat(4097) }],
+      [validateBulkBackupRequest, { ...ref, filter: '{}', fileName: 'a/b.json' }],
+      [validateBulkBackupRequest, { ...ref, filter: '{}', fileName: 'a\\b.json' }],
+      [validateBulkBackupRequest, { ...ref, filter: '{}', fileName: 'x'.repeat(256) }]
     ]
     for (const [validate, raw] of bad) {
       expect(() => validate(raw)).toThrow(IpcRequestError)
     }
   })
 
-  it('registers the four channels', () => {
+  it('accepts the batch, sample order, count, progress and backup fields', () => {
+    expect(
+      validateBulkPreviewRequest({ ...ref, kind: 'delete', filter: '{}', sampleOrder: 'random' })
+    ).toEqual({ ...ref, kind: 'delete', filter: '{}', sampleOrder: 'random' })
+    expect(
+      validateBulkUpdateRequest({ ...ref, filter: '{}', update: '{}', batchSize: 100_000 })
+    ).toEqual({ ...ref, filter: '{}', update: '{}', batchSize: 100_000 })
+    expect(validateBulkDeleteRequest({ ...ref, filter: '{}', batchSize: 1 })).toEqual({
+      ...ref,
+      filter: '{}',
+      batchSize: 1
+    })
+    expect(validateBulkCountRequest({ ...ref, filter: '', maxTimeMS: 500, extra: 1 })).toEqual({
+      ...ref,
+      filter: '',
+      maxTimeMS: 500
+    })
+    expect(validateBulkProgressRequest({ operationId: 'op', extra: 1 })).toEqual({
+      operationId: 'op'
+    })
+    expect(
+      validateBulkBackupRequest({
+        ...ref,
+        filter: '{}',
+        path: 'C:\\backups\\x.json',
+        fileName: 'x.json'
+      })
+    ).toEqual({ ...ref, filter: '{}', path: 'C:\\backups\\x.json', fileName: 'x.json' })
+    expect(validateBulkBackupRequest({ ...ref, filter: '{}' })).toEqual({ ...ref, filter: '{}' })
+  })
+
+  it('registers every bulk channel', () => {
     const channels: InvokeChannel[] = []
     const registrar: IpcRegistrar = { handle: (channel) => void channels.push(channel) }
     const service = { cancel: vi.fn() } as unknown as BulkService

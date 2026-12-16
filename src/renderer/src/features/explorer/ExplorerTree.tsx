@@ -35,6 +35,7 @@ import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
 import { ImportExportMenuItems } from '../import-export/ImportExportMenuItems'
+import { BulkTreeMenuItems } from '../bulk/BulkTreeMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
 import { ServerStatusMenuItems } from '../server-status/ServerStatusMenuItems'
 import { openUsers, UsersMenuItem } from '../users/UsersMenuItem'
@@ -413,6 +414,7 @@ function TreeContextMenu({
         </ContextMenu.Item>
       )}
       <ImportExportMenuItems node={node} />
+      <BulkTreeMenuItems node={node} />
       <DatabaseAdminMenuItems node={node} />
       {node.kind === 'connection' && (
         <>

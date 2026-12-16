@@ -2,46 +2,352 @@
   "menu": {
     "update": "Update documents…",
     "delete": "Delete documents…",
-    "locked": "The tab is read-only: unlock it to change documents"
+    "updateSelected": "{count, plural, one {Update selected (#)…} other {Update selected (#)…}}",
+    "deleteSelected": "{count, plural, one {Delete selected (#)…} other {Delete selected (#)…}}",
+    "locked": "The tab is read-only: unlock it to change documents",
+    "treeLocked": "Changes are locked on this connection: unlock them to change documents"
   },
-  "dialog": {
+  "toolbar": {
+    "update": "Update…",
+    "delete": "Delete…",
+    "updateTooltip": "Update the documents that match a filter",
+    "deleteTooltip": "Delete the documents that match a filter"
+  },
+  "palette": {
+    "update": "Update documents in {collection}…",
+    "delete": "Delete documents in {collection}…"
+  },
+  "editor": {
     "updateTitle": "Update documents",
     "deleteTitle": "Delete documents",
-    "filter": "Filter",
-    "update": "Update",
-    "updatePlaceholder": "'{ $set: { field: value } }' or ['{ $set: … }']",
-    "updateHint": "An update document with operators ($set, $inc, $unset, $push…) or an update pipeline. Applied with updateMany.",
-    "filterHint": "Starts from the Query of the tab. Skip, limit, sort and projection are not used.",
-    "preview": "Preview",
-    "previewAgain": "Preview again",
-    "previewing": "Counting the matching documents and computing the preview…",
-    "stale": "The filter or the update changed: preview again before confirming.",
-    "previewRequired": "Preview the change before confirming.",
-    "matched": "{count, plural, =0 {No document matches the filter.} one {# document matches the filter.} other {# documents match the filter.}}",
-    "allDocuments": "The filter is empty: the change applies to all documents in the collection.",
-    "samples": "{count, plural, one {First matching document} other {First # matching documents}}",
-    "before": "Before",
-    "after": "After",
-    "afterUnavailable": "The result cannot be previewed for this update.",
-    "noSamples": "No document to preview.",
-    "deleteSamples": "{count, plural, one {Document that will be deleted} other {First # documents that will be deleted}}",
-    "running": "Applying the change…",
-    "stop": "Stop",
+    "modeLabel": "How to describe the changes",
+    "builder": "Builder",
+    "code": "Code",
     "confirmUpdate": "{count, plural, one {Update # document} other {Update # documents}}",
     "confirmDelete": "{count, plural, one {Delete # document} other {Delete # documents}}",
     "cancel": "Cancel",
     "close": "Close",
+    "stop": "Stop"
+  },
+  "section": {
+    "documents": "Documents",
+    "changes": "Changes",
+    "run": "Run",
+    "preview": "Preview"
+  },
+  "count": {
+    "counting": "Counting…",
+    "matched": "{count, plural, =0 {No documents} one {# document} other {# documents}}",
+    "all": "{count, plural, one {All # document} other {All # documents}}",
+    "invalid": "Invalid filter",
+    "failed": "Count failed"
+  },
+  "filter": {
+    "label": "Filter",
+    "placeholder": "'{ status: \"pending\" }'",
+    "hint": "Shell syntax, starting from the tab's Query. Skip, limit, sort and projection are not used.",
+    "empty": "The filter is empty: the change applies to every document in the collection.",
+    "scopeLabel": "Which documents",
+    "scopeFilter": "Query filter",
+    "scopeSelection": "Selected ({count, number})"
+  },
+  "changes": {
+    "add": "Add a change",
+    "count": "{count, plural, one {# change} other {# changes}}",
+    "kindOperators": "Update operators",
+    "kindPipeline": "Update pipeline"
+  },
+  "row": {
+    "label": "Change {index}",
+    "field": "Field",
+    "fieldPlaceholder": "field.path",
+    "operation": "Operation",
+    "value": "Value",
+    "fieldOf": "Field of {name}",
+    "operationOf": "Operation of {name}",
+    "valueOf": "Value of {name}",
+    "newNameOf": "New name of {name}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "remove": "Remove {name}"
+  },
+  "ops": {
+    "set": "Set to a value",
+    "compute": "Set from fields or an expression",
+    "inc": "Increment by",
+    "mul": "Multiply by",
+    "min": "Lower to (if smaller)",
+    "max": "Raise to (if larger)",
+    "rename": "Rename",
+    "unset": "Remove the field",
+    "currentDate": "Set to the current date",
+    "push": "Append to array",
+    "addToSet": "Add to array if missing",
+    "pull": "Remove from array"
+  },
+  "argument": {
+    "set": "New value",
+    "inc": "Amount to add",
+    "mul": "Factor",
+    "min": "Upper limit",
+    "max": "Lower limit",
+    "push": "Value to append",
+    "addToSet": "Value to add",
+    "pull": "Remove the elements equal to",
+    "rename": "New name"
+  },
+  "value": {
+    "typeOf": "Type of {name}",
+    "shell": "Shell / EJSON",
+    "shellPlaceholder": "'{ a: 1 }', [1, 2], ISODate(\"2026-01-01\")…"
+  },
+  "field": {
+    "sampling": "Reading the fields of the collection…"
+  },
+  "template": {
+    "label": "Computed as",
+    "source": "Source field",
+    "sameField": "The same field",
+    "function": "Function"
+  },
+  "templates": {
+    "copy": "Copy of another field",
+    "concat": "Text joined from parts",
+    "arithmetic": "Arithmetic",
+    "convert": "Type conversion",
+    "string": "Text function",
+    "date": "Date function",
+    "conditional": "Conditional (if / then)",
+    "array": "Array function",
+    "expression": "Free expression"
+  },
+  "templateHint": {
+    "copy": "Each document gets the value of the source field ($ followed by the field path).",
+    "concat": "Joins texts and fields with $concat; non-text fields are converted to text.",
+    "arithmetic": "Computes the value from a field and a number or another field, optionally rounded.",
+    "convert": "Converts the value with $convert; choose what happens when it cannot be converted or is missing.",
+    "string": "Transforms the text of a field.",
+    "date": "Adds to, subtracts from, truncates or parses a date.",
+    "conditional": "Chooses the value from conditions on the document, checked in order ($switch).",
+    "array": "Changes an array field with an aggregation expression.",
+    "expression": "Any aggregation expression; $field refers to the document's own fields."
+  },
+  "arithmetic": {
+    "left": "Left operand",
+    "right": "Right operand",
+    "operator": "Operator",
+    "round": "Rounding",
+    "noRounding": "No rounding",
+    "field": "Field",
+    "number": "Number",
+    "operandKind": "Field or number for {name}"
+  },
+  "convert": {
+    "to": "Convert to",
+    "onError": "When it cannot be converted",
+    "onNull": "When it is null or missing"
+  },
+  "fallback": {
+    "error": "Fail the update",
+    "null": "Set null",
+    "keep": "Keep the current value",
+    "remove": "Remove the field"
+  },
+  "string": {
+    "upper": "Upper case",
+    "lower": "Lower case",
+    "trim": "Trim spaces",
+    "substring": "Substring",
+    "replaceAll": "Replace all",
+    "split": "Split into an array",
+    "start": "Start",
+    "length": "Length",
+    "find": "Find",
+    "replacement": "Replace with",
+    "delimiter": "Delimiter"
+  },
+  "date": {
+    "add": "Add",
+    "subtract": "Subtract",
+    "trunc": "Truncate to",
+    "parse": "Parse text",
+    "amount": "Amount",
+    "unit": "Unit",
+    "format": "Format",
+    "timezone": "Time zone",
+    "onError": "When it cannot be parsed",
+    "formatPlaceholder": "%Y-%m-%d (optional)",
+    "timezonePlaceholder": "Europe/Rome (optional)"
+  },
+  "units": {
+    "year": "Years",
+    "quarter": "Quarters",
+    "month": "Months",
+    "week": "Weeks",
+    "day": "Days",
+    "hour": "Hours",
+    "minute": "Minutes",
+    "second": "Seconds",
+    "millisecond": "Milliseconds"
+  },
+  "concat": {
+    "part": "Part {index}",
+    "kind": "Field or text for {name}",
+    "field": "Field",
+    "text": "Text",
+    "textPlaceholder": "Text",
+    "addField": "Add a field",
+    "addText": "Add text",
+    "remove": "Remove part {index}"
+  },
+  "condition": {
+    "if": "If",
+    "elseIf": "Else if",
+    "then": "then",
+    "thenLabel": "Value when condition {index} is true",
+    "otherwise": "Otherwise",
+    "field": "Field of condition {index}",
+    "comparison": "Comparison of condition {index}",
+    "value": "Value of condition {index}",
+    "add": "Add a condition",
+    "remove": "Remove condition {index}"
+  },
+  "comparison": {
+    "eq": "equals",
+    "ne": "differs from",
+    "gt": "greater than",
+    "gte": "greater than or equal to",
+    "lt": "less than",
+    "lte": "less than or equal to",
+    "exists": "exists",
+    "missing": "is missing"
+  },
+  "outcome": {
+    "kind": "Source of {name}",
+    "value": "Value",
+    "field": "Field",
+    "expression": "Expression",
+    "keep": "Keep the current value",
+    "remove": "Remove the field"
+  },
+  "array": {
+    "append": "Append the values",
+    "remove": "Remove the values",
+    "unique": "Remove duplicates",
+    "size": "Number of elements",
+    "uniqueHint": "The order of the elements is not kept."
+  },
+  "expression": {
+    "label": "Expression",
+    "placeholder": "'{ $multiply: [\"$price\", \"$qty\"] }'",
+    "hint": "Aggregation expression in shell syntax. Type \"$ to insert a field."
+  },
+  "code": {
+    "title": "Code",
+    "label": "Shell code of the change",
+    "copy": "Copy",
+    "copied": "Copied",
+    "openShell": "Open in SmartShell",
+    "invalid": "Fix the changes to see the code."
+  },
+  "codeMode": {
+    "label": "Update",
+    "placeholder": "'{ $set: { field: value } }' or ['{ $set: … }']",
+    "hint": "An update document with operators ($set, $inc, $unset, $push…) or an update pipeline, applied with updateMany. Switch back to Builder to edit it as rows."
+  },
+  "builder": {
+    "errors": {
+      "noChanges": "Add at least one change.",
+      "fieldRequired": "Enter the field.",
+      "fieldInvalid": "Invalid field path: no empty parts and no leading $.",
+      "idImmutable": "_id cannot be changed.",
+      "conflict": "This field overlaps {other}, changed by another row.",
+      "numberRequired": "Enter a number.",
+      "integerRequired": "Enter a whole number.",
+      "textRequired": "Enter a value.",
+      "expressionRequired": "Enter an expression.",
+      "notSingleValue": "Enter a single value.",
+      "renameSame": "The new name is the same as the field.",
+      "pipelinePath": "With computed values the change runs as a pipeline, which cannot change {detail}.",
+      "pipelineOperator": "With computed values the change runs as a pipeline, which does not support {detail}."
+    },
+    "notRepresentable": {
+      "invalid": "The code is not valid: fix it before switching to the builder.",
+      "operator": "The builder does not support {detail}: keep editing it as code.",
+      "modifier": "The builder does not support this use of {detail}: keep editing it as code.",
+      "stage": "The builder does not support the pipeline stage {detail}: keep editing it as code.",
+      "stages": "The builder only reads pipelines of one $set followed by an optional $unset: keep editing it as code.",
+      "path": "The builder does not support the path {detail}: keep editing it as code."
+    }
+  },
+  "run": {
+    "backup": "Back up the matching documents first",
+    "backupHintDesktop": "Saves them to a JSON file (canonical EJSON, every BSON type kept) before the change.",
+    "backupHintServer": "Downloads them as a JSON file (canonical EJSON, every BSON type kept) before the change.",
+    "batched": "Run in batches",
+    "batchedHint": "Runs {method} on groups of documents with progress and Stop, instead of one operation.",
+    "batchSize": "Documents per batch",
+    "batchSizeInvalid": "Enter a whole number from {min, number} to {max, number}."
+  },
+  "status": {
     "locked": "The tab is read-only: unlock it to change documents.",
-    "noChange": "No document matches: there is nothing to change.",
-    "concurrent": "The count may change before the change runs: the server applies it to the documents that match at that moment.",
-    "beforeLabel": "Documents before the change",
-    "afterLabel": "Documents after the change",
-    "deleteLabel": "Documents that will be deleted"
+    "invalid": "Complete the filter and the changes to continue.",
+    "preview": "Waiting for the preview…",
+    "stale": "The preview is being updated…",
+    "noMatch": "No document matches: there is nothing to change.",
+    "typed": "Type the collection name to confirm.",
+    "backup": "Writing the backup…",
+    "running": "Applying the change…",
+    "progress": "{done, number} of {total, number} documents processed"
+  },
+  "preview": {
+    "idleTitle": "Nothing to preview yet",
+    "idle": "Complete the filter and the changes to see how the documents will change.",
+    "running": "Computing the preview…",
+    "noSamples": "No document matches the filter.",
+    "matched": "Matched",
+    "changedTile": "Changed in sample",
+    "changedValue": "{changed, number} of {total, number}",
+    "fields": "Fields touched",
+    "noFields": "None",
+    "problems": "Problems",
+    "sampleTile": "In the sample",
+    "number": "{value, number}",
+    "first": "First",
+    "random": "Random",
+    "sampleLabel": "Which documents to preview",
+    "refresh": "Refresh the preview (Ctrl+Enter)",
+    "previous": "Previous document (Alt+←)",
+    "next": "Next document (Alt+→)",
+    "document": "Document {index} of {total}",
+    "changes": "{count, plural, =0 {No changes} one {# change} other {# changes}}",
+    "error": "Error",
+    "willDelete": "Will be deleted",
+    "showAll": "Show all fields",
+    "sampleError": "The server could not apply the change to this document:",
+    "afterUnavailable": "The result cannot be previewed for this update.",
+    "unchangedDoc": "This document does not change.",
+    "diffLabel": "Changes of the document",
+    "deleteLabel": "Document that will be deleted",
+    "new": "New",
+    "removed": "Removed",
+    "warningNull": "{count, plural, one {{path} becomes null in # sampled document.} other {{path} becomes null in # sampled documents.}}",
+    "warningMissing": "{count, plural, one {{path} is missing after the change in # sampled document.} other {{path} is missing after the change in # sampled documents.}}",
+    "errorsSummary": "{count, plural, one {The server refuses the change for # sampled document: the real run would fail on it.} other {The server refuses the change for # sampled documents: the real run would fail on them.}}",
+    "concurrent": "The count may change before the change runs: the server applies it to the documents that match at that moment."
   },
   "result": {
+    "label": "Result",
     "updated": "{matched, plural, one {# document matched} other {# documents matched}}, {modified, plural, one {# modified} other {# modified}}.",
     "deleted": "{count, plural, one {# document deleted.} other {# documents deleted.}}",
-    "cancelled": "Stopped. Documents already changed by the server stay changed."
+    "cancelled": "Stopped. Documents already changed by the server stay changed.",
+    "batches": "{count, plural, one {# batch} other {# batches}}",
+    "stoppedUpdate": "Stopped between batches: the remaining documents were not updated.",
+    "stoppedDelete": "Stopped between batches: the remaining documents were not deleted.",
+    "failed": "{batches, plural, one {# batch failed} other {# batches failed}} ({documents, plural, one {# document} other {# documents}}):",
+    "batchError": "{documents, plural, one {# document} other {# documents}}: {message}",
+    "backup": "{count, plural, one {Backup of # document: {file}} other {Backup of # documents: {file}}}",
+    "reloaded": "The tab's results were reloaded."
   },
   "previewIssue": {
     "unsupportedOperator": "The preview does not support the operator {detail}.",
@@ -54,6 +360,8 @@
     "updateNotDocumentOrPipeline": "The update must be a document '{ $set: … }' or a pipeline ['{ $set: … }'].",
     "updateNeedsOperators": "Every key of the update must be an update operator such as $set or $unset.",
     "pipelineStage": "An update pipeline can only use $set, $addFields, $project, $unset, $replaceRoot and $replaceWith, one per stage.",
-    "confirmationRequired": "Type the collection name to confirm."
+    "confirmationRequired": "Type the collection name to confirm.",
+    "backupDestination": "Choose where to save the backup.",
+    "backupFailed": "The backup could not be written: nothing was changed."
   }
 }

@@ -5,7 +5,7 @@ import { cx } from './cx'
 import { IconButton } from './IconButton'
 import { CloseIcon } from './icons'
 
-export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full'
+export type DialogSize = 'sm' | 'md' | 'lg' | 'xl' | 'full' | 'workspace'
 
 export interface DialogProps {
   open: boolean
@@ -39,7 +39,9 @@ const SIZES: Record<DialogSize, string> = {
   md: 'w-[min(36rem,calc(100vw-2rem))]',
   lg: 'w-[min(60rem,calc(100vw-2rem))]',
   xl: 'w-[min(72rem,calc(100vw-2rem))]',
-  full: 'h-[min(50rem,calc(100vh-2rem))] w-[min(72rem,calc(100vw-2rem))]'
+  full: 'h-[min(50rem,calc(100vh-2rem))] w-[min(72rem,calc(100vw-2rem))]',
+  /** Editors with the room of a tab (bulk changes): the window minus 16 px on each side. */
+  workspace: 'h-[calc(100vh-2rem)] w-[min(96rem,calc(100vw-2rem))]'
 }
 
 /**

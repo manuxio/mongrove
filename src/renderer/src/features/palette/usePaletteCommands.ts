@@ -4,6 +4,7 @@ import type { ThemeState } from '@renderer/app/theme'
 import { useAppMode } from '@renderer/platform/mode'
 import { canAdminister, canWrite } from '../access/permissions'
 import { useAdminDialog } from '../admin/dialog-store'
+import { openBulkForCollection } from '../bulk/bulk-store'
 import { useConnectionsStore, useOpenConnections } from '../connections/store'
 import { useExplorerStore } from '../explorer/store'
 import { buildTree } from '../explorer/tree-model'
@@ -91,6 +92,24 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
         tabReadOnly: active.readOnly || !writable
       })
     )
+  }
+  // Bulk changes (features/bulk-changes.md) of the active query tab's collection, when it
+  // can be changed.
+  if (active?.kind === 'query') {
+    const { connectionId, database, collection } = active
+    const writable = canWrite(
+      access,
+      savedConnections.find((c) => c.config.id === connectionId)
+    )
+    if (!active.readOnly && writable) {
+      const ref = { connectionId, database, collection }
+      add('bulkUpdate', t('bulk:palette.update', { collection }), () =>
+        openBulkForCollection(ref, 'update')
+      )
+      add('bulkDelete', t('bulk:palette.delete', { collection }), () =>
+        openBulkForCollection(ref, 'delete')
+      )
+    }
   }
   if (hasJobs) {
     add('jobs', t('importExport:palette.jobs'), () => useJobsStore.getState().setPopoverOpen(true))

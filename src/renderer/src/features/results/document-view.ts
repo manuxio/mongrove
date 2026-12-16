@@ -3,6 +3,7 @@
  * document-editing.md). Absent for views of other data (the raw explain output): those only
  * copy.
  */
+import type { BulkKind } from '@shared/types/bulk'
 import type { ClickModifiers } from '../documents/selection'
 
 export interface DocumentViewHandlers {
@@ -29,6 +30,11 @@ export interface DocumentViewHandlers {
   deletableCount: number
   /** Deletes the selection after confirmation (while locked: says how to unlock). */
   onDelete: () => void
+  /**
+   * Opens the bulk change editor on the selected documents (features/bulk-changes.md);
+   * absent where bulk changes do not apply.
+   */
+  onBulk?: (kind: BulkKind) => void
   /** The documents a copy of document `index` refers to: the selection when it includes it. */
   documentsForCopy: (index: number) => unknown[]
 }
