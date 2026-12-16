@@ -35,7 +35,8 @@
     "more": "More shell actions",
     "restart": "Restart shell",
     "clearConsole": "Clear console",
-    "timeLimitTooltip": "This tab is locked: writes are refused, and operations stop after this time unless the code sets its own maxTimeMS."
+    "timeLimitTooltip": "This tab is locked: writes are refused, and operations stop after this time unless the code sets its own maxTimeMS.",
+    "historyTooltip": "Shell runs on this connection in the query history (Ctrl+R searches them)"
   },
   "status": {
     "starting": "Starting…",
@@ -92,5 +93,57 @@
     "label": "SmartShell",
     "tooltip": "Open a SmartShell on the current tab's connection and database",
     "disabledTooltip": "Open a tab on a connection to start a SmartShell"
+  },
+  "search": {
+    "title": "Search the shell history",
+    "label": "Search the shell history of this connection",
+    "placeholder": "Type to filter the code run on this connection",
+    "list": "Code run on this connection",
+    "empty": "No code has been run on this connection yet.",
+    "noMatch": "No run matches the search.",
+    "hint": "↑ / ↓ choose · Enter puts the code in the editor · Esc cancels"
+  },
+  "scripts": {
+    "menu": "Save script",
+    "menuTooltip": "Save the editor as a script, or load a saved one",
+    "saveItem": "Save",
+    "saveNamed": "Save “{name}”",
+    "saveAs": "Save as…",
+    "loadItem": "Load…",
+    "saveTitle": "Save script",
+    "name": "Name",
+    "namePlaceholder": "e.g. Orders per status",
+    "nameRequired": "Enter a name.",
+    "replaces": "A saved script with this name exists here: it will be replaced.",
+    "description": "Description (optional)",
+    "descriptionPlaceholder": "What the script does, when to use it…",
+    "scope": "Available on",
+    "scopeConnection": "{connection}",
+    "scopeGlobal": "Every connection",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saved": "Saved “{name}”",
+    "saveFailed": "The script could not be saved.",
+    "loadTitle": "Load script",
+    "search": "Search saved scripts",
+    "list": "Saved scripts",
+    "emptyTitle": "No saved scripts",
+    "emptyMessage": "Save the editor with Save script ▾ → Save as… to find it here.",
+    "noMatch": "No saved script matches the search.",
+    "badgeConnection": "This connection",
+    "badgeGlobal": "Every connection",
+    "load": "Load",
+    "loadOf": "Load “{name}”",
+    "delete": "Delete",
+    "deleteOf": "Delete “{name}”",
+    "deleteTitle": "Delete the saved script?",
+    "deleteMessage": "“{name}” is removed from the saved scripts.",
+    "deleteConfirm": "Delete",
+    "replaceTitle": "Replace the editor text?",
+    "replaceMessage": "The editor text is replaced by “{name}”. You can undo it with Ctrl+Z.",
+    "replaceConfirm": "Replace"
+  },
+  "history": {
+    "openTooltip": "Open this code in a new SmartShell tab (it is not run)"
   }
 }

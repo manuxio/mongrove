@@ -9,6 +9,7 @@ import { CloseIcon, InfoIcon } from '@renderer/components/ui/icons'
 import { SearchField } from '@renderer/components/ui/SearchField'
 import { NativeSelect } from '@renderer/components/ui/Select'
 import { ValueChip } from './ProviderNames'
+import { ShellGrantToggle } from './ShellGrantToggle'
 import { groupSavingKey, useAdminStore } from './store'
 
 /** At most this many users are offered at once when adding members. */
@@ -128,6 +129,7 @@ export function GroupDetails({
         </>
       )}
 
+      <ShellGrantSection group={group} />
       <MemberList group={group} members={members} />
       {group.managed && <AddMember group={group} users={users} />}
 
@@ -335,6 +337,34 @@ function AddMember({ group, users }: { group: AdminGroup; users: KnownUser[] }):
             </ul>
           )}
         </>
+      )}
+    </section>
+  )
+}
+
+/** The group's SmartShell grant (managed groups only). */
+function ShellGrantSection({ group }: { group: AdminGroup }): React.JSX.Element {
+  const { t } = useTranslation('admin')
+  const id = useId()
+  const name = group.name || group.id
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h4 id={id} className="font-semibold">
+        {t('shell.title')}
+      </h4>
+      <p id={`${id}-hint`} className="text-fg-muted">
+        {group.managed ? t('shell.groupHint') : t('shell.unmanagedHint')}
+      </p>
+      {group.managed && (
+        <span className="flex items-center gap-2">
+          <ShellGrantToggle
+            subject={{ kind: 'group', id: group.id }}
+            name={name}
+            checked={group.smartShell}
+            describedBy={`${id}-hint`}
+          />
+          <span aria-hidden="true">{t('shell.groupLabel')}</span>
+        </span>
       )}
     </section>
   )

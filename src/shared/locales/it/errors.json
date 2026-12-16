@@ -85,6 +85,7 @@
     "locked": "Questa connessione è bloccata: la shell può solo leggere. Sbloccala per scrivere.",
     "interrupted": "Interrotto.",
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
-    "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate."
+    "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate.",
+    "runFailed": "Il codice non è riuscito:"
   }
 }

@@ -34,7 +34,9 @@ describe('AccessStore', () => {
         isAdmin: true,
         lastSignInAt: null,
         groups: [],
-        lastSignInGroups: []
+        lastSignInGroups: [],
+        smartShell: false,
+        canUseShell: true
       },
       {
         sub: 'bob',
@@ -43,7 +45,9 @@ describe('AccessStore', () => {
         isAdmin: false,
         lastSignInAt: now.toISOString(),
         groups: [],
-        lastSignInGroups: []
+        lastSignInGroups: [],
+        smartShell: false,
+        canUseShell: false
       },
       {
         sub: 'carol',
@@ -51,7 +55,9 @@ describe('AccessStore', () => {
         isAdmin: false,
         lastSignInAt: null,
         groups: [],
-        lastSignInGroups: []
+        lastSignInGroups: [],
+        smartShell: false,
+        canUseShell: false
       }
     ])
     expect(reloaded.listAssignments()).toEqual([
@@ -119,7 +125,7 @@ describe('AccessStore', () => {
     expect(JSON.parse(await readFile(join(dir, ACCESS_FILE), 'utf8'))).toBeTruthy()
   })
 
-  it('migrates a version 1 file (user-only assignments) and writes version 3', async () => {
+  it('migrates a version 1 file (user-only assignments) and writes version 4', async () => {
     await writeFile(
       join(dir, ACCESS_FILE),
       JSON.stringify({
@@ -145,13 +151,13 @@ describe('AccessStore', () => {
     expect(store.getUser('carol')).toMatchObject({ email: 'carol@example.com', groups: [] })
     expect(store.accessFor('bob', 'c1')).toBe('read')
 
-    // The next write stores version 2, which loads back unchanged.
+    // The next write stores version 4, which loads back unchanged.
     await store.saveGroup({ id: 'dba', name: 'DBA' })
     const written = JSON.parse(await readFile(join(dir, ACCESS_FILE), 'utf8')) as {
       version: number
       assignments: unknown[]
     }
-    expect(written.version).toBe(3)
+    expect(written.version).toBe(4)
     expect(written.assignments[0]).toEqual({
       subject: { kind: 'user', sub: 'bob' },
       connectionId: 'c1',
@@ -198,7 +204,7 @@ describe('AccessStore', () => {
       users: Record<string, unknown>[]
       groups: Record<string, unknown>[]
     }
-    expect(written.version).toBe(3)
+    expect(written.version).toBe(4)
     expect(written.groups[0]).toEqual({ id: 'dba', name: 'DBA', providerNames: [], members: [] })
     expect(written.users[0]).toMatchObject({ sub: 'bob', lastSignInGroups: ['dba', 'devs'] })
     expect(written.users[0]).not.toHaveProperty('lastSeenGroups')
@@ -277,7 +283,8 @@ describe('AccessStore groups', () => {
       isAdminGroup: false,
       providerNames: [],
       members: ['carol', 'dave'],
-      signInMembers: ['carol']
+      signInMembers: ['carol'],
+      smartShell: false
     })
     await expect(store.setGroupMembers('dba', ['nobody'])).rejects.toThrow('Unknown user')
     await expect(store.setGroupMembers('ghosts', [])).rejects.toThrow('Unknown group')
@@ -293,7 +300,8 @@ describe('AccessStore groups', () => {
         isAdminGroup: false,
         providerNames: [],
         members: [],
-        signInMembers: ['carol']
+        signInMembers: ['carol'],
+        smartShell: false
       },
       {
         id: 'devs',
@@ -302,7 +310,8 @@ describe('AccessStore groups', () => {
         isAdminGroup: false,
         providerNames: [],
         members: [],
-        signInMembers: ['bob', 'carol']
+        signInMembers: ['bob', 'carol'],
+        smartShell: false
       }
     ])
     // Assignments need a managed group…
@@ -428,7 +437,8 @@ describe('AccessStore provider names', () => {
         isAdminGroup: false,
         providerNames: [],
         members: [],
-        signInMembers: ['carol']
+        signInMembers: ['carol'],
+        smartShell: false
       },
       {
         id: OTHER,
@@ -437,7 +447,8 @@ describe('AccessStore provider names', () => {
         isAdminGroup: false,
         providerNames: [],
         members: [],
-        signInMembers: ['carol']
+        signInMembers: ['carol'],
+        smartShell: false
       },
       {
         id: 'devs',
@@ -446,7 +457,8 @@ describe('AccessStore provider names', () => {
         isAdminGroup: false,
         providerNames: [],
         members: [],
-        signInMembers: ['bob']
+        signInMembers: ['bob'],
+        smartShell: false
       }
     ])
     expect(store.groupsOf('carol')).toEqual([])
@@ -527,5 +539,126 @@ describe('AccessStore provider names', () => {
     expect(changes.pop()).toEqual(['carol'])
     expect(store.isAdmin('carol')).toBe(true)
     expect(store.getUser('carol')?.isAdmin).toBe(true)
+  })
+})
+
+describe('AccessStore SmartShell permission', () => {
+  async function storeWithUsers(adminGroups: Set<string> = new Set()): Promise<AccessStore> {
+    const store = new AccessStore(dir, admins, adminGroups)
+    await store.load()
+    await store.recordSignIn({ sub: 'bob', name: 'Bob', groups: ['devs'] })
+    await store.recordSignIn({ sub: 'carol', name: 'Carol' })
+    await store.recordSignIn({ sub: 'dave', name: 'Dave', groups: ['ops'] })
+    return store
+  }
+
+  it('nobody has it by default; admins always have it', async () => {
+    const store = await storeWithUsers(new Set(['ops']))
+    expect(store.canUseShell('alice')).toBe(true)
+    // Admin through an admin group.
+    expect(store.canUseShell('dave')).toBe(true)
+    expect(store.canUseShell('bob')).toBe(false)
+    expect(store.canUseShell('carol')).toBe(false)
+    expect(store.canUseShell('stranger')).toBe(false)
+    expect(store.getUser('alice')).toMatchObject({ smartShell: false, canUseShell: true })
+    await expect(store.setShellGrant({ kind: 'user', sub: 'alice' }, true)).rejects.toThrow(
+      'Admins can always use SmartShell'
+    )
+  })
+
+  it('is granted directly, and survives a new sign-in and reloads', async () => {
+    const store = await storeWithUsers()
+    await store.setShellGrant({ kind: 'user', sub: 'carol' }, true)
+    expect(store.canUseShell('carol')).toBe(true)
+    expect(store.getUser('carol')).toMatchObject({ smartShell: true, canUseShell: true })
+    await store.recordSignIn({ sub: 'carol', name: 'Carol R.' })
+    await store.addUser('carol', 'Carol')
+    expect(store.canUseShell('carol')).toBe(true)
+
+    const reloaded = new AccessStore(dir, admins)
+    await reloaded.load()
+    expect(reloaded.canUseShell('carol')).toBe(true)
+    expect(reloaded.canUseShell('bob')).toBe(false)
+
+    await reloaded.setShellGrant({ kind: 'user', sub: 'carol' }, false)
+    expect(reloaded.canUseShell('carol')).toBe(false)
+    const written = JSON.parse(await readFile(join(dir, ACCESS_FILE), 'utf8')) as {
+      version: number
+      users: Record<string, unknown>[]
+    }
+    expect(written.version).toBe(4)
+    expect(written.users.find((u) => u['sub'] === 'carol')).not.toHaveProperty('smartShell')
+    await expect(reloaded.setShellGrant({ kind: 'user', sub: 'nobody' }, true)).rejects.toThrow(
+      'Unknown user'
+    )
+  })
+
+  it('is granted through a group: local members and sign-in members', async () => {
+    const store = await storeWithUsers()
+    await expect(store.setShellGrant({ kind: 'group', id: 'devs' }, true)).rejects.toThrow(
+      'Unknown group'
+    )
+    await store.saveGroup({ id: 'devs', name: 'Developers' })
+    await store.setShellGrant({ kind: 'group', id: 'devs' }, true)
+    // Bob through his sign-in claim.
+    expect(store.canUseShell('bob')).toBe(true)
+    expect(store.getUser('bob')).toMatchObject({ smartShell: false, canUseShell: true })
+    expect(store.getGroup('devs')?.smartShell).toBe(true)
+    // Carol through a local membership.
+    expect(store.canUseShell('carol')).toBe(false)
+    await store.setGroupMembers('devs', ['carol'])
+    expect(store.canUseShell('carol')).toBe(true)
+    // Renaming the group keeps the grant.
+    await store.saveGroup({ id: 'devs', name: 'Devs' })
+    expect(store.getGroup('devs')?.smartShell).toBe(true)
+    // Deleting the group drops it.
+    await store.deleteGroup('devs')
+    expect(store.canUseShell('bob')).toBe(false)
+    expect(store.canUseShell('carol')).toBe(false)
+  })
+
+  it('reports the users whose permission changed', async () => {
+    const store = await storeWithUsers()
+    await store.saveGroup({ id: 'devs', name: 'Developers' })
+    const changes: string[][] = []
+    store.onChange((subs) => changes.push([...subs].sort()))
+    await store.setShellGrant({ kind: 'user', sub: 'carol' }, true)
+    expect(changes.pop()).toEqual(['carol'])
+    await store.setShellGrant({ kind: 'group', id: 'devs' }, true)
+    expect(changes.pop()).toEqual(['bob'])
+    // Carol already has it directly: joining the group changes groups, not the permission.
+    await store.setShellGrant({ kind: 'user', sub: 'carol' }, true)
+    expect(changes).toEqual([])
+    await store.setShellGrant({ kind: 'group', id: 'devs' }, false)
+    expect(changes.pop()).toEqual(['bob'])
+  })
+
+  it('migrates a version 3 file: nobody has the permission', async () => {
+    await writeFile(
+      join(dir, ACCESS_FILE),
+      JSON.stringify({
+        version: 3,
+        users: [{ sub: 'bob', name: 'Bob', lastSignInAt: null, lastSignInGroups: ['devs'] }],
+        groups: [{ id: 'devs', name: 'Devs', providerNames: [], members: ['bob'] }],
+        assignments: []
+      })
+    )
+    const store = new AccessStore(dir, admins)
+    await store.load()
+    expect(store.canUseShell('bob')).toBe(false)
+    expect(store.getGroup('devs')?.smartShell).toBe(false)
+    // Only the literal `true` grants (a damaged value does not).
+    await writeFile(
+      join(dir, ACCESS_FILE),
+      JSON.stringify({
+        version: 4,
+        users: [{ sub: 'bob', name: 'Bob', lastSignInAt: null, smartShell: 'yes' }],
+        groups: [{ id: 'devs', name: 'Devs', providerNames: [], members: [], smartShell: true }],
+        assignments: []
+      })
+    )
+    await store.load()
+    expect(store.getUser('bob')?.smartShell).toBe(false)
+    expect(store.getGroup('devs')?.smartShell).toBe(true)
   })
 })

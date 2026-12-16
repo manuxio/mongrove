@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SavedConnection } from '@shared/types/connection'
+import { useHistoryStore } from '../history/history-store'
 import type { ShellTab } from '../tabs/types'
 import type { ShellEditorCompletion, ShellEditorHandle } from './editor/types'
+import { NO_RECALL, recallStep, shellHistoryTexts, type RecallState } from './history-recall'
 import {
   completeShellCode,
   fetchMoreResults,
@@ -51,6 +53,16 @@ export interface ShellController {
   more: (resultId: string) => void
   /** Autocompletion for the editor. */
   getCompletions: (codeBeforeCursor: string) => Promise<ShellEditorCompletion[]>
+  /**
+   * ↑ / ↓ on the first / last line: the previous / next code run on this connection, back
+   * to the draft. True when handled (the editor then does not move the cursor).
+   */
+  recallHistory: (direction: 'previous' | 'next') => boolean
+  /** Ctrl+R: the history search is open. */
+  searchOpen: boolean
+  setSearchOpen: (open: boolean) => void
+  /** Puts code in the editor (undoable), e.g. an entry chosen in the history search. */
+  insertCode: (code: string) => void
 }
 
 /**
@@ -68,7 +80,14 @@ export function useShellController(
   const editorRef = useRef<ShellEditorHandle | null>(null)
   const [hasSelection, setHasSelection] = useState(false)
   const [pending, setPending] = useState<PendingRun | null>(null)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const recall = useRef<RecallState>(NO_RECALL)
   const { connectionId, database } = tab
+
+  // ↑ / ↓ and Ctrl+R read the shell runs of the query history.
+  useEffect(() => {
+    void useHistoryStore.getState().init()
+  }, [])
 
   const start = useCallback(() => {
     void startShellSession(tabId, { connectionId, database, locked })
@@ -102,6 +121,8 @@ export function useShellController(
             ? (editor?.getSelectionText() ?? '')
             : (editor?.getCurrentLineText() ?? '')
       if (code.trim() === '' || !canRun(state)) return
+      // A run ends the ↑ / ↓ navigation: the next ↑ starts from the newest entry again.
+      recall.current = NO_RECALL
       const confirmation = destructiveConfirmation(code, typed)
       if (confirmation) setPending({ code, confirmation, database })
       else void runShellCode(tabId, code)
@@ -119,12 +140,39 @@ export function useShellController(
 
   const switchDatabase = useCallback(
     (next: string) => {
-      if (next !== database) void runShellCode(tabId, `use ${next}`)
+      // The selector's own `use` is not one of the user's runs: not recorded.
+      if (next !== database) void runShellCode(tabId, `use ${next}`, { record: false })
     },
     [database, tabId]
   )
 
   const getCompletions = useCallback((code: string) => completeShellCode(tabId, code), [tabId])
+
+  const insertCode = useCallback(
+    (code: string) => {
+      const editor = editorRef.current
+      if (editor) {
+        editor.replaceText(code)
+        editor.focus()
+      } else {
+        setText(code)
+      }
+    },
+    [setText]
+  )
+
+  const recallHistory = useCallback(
+    (direction: 'previous' | 'next'): boolean => {
+      const step = recallStep(recall.current, direction, state.text, () =>
+        shellHistoryTexts(useHistoryStore.getState().entries, connectionId)
+      )
+      recall.current = step.state
+      if (step.text === null) return false
+      editorRef.current?.replaceText(step.text)
+      return true
+    },
+    [state.text, connectionId]
+  )
 
   return {
     tabId,
@@ -142,6 +190,10 @@ export function useShellController(
     restart: () => void restartShell(tabId),
     start,
     more: (resultId: string) => void fetchMoreResults(tabId, resultId),
-    getCompletions
+    getCompletions,
+    recallHistory,
+    searchOpen,
+    setSearchOpen,
+    insertCode
   }
 }
