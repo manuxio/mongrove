@@ -3,6 +3,7 @@ import type { ThemeState } from '../theme'
 import { ConnectButton } from './ConnectButton'
 import { Splitter } from '../../components/ui/Splitter'
 import { HistoryDock } from '../../features/history/HistoryDock'
+import { ImportExportHost } from '../../features/import-export/ImportExportHost'
 import { ShellButton } from '../../features/shell/ShellButton'
 import { MainArea } from './MainArea'
 import { Sidebar } from './Sidebar'
@@ -47,6 +48,7 @@ export function AppShell({ theme }: AppShellProps): React.JSX.Element {
         <HistoryDock />
       </div>
       <StatusBar />
+      <ImportExportHost />
     </div>
   )
 }

@@ -22,6 +22,12 @@ import { mongoshRuntimeVersion } from '../services/shell/runtime-version'
 import { ShellService } from '../services/shell/shell-service'
 import { utilityLauncher } from '../services/shell/utility-launcher'
 import { WindowManager } from '../windows/window-manager'
+import { electronFileDialogs } from './dialog'
+import { DesktopFilePorts } from '../services/import-export/file-ports'
+import { ImportExportService } from '../services/import-export/import-export-service'
+import { JobManager } from '../services/import-export/job-manager'
+import { PathGrants } from '../services/import-export/path-grants'
+import type { ImportExportIpcDeps } from './import-export'
 import { mainT } from '../i18n'
 import { DesktopMcpService } from '../services/mcp/desktop/desktop-mcp-service'
 import { DesktopPrompts } from '../services/mcp/desktop/desktop-prompts'
@@ -30,7 +36,6 @@ import { historyAuditSink, historyPort } from '../services/mcp/desktop/history-b
 import { mcpPipePath } from '../services/mcp/desktop/pipe-server'
 import { mcpPromptTarget } from '../windows/mcp-prompt-target'
 import type { McpIpcDependencies } from './mcp'
-import { electronShowOpenDialog } from './dialog'
 import { createInvokeListener, type Broadcaster, type IpcRegistrar } from './handler'
 import { registerIpcWith } from './register'
 import type { SenderTrust } from './sender'
@@ -47,6 +52,9 @@ import {
 import type { GridFsDesktopDeps } from './gridfs'
 
 export type { SenderTrust } from './sender'
+
+/** Desktop: every job belongs to the app (all windows see them). */
+export const DESKTOP_JOB_OWNER = 'local'
 
 /** `IpcRegistrar` backed by Electron's `ipcMain`, with sender validation. */
 export function createElectronRegistrar(trust: SenderTrust): IpcRegistrar {
@@ -93,6 +101,9 @@ export interface RegisterIpcOptions {
   sessionService: SessionService
   historyLibrary?: { history: HistoryService; library: LibraryService }
   shell?: ShellIpcDependencies
+  importExport?: ImportExportIpcDeps
+  /** Paths chosen in the file dialogs (import / export). */
+  grants: PathGrants
   gridFs?: GridFsDesktopDeps
   mcp?: McpIpcDependencies
   trust: SenderTrust
@@ -103,13 +114,14 @@ export function registerIpc({
   trust,
   windowManager,
   sessionService,
+  grants,
   ...services
 }: RegisterIpcOptions): () => void {
   return registerIpcWith({
     ...services,
     windows: windowManager,
     sessions: sessionService,
-    showOpenDialog: electronShowOpenDialog,
+    ...electronFileDialogs(grants),
     registrar: createElectronRegistrar(trust),
     broadcast: broadcastToAllWindows,
     getAppInfo
@@ -132,6 +144,8 @@ export interface MainProcessServices {
   sessionService: SessionService
   /** SmartShell sessions; close them all on quit. */
   shellService: ShellService
+  /** Import / export jobs; cancel them on quit. */
+  jobs: JobManager
   /** Desktop MCP server; stop it on quit. */
   mcpService: DesktopMcpService
   /** Removes event wiring (call on quit if needed). */
@@ -195,6 +209,22 @@ export async function setupMainProcess(
     sessionService.retainRecentTabs(connectionIds())
   )
   const shellService = createDesktopShellService(settingsService, connections)
+  // Import / export (features/import-export.md): jobs owned by the app, events to every
+  // window, files only where the user pointed a dialog.
+  const grants = new PathGrants()
+  const jobs = new JobManager({
+    events: {
+      changed: (_owner, job) => broadcastToAllWindows(IPC_EVENTS.jobs.changed, job),
+      removed: (_owner, jobId) => broadcastToAllWindows(IPC_EVENTS.jobs.removed, { jobId })
+    }
+  })
+  const importExportService = new ImportExportService({
+    jobs,
+    files: new DesktopFilePorts(grants),
+    providerFor: () => connections.manager,
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
   // GridFS (features/gridfs.md): media links served by the mongrove-media:// protocol.
   const gridFsService = new GridFsService(connections.manager, {
     defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs,
@@ -231,6 +261,8 @@ export async function setupMainProcess(
     sessionService,
     historyLibrary: { history: historyService, library: libraryService },
     shell: { shell: shellService, onStarted: (_owner, event) => watchShellOwner(event.sender?.id) },
+    importExport: { service: () => importExportService, jobs, ownerOf: () => DESKTOP_JOB_OWNER },
+    grants,
     gridFs: {
       service: gridFsService,
       links: gridFsLinks,
@@ -249,6 +281,8 @@ export async function setupMainProcess(
     connections.manager.onStatus((status) => {
       if (status.state === 'disconnected' || status.state === 'error') {
         shellService.closeConnection(status.connectionId)
+        // Jobs cannot outlive their connection either.
+        void jobs.cancelWhere((_owner, job) => job.connectionId === status.connectionId)
       }
     })
   ]
@@ -282,6 +316,7 @@ export async function setupMainProcess(
     windowManager,
     sessionService,
     shellService,
+    jobs,
     mcpService: mcp.service,
     dispose
   }

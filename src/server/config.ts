@@ -102,6 +102,11 @@ export interface ServerConfig {
   mcp: boolean
   /** Folder of the web build of the renderer (index.html and assets). */
   staticDir: string
+  /**
+   * `MONGROVE_MAX_IMPORT_BYTES`: largest uploaded import file (features/import-export.md);
+   * absent = `DEFAULT_MAX_IMPORT_BYTES`.
+   */
+  maxImportBytes?: number
 }
 
 export class ConfigError extends Error {
@@ -113,6 +118,8 @@ export class ConfigError extends Error {
 }
 
 export const DEFAULT_PORT = 8080
+/** Default largest uploaded import file: 1 GiB. */
+export const DEFAULT_MAX_IMPORT_BYTES = 1024 * 1024 * 1024
 export const DEFAULT_DATA_DIR = '/data'
 export const MAX_SUB_LENGTH = 256
 export const MAX_NAME_LENGTH = 256
@@ -508,6 +515,16 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
   }
   const dataDir = env['MONGROVE_DATA_DIR']?.trim() || DEFAULT_DATA_DIR
   const staticDir = env['MONGROVE_STATIC_DIR']?.trim() || defaults.staticDir
+  const maxImportRaw = env['MONGROVE_MAX_IMPORT_BYTES']?.trim()
+  let maxImportBytes = DEFAULT_MAX_IMPORT_BYTES
+  if (maxImportRaw) {
+    const value = Number(maxImportRaw)
+    if (!Number.isSafeInteger(value) || value < 1024) {
+      problems.push('MONGROVE_MAX_IMPORT_BYTES must be an integer of at least 1024 (bytes)')
+    } else {
+      maxImportBytes = value
+    }
+  }
 
   if (problems.length > 0) throw new ConfigError(problems)
   return {
@@ -525,6 +542,7 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
     cookieSecure,
     trustProxy,
     mcp,
-    staticDir
+    staticDir,
+    maxImportBytes
   }
 }

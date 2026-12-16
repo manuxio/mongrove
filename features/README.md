@@ -73,4 +73,5 @@ Maintainers update `status` and `since` when they merge and release.
 | [SmartShell](smartshell.md) | implemented | shell |
 | [Tab close actions](tab-close-actions.md) | implemented | other |
 | [Users and roles](users-and-roles.md) | implemented | users |
+| [Import and export with background jobs](import-export.md) | implemented | import-export |
 | [GridFS buckets](gridfs.md) | implemented | gridfs |

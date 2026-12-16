@@ -121,7 +121,10 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
     },
     dialog: {
       // No native dialog in the browser: file fields upload instead (admin.uploadFile).
-      openFile: () => Promise.resolve(null)
+      openFile: () => Promise.resolve(null),
+      // Exports are downloaded from the job result instead.
+      saveFile: () => Promise.resolve(null),
+      openDirectory: () => Promise.resolve(null)
     },
     connections: {
       list: () => invoke(IPC.connections.list),
@@ -269,6 +272,19 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       restart: (sessionId) => invoke(IPC.shell.restart, { sessionId }),
       close: (sessionId) => invoke(IPC.shell.close, { sessionId }),
       onOutput: (callback) => subscribe(IPC_EVENTS.shell.output, callback)
+    },
+    importExport: {
+      exportData: (request) => invoke(IPC.importExport.export, request),
+      importData: (request) => invoke(IPC.importExport.import, request),
+      previewExport: (request) => invoke(IPC.importExport.previewExport, request),
+      previewImport: (request) => invoke(IPC.importExport.previewImport, request)
+    },
+    jobs: {
+      list: () => invoke(IPC.jobs.list),
+      cancel: (jobId) => invoke(IPC.jobs.cancel, { jobId }),
+      dismiss: (jobId) => invoke(IPC.jobs.dismiss, { jobId }),
+      onChanged: (callback) => subscribe(IPC_EVENTS.jobs.changed, callback),
+      onRemoved: (callback) => subscribe(IPC_EVENTS.jobs.removed, callback)
     },
     // GridFS: downloads and uploads go through the browser with links (`createLink`,
     // `createUploadLink`); the desktop-only transfer channels are denied by policy.

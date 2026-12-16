@@ -69,7 +69,10 @@ src/
       aggregation/           # pipelines: run, per-stage preview, count, explain, $out/$merge
       library/               # saved queries and pipelines, default queries
       shell/                 # ShellService, worker entry and runtime, read-only guard
-      import-export/         # json, ndjson, csv, bson
+      import-export/         # json, ndjson, csv, bson readers/writers, zip writer, JobManager
+                             # (per-owner jobs, throttled progress, cancel), PathGrants
+                             # (desktop: only paths chosen in native dialogs), FilePorts
+                             # (features/import-export.md)
       gridfs/
       history/               # query history (history.json), limit, export/import
       mcp/                   # MCP core (features/mcp-server.md): tools, effective access,
@@ -96,6 +99,8 @@ src/
     access/                  # access.json: known users and assignments
     connections/             # shared MongoClients with per-user state, filtered views
     uploads/                 # encrypted TLS/SSH uploads (upload:<id> refs)
+    transfers/               # import uploads / export downloads: per-user temp files with
+                             # random names, size limit, 1 h TTL, HTTP routes
     secrets/                 # AES-256-GCM Encryptor
     users/                   # per-user settings, window sessions (browser tabs), recent tabs
     mcp/                     # /mcp endpoint (Streamable HTTP), admin switch, write
@@ -162,7 +167,11 @@ docs/reference/              # private reference material (local only, excluded 
 4. **Pagination with skip/limit** on the user's query; the total count runs separately with
    `countDocuments` and can be cancelled (it can be slow on large collections).
 5. **Long operations as jobs**: job ID, progress events over IPC, cancellation with
-   `AbortSignal` / closing cursors.
+   `AbortSignal` / closing cursors. Import and export run in the `JobManager`
+   (`jobs:*` channels and events), scoped to an owner: `local` on the desktop, the user in
+   server mode. Files never cross IPC: the desktop reads/writes paths granted by native
+   dialogs; server mode uploads over `POST /api/transfers/upload` and downloads finished
+   exports from `GET /api/transfers/download/<token>`.
 6. **SSH**: `ssh2` opens a local server on an ephemeral port (127.0.0.1) that forwards to the
    target; the MongoClient connects to that port. For replica sets over SSH, use
    `directConnection` to the chosen member, or one tunnel per member.

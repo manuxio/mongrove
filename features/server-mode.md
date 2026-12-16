@@ -434,6 +434,7 @@ ignored, with a warning in the server log that does not contain the values.
 | `MONGROVE_PUBLIC_URL` | External URL, used for Origin checks and cookies |
 | `MONGROVE_EXTRA_ORIGINS` | Comma-separated aliases (http(s) URLs without a path) where the same server is also reached; accepted by the Origin checks (sign-in, sign-out, WebSocket, OAuth consent) and listed in the CSP `connect-src` (default empty) |
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`) |
+| `MONGROVE_MAX_IMPORT_BYTES` | Largest import upload in bytes (default 1 GiB, see `import-export.md`) |
 | `MONGROVE_SECRET_KEY` | AES-256 key for connection secrets (required) |
 | `MONGROVE_AUTH` | `oidc` (OpenID Connect) or `mock` (simulated sign-in) |
 | `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`) |
@@ -687,3 +688,6 @@ These complete the sections above; the renderer relies on them.
   page, sign-in error pages; the MCP authorization flow signs users in through it. Added
   "OpenID Connect provider" and the `MONGROVE_OIDC_*` variables; status implemented
   (@manuxio)
+- 2026-12-16 — import/export transfers: `/api/transfers/upload` and `/api/transfers/download/<token>`,
+  `MONGROVE_MAX_IMPORT_BYTES`, `importExport:*` and `jobs:*` channel policies (see
+  `features/import-export.md`) (@manuxio)

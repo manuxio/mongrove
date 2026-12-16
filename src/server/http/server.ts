@@ -15,6 +15,7 @@ import { combineAccess } from '../../main/services/mcp/access'
 import { AUTHORIZE_PATH } from '../mcp/auth/consent-page'
 import { MCP_PATH, handleOAuthRequest, type OAuthContext } from '../mcp/auth/oauth-routes'
 import { createWebSocketEndpoint, type WebSocketEndpoint } from '../ws/ws-server'
+import { handleTransferRequest, type TransferRouteContext } from '../transfers/transfer-routes'
 import {
   GRIDFS_ROUTE_PREFIX,
   handleGridFsRoute,
@@ -106,6 +107,23 @@ export function oauthContext(app: ServerApp, log: (message: string) => void): OA
   }
 }
 
+/** What the import / export routes need from the app. */
+export function transferRouteContext(
+  app: ServerApp,
+  log: (message: string) => void
+): TransferRouteContext {
+  return {
+    sessions: app.sessions,
+    transfers: app.transfers,
+    allowedOrigins: app.config.allowedOrigins,
+    canImport: (sub) =>
+      app.connections.store
+        .list()
+        .some((config) => app.access.accessFor(sub, config.id) === 'readwrite'),
+    log: (message, error) => log(error instanceof Error ? `${message}: ${error.message}` : message)
+  }
+}
+
 /** True when the data folder is usable and the key loaded (`/readyz`). */
 export async function isReady(app: ServerApp): Promise<boolean> {
   if (app.config.secretKey.length !== 32) return false
@@ -130,6 +148,7 @@ export function createRequestHandler(
   provider.prepare?.()
   const csp = appCsp(app.config.allowedOrigins)
   const oauth = oauthContext(app, log)
+  const transferContext = transferRouteContext(app, log)
   const gridFs: GridFsRouteDeps = {
     sessions: app.sessions,
     access: app.access,
@@ -264,6 +283,9 @@ export function createRequestHandler(
         autoFollow: true
       })
     }
+
+    // Import / export files (features/import-export.md).
+    if (await handleTransferRequest(transferContext, request, response, url)) return
 
     // MCP: the endpoint, then the OAuth authorization server and metadata.
     if (path === MCP_PATH) return app.handleMcp(request, response)

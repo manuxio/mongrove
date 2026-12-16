@@ -2,12 +2,14 @@ import { useTranslation } from 'react-i18next'
 import { useShallow } from 'zustand/react/shallow'
 import type { ThemeState } from '@renderer/app/theme'
 import { useAppMode } from '@renderer/platform/mode'
-import { canAdminister } from '../access/permissions'
+import { canAdminister, canWrite } from '../access/permissions'
 import { useAdminDialog } from '../admin/dialog-store'
 import { useConnectionsStore, useOpenConnections } from '../connections/store'
 import { useExplorerStore } from '../explorer/store'
 import { buildTree } from '../explorer/tree-model'
 import { useHistoryStore } from '../history/history-store'
+import { useImportExportDialog } from '../import-export/dialog-store'
+import { useJobsStore } from '../import-export/jobs-store'
 import { useMcpDialog } from '../mcp/dialog-store'
 import { updateQueryTab } from '../query/store'
 import { useSettingsDialog } from '../settings/dialog-store'
@@ -15,6 +17,7 @@ import { openShell } from '../shell/open'
 import { useActiveShellTarget } from '../shell/useActiveShellTarget'
 import { requestCloseTab, requestCloseTabs } from '../tabs/close-guard'
 import { useTabsStore } from '../tabs/store'
+import { isCollectionTab } from '../tabs/types'
 import { canMoveToNewWindow, moveTabToNewWindow } from '../tabs/transfer'
 import { ALL_DATABASES } from '../tabs/types'
 import type { CommandItem } from './palette-sources'
@@ -49,6 +52,8 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
     .filter((id) => statuses[id]?.state === 'connected')
   const active = tabs.find((tab) => tab.id === activeTabId) ?? null
   const shellTarget = useActiveShellTarget()
+  const savedConnections = useConnectionsStore((s) => s.saved)
+  const hasJobs = useJobsStore((s) => Object.keys(s.jobs).length > 0)
 
   const commands: CommandItem[] = []
   const add = (id: string, label: string, run: () => void, shortcut?: string): void => {
@@ -65,6 +70,30 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
       () => updateQueryTab(tabId, (state) => ({ ...state, autoRun: true })),
       t('shortcut.runQuery')
     )
+  }
+  // Import / export (features/import-export.md) of the active tab's collection.
+  if (active && isCollectionTab(active)) {
+    const { connectionId, database, collection } = active
+    const writable = canWrite(
+      access,
+      savedConnections.find((c) => c.config.id === connectionId)
+    )
+    add('export', t('importExport:palette.export'), () =>
+      useImportExportDialog
+        .getState()
+        .openExport({ origin: 'tree', connectionId, database, collection })
+    )
+    add('import', t('importExport:palette.import'), () =>
+      useImportExportDialog.getState().openImport({
+        connectionId,
+        database,
+        collection,
+        tabReadOnly: active.readOnly || !writable
+      })
+    )
+  }
+  if (hasJobs) {
+    add('jobs', t('importExport:palette.jobs'), () => useJobsStore.getState().setPopoverOpen(true))
   }
   if (shellTarget) {
     const target = shellTarget

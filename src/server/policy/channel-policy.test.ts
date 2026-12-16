@@ -1,6 +1,7 @@
 import { IPC, type InvokeChannel } from '@shared/ipc-contract'
 import type { AccessLevel, CurrentUser } from '@shared/types/auth'
 import { AUTH_ERROR_CODES } from '@shared/types/ipc'
+import { DEFAULT_EXPORT_OPTIONS, DEFAULT_IMPORT_OPTIONS } from '@shared/types/import-export'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { InvokeUserContext } from '../../main/ipc/handler'
@@ -19,6 +20,12 @@ const CONNECTION_ID = 'c1'
 let mongoPort = 27017
 const query = { filter: '{}', projection: '', sort: '', skip: 0, limit: 0 }
 const tabs = [{ tab: { id: 't1' }, state: {} }]
+const exportPreview = {
+  connectionId: CONNECTION_ID,
+  source: { kind: 'namespaces', namespaces: [{ database: 'db', collection: 'c' }] },
+  format: 'json',
+  options: { ...DEFAULT_EXPORT_OPTIONS, fields: [] }
+}
 const bucket = { connectionId: CONNECTION_ID, database: 'db', bucket: 'fs' }
 const gridFsFilter = { filename: '', filenameMode: 'contains', query: '', uploadedWithinDays: null }
 
@@ -71,6 +78,8 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.library.delete]: { id: 'missing' },
   [IPC.library.setDefault]: { database: 'db', collection: 'c', query: null },
   [IPC.dialog.openFile]: { kind: 'pem' },
+  [IPC.dialog.saveFile]: { defaultName: 'c.json', format: 'json' },
+  [IPC.dialog.openDirectory]: undefined,
   [IPC.connections.list]: undefined,
   [IPC.connections.save]: { config: connectionConfig('new-conn', 27017), secrets: {} },
   [IPC.connections.delete]: { connectionId: 'missing' },
@@ -344,6 +353,24 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.shell.interrupt]: { sessionId: 'missing' },
   [IPC.shell.restart]: { sessionId: 'missing' },
   [IPC.shell.close]: { sessionId: 'missing' },
+  [IPC.importExport.export]: { ...exportPreview, target: { kind: 'download' } },
+  [IPC.importExport.previewExport]: exportPreview,
+  [IPC.importExport.import]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    file: { kind: 'upload', id: 'missing' },
+    format: 'json',
+    options: { ...DEFAULT_IMPORT_OPTIONS, upsertKeys: ['_id'] }
+  },
+  [IPC.importExport.previewImport]: {
+    file: { kind: 'upload', id: 'missing' },
+    format: 'json',
+    options: { delimiter: 'auto', header: true, types: 'infer', ignoreEmpty: true }
+  },
+  [IPC.jobs.list]: undefined,
+  [IPC.jobs.cancel]: { jobId: 'missing' },
+  [IPC.jobs.dismiss]: { jobId: 'missing' },
   [IPC.gridfs.list]: {
     ...bucket,
     filter: gridFsFilter,
@@ -496,6 +523,22 @@ describe('CHANNEL_POLICY', () => {
       const expected = channel === IPC.databaseAdmin.collectionOptions ? 'read' : 'write'
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe(expected)
     }
+  })
+})
+
+describe('import / export channels', () => {
+  it('export needs read access, import write access; jobs are per user', () => {
+    for (const channel of [IPC.importExport.export, IPC.importExport.previewExport]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+    }
+    const importPolicy = CHANNEL_POLICY[IPC.importExport.import]
+    expect(isConnectionPolicy(importPolicy) && importPolicy.connection).toBe('write')
+    for (const channel of [IPC.importExport.previewImport, ...Object.values(IPC.jobs)]) {
+      expect(CHANNEL_POLICY[channel], channel).toBe('user')
+    }
+    expect(CHANNEL_POLICY[IPC.dialog.saveFile]).toBe('denied')
+    expect(CHANNEL_POLICY[IPC.dialog.openDirectory]).toBe('denied')
   })
 })
 

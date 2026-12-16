@@ -2,6 +2,8 @@ import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import type { SavedConnection } from '@shared/types/connection'
 import type { QueryTab } from '../tabs/types'
+import { ExportResultButton } from '../import-export/ExportResultButton'
+import type { ExportInit } from '../import-export/export-model'
 import { ExplainView } from './ExplainView'
 import { QueryCodeView } from './QueryCodeView'
 import { ResultView } from './ResultView'
@@ -37,6 +39,19 @@ export function ResultPanel({
     state.find.status === 'running' || state.find.status === 'error'
       ? undefined
       : state.find.result?.durationMs
+  // Export… (features/import-export.md): the last query run, or the page on screen.
+  const shown = state.find.status === 'running' ? null : state.find.result
+  const exportInit: ExportInit | null = shown
+    ? {
+        origin: 'query',
+        connectionId: tab.connectionId,
+        database: tab.database,
+        collection: tab.collection,
+        query: shown.query,
+        page: shown.documents,
+        ...(state.readPreference ? { readPreference: state.readPreference } : {})
+      }
+    : null
 
   return (
     <Tabs.Root
@@ -58,9 +73,12 @@ export function ResultPanel({
             {t('tabs.explain')}
           </Tabs.Trigger>
         </Tabs.List>
-        {took !== undefined && (
-          <span className="ml-auto text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
-        )}
+        <span className="ml-auto flex items-center gap-3">
+          {took !== undefined && (
+            <span className="text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
+          )}
+          <ExportResultButton init={exportInit} />
+        </span>
       </div>
       <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
         <ResultView controller={controller} tab={tab} connection={connection} readOnly={readOnly} />

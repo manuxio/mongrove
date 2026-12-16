@@ -1,6 +1,8 @@
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { AppInfo } from '@shared/types/settings'
 import type { FileKind } from '@shared/ipc-contract'
+import type { SaveFileRequest } from '@shared/types/import-export'
+import { registerImportExportIpc, type ImportExportIpcDeps } from './import-export'
 import type { ConnectionServices } from '../services/connections'
 import type { DatabaseAdminService } from '../services/database-admin/database-admin-service'
 import type { DocumentService } from '../services/documents/document-service'
@@ -41,6 +43,8 @@ export interface IpcDependencies {
   /** Optional so domain tests can register only what they exercise. */
   connections?: ConnectionServices
   showOpenDialog?: (kind: FileKind) => Promise<string | null>
+  showSaveDialog?: (request: SaveFileRequest) => Promise<string | null>
+  showOpenDirectory?: () => Promise<string | null>
   explorerService?: ExplorerService
   schemaService?: SchemaService
   queryService?: QueryService
@@ -57,6 +61,8 @@ export interface IpcDependencies {
   historyLibrary?: Omit<HistoryLibraryDependencies, 'settings' | 'broadcast'>
   /** SmartShell sessions (features/smartshell.md). */
   shell?: ShellIpcDependencies
+  /** Import / export jobs (features/import-export.md). */
+  importExport?: ImportExportIpcDeps
   /** GridFS buckets (features/gridfs.md). */
   gridFs?: GridFsDesktopDeps
   /** Desktop MCP server (features/mcp-server.md). */
@@ -77,7 +83,11 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     )
   ]
   if (deps.showOpenDialog) {
-    registerDialogIpc(deps.registrar, { showOpenDialog: deps.showOpenDialog })
+    registerDialogIpc(deps.registrar, {
+      showOpenDialog: deps.showOpenDialog,
+      ...(deps.showSaveDialog ? { showSaveDialog: deps.showSaveDialog } : {}),
+      ...(deps.showOpenDirectory ? { showOpenDirectory: deps.showOpenDirectory } : {})
+    })
   }
   if (deps.connections) {
     unsubscribers.push(
@@ -98,6 +108,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
   if (deps.usersService) registerUsersIpc(deps.registrar, deps.usersService)
   if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
+  if (deps.importExport) registerImportExportIpc(deps.registrar, deps.importExport)
   if (deps.gridFs) registerGridFsDesktopIpc(deps.registrar, deps.gridFs)
   if (deps.mcp) registerMcpIpc(deps.registrar, deps.mcp)
   if (deps.historyLibrary) {

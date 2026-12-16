@@ -180,6 +180,19 @@ import type {
   ShellStartResponse
 } from './types/shell'
 import type {
+  ExportPreviewRequest,
+  ExportPreviewResponse,
+  ExportRequest,
+  ImportPreviewRequest,
+  ImportPreviewResponse,
+  ImportRequest,
+  JobIdRequest,
+  JobInfo,
+  JobRemovedEvent,
+  SaveFileRequest,
+  StartJobResponse
+} from './types/import-export'
+import type {
   BucketRef,
   GridFsCountRequest,
   GridFsCountResponse,
@@ -213,7 +226,8 @@ export interface TestConnectionRequest {
   secrets: ConnectionSecretsPatch
 }
 
-export type FileKind = 'pem' | 'sshKey' | 'any'
+/** `data`: files to import (JSON, NDJSON, CSV, BSON); `metadata`: a mongodump metadata file. */
+export type FileKind = 'pem' | 'sshKey' | 'any' | 'data' | 'metadata'
 
 export interface OpenFileRequest {
   kind: FileKind
@@ -258,7 +272,11 @@ export const IPC = {
     setDefault: 'library:setDefault'
   },
   dialog: {
-    openFile: 'dialog:openFile'
+    openFile: 'dialog:openFile',
+    /** Native save dialog (export target); desktop only. */
+    saveFile: 'dialog:saveFile',
+    /** Native folder picker (export target); desktop only. */
+    openDirectory: 'dialog:openDirectory'
   },
   connections: {
     list: 'connections:list',
@@ -432,6 +450,20 @@ export const IPC = {
     restart: 'shell:restart',
     close: 'shell:close'
   },
+  /** Import / export (features/import-export.md): start jobs and previews. */
+  importExport: {
+    export: 'importExport:export',
+    import: 'importExport:import',
+    previewExport: 'importExport:previewExport',
+    previewImport: 'importExport:previewImport'
+  },
+  /** Background jobs (import / export); per user in server mode. */
+  jobs: {
+    list: 'jobs:list',
+    cancel: 'jobs:cancel',
+    /** Removes a finished job from the list (and its download in server mode). */
+    dismiss: 'jobs:dismiss'
+  },
   /** GridFS buckets (features/gridfs.md). */
   gridfs: {
     list: 'gridfs:list',
@@ -508,6 +540,12 @@ export const IPC_EVENTS = {
     /** Printed values and notices of a running shell; sent only to the session's owner. */
     output: 'shell:output'
   },
+  jobs: {
+    /** A job started, progressed (at most every 250 ms) or finished. */
+    changed: 'jobs:changed',
+    /** A finished job was dismissed or dropped from the list. */
+    removed: 'jobs:removed'
+  },
   gridfs: {
     /** Progress of a desktop download or upload; sent only to the window that started it. */
     transfer: 'gridfs:transfer'
@@ -536,6 +574,10 @@ export interface InvokeContract {
 
   /** Native open-file dialog; returns the chosen path or null. */
   [IPC.dialog.openFile]: { request: OpenFileRequest; response: string | null }
+  /** Native save dialog; returns the chosen path or null. */
+  [IPC.dialog.saveFile]: { request: SaveFileRequest; response: string | null }
+  /** Native folder picker; returns the chosen folder or null. */
+  [IPC.dialog.openDirectory]: { request: void; response: string | null }
 
   [IPC.connections.list]: { request: void; response: SavedConnection[] }
   /** Creates (unknown id) or updates a connection. */
@@ -695,6 +737,25 @@ export interface InvokeContract {
   /** Ends the session; resolves even if it is already gone. */
   [IPC.shell.close]: { request: ShellSessionRequest; response: void }
 
+  /** Starts an export job; progress arrives as `jobs:changed` events. */
+  [IPC.importExport.export]: { request: ExportRequest; response: StartJobResponse }
+  /** Starts an import job; `confirmName` needed for `dropInsert` on protected connections. */
+  [IPC.importExport.import]: { request: ImportRequest; response: StartJobResponse }
+  /** The first documents of an export in the chosen format. */
+  [IPC.importExport.previewExport]: {
+    request: ExportPreviewRequest
+    response: ExportPreviewResponse
+  }
+  /** The first documents of a file as they would be imported. */
+  [IPC.importExport.previewImport]: {
+    request: ImportPreviewRequest
+    response: ImportPreviewResponse
+  }
+  /** The caller's jobs, newest first. */
+  [IPC.jobs.list]: { request: void; response: JobInfo[] }
+  /** Cancels a running job; resolves even if it already finished. */
+  [IPC.jobs.cancel]: { request: JobIdRequest; response: void }
+  [IPC.jobs.dismiss]: { request: JobIdRequest; response: void }
   [IPC.gridfs.list]: { request: GridFsListRequest; response: GridFsListResponse }
   [IPC.gridfs.count]: { request: GridFsCountRequest; response: GridFsCountResponse }
   [IPC.gridfs.stats]: { request: BucketRef; response: GridFsStats | null }
@@ -731,6 +792,9 @@ export interface EventContract {
   [IPC_EVENTS.mcp.clientApprovalClosed]: McpConfirmClosed
   /** Sent only to the window (server mode: the browser tab) that owns the session. */
   [IPC_EVENTS.shell.output]: ShellOutputEvent
+  /** Sent to the job's owner (desktop: every window). */
+  [IPC_EVENTS.jobs.changed]: JobInfo
+  [IPC_EVENTS.jobs.removed]: JobRemovedEvent
   /** Sent only to the window that started the transfer. */
   [IPC_EVENTS.gridfs.transfer]: GridFsTransferProgress
 }
@@ -776,6 +840,10 @@ export interface MongroveApi {
   }
   dialog: {
     openFile(request: OpenFileRequest): Promise<string | null>
+    /** Desktop only (server mode resolves null). */
+    saveFile(request: SaveFileRequest): Promise<string | null>
+    /** Desktop only (server mode resolves null). */
+    openDirectory(): Promise<string | null>
   }
   connections: {
     list(): Promise<SavedConnection[]>
@@ -926,6 +994,24 @@ export interface MongroveApi {
     restart(sessionId: string): Promise<void>
     close(sessionId: string): Promise<void>
     onOutput(callback: (event: ShellOutputEvent) => void): Unsubscribe
+  }
+  /**
+   * Import / export (features/import-export.md). Server mode: files are uploaded with
+   * `POST /api/transfers/upload` first (`FileRef` kind `upload`) and exports are downloaded
+   * from the job result (`JobResult.download`).
+   */
+  importExport: {
+    exportData(request: ExportRequest): Promise<StartJobResponse>
+    importData(request: ImportRequest): Promise<StartJobResponse>
+    previewExport(request: ExportPreviewRequest): Promise<ExportPreviewResponse>
+    previewImport(request: ImportPreviewRequest): Promise<ImportPreviewResponse>
+  }
+  jobs: {
+    list(): Promise<JobInfo[]>
+    cancel(jobId: string): Promise<void>
+    dismiss(jobId: string): Promise<void>
+    onChanged(callback: (job: JobInfo) => void): Unsubscribe
+    onRemoved(callback: (event: JobRemovedEvent) => void): Unsubscribe
   }
   /** GridFS buckets. File ids and documents are canonical EJSON; decode with `fromIpc`. */
   gridfs: {
