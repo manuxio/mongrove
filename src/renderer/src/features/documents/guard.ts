@@ -1,12 +1,12 @@
 /**
  * The *Commit / Discard / Cancel* question asked before an action that would lose pending
- * inline changes (change page, run, refresh, lock, close the tab). The question is shown by
+ * inline changes (change page, run, refresh, lock, close the tab, move it to another window). The question is shown by
  * `PendingGuardDialog`, mounted once per window.
  */
 import { create } from 'zustand'
 import { hasPendingChanges } from './store'
 
-export type GuardReason = 'navigate' | 'lock' | 'close'
+export type GuardReason = 'navigate' | 'lock' | 'close' | 'move'
 
 export interface GuardRequest {
   tabId: string

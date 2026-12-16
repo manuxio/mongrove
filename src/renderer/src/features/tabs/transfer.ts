@@ -6,6 +6,8 @@
  */
 import { isServerMode } from '@renderer/platform/mode'
 import { useConnectionsStore } from '../connections/store'
+import { confirmPendingChanges } from '../documents/guard'
+import { hasPendingChanges } from '../documents/store'
 import { isOutsideWindow, parseDraggedTab, TAB_DRAG_TYPE, type DraggedTab } from './snapshot'
 import { snapshotTab, useTabsStore } from './store'
 
@@ -45,8 +47,10 @@ export function beginTabDrag(tabId: string, dataTransfer: DataTransfer): boolean
   if (!snapshot) return false
   localDragTabId = tabId
   dataTransfer.effectAllowed = 'move'
-  // Server mode: browser tabs cannot exchange tabs, so the drag only reorders.
-  if (windowId !== null && !isServerMode()) {
+  // Server mode: browser tabs cannot exchange tabs, so the drag only reorders. A tab with
+  // pending changes cannot be dropped into another window either (the changes live in this
+  // window's memory): dragging it out opens a new window after the Commit / Discard question.
+  if (windowId !== null && !isServerMode() && !hasPendingChanges(tabId)) {
     const payload: DraggedTab = { sourceWindowId: windowId, snapshot }
     dataTransfer.setData(TAB_DRAG_TYPE, JSON.stringify(payload))
   } else {
@@ -90,6 +94,11 @@ export async function moveTabToNewWindow(
   position: { screenX: number; screenY: number } | null = null
 ): Promise<void> {
   if (!canMoveToNewWindow()) return
+  if (hasPendingChanges(tabId)) {
+    // Pending changes stay in this window's memory: commit or discard them first.
+    useTabsStore.getState().activateTab(tabId)
+    if (!(await confirmPendingChanges(tabId, 'move'))) return
+  }
   const snapshot = snapshotTab(tabId)
   if (!snapshot) return
   try {
