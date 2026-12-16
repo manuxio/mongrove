@@ -1,7 +1,7 @@
 {
   "name": "mongrove",
   "version": "0.0.1",
-  "description": "Desktop client for MongoDB",
+  "description": "Web and desktop client for MongoDB",
   "license": "Apache-2.0",
   "author": "Mongrove contributors",
   "homepage": "https://github.com/manuxio/mongrove",

@@ -62,7 +62,7 @@ linux:
     - deb
   category: Development
   maintainer: Mongrove contributors
-  synopsis: Desktop client for MongoDB
+  synopsis: Web and desktop client for MongoDB
 appImage:
   artifactName: ${productName}-${version}-${arch}.${ext}
 deb:
