@@ -6,7 +6,8 @@ import { CODE_FONTS } from '@shared/types/settings'
 import { applyCodeFont, CODE_FONT_STACKS } from './code-font'
 import { applyDensity, COMPACT_ROW_REDUCTION_PX, rowHeight } from './density'
 
-const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8')
+// Windows checkouts may have CRLF line endings.
+const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n')
 const ROOT_PX = 16
 
 function remToken(body: string, name: string): number {
