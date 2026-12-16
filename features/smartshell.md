@@ -172,20 +172,50 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
      `db.getMongo()` prints the URI without the password.
    - SSH connections go through the tunnel that main already keeps.
 6. **Server mode**
-   - SmartShell runs user code on the server. It is **off by default**.
-   - `MONGROVE_SMARTSHELL` sets who may use it:
-     - `off` (default);
-     - `admins`;
-     - `writers` (users with write access to the connection).
+   - SmartShell runs user code on the server, so an admin decides who may use it.
+   - Admin → Users and Admin → Groups gain a "SmartShell" permission:
+     - nobody has it by default;
+     - a user has it when it is granted to them or to one of their groups;
+     - global admins always have it.
+   - The permission is stored in `access.json` with the users and groups. Revoking it
+     closes that user's open shells at once.
+   - Without the permission, the SmartShell entries are hidden and the shell channels are
+     refused.
    - The worker runs under Node's permission model (`--permission`): no file system access
      outside the runtime's own folder, no child processes, no worker threads, no native
      addons. mongosh's `require`, `load` and file helpers are removed.
-   - The shell channels need write access to the connection (the channel policy). A user
+   - The shell channels also need access to the connection (the channel policy). A user
      with read-only access gets the read-only guard of rule 4, whatever the lock state.
+   - Granting SmartShell asks the admin to confirm a warning, explicitly: "SmartShell runs
+     code on the server. This user will be able to do on the databases whatever the
+     connection's MongoDB user allows: Mongrove's access levels and locks are not a
+     guarantee." (i18n keys in `en` and `it`).
+   - **What actually limits a granted user.** Only the MongoDB user of the connection string
+     limits a SmartShell user with certainty, not Mongrove's settings:
+     - **Guaranteed**: the roles and privileges of the connection's MongoDB user, enforced
+       by the MongoDB server.
+     - **Best effort** (they hold for honest users, not against malicious code that escapes
+       the runtime):
+       - the access level assigned in Mongrove;
+       - the read-only guard on protected connections (rule 4);
+       - the confirmations of destructive calls (rule 3);
+       - default timeouts and the other client settings;
+       - any database or collection restriction applied by Mongrove.
+     - **Why**: the code runs on the server with the connection's credentials, and Node's
+       permission model is not a sandbox against malicious code.
+     - The worker starts with a clean environment: none of the server's environment
+       variables are passed on, in particular not `MONGROVE_SECRET_KEY`.
+     - Node's permissions do not limit the network. Strong isolation needs a separate
+       container and a Kubernetes `NetworkPolicy`.
+     - So, for connections reachable from SmartShell, use a MongoDB user with only the
+       privileges needed (for example only the `read` role for a production database that
+       must stay read-only); `deploy/README.md` says so too.
 7. **Load**
    - The run can be stopped at any time.
-   - There is no automatic timeout, as in mongosh. The connection's default `maxTimeMS` is
-     not applied to shell operations, and the toolbar says so.
+   - There is no automatic timeout, as in mongosh: scripts may legitimately run long
+     operations, and a timeout added behind the user's back would make the shell behave
+     differently from mongosh. The connection's default `maxTimeMS` is not applied to shell
+     operations, and the toolbar says so. Code can still set `maxTimeMS` itself.
 
 ## Data and compatibility
 
@@ -226,8 +256,8 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
     - `shell:interrupt`, `shell:restart`, `shell:close`;
     - `shell:complete` (autocompletion).
   - Event `shell:output`: console lines and result descriptors, streamed during a run.
-  - Server policy: `write(byConnectionId)` for every channel, plus the `MONGROVE_SMARTSHELL`
-    gate.
+  - Server policy: `read(byConnectionId)` for every channel, plus the SmartShell
+    permission; writes are then limited by the read-only guard.
 - **Renderer**
   - `src/renderer/src/features/shell/`: tab view, toolbar, Monaco editor wrapper, output
     panel (console and result tabs reusing the results views), Ctrl+R search, saved-scripts
@@ -249,7 +279,8 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
   - output limits.
 - **Destructive-call scanner**: calls found, and ignored in comments and strings.
 - **Server mode**:
-  - the `MONGROVE_SMARTSHELL` gate and the channel policy;
+  - the SmartShell permission (direct, through a group, admins) and the channel policy;
+  - revoking the permission closes open shells;
   - the worker cannot read a file outside its folder.
 - **End-to-end**:
   - run, results in Tree/Table, Stop;
@@ -271,15 +302,30 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
 
 ## Open questions
 
-1. **Server mode default**: off, or on for admins only?
-2. **Read-only lock**: should a locked production shell also block reads that may be heavy
-   (no `maxTimeMS`), or is the Stop button enough?
-3. **Destructive scan**: should `updateMany` / `replaceOne` ask for confirmation too (as
-   written), or only deletes, drops and `$out`/`$merge`?
-4. **Saved scripts**: in this phase (as written), or later?
-5. **`maxTimeMS`**: never applied (as in mongosh, as written), or the connection default
-   applied to every operation unless the code sets one?
+1. **Heavy reads on locked connections**: on a read-only-locked connection writes are
+   refused, but a read can still load the server (for example a `find` without an index on
+   a large collection). Should such tabs also apply a time limit to reads, or is the Stop
+   button enough?
+
+## Follow-ups
+
+- On the assignment page, flag the connections whose MongoDB user has more privileges than
+  the access level assigned in Mongrove (through `connectionStatus` with
+  `showPrivileges: true`).
+
+## Decisions
+
+- 2026-12-16:
+  - Server mode: an admin grants SmartShell to users or groups (rule 6).
+  - `updateMany` and `replaceOne` ask for confirmation like deletes and drops.
+  - Saved scripts are part of this phase.
+  - No automatic `maxTimeMS` (rule 7).
+  - A granted user is limited with certainty only by the connection's MongoDB user
+    (rule 6); grants need an explicit confirmation.
 
 ## Changelog
 
 - 2026-12-16 — first version, proposed (@manuxio)
+- 2026-12-16 — decisions on server access, confirmations, saved scripts and `maxTimeMS`
+- 2026-12-16 — rule 6: what limits a granted user, clean worker environment, grant
+  warning; follow-up on privilege mismatch
