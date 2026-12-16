@@ -1,6 +1,7 @@
 import type { Environment } from '@shared/types/connection'
 import {
   HISTORY_ENTRY_TYPES,
+  HISTORY_MCP_OUTCOMES,
   HISTORY_OUTCOMES,
   MAX_HISTORY_ERROR_LENGTH,
   MAX_HISTORY_FIELD_LENGTH,
@@ -9,6 +10,7 @@ import {
   type HistoryEntry,
   type HistoryEntryType,
   type HistoryError,
+  type HistoryMcpCall,
   type HistoryOutcome,
   type NewHistoryEntry
 } from '@shared/types/history'
@@ -54,6 +56,16 @@ function sanitizeError(raw: unknown): HistoryError | null | undefined {
   return { code, message: message.slice(0, MAX_HISTORY_ERROR_LENGTH) }
 }
 
+/** The MCP part of a `mcp` entry, or null when invalid. */
+function sanitizeMcpCall(raw: unknown): HistoryMcpCall | null {
+  if (!isPlainObject(raw)) return null
+  const { client, tool, outcome, resultBytes } = raw
+  if (!isString(client, 200, false) || !isString(tool, 100, false)) return null
+  if (!(HISTORY_MCP_OUTCOMES as readonly unknown[]).includes(outcome)) return null
+  if (!isCount(resultBytes)) return null
+  return { client, tool, outcome: outcome as HistoryMcpCall['outcome'], resultBytes }
+}
+
 /** The fields reported by the renderer (`history:add`), or null when anything is invalid. */
 export function sanitizeNewHistoryEntry(raw: unknown): NewHistoryEntry | null {
   if (!isPlainObject(raw)) return null
@@ -89,7 +101,14 @@ export function sanitizeNewHistoryEntry(raw: unknown): NewHistoryEntry | null {
     if (query === null) return null
   }
   if (query === null && text === null) return null
+  let mcp: HistoryMcpCall | undefined
+  if (type === 'mcp') {
+    const parsed = sanitizeMcpCall(raw['mcp'])
+    if (parsed === null) return null
+    mcp = parsed
+  }
   return {
+    ...(mcp ? { mcp } : {}),
     type: type as HistoryEntryType,
     connectionId,
     connectionName,

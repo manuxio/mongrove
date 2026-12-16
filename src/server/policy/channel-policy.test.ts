@@ -19,6 +19,8 @@ const CONNECTION_ID = 'c1'
 let mongoPort = 27017
 const query = { filter: '{}', projection: '', sort: '', skip: 0, limit: 0 }
 const tabs = [{ tab: { id: 't1' }, state: {} }]
+const bucket = { connectionId: CONNECTION_ID, database: 'db', bucket: 'fs' }
+const gridFsFilter = { filename: '', filenameMode: 'contains', query: '', uploadedWithinDays: null }
 
 /** A valid request for every channel, so validation passes and the policy decides. */
 const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
@@ -60,6 +62,12 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     collection: 'c',
     stages: [{ operator: '$match', body: '{}', enabled: true, name: '' }]
   },
+  [IPC.library.saveScript]: {
+    name: 'Saved script',
+    scope: 'connection',
+    connectionId: 'conn',
+    code: 'db.c.find()'
+  },
   [IPC.library.delete]: { id: 'missing' },
   [IPC.library.setDefault]: { database: 'db', collection: 'c', query: null },
   [IPC.dialog.openFile]: { kind: 'pem' },
@@ -95,6 +103,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     connectionId: CONNECTION_ID,
     access: 'read'
   },
+  [IPC.admin.setShellGrant]: { subject: { kind: 'user', sub: 'ghost' }, granted: false },
   [IPC.admin.listGroups]: undefined,
   [IPC.admin.saveGroup]: { id: 'newgroup', name: 'New group' },
   [IPC.admin.deleteGroup]: { id: 'ghosts' },
@@ -321,26 +330,59 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.mcp.listAllCredentials]: undefined,
   [IPC.mcp.adminRevoke]: { kind: 'token', id: 'missing' },
   [IPC.mcp.listActivity]: { limit: 10 },
+  [IPC.mcp.desktopStatus]: undefined,
+  [IPC.mcp.desktopUpdate]: { paused: false },
+  [IPC.mcp.revealToken]: undefined,
+  [IPC.mcp.rotateToken]: undefined,
+  [IPC.mcp.revokeClient]: { name: 'client' },
+  [IPC.mcp.answerClientApproval]: { id: 'missing', allow: false },
+  [IPC.mcp.pendingPrompts]: undefined,
   [IPC.shell.start]: { connectionId: CONNECTION_ID, database: 'db', locked: false },
   [IPC.shell.evaluate]: { sessionId: 'missing', runId: 'r', code: '1' },
   [IPC.shell.complete]: { sessionId: 'missing', code: 'db.' },
   [IPC.shell.setLocked]: { sessionId: 'missing', locked: true },
   [IPC.shell.interrupt]: { sessionId: 'missing' },
   [IPC.shell.restart]: { sessionId: 'missing' },
-  [IPC.shell.close]: { sessionId: 'missing' }
+  [IPC.shell.close]: { sessionId: 'missing' },
+  [IPC.gridfs.list]: {
+    ...bucket,
+    filter: gridFsFilter,
+    sort: { field: 'uploadDate', direction: -1 },
+    page: 0,
+    pageSize: 10
+  },
+  [IPC.gridfs.count]: { ...bucket, filter: gridFsFilter },
+  [IPC.gridfs.stats]: bucket,
+  [IPC.gridfs.previewText]: { ...bucket, fileId: { $numberInt: '1' } },
+  [IPC.gridfs.createLink]: { ...bucket, fileId: { $numberInt: '1' }, purpose: 'media' },
+  [IPC.gridfs.delete]: { ...bucket, fileIds: [{ $numberInt: '1' }] },
+  [IPC.gridfs.rename]: { ...bucket, fileId: { $numberInt: '1' }, filename: 'b.txt' },
+  [IPC.gridfs.download]: { ...bucket, transferId: 't', fileIds: [{ $numberInt: '1' }] },
+  [IPC.gridfs.upload]: { ...bucket, transferId: 't' },
+  [IPC.gridfs.cancelTransfer]: { transferId: 't' },
+  [IPC.gridfs.createUploadLink]: { ...bucket, filename: 'a.txt', contentType: '', size: 1 }
 }
 
 /**
  * `groupRead` reads only through a group (the `groups` claim of their sign-in);
  * `groupAdmin` is an admin only through `MONGROVE_ADMIN_GROUPS`.
  */
-type Role = 'anonymous' | 'noAccess' | 'read' | 'readwrite' | 'groupRead' | 'groupAdmin' | 'admin'
+type Role =
+  | 'anonymous'
+  | 'noAccess'
+  | 'read'
+  | 'readwrite'
+  | 'groupRead'
+  | 'shellRead'
+  | 'groupAdmin'
+  | 'admin'
 const ROLES: Role[] = [
   'anonymous',
   'noAccess',
   'read',
   'readwrite',
   'groupRead',
+  'shellRead',
   'groupAdmin',
   'admin'
 ]
@@ -349,6 +391,7 @@ const USERS: Record<Exclude<Role, 'anonymous'>, CurrentUser> = {
   read: { sub: 'bob', name: 'Bob', isAdmin: false },
   readwrite: { sub: 'carol', name: 'Carol', isAdmin: false },
   groupRead: { sub: 'erin', name: 'Erin', isAdmin: false, groups: ['readers'] },
+  shellRead: { sub: 'gina', name: 'Gina', isAdmin: false, groups: ['shellers'] },
   groupAdmin: { sub: 'frank', name: 'Frank', isAdmin: false, groups: ['ops'] },
   admin: ALICE
 }
@@ -358,10 +401,13 @@ const ACCESS: Record<Role, AccessLevel | null> = {
   read: 'read',
   readwrite: 'readwrite',
   groupRead: 'read',
+  shellRead: 'read',
   groupAdmin: 'readwrite',
   admin: 'readwrite'
 }
 const isAdminRole = (role: Role): boolean => role === 'admin' || role === 'groupAdmin'
+/** `shellRead` has SmartShell through its group; admins always have it. */
+const hasShell = (role: Role): boolean => isAdminRole(role) || role === 'shellRead'
 
 /** The auth error a role must get from a policy, or null when the call is allowed. */
 function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
@@ -370,7 +416,8 @@ function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
   if (policy === 'user') return null
   if (policy === 'denied') return AUTH_ERROR_CODES.forbidden
   if (policy === 'admin') return isAdminRole(role) ? null : AUTH_ERROR_CODES.forbidden
-  if (policy.adminOnly && !isAdminRole(role)) return AUTH_ERROR_CODES.forbidden
+  if (policy === 'shell') return hasShell(role) ? null : AUTH_ERROR_CODES.forbidden
+  if (policy.shell && !hasShell(role)) return AUTH_ERROR_CODES.forbidden
   const access = ACCESS[role]
   if (access === null) return AUTH_ERROR_CODES.forbidden
   if (policy.connection === 'write' && access === 'read') return AUTH_ERROR_CODES.readOnlyAccess
@@ -452,17 +499,17 @@ describe('CHANNEL_POLICY', () => {
 })
 
 describe('shell channels', () => {
-  it('are for global admins only; starting also needs read access to the connection', () => {
+  it('need the SmartShell permission; starting also needs read access to the connection', () => {
     const start = CHANNEL_POLICY[IPC.shell.start]
     expect(isConnectionPolicy(start) && start.connection).toBe('read')
-    expect(isConnectionPolicy(start) && start.adminOnly).toBe(true)
+    expect(isConnectionPolicy(start) && start.shell).toBe(true)
     for (const channel of Object.values(IPC.shell)) {
       if (channel === IPC.shell.start) continue
-      expect(CHANNEL_POLICY[channel], channel).toBe('admin')
+      expect(CHANNEL_POLICY[channel], channel).toBe('shell')
     }
   })
 
-  it('refuses shell:start to non-admins, even with write access', () => {
+  it('refuses shell:start without the permission, even with write access', () => {
     const start = CHANNEL_POLICY[IPC.shell.start]
     const request = { connectionId: CONNECTION_ID, database: 'db', locked: false }
     const lookup = (): AccessLevel | null => 'readwrite'
@@ -470,10 +517,32 @@ describe('shell channels', () => {
       expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
     )
     expect(() => authorize(start, USERS.admin, request, lookup)).not.toThrow()
-    // An admin still needs access to the connection (always true today: admins get
-    // readwrite everywhere).
+    // From the user record by default, or from the lookup the server passes.
+    const granted: CurrentUser = { ...USERS.readwrite, canUseShell: true }
+    expect(() => authorize(start, granted, request, lookup)).not.toThrow()
+    expect(() => authorize(start, granted, request, lookup, () => false)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
+    )
+    expect(() => authorize(start, USERS.readwrite, request, lookup, () => true)).not.toThrow()
+    // The permission does not replace access to the connection.
     expect(() => authorize(start, USERS.admin, request, () => null)).toThrow(
       expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
+    )
+    expect(() => authorize(start, granted, request, () => null)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
+    )
+  })
+
+  it('the session channels need the permission only', () => {
+    const close = CHANNEL_POLICY[IPC.shell.close]
+    const request = { sessionId: 'x' }
+    const none = (): AccessLevel | null => null
+    expect(() => authorize(close, USERS.read, request, none)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
+    )
+    expect(() => authorize(close, USERS.read, request, none, () => true)).not.toThrow()
+    expect(() => authorize(close, null, request, none, () => true)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.unauthenticated })
     )
   })
 })
@@ -531,6 +600,31 @@ describe('users channels', () => {
   })
 })
 
+describe('gridfs channels', () => {
+  it('needs read access to list, preview and stream, write access to change files', () => {
+    for (const channel of [
+      IPC.gridfs.list,
+      IPC.gridfs.count,
+      IPC.gridfs.stats,
+      IPC.gridfs.previewText,
+      IPC.gridfs.createLink
+    ]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+    }
+    for (const channel of [IPC.gridfs.delete, IPC.gridfs.rename, IPC.gridfs.createUploadLink]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+    }
+  })
+
+  it('denies the desktop-only native-dialog transfers', () => {
+    for (const channel of [IPC.gridfs.download, IPC.gridfs.upload, IPC.gridfs.cancelTransfer]) {
+      expect(CHANNEL_POLICY[channel], channel).toBe('denied')
+    }
+  })
+})
+
 describe('authorize (write policy of documents:replace)', () => {
   const write = CHANNEL_POLICY[IPC.documents.replace]
   const request = {
@@ -574,6 +668,9 @@ describe('policy matrix through the ServerRegistrar', () => {
     await app.access.setAssignment('carol', CONNECTION_ID, 'readwrite')
     await app.access.saveGroup({ id: 'readers', name: 'Readers' })
     await app.access.setAssignment({ kind: 'group', id: 'readers' }, CONNECTION_ID, 'read')
+    await app.access.saveGroup({ id: 'shellers', name: 'Shell users' })
+    await app.access.setAssignment({ kind: 'group', id: 'shellers' }, CONNECTION_ID, 'read')
+    await app.access.setShellGrant({ kind: 'group', id: 'shellers' }, true)
   })
 
   afterAll(async () => {

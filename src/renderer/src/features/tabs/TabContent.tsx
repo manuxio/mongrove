@@ -7,6 +7,7 @@ import { useConnectionsStore } from '../connections/store'
 import { QueryTabView } from '../query/QueryTabView'
 import { ShellTabView } from '../shell/ShellTabView'
 import { UsersTabView } from '../users/UsersTabView'
+import { GridFsTabView } from '../gridfs/GridFsTabView'
 import { tabElementId, tabPanelId } from './ids'
 import { useActiveTab } from './store'
 import { TabBreadcrumb } from './TabBreadcrumb'
@@ -47,6 +48,8 @@ export function TabContent(): React.JSX.Element {
           <ShellTabView key={tab.id} tab={tab} />
         ) : tab.kind === 'users' ? (
           <UsersTabView key={tab.id} tab={tab} />
+        ) : tab.kind === 'gridfs' ? (
+          <GridFsTabView key={tab.id} tab={tab} />
         ) : (
           <QueryTabView key={tab.id} tab={tab} />
         )}

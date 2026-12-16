@@ -69,6 +69,7 @@ const api: MongroveApi = {
     get: () => invoke(IPC.library.get),
     save: (request) => invoke(IPC.library.save, request),
     savePipeline: (request) => invoke(IPC.library.savePipeline, request),
+    saveScript: (request) => invoke(IPC.library.saveScript, request),
     delete: (id) => invoke(IPC.library.delete, { id }),
     setDefault: (request) => invoke(IPC.library.setDefault, request),
     onChanged: (callback) => subscribe(IPC_EVENTS.library.changed, callback)
@@ -117,6 +118,7 @@ const api: MongroveApi = {
     removeUser: (sub) => invoke(IPC.admin.removeUser, { sub }),
     listAssignments: () => invoke(IPC.admin.listAssignments),
     setAssignment: (request) => invoke(IPC.admin.setAssignment, request),
+    setShellGrant: (request) => invoke(IPC.admin.setShellGrant, request),
     listGroups: () => invoke(IPC.admin.listGroups),
     saveGroup: (request) => invoke(IPC.admin.saveGroup, request),
     deleteGroup: (id) => invoke(IPC.admin.deleteGroup, { id }),
@@ -179,7 +181,7 @@ const api: MongroveApi = {
     updateRole: (request) => invoke(IPC.users.updateRole, request),
     dropRole: (request) => invoke(IPC.users.dropRole, request)
   },
-  // Server mode only for now: the desktop app registers no MCP handlers, so these reject.
+  // Tokens, grants, the switch and the activity log are server mode only (they reject here).
   mcp: {
     status: () => invoke(IPC.mcp.status),
     listTokens: () => invoke(IPC.mcp.listTokens),
@@ -196,7 +198,18 @@ const api: MongroveApi = {
     listActivity: (query) => invoke(IPC.mcp.listActivity, query),
     onConfirmRequest: (callback) => subscribe(IPC_EVENTS.mcp.confirmRequest, callback),
     onConfirmClosed: (callback) => subscribe(IPC_EVENTS.mcp.confirmClosed, callback),
-    onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback())
+    onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback()),
+    desktopStatus: () => invoke(IPC.mcp.desktopStatus),
+    desktopUpdate: (update) => invoke(IPC.mcp.desktopUpdate, update),
+    revealToken: () => invoke(IPC.mcp.revealToken),
+    rotateToken: () => invoke(IPC.mcp.rotateToken),
+    revokeClient: (name) => invoke(IPC.mcp.revokeClient, { name }),
+    answerClientApproval: (answer) => invoke(IPC.mcp.answerClientApproval, answer),
+    pendingPrompts: () => invoke(IPC.mcp.pendingPrompts),
+    onDesktopChanged: (callback) => subscribe(IPC_EVENTS.mcp.desktopChanged, callback),
+    onClientApprovalRequest: (callback) =>
+      subscribe(IPC_EVENTS.mcp.clientApprovalRequest, callback),
+    onClientApprovalClosed: (callback) => subscribe(IPC_EVENTS.mcp.clientApprovalClosed, callback)
   },
   shell: {
     start: (request) => invoke(IPC.shell.start, request),
@@ -207,6 +220,21 @@ const api: MongroveApi = {
     restart: (sessionId) => invoke(IPC.shell.restart, { sessionId }),
     close: (sessionId) => invoke(IPC.shell.close, { sessionId }),
     onOutput: (callback) => subscribe(IPC_EVENTS.shell.output, callback)
+  },
+  gridfs: {
+    list: (request) => invoke(IPC.gridfs.list, request),
+    count: (request) => invoke(IPC.gridfs.count, request),
+    stats: (ref) => invoke(IPC.gridfs.stats, ref),
+    previewText: (request) => invoke(IPC.gridfs.previewText, request),
+    createLink: (request) => invoke(IPC.gridfs.createLink, request),
+    delete: (request) => invoke(IPC.gridfs.delete, request),
+    rename: (request) => invoke(IPC.gridfs.rename, request),
+    download: (request) => invoke(IPC.gridfs.download, request),
+    upload: (request) => invoke(IPC.gridfs.upload, request),
+    cancelTransfer: (transferId) => invoke(IPC.gridfs.cancelTransfer, { transferId }),
+    // Server mode only: the desktop app registers no handler, so this rejects.
+    createUploadLink: (request) => invoke(IPC.gridfs.createUploadLink, request),
+    onTransfer: (callback) => subscribe(IPC_EVENTS.gridfs.transfer, callback)
   }
 }
 

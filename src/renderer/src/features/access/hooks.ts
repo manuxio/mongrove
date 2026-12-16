@@ -20,7 +20,7 @@ export function useCanManageConnections(): boolean {
   return canManageConnections(useAccessContext())
 }
 
-/** SmartShell entries are shown (desktop app, server admins). */
+/** SmartShell entries are shown (desktop app, server admins and granted users). */
 export function useCanUseShell(): boolean {
   return canUseShell(useAccessContext())
 }

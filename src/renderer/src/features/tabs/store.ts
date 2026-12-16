@@ -22,6 +22,14 @@ import { createStage, replaceStages, type StageState } from '../aggregation/stat
 import { createShellTabState } from '../shell/state'
 import { restoreShellSnapshot, toShellSnapshotState, updateShellTab } from '../shell/store'
 import { closeShellSession } from '../shell/session'
+import {
+  initGridFsTab,
+  restoreGridFsSnapshot,
+  toGridFsSnapshotState,
+  useGridFsStore
+} from '../gridfs/store'
+import type { BucketRef } from '@shared/types/gridfs'
+import { removeTabTransfers } from '../gridfs/transfers'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
   addTab,
@@ -34,7 +42,15 @@ import {
   removeTabs,
   setTabReadOnly
 } from './tabs-logic'
-import type { AggregationTab, IndexesTab, QueryTab, ShellTab, Tab, UsersTab } from './types'
+import type {
+  AggregationTab,
+  GridFsTab,
+  IndexesTab,
+  QueryTab,
+  ShellTab,
+  Tab,
+  UsersTab
+} from './types'
 import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
@@ -64,6 +80,11 @@ export interface TabsState {
    * `text` in its editor. Locked like a query tab. Returns the tab id.
    */
   openShellTab: (ref: DatabaseRef, options?: { text?: string }) => string
+  /**
+   * Opens the files of a GridFS bucket (features/gridfs.md), or activates the tab already
+   * open on it. Locked like a query tab. Returns the tab id.
+   */
+  openGridFsTab: (ref: BucketRef) => string
   /** The shell's current database changed (`use`): the tab follows it. */
   setShellDatabase: (id: string, database: string) => void
   /**
@@ -108,6 +129,8 @@ export interface TabsState {
 /** The per-tab state a user-closed tab leaves behind. */
 function cleanUpClosedTab(id: string): void {
   useAggregationStore.getState().removeTab(id)
+  useGridFsStore.getState().removeTab(id)
+  removeTabTransfers(id)
   // Closing the tab ends its shell process.
   closeShellSession(id)
   // Pending changes and selection live in memory only.
@@ -214,6 +237,34 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     return tab.id
   },
 
+  openGridFsTab(ref) {
+    const open = get().tabs.find(
+      (t) =>
+        t.kind === 'gridfs' &&
+        t.connectionId === ref.connectionId &&
+        t.database === ref.database &&
+        t.bucket === ref.bucket
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const saved = useConnectionsStore.getState().saved.find((c) => c.config.id === ref.connectionId)
+    const tab: GridFsTab = {
+      id: newTabId(),
+      kind: 'gridfs',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      bucket: ref.bucket,
+      readOnly:
+        (saved?.config.appearance.readOnlyByDefault ?? false) ||
+        !canWrite(useAppMode.getState(), saved)
+    }
+    initGridFsTab(tab.id)
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
   setShellDatabase(id, database) {
     set((state) => {
       const tabs = state.tabs.map((t) =>
@@ -310,6 +361,8 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         restoreAggregationSnapshot(snapshot.tab.id, snapshot.state)
       } else if (snapshot.tab.kind === 'shell') {
         restoreShellSnapshot(snapshot.tab.id, snapshot.state)
+      } else if (snapshot.tab.kind === 'gridfs') {
+        restoreGridFsSnapshot(snapshot.tab.id, snapshot.state)
       } else if (snapshot.tab.kind !== 'users') {
         // A Users and roles tab keeps no per-tab state: its scope is in the tab itself.
         restoreFromSnapshot(snapshot.tab.id, snapshot.state)
@@ -347,7 +400,9 @@ export function snapshotTab(id: string): TabSnapshot | null {
         ? toShellSnapshotState(tab.id)
         : tab.kind === 'users'
           ? null
-          : toSnapshotState(tab.id)
+          : tab.kind === 'gridfs'
+            ? toGridFsSnapshotState(tab.id)
+            : toSnapshotState(tab.id)
   return { tab: tabToJson(tab), state }
 }
 

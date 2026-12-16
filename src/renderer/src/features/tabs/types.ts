@@ -1,9 +1,9 @@
 import type { DatabaseRef } from '@shared/ipc-contract'
 import type { CollectionRef } from '@shared/types/explorer'
 
-export type TabKind = 'query' | 'indexes' | 'aggregation' | 'shell' | 'users'
+export type TabKind = 'query' | 'indexes' | 'aggregation' | 'shell' | 'gridfs' | 'users'
 
-/** A tab in the main area (§3). Future kinds: gridfs. */
+/** A tab in the main area (§3). */
 export interface QueryTab extends CollectionRef {
   id: string
   kind: 'query'
@@ -52,12 +52,32 @@ export interface UsersTab extends DatabaseRef {
   readOnly: boolean
 }
 
+/**
+ * Files of a GridFS bucket (PROJECT.md §9, features/gridfs.md). It has no collection: the
+ * bucket stands for its two collections (`<bucket>.files`, `<bucket>.chunks`).
+ */
+export interface GridFsTab extends DatabaseRef {
+  id: string
+  kind: 'gridfs'
+  bucket: string
+  /** True while upload, rename and delete are locked (same rules as a query tab). */
+  readOnly: boolean
+}
+
 /** Tabs bound to one collection. */
 export type CollectionTab = QueryTab | IndexesTab | AggregationTab
 
-export type Tab = CollectionTab | ShellTab | UsersTab
+export type Tab = CollectionTab | ShellTab | GridFsTab | UsersTab
 
-/** The tab's collection, or null for tabs without one (SmartShell, Users and roles). */
+export function isCollectionTab(tab: Tab): tab is CollectionTab {
+  return tab.kind === 'query' || tab.kind === 'indexes' || tab.kind === 'aggregation'
+}
+
+/**
+ * The tab's collection, or null for tabs without one (SmartShell, Users and roles). A GridFS tab counts as
+ * its `<bucket>.files` collection (close actions, history scope).
+ */
 export function tabCollection(tab: Tab): string | null {
-  return tab.kind === 'shell' || tab.kind === 'users' ? null : tab.collection
+  if (tab.kind === 'gridfs') return `${tab.bucket}.files`
+  return isCollectionTab(tab) ? tab.collection : null
 }

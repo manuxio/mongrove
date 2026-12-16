@@ -13,6 +13,7 @@ export const useLibraryStore = create<LibraryState>()((set) => ({
   queries: [],
   defaults: [],
   pipelines: [],
+  scripts: [],
   loaded: false,
   init() {
     if (!initPromise) {

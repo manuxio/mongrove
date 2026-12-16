@@ -10,6 +10,7 @@ import { quoteShellString } from '@shared/query/shell-format'
 import type { PipelineStageText } from '@shared/types/aggregation'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { QueryText } from '@shared/types/query'
+import { useConnectionsStore } from '../connections/store'
 import { useTabsStore } from '../tabs/store'
 
 /** The database a shell opened on a whole connection starts on (as in mongosh). */
@@ -51,4 +52,29 @@ export function openPipelineInShell(
     { connectionId: target.connectionId, database: target.database },
     buildAggregateShellCode(target, stages, options)
   )
+}
+
+/**
+ * Reopens a `shell` history entry (features/smartshell.md, "History"): a new SmartShell tab
+ * on its connection and database with its code, not run. Connects first when needed;
+ * false when the connection could not be opened.
+ */
+export async function openShellFromHistory(entry: {
+  connectionId: string
+  database: string | null
+  text: string | null
+}): Promise<boolean> {
+  const connections = useConnectionsStore.getState()
+  if (connections.statuses[entry.connectionId]?.state !== 'connected') {
+    // Silent: no "restore the previous tabs?" offer for a connection opened from the history.
+    await connections.connect(entry.connectionId, { silent: true })
+    if (useConnectionsStore.getState().statuses[entry.connectionId]?.state !== 'connected') {
+      return false
+    }
+  }
+  openShell(
+    { connectionId: entry.connectionId, database: entry.database ?? DEFAULT_SHELL_DATABASE },
+    entry.text ?? ''
+  )
+  return true
 }

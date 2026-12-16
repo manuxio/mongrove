@@ -24,6 +24,7 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
 | `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
 | `MONGROVE_MCP` | `on` / `off`: initial state of the MCP server switch (default `off`). Once an admin changes it in **Administration › MCP**, the choice is kept in the data folder and wins. |
+| `MONGROVE_GRIDFS_MAX_UPLOAD_MB` | Largest file a user can upload to a GridFS bucket, in MB (default `1024`). Larger uploads are refused (`413`). Behind an ingress, raise its body size limit to match. |
 
 The server refuses to start, listing every problem, when a value is missing or invalid.
 
@@ -165,6 +166,8 @@ With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
   levels and locks are not a guarantee. For connections reachable from SmartShell, use a
   MongoDB user with only the privileges needed (for example only the `read` role for a
   production database that must stay read-only). See `features/smartshell.md`, rule 6.
+  Nobody has SmartShell by default: an admin grants it to users or groups in
+  Administration (Access → Users, or Groups), and global admins always have it.
 
 ## MCP server
 

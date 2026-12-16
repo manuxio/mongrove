@@ -33,7 +33,10 @@ function isText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_TEXT
 }
 
-/** The tab model as plain JSON (SmartShell and Users and roles tabs have no collection). */
+/**
+ * The tab model as plain JSON (SmartShell and Users and roles tabs have no collection, a GridFS
+ * tab a bucket).
+ */
 export function tabToJson(tab: Tab): JsonValue {
   const json: Record<string, JsonValue> = {
     id: tab.id,
@@ -42,7 +45,8 @@ export function tabToJson(tab: Tab): JsonValue {
     database: tab.database,
     readOnly: tab.readOnly
   }
-  if (tab.kind !== 'shell' && tab.kind !== 'users') json['collection'] = tab.collection
+  if (tab.kind === 'gridfs') json['bucket'] = tab.bucket
+  else if (tab.kind !== 'shell' && tab.kind !== 'users') json['collection'] = tab.collection
   return json
 }
 
@@ -59,6 +63,11 @@ export function parseTab(value: unknown): Tab | null {
   if (!isText(database)) return null
   if (kind === 'shell') {
     return { id, kind, connectionId, database, readOnly: readOnly === true }
+  }
+  if (kind === 'gridfs') {
+    const bucket = value['bucket']
+    if (!isText(bucket)) return null
+    return { id, kind, connectionId, database, bucket, readOnly: readOnly === true }
   }
   if (kind !== 'query' && kind !== 'indexes' && kind !== 'aggregation') return null
   if (!isText(collection)) return null

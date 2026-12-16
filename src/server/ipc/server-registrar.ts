@@ -14,6 +14,7 @@ import {
   CHANNEL_POLICY,
   authorize,
   type AccessLookup,
+  type ShellLookup,
   type ChannelPolicy,
   type ChannelPolicyTable
 } from '../policy/channel-policy'
@@ -25,6 +26,8 @@ interface Entry {
 
 export interface ServerRegistrarOptions {
   accessOf: AccessLookup
+  /** The SmartShell permission (default: from the user record). */
+  shellOf?: ShellLookup
   policies?: ChannelPolicyTable
   log?: IpcLogger
 }
@@ -83,7 +86,8 @@ export class ServerRegistrar implements IpcRegistrar {
           policy,
           context?.user ?? null,
           request as InvokeRequest<InvokeChannel>,
-          this.options.accessOf
+          this.options.accessOf,
+          this.options.shellOf
         )
         const event: InvokeEventLike = { senderFrame: null }
         if (context) {

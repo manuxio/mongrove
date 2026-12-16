@@ -7,7 +7,8 @@
     "queries": "Queries and results",
     "connections": "Connections",
     "shell": "SmartShell",
-    "about": "About Mongrove"
+    "about": "About Mongrove",
+    "mcp": "MCP server"
   },
   "language": {
     "label": "Language",

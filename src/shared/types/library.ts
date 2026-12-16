@@ -59,11 +59,51 @@ export interface SavedPipeline {
   updatedAt: string
 }
 
+/**
+ * Where a saved SmartShell script is offered (features/smartshell.md, "Saved scripts"): on
+ * the connection it was saved on, or on every connection.
+ */
+export const SAVED_SCRIPT_SCOPES = ['connection', 'global'] as const
+export type SavedScriptScope = (typeof SAVED_SCRIPT_SCOPES)[number]
+
+/** A saved SmartShell script. */
+export interface SavedScript {
+  id: string
+  name: string
+  scope: SavedScriptScope
+  /** Set for connection scope, null for global scripts. */
+  connectionId: string | null
+  /** Free text typed by the user; empty = none. */
+  description: string
+  /** The mongosh code, as typed. */
+  code: string
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * `library:saveScript`. With `id`, updates that script. Without, replaces the script with the
+ * same name in the same scope (and connection), or creates a new one.
+ */
+export interface SaveScriptRequest {
+  id?: string
+  name: string
+  scope: SavedScriptScope
+  connectionId: string | null
+  /** Absent = keep the description of the script replaced ('' for a new one). */
+  description?: string
+  code: string
+}
+
+export const MAX_SAVED_SCRIPT_DESCRIPTION_LENGTH = 2000
+
 export interface Library {
   queries: SavedQuery[]
   defaults: DefaultQuery[]
   /** Saved aggregation pipelines (features/aggregation-editor.md). */
   pipelines: SavedPipeline[]
+  /** Saved SmartShell scripts (features/smartshell.md); older files load with none. */
+  scripts: SavedScript[]
 }
 
 /**

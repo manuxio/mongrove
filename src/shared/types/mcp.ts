@@ -232,3 +232,121 @@ export const MCP_ERROR_CODES = {
   /** The confirmation was already answered or timed out. */
   confirmationClosed: 'errors:mcp.confirmationClosed'
 } as const
+
+// ---------------------------------------------------------------------------------------
+// Desktop app: Settings › MCP server
+
+/** Default port of the desktop MCP server (Streamable HTTP on 127.0.0.1). */
+export const MCP_DEFAULT_PORT = 27097
+export const MCP_MIN_PORT = 1024
+export const MCP_MAX_PORT = 65535
+
+/** Prefix of the desktop bearer token. */
+export const MCP_DESKTOP_TOKEN_PREFIX = 'mgv_'
+
+/** The limits the user can change in Settings › MCP server. */
+export interface McpDesktopLimits {
+  /** Most documents a find / aggregate returns. */
+  maxDocuments: number
+  /** Largest result, in bytes; longer results are cut and say so. */
+  maxResponseBytes: number
+  /** `maxTimeMS` of every read. */
+  maxTimeMS: number
+}
+
+export const MCP_DEFAULT_DESKTOP_LIMITS: McpDesktopLimits = {
+  maxDocuments: 500,
+  maxResponseBytes: 256 * 1024,
+  maxTimeMS: 30_000
+}
+
+/** Choices offered by the settings page (any value within the bounds is accepted). */
+export const MCP_MAX_DOCUMENTS_CHOICES = [50, 100, 200, 500, 1000] as const
+export const MCP_MAX_RESPONSE_CHOICES = [
+  64 * 1024,
+  128 * 1024,
+  256 * 1024,
+  512 * 1024,
+  1024 * 1024,
+  4 * 1024 * 1024
+] as const
+export const MCP_TIME_LIMIT_CHOICES = [5_000, 10_000, 30_000, 60_000, 120_000] as const
+
+export const MCP_LIMIT_BOUNDS = {
+  maxDocuments: { min: 1, max: 1000 },
+  maxResponseBytes: { min: 16 * 1024, max: 16 * 1024 * 1024 },
+  maxTimeMS: { min: 1_000, max: 600_000 }
+} as const
+
+/** An MCP client the user allowed (identified by the name it reports in `initialize`). */
+export interface McpDesktopClient {
+  name: string
+  /** Version reported at the last connection. */
+  version: string | null
+  /** ISO-8601. */
+  approvedAt: string
+  lastSeenAt: string | null
+}
+
+/** How a client reaches the desktop server. */
+export type McpDesktopTransport = 'http' | 'stdio'
+
+/** What Settings › MCP server and the status bar show. */
+export interface McpDesktopStatus {
+  enabled: boolean
+  /** Every call is refused while paused (the server keeps running). */
+  paused: boolean
+  port: number
+  /** `running` when listening; `error` when it could not start (see `error`). */
+  state: 'off' | 'running' | 'error'
+  error: 'portInUse' | 'failed' | null
+  /** `http://127.0.0.1:<port>/mcp`. */
+  endpointUrl: string
+  /** The last 4 characters of the token, to recognise it. */
+  tokenHint: string
+  /** False when the OS offers no secure storage: the token lasts until Mongrove quits. */
+  tokenPersistent: boolean
+  limits: McpDesktopLimits
+  /** Allowed clients, most recently seen first. */
+  clients: McpDesktopClient[]
+  /** Names of the clients connected now. */
+  connected: string[]
+  /**
+   * The command MCP clients run for stdio: Mongrove's executable in Node mode (`env`) with
+   * the launcher script, the local socket and the arguments that start Mongrove.
+   */
+  stdio: { command: string; args: string[]; env: Record<string, string> }
+}
+
+/** `mcp:desktopUpdate`: fields left out are kept. */
+export interface McpDesktopUpdate {
+  enabled?: boolean
+  paused?: boolean
+  port?: number
+  limits?: Partial<McpDesktopLimits>
+}
+
+/** A new MCP client asks to connect (desktop): the user allows or denies it. */
+export interface McpClientApprovalRequest {
+  id: string
+  client: string
+  version: string | null
+  transport: McpDesktopTransport
+  /** ISO-8601 deadline: denied when reached. */
+  expiresAt: string
+}
+
+export interface McpClientApprovalAnswer {
+  id: string
+  allow: boolean
+}
+
+export interface McpClientNameRequest {
+  name: string
+}
+
+/** Requests shown to the user now (a window that just opened asks for them). */
+export interface McpPendingPrompts {
+  confirmations: McpConfirmRequest[]
+  approvals: McpClientApprovalRequest[]
+}

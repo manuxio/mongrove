@@ -10,6 +10,8 @@ import { SETTINGS_SECTIONS, useSettingsDialog } from './dialog-store'
 import { QueriesSection } from './QueriesSection'
 import { useSettingsStore } from './settings-store'
 import { ShellSection } from './ShellSection'
+import { McpDesktopSection } from '../mcp/desktop/McpDesktopSection'
+import { useIsServerMode } from '../../platform/mode'
 import { useSettingsShortcut } from './useSettingsShortcut'
 
 /**
@@ -21,6 +23,9 @@ export function SettingsDialog(): React.JSX.Element {
   const { isOpen, section, close, setSection } = useSettingsDialog()
   const settings = useSettingsStore((state) => state.settings)
   const update = useSettingsStore((state) => state.update)
+  const serverMode = useIsServerMode()
+  // The MCP server page belongs to the desktop app (server mode has Administration › MCP).
+  const sections = SETTINGS_SECTIONS.filter((id) => id !== 'mcp' || !serverMode)
 
   useSettingsShortcut()
   useEffect(() => {
@@ -41,7 +46,7 @@ export function SettingsDialog(): React.JSX.Element {
         <Tabs.Root
           value={section}
           onValueChange={(next) => {
-            const found = SETTINGS_SECTIONS.find((candidate) => candidate === next)
+            const found = sections.find((candidate) => candidate === next)
             if (found) setSection(found)
           }}
           orientation="vertical"
@@ -51,7 +56,7 @@ export function SettingsDialog(): React.JSX.Element {
             aria-label={t('nav.label')}
             className="flex shrink-0 flex-col gap-0.5 border-b border-border p-3 sm:w-56 sm:border-r sm:border-b-0"
           >
-            {SETTINGS_SECTIONS.map((id) => (
+            {sections.map((id) => (
               <Tabs.Trigger
                 key={id}
                 value={id}
@@ -79,6 +84,11 @@ export function SettingsDialog(): React.JSX.Element {
                   <Tabs.Content value="shell">
                     <ShellSection settings={settings} update={update} />
                   </Tabs.Content>
+                  {!serverMode && (
+                    <Tabs.Content value="mcp">
+                      <McpDesktopSection />
+                    </Tabs.Content>
+                  )}
                   <Tabs.Content value="about">
                     <AboutSection />
                   </Tabs.Content>

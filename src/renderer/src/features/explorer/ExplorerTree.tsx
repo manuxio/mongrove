@@ -48,6 +48,14 @@ function openCollection(node: TreeNode): void {
   else if (node.kind === 'history') showNodeHistory(node)
   // Users and roles of the connection, all databases (features/users-and-roles.md).
   else if (node.kind === 'users') openUsers(node)
+  // A GridFS bucket opens its files (features/gridfs.md).
+  else if (node.kind === 'bucket') {
+    useTabsStore.getState().openGridFsTab({
+      connectionId: node.connectionId,
+      database: node.database,
+      bucket: node.name
+    })
+  }
 }
 
 /** Nodes whose menu offers *Manage indexes* (views have no indexes). */
@@ -205,7 +213,8 @@ export function ExplorerTree(): React.JSX.Element {
         if (
           row?.node.kind === 'collection' ||
           row?.node.kind === 'history' ||
-          row?.node.kind === 'users'
+          row?.node.kind === 'users' ||
+          row?.node.kind === 'bucket'
         ) {
           openCollection(row.node)
         } else if (row?.expandable) setExpanded(row.node.id, !row.expanded)
@@ -342,6 +351,11 @@ function TreeContextMenu({
       {node.kind === 'collection' && (
         <ContextMenu.Item className={MENU_ITEM} onSelect={() => openCollection(node)}>
           {t('menu.open')}
+        </ContextMenu.Item>
+      )}
+      {node.kind === 'bucket' && (
+        <ContextMenu.Item className={MENU_ITEM} onSelect={() => openCollection(node)}>
+          {t('gridfs:menu.open')}
         </ContextMenu.Item>
       )}
       {node.kind === 'collection' && (

@@ -20,6 +20,7 @@ import {
   withoutSubject
 } from './matrix'
 import { createAdminStore, groupSavingKey, savingKey, type AdminApi } from './store'
+import { shellGrantOf, shellSavingKey, withShellGrant } from './shell-grant'
 
 function user(sub: string, name: string, extra: Partial<KnownUser> = {}): KnownUser {
   return {
@@ -29,6 +30,8 @@ function user(sub: string, name: string, extra: Partial<KnownUser> = {}): KnownU
     lastSignInAt: null,
     groups: [],
     lastSignInGroups: [],
+    smartShell: false,
+    canUseShell: false,
     ...extra
   }
 }
@@ -42,6 +45,7 @@ function group(id: string, name: string, extra: Partial<AdminGroup> = {}): Admin
     providerNames: [],
     members: [],
     signInMembers: [],
+    smartShell: false,
     ...extra
   }
 }
@@ -222,6 +226,7 @@ function fakeApi(overrides: Partial<AdminApi> = {}): AdminApi {
     addUser: (request) => Promise.resolve(user(request.sub, request.name ?? '')),
     removeUser: () => Promise.resolve(),
     setAssignment: () => Promise.resolve(),
+    setShellGrant: () => Promise.resolve(),
     saveGroup: (request) => Promise.resolve(group(request.id, request.name)),
     deleteGroup: () => Promise.resolve(),
     setGroupMembers: (request) =>
@@ -525,5 +530,48 @@ describe('admin store: provider names', () => {
       devs,
       fromSignIn
     ])
+  })
+})
+
+describe('SmartShell grants', () => {
+  it('computes the effective permission like the server: admin, own grant or a group', () => {
+    const users = [alice, bob, root]
+    const groups = [dba, devs, seen]
+    let next = withShellGrant(users, groups, DEVS, true)
+    expect(next.groups.find((g) => g.id === 'devs')?.smartShell).toBe(true)
+    expect(next.users.map((u) => [u.sub, u.smartShell, u.canUseShell])).toEqual([
+      ['alice-sub', false, false],
+      ['bob-sub', false, true],
+      ['root-sub', false, true]
+    ])
+    // Unmanaged entries cannot be granted.
+    expect(withShellGrant(users, groups, groupSubject('ops'), true).groups[2]?.smartShell).toBe(
+      false
+    )
+    next = withShellGrant(next.users, next.groups, ALICE, true)
+    expect(next.users[0]).toMatchObject({ smartShell: true, canUseShell: true })
+    next = withShellGrant(next.users, next.groups, DEVS, false)
+    expect(next.users[1]).toMatchObject({ smartShell: false, canUseShell: false })
+    expect(shellGrantOf(next.users, next.groups, ALICE)).toBe(true)
+    expect(shellGrantOf(next.users, next.groups, DEVS)).toBe(false)
+  })
+
+  it('grants at once and rolls back a refusal', async () => {
+    const setShellGrant = vi.fn(() => Promise.resolve())
+    const store = createAdminStore(() => fakeApi({ setShellGrant }))
+    await store.getState().load()
+    const pending = store.getState().setShellGrant(BOB, true)
+    expect(store.getState().users[1]).toMatchObject({ smartShell: true, canUseShell: true })
+    expect(store.getState().saving[shellSavingKey(BOB)]).toBe(true)
+    await pending
+    expect(setShellGrant).toHaveBeenCalledWith({ subject: BOB, granted: true })
+    expect(store.getState().saving).toEqual({})
+
+    const refusing = createAdminStore(() => fakeApi({ setShellGrant: () => rejectWith(forbidden) }))
+    await refusing.getState().load()
+    await refusing.getState().setShellGrant(DBA, true)
+    expect(refusing.getState().groups.find((g) => g.id === 'dba')?.smartShell).toBe(false)
+    expect(refusing.getState().users[1]?.canUseShell).toBe(false)
+    expect(refusing.getState().changeError).toBe(forbidden)
   })
 })
