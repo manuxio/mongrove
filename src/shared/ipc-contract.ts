@@ -142,6 +142,18 @@ import type {
   SavedQuery,
   SetDefaultQueryRequest
 } from './types/library'
+import type {
+  ShellCompleteRequest,
+  ShellCompletion,
+  ShellEvaluateRequest,
+  ShellEvaluateResponse,
+  ShellOutputEvent,
+  ShellSessionRequest,
+  ShellSetLockedRequest,
+  ShellSetLockedResponse,
+  ShellStartRequest,
+  ShellStartResponse
+} from './types/shell'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -324,6 +336,23 @@ export const IPC = {
     adminRevoke: 'mcp:adminRevoke',
     /** Admins: the activity log, newest first. */
     listActivity: 'mcp:listActivity'
+  },
+  /**
+   * SmartShell (features/smartshell.md). Sessions belong to the window (server mode: the
+   * browser tab) that started them; the other channels carry only the session id.
+   */
+  shell: {
+    start: 'shell:start',
+    evaluate: 'shell:evaluate',
+    /** Autocompletion of the code up to the cursor. */
+    complete: 'shell:complete',
+    /** The tab was locked or unlocked (read-only guard). */
+    setLocked: 'shell:setLocked',
+    /** Stop: interrupt the running code (the worker is restarted if it does not stop). */
+    interrupt: 'shell:interrupt',
+    /** A new worker: the session state is lost. */
+    restart: 'shell:restart',
+    close: 'shell:close'
   }
 } as const
 
@@ -369,6 +398,10 @@ export const IPC_EVENTS = {
     confirmClosed: 'mcp:confirmClosed',
     /** The MCP switch, the user's tokens or grants changed: reload them. */
     changed: 'mcp:changed'
+  },
+  shell: {
+    /** Printed values and notices of a running shell; sent only to the session's owner. */
+    output: 'shell:output'
   }
 } as const
 
@@ -514,6 +547,17 @@ export interface InvokeContract {
   [IPC.mcp.listAllCredentials]: { request: void; response: McpCredentialsOverview }
   [IPC.mcp.adminRevoke]: { request: McpAdminRevokeRequest; response: void }
   [IPC.mcp.listActivity]: { request: McpActivityQuery; response: McpActivityEntry[] }
+
+  /** Starts a shell worker on an open connection. */
+  [IPC.shell.start]: { request: ShellStartRequest; response: ShellStartResponse }
+  /** Runs code; printed values arrive meanwhile as `shell:output` events. */
+  [IPC.shell.evaluate]: { request: ShellEvaluateRequest; response: ShellEvaluateResponse }
+  [IPC.shell.complete]: { request: ShellCompleteRequest; response: ShellCompletion[] }
+  [IPC.shell.setLocked]: { request: ShellSetLockedRequest; response: ShellSetLockedResponse }
+  [IPC.shell.interrupt]: { request: ShellSessionRequest; response: void }
+  [IPC.shell.restart]: { request: ShellSessionRequest; response: void }
+  /** Ends the session; resolves even if it is already gone. */
+  [IPC.shell.close]: { request: ShellSessionRequest; response: void }
 }
 
 export interface EventContract {
@@ -529,6 +573,8 @@ export interface EventContract {
   [IPC_EVENTS.mcp.confirmRequest]: McpConfirmRequest
   [IPC_EVENTS.mcp.confirmClosed]: McpConfirmClosed
   [IPC_EVENTS.mcp.changed]: null
+  /** Sent only to the window (server mode: the browser tab) that owns the session. */
+  [IPC_EVENTS.shell.output]: ShellOutputEvent
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -679,5 +725,16 @@ export interface MongroveApi {
     onConfirmRequest(callback: (request: McpConfirmRequest) => void): Unsubscribe
     onConfirmClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
     onChanged(callback: () => void): Unsubscribe
+  }
+  /** SmartShell. Values cross as canonical EJSON (`ShellValue.ejson`); decode with `fromIpc`. */
+  shell: {
+    start(request: ShellStartRequest): Promise<ShellStartResponse>
+    evaluate(request: ShellEvaluateRequest): Promise<ShellEvaluateResponse>
+    complete(request: ShellCompleteRequest): Promise<ShellCompletion[]>
+    setLocked(request: ShellSetLockedRequest): Promise<ShellSetLockedResponse>
+    interrupt(sessionId: string): Promise<void>
+    restart(sessionId: string): Promise<void>
+    close(sessionId: string): Promise<void>
+    onOutput(callback: (event: ShellOutputEvent) => void): Unsubscribe
   }
 }

@@ -26,6 +26,7 @@ import { registerHistoryLibraryIpc, type HistoryLibraryDependencies } from './hi
 import type { Broadcaster, IpcRegistrar } from './handler'
 import { registerSessionIpc, type SessionStore } from './session'
 import { registerSettingsIpc } from './settings'
+import { registerShellIpc, type ShellIpcDependencies } from './shell'
 import { registerWindowsIpc, type WindowRegistry } from './windows'
 
 export interface IpcDependencies {
@@ -48,6 +49,8 @@ export interface IpcDependencies {
   sessions?: SessionStore
   /** Query history and saved queries (features/query-history.md, saved-queries.md). */
   historyLibrary?: Omit<HistoryLibraryDependencies, 'settings' | 'broadcast'>
+  /** SmartShell sessions (features/smartshell.md). */
+  shell?: ShellIpcDependencies
 }
 
 /**
@@ -83,6 +86,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     registerDatabaseAdminIpc(deps.registrar, deps.databaseAdminService)
   }
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
+  if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
   if (deps.historyLibrary) {
     unsubscribers.push(
       registerHistoryLibraryIpc(deps.registrar, {

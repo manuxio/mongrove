@@ -15,7 +15,7 @@
 | Shell syntax parsing | `ejson-shell-parser` (mongodb-js) |
 | BSON / EJSON | `bson` |
 | SSH tunnel | `ssh2` |
-| Shell | `@mongosh/browser-runtime-electron`, `@mongosh/autocomplete` |
+| Shell | mongosh runtime (`@mongosh/shell-api`, `@mongosh/shell-evaluator`, `@mongosh/service-provider-node-driver`) in one worker process per SmartShell tab (Electron `utilityProcess`, `child_process.fork` in server mode); `@mongosh/autocomplete` |
 | CSV | `csv-parse` / `csv-stringify` (streaming) |
 | i18n | i18next + react-i18next (renderer) and i18next in main; ICU message format (`i18next-icu`) for plurals and variables; `Intl` for dates and numbers |
 | Local persistence | JSON files in `app.getPath('userData')`; secrets via `safeStorage` |
@@ -38,7 +38,7 @@
 │ ConnectionManager  → MongoClient + SSH tunnel per connection             │
 │ QueryService       → find, count, explain, document CRUD                 │
 │ AggregationService → aggregate, per-stage preview                        │
-│ ShellService       → mongosh runtime per SmartShell tab                  │
+│ ShellService       → one worker process (mongosh runtime) per shell tab  │
 │ ImportExportService→ streaming jobs with progress and cancel             │
 │ GridFSService      → listing, download, audio streaming                  │
 │ McpService         → MCP server: tools, permissions, limits, audit       │
@@ -67,7 +67,7 @@ src/
       schema/                # $sample field paths and types for autocompletion
       aggregation/           # pipelines: run, per-stage preview, count, explain, $out/$merge
       library/               # saved queries and pipelines, default queries
-      shell/
+      shell/                 # ShellService, worker entry and runtime, read-only guard
       import-export/         # json, ndjson, csv, bson
       gridfs/
       history/               # query history (history.json), limit, export/import

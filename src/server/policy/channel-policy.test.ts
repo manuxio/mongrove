@@ -280,7 +280,14 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.mcp.connectionDatabases]: { connectionId: CONNECTION_ID },
   [IPC.mcp.listAllCredentials]: undefined,
   [IPC.mcp.adminRevoke]: { kind: 'token', id: 'missing' },
-  [IPC.mcp.listActivity]: { limit: 10 }
+  [IPC.mcp.listActivity]: { limit: 10 },
+  [IPC.shell.start]: { connectionId: CONNECTION_ID, database: 'db', locked: false },
+  [IPC.shell.evaluate]: { sessionId: 'missing', runId: 'r', code: '1' },
+  [IPC.shell.complete]: { sessionId: 'missing', code: 'db.' },
+  [IPC.shell.setLocked]: { sessionId: 'missing', locked: true },
+  [IPC.shell.interrupt]: { sessionId: 'missing' },
+  [IPC.shell.restart]: { sessionId: 'missing' },
+  [IPC.shell.close]: { sessionId: 'missing' }
 }
 
 /**
@@ -323,6 +330,7 @@ function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
   if (policy === 'user') return null
   if (policy === 'denied') return AUTH_ERROR_CODES.forbidden
   if (policy === 'admin') return isAdminRole(role) ? null : AUTH_ERROR_CODES.forbidden
+  if (policy.adminOnly && !isAdminRole(role)) return AUTH_ERROR_CODES.forbidden
   const access = ACCESS[role]
   if (access === null) return AUTH_ERROR_CODES.forbidden
   if (policy.connection === 'write' && access === 'read') return AUTH_ERROR_CODES.readOnlyAccess
@@ -400,6 +408,33 @@ describe('CHANNEL_POLICY', () => {
       const expected = channel === IPC.databaseAdmin.collectionOptions ? 'read' : 'write'
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe(expected)
     }
+  })
+})
+
+describe('shell channels', () => {
+  it('are for global admins only; starting also needs read access to the connection', () => {
+    const start = CHANNEL_POLICY[IPC.shell.start]
+    expect(isConnectionPolicy(start) && start.connection).toBe('read')
+    expect(isConnectionPolicy(start) && start.adminOnly).toBe(true)
+    for (const channel of Object.values(IPC.shell)) {
+      if (channel === IPC.shell.start) continue
+      expect(CHANNEL_POLICY[channel], channel).toBe('admin')
+    }
+  })
+
+  it('refuses shell:start to non-admins, even with write access', () => {
+    const start = CHANNEL_POLICY[IPC.shell.start]
+    const request = { connectionId: CONNECTION_ID, database: 'db', locked: false }
+    const lookup = (): AccessLevel | null => 'readwrite'
+    expect(() => authorize(start, USERS.readwrite, request, lookup)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
+    )
+    expect(() => authorize(start, USERS.admin, request, lookup)).not.toThrow()
+    // An admin still needs access to the connection (always true today: admins get
+    // readwrite everywhere).
+    expect(() => authorize(start, USERS.admin, request, () => null)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
+    )
   })
 })
 

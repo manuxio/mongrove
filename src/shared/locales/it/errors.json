@@ -76,5 +76,15 @@
     "notFound": "Questo elemento non esiste più.",
     "confirmName": "Digita il nome della connessione per consentire le scritture su una connessione di produzione.",
     "confirmationClosed": "Questa richiesta ha già avuto una risposta o è scaduta."
+  },
+  "shell": {
+    "sessionNotFound": "Questa shell non è più attiva. Aprila di nuovo.",
+    "busy": "La shell sta ancora eseguendo il codice precedente.",
+    "notAllowed": "Nella shell sul server non è consentito aprire altre connessioni.",
+    "startFailed": "Non è stato possibile avviare la shell.",
+    "locked": "Questa connessione è bloccata: la shell può solo leggere. Sbloccala per scrivere.",
+    "interrupted": "Interrotto.",
+    "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
+    "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate."
   }
 }

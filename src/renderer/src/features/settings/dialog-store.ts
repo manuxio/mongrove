@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 
-export const SETTINGS_SECTIONS = ['appearance', 'queries', 'connections', 'about'] as const
+export const SETTINGS_SECTIONS = ['appearance', 'queries', 'connections', 'shell', 'about'] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
 
 interface SettingsDialogState {

@@ -1,3 +1,4 @@
+import { readFile as readLocalFile } from 'node:fs/promises'
 import { MongoClient, type MongoClientOptions } from 'mongodb'
 import type {
   ConnectionConfig,
@@ -10,6 +11,7 @@ import type {
 import { IpcRequestError } from '../../ipc/errors'
 import {
   buildClientOptions,
+  type ClientSettings,
   loadSeparateTlsKey,
   materializeTlsFiles,
   tunnelTarget
@@ -99,6 +101,29 @@ export class ConnectionManager implements ClientProvider {
       throw new IpcRequestError(CONNECTION_ERROR_CODES.notConnected, 'Connection is not open')
     }
     return entry.client
+  }
+
+  /**
+   * URI and driver options for a separate client of an open connection (the SmartShell
+   * worker, features/smartshell.md): through the connection's SSH tunnel when it has one,
+   * with credentials and TLS material in memory (no file paths), and its own `appName`.
+   * Throws `errors:connection.notConnected` when the connection is not open.
+   */
+  async separateClientSettings(connectionId: string, appName: string): Promise<ClientSettings> {
+    const entry = this.entries.get(connectionId)
+    if (!entry?.client || entry.status.state !== 'connected') {
+      throw new IpcRequestError(CONNECTION_ERROR_CODES.notConnected, 'Connection is not open')
+    }
+    const config = this.deps.store.require(connectionId)
+    const secrets = this.deps.secrets.get(connectionId)
+    const settings = buildClientOptions(
+      config,
+      secrets,
+      entry.tunnel ? { host: entry.tunnel.localHost, port: entry.tunnel.localPort } : undefined
+    )
+    await materializeTlsFiles(config, settings.options, this.deps.readFile ?? readLocalFile)
+    settings.options.appName = appName
+    return settings
   }
 
   getConfig(connectionId: string): ConnectionConfig {

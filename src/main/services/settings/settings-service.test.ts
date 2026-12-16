@@ -12,6 +12,10 @@ import {
   UI_SCALES
 } from '@shared/types/settings'
 import { COPY_FORMATS } from '@shared/types/documents'
+import {
+  DEFAULT_SHELL_LOCKED_TIME_LIMIT_MS,
+  SHELL_LOCKED_TIME_LIMITS_MS
+} from '@shared/types/shell'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SETTINGS_FILE, SettingsService } from './settings-service'
 import { sanitizeSettings, sanitizeSettingsPatch } from './settings-validation'
@@ -121,6 +125,25 @@ describe('sanitizeSettings: newer fields', () => {
     const settings = sanitizeSettings({})
     expect(settings.query).not.toBe(DEFAULT_SETTINGS.query)
     expect(settings.reconnect).not.toBe(DEFAULT_SETTINGS.reconnect)
+    expect(settings.shell).not.toBe(DEFAULT_SETTINGS.shell)
+  })
+
+  it('validates the SmartShell time limit of locked shells', () => {
+    expect(DEFAULT_SETTINGS.shell.lockedTimeLimitMs).toBe(DEFAULT_SHELL_LOCKED_TIME_LIMIT_MS)
+    for (const ms of SHELL_LOCKED_TIME_LIMITS_MS) {
+      expect(sanitizeSettings({ shell: { lockedTimeLimitMs: ms } }).shell.lockedTimeLimitMs).toBe(
+        ms
+      )
+    }
+    for (const raw of [{ lockedTimeLimitMs: 1234 }, { lockedTimeLimitMs: '0' }, 'x', null]) {
+      expect(sanitizeSettings({ shell: raw }).shell).toEqual(DEFAULT_SETTINGS.shell)
+    }
+    // Files written before SmartShell existed get the default.
+    expect(sanitizeSettings({ query: { pageSize: 100 } }).shell).toEqual(DEFAULT_SETTINGS.shell)
+    expect(sanitizeSettingsPatch({ shell: { lockedTimeLimitMs: 0, extra: 1 } })).toEqual({
+      shell: { lockedTimeLimitMs: 0 }
+    })
+    expect(sanitizeSettingsPatch({ shell: { lockedTimeLimitMs: 5 } })).toEqual({})
   })
 })
 

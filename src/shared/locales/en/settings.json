@@ -6,6 +6,7 @@
     "appearance": "Appearance",
     "queries": "Queries and results",
     "connections": "Connections",
+    "shell": "SmartShell",
     "about": "About Mongrove"
   },
   "language": {
@@ -98,6 +99,15 @@
       "ask": "Ask",
       "always": "Always",
       "never": "Never"
+    }
+  },
+  "shell": {
+    "lockedTimeLimit": {
+      "label": "Time limit on locked connections",
+      "hint": "Applied to every operation of a read-only-locked shell that does not set its own maxTimeMS.",
+      "none": "No limit",
+      "seconds": "{count, plural, one {# second} other {# seconds}}",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}"
     }
   },
   "about": {

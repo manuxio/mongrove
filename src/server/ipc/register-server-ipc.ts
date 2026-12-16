@@ -79,6 +79,9 @@ import { ExplorerService } from '../../main/services/explorer/explorer-service'
 import { SchemaService } from '../../main/services/schema/schema-service'
 import { validateSchemaSampleRequest } from '../../main/ipc/schema'
 import type { QueryService } from '../../main/services/query/query-service'
+import type { ShellService } from '../../main/services/shell/shell-service'
+import { registerShellIpc } from '../../main/ipc/shell'
+import { CONNECTION_ERROR_CODES } from '../../main/services/connections/connection-errors'
 import type { AccessStore } from '../access/access-store'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH } from '../config'
 import { connectionViewFor, requireUploadRefs } from '../connections/connection-view'
@@ -98,6 +101,8 @@ export interface ServerIpcDeps {
   uploads: UploadStore
   users: UserDataRegistry
   hub: SocketHub
+  /** SmartShell sessions, owned per socket (browser tab). */
+  shell: ShellService
   /** The QueryService of one session (operations are owned per session). */
   queriesFor: (sessionId: string, sub: string) => Promise<QueryService>
   /** Cancels a user's running operations on a connection, in every session. */
@@ -676,6 +681,18 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
           connections.store.require(connectionId).appearance.typedConfirmation
       })
   )
+
+  // SmartShell (admins only for now, plus read access to the connection for shell:start:
+  // checked by policy). Sessions are owned by the socket; the user must have opened the
+  // connection, like every other operation.
+  registerShellIpc(registrar, {
+    shell: deps.shell,
+    checkStart: (owner, { connectionId }) => {
+      if (owner.sub === undefined || !shared.isConnected(owner.sub, connectionId)) {
+        throw new IpcRequestError(CONNECTION_ERROR_CODES.notConnected, 'Connection is not open')
+      }
+    }
+  })
 
   // indexes (read / write access checked by policy)
   registrar.handle(

@@ -205,6 +205,10 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
        permission model is not a sandbox against malicious code.
      - The worker starts with a clean environment: none of the server's environment
        variables are passed on, in particular not `MONGROVE_SECRET_KEY`.
+     - The worker may read only the app's code (`out/server`, `node_modules`): no other
+       file reads, no writes, no child processes, no worker threads, no native addons. So
+       it does not read the operating system's certificate store either: a server behind a
+       private CA needs the CA file in the connection.
      - Node's permissions do not limit the network. Strong isolation needs a separate
        container and a Kubernetes `NetworkPolicy`.
      - So, for connections reachable from SmartShell, use a MongoDB user with only the
@@ -239,21 +243,18 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
 ## Implementation notes
 
 - **Dependencies**
-  - `@mongosh/node-runtime-worker-thread`: the runtime Compass uses for its embedded shell.
-    It has interruptible evaluation and keeps the session state.
+  - The runtime is assembled from mongosh's own packages: `@mongosh/shell-api`
+    (`ShellInstanceState`), `@mongosh/shell-evaluator`, `@mongosh/service-provider-node-driver`
+    and `@mongosh/browser-runtime-core` (its autocompleter). The worker entry is ours.
+  - The spike (2026-12-16) settled this: the service provider can be wrapped by the read-only
+    guard, and building the runtime ourselves gives direct control of interrupt, batch size
+    and prompts. `@mongosh/node-runtime-worker-thread` was dropped: it is much larger (~15 MB)
+    and starts its own thread and process handling, which the per-tab worker already does.
   - `@mongosh/autocomplete`.
   - `monaco-editor` and `@monaco-editor/react`.
   - All are Apache-2.0 or MIT.
-  - The worker-thread runtime creates its own thread inside the process that loads it. We
-    load it inside the per-tab worker process of rule 1, so a tab is one process with one
-    runtime thread.
-  - The package may not let us wrap the service provider it builds (rule 4). In that case
-    the worker entry is ours: it is built on `@mongosh/browser-runtime-core` and
-    `@mongosh/service-provider-node-driver`, with the same interrupt approach. The first
-    implementation step is a spike that settles this.
-  - ARCHITECTURE.md names `@mongosh/browser-runtime-electron`. That runtime evaluates in the
-    calling process, which breaks rule 1. The worker-thread runtime replaces it, and
-    ARCHITECTURE.md is updated with this change.
+  - ARCHITECTURE.md named `@mongosh/browser-runtime-electron`, which evaluates in the calling
+    process and breaks rule 1; it is updated with this change.
 - **Main process**
   - `src/main/services/shell/`:
     - `ShellService`: sessions by tab id; start, evaluate, interrupt, restart, close;
@@ -339,3 +340,5 @@ None.
 - 2026-12-16 — rule 6: what limits a granted user, clean worker environment, grant
   warning; follow-up on privilege mismatch
 - 2026-12-16 — 120 s default time limit on read-only-locked tabs; no open questions left
+- 2026-12-16 — runtime built from mongosh packages in our own worker process (spike result)
+- 2026-12-16 — backend implemented: worker process, read-only guard, IPC, server wiring (admins only until per-user grants)
