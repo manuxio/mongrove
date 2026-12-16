@@ -9,6 +9,8 @@
   "keyboardHint": "Le frecce cambiano scheda, Ctrl+Maiusc+Sinistra/Destra sposta la scheda, Canc la chiude, Maiusc+F10 apre il suo menu (sposta in una nuova finestra, chiudi più schede).",
   "allTabs": "Tutte le schede",
   "allTabsCount": "{count, plural, one {Tutte le schede (# aperta)} other {Tutte le schede (# aperte)}}",
+  "scrollLeft": "Scorri le schede a sinistra",
+  "scrollRight": "Scorri le schede a destra",
   "readOnly": "Sola lettura",
   "breadcrumb": {
     "label": "Posizione",
