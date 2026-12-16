@@ -16,10 +16,38 @@ function problemsOf(env: Record<string, string>): string[] {
 }
 
 describe('loadConfig', () => {
+  it('adds the aliases of MONGROVE_EXTRA_ORIGINS to the allowed origins', () => {
+    const config = loadConfig(
+      {
+        MONGROVE_SECRET_KEY: key,
+        MONGROVE_AUTH: 'mock',
+        MONGROVE_PUBLIC_URL: 'http://mongrove.lan',
+        MONGROVE_EXTRA_ORIGINS: ' https://mongrove.example.com/ , ,http://10.0.0.1:8080'
+      },
+      defaults
+    )
+    expect(config.publicOrigin).toBe('http://mongrove.lan')
+    expect([...config.allowedOrigins]).toEqual([
+      'http://mongrove.lan',
+      'https://mongrove.example.com',
+      'http://10.0.0.1:8080'
+    ])
+  })
+
+  it('refuses extra origins that are not bare http(s) URLs', () => {
+    const base = { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock' }
+    for (const bad of ['mongrove.example.com', 'ftp://x.example', 'https://x.example/app']) {
+      expect(problemsOf({ ...base, MONGROVE_EXTRA_ORIGINS: bad })).toEqual([
+        `MONGROVE_EXTRA_ORIGINS: "${bad}" must be an http:// or https:// URL without a path`
+      ])
+    }
+  })
+
   it('reads a minimal configuration with defaults', () => {
     const config = loadConfig({ MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock' }, defaults)
     expect(config.port).toBe(8080)
     expect(config.publicOrigin).toBe('http://localhost:8080')
+    expect([...config.allowedOrigins]).toEqual(['http://localhost:8080'])
     expect(config.dataDir).toBe('/data')
     expect(config.secretKey.length).toBe(32)
     expect(config.cookieSecure).toBe(false)

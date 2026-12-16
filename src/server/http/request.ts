@@ -54,15 +54,15 @@ export function requestOrigin(request: IncomingMessage, trustProxy: boolean): st
 
 /**
  * CSRF check for state-changing requests: the `Origin` header (or, without it, the origin
- * of `Referer`) must be the public origin.
+ * of `Referer`) must be one of the allowed origins (the public origin and its aliases).
  */
-export function isSameOrigin(request: IncomingMessage, publicOrigin: string): boolean {
+export function isSameOrigin(request: IncomingMessage, allowed: ReadonlySet<string>): boolean {
   const origin = request.headers.origin
-  if (typeof origin === 'string' && origin !== '') return origin === publicOrigin
+  if (typeof origin === 'string' && origin !== '') return allowed.has(origin)
   const referer = request.headers.referer
   if (typeof referer !== 'string' || referer === '') return false
   try {
-    return new URL(referer).origin === publicOrigin
+    return allowed.has(new URL(referer).origin)
   } catch {
     return false
   }

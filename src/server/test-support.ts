@@ -22,6 +22,7 @@ export function testConfig(dataDir: string, overrides: Partial<ServerConfig> = {
     port: TEST_PORT,
     publicUrl: 'http://localhost:8080',
     publicOrigin: 'http://localhost:8080',
+    allowedOrigins: new Set(['http://localhost:8080']),
     dataDir,
     secretKey: randomBytes(32),
     auth: 'mock',

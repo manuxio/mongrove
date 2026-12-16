@@ -46,7 +46,8 @@ export function checkUpgrade(
 ): { status: number } | { session: Session } {
   const url = new URL(request.url ?? '/', 'http://localhost')
   if (url.pathname !== SERVER_WS_PATH) return { status: 404 }
-  if (request.headers.origin !== app.config.publicOrigin) return { status: 403 }
+  const origin = request.headers.origin
+  if (origin === undefined || !app.config.allowedOrigins.has(origin)) return { status: 403 }
   const session = app.sessions.touch(cookieOf(request, SESSION_COOKIE))
   if (!session) return { status: 401 }
   return { session }

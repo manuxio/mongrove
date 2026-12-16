@@ -37,11 +37,16 @@ describe('request helpers', () => {
 
   it('checks the Origin, or the Referer without it', () => {
     const origin = 'https://mongrove.example.com'
-    expect(isSameOrigin(fakeRequest({ origin }), origin)).toBe(true)
-    expect(isSameOrigin(fakeRequest({ origin: 'null' }), origin)).toBe(false)
-    expect(isSameOrigin(fakeRequest({ referer: `${origin}/auth/login` }), origin)).toBe(true)
-    expect(isSameOrigin(fakeRequest({ referer: 'https://evil.example/' }), origin)).toBe(false)
-    expect(isSameOrigin(fakeRequest({}), origin)).toBe(false)
+    const alias = 'http://mongrove.lan'
+    const allowed = new Set([origin, alias])
+    expect(isSameOrigin(fakeRequest({ origin }), allowed)).toBe(true)
+    expect(isSameOrigin(fakeRequest({ origin: alias }), allowed)).toBe(true)
+    expect(isSameOrigin(fakeRequest({ origin: 'null' }), allowed)).toBe(false)
+    expect(isSameOrigin(fakeRequest({ origin: 'https://evil.example' }), allowed)).toBe(false)
+    expect(isSameOrigin(fakeRequest({ referer: `${origin}/auth/login` }), allowed)).toBe(true)
+    expect(isSameOrigin(fakeRequest({ referer: `${alias}/auth/login` }), allowed)).toBe(true)
+    expect(isSameOrigin(fakeRequest({ referer: 'https://evil.example/' }), allowed)).toBe(false)
+    expect(isSameOrigin(fakeRequest({}), allowed)).toBe(false)
   })
 
   it('parses cookies', () => {
