@@ -17,6 +17,17 @@ export interface Session {
   user: CurrentUser
   /** The `groups` claim received at sign-in (also recorded on the known user). */
   claimGroups: string[]
+  /**
+   * OIDC only: the ID token, kept in memory as the `id_token_hint` of RP-initiated logout.
+   * Never logged, never written to disk.
+   */
+  idToken?: string
+  /**
+   * Set by an OIDC sign-in that returns to the MCP authorization endpoint: the consent page
+   * is shown once even for a client the user already allowed (the browser arrives from the
+   * identity provider's pages).
+   */
+  consentAfterSignIn?: boolean
   createdAt: number
   lastSeenAt: number
 }
@@ -61,7 +72,11 @@ export class SessionStore {
     this.sweeper = undefined
   }
 
-  create(user: CurrentUser, claimGroups: readonly string[] = []): Session {
+  create(
+    user: CurrentUser,
+    claimGroups: readonly string[] = [],
+    extra: { idToken?: string } = {}
+  ): Session {
     const id = randomBytes(32).toString('base64url')
     const at = this.now()
     const session: Session = {
@@ -71,6 +86,7 @@ export class SessionStore {
       createdAt: at,
       lastSeenAt: at
     }
+    if (extra.idToken !== undefined) session.idToken = extra.idToken
     this.sessions.set(id, session)
     return session
   }
