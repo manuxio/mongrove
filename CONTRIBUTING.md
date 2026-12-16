@@ -106,6 +106,13 @@ update the labels.
 - Proposals that are declined are merged with `status: rejected` and the reason, so the
   idea and the discussion stay documented.
 
+## Releases
+
+Maintainers release a version by bumping it in `package.json`, pushing a `v<version>` tag
+and publishing the draft GitHub Release the release workflow creates. The full procedure,
+local installer builds and the code-signing situation are in
+[`docs/releasing.md`](docs/releasing.md).
+
 ## Licence
 
 By contributing you agree that your contribution is released under the

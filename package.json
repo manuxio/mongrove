@@ -4,6 +4,11 @@
   "description": "Desktop client for MongoDB",
   "license": "Apache-2.0",
   "author": "Mongrove contributors",
+  "homepage": "https://github.com/manuxio/mongrove",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/manuxio/mongrove.git"
+  },
   "private": true,
   "main": "./out/main/index.js",
   "type": "module",

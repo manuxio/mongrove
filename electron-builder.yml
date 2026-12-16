@@ -1,6 +1,14 @@
-# electron-builder configuration. Run after `electron-vite build` (see the dist:* scripts).
-# No code signing is configured yet. The app icon is build/icon.{ico,icns,png}, picked up
-# from buildResources by name; regenerate it with scripts/generate-icons.mjs (build/README.md).
+# electron-builder configuration. Run after `electron-vite build` (see the dist:* scripts and
+# docs/releasing.md). The app icon is build/icon.{ico,icns,png}, picked up from
+# buildResources by name; regenerate it with scripts/generate-icons.mjs (build/README.md).
+#
+# No code signing certificate is available yet: Windows builds are unsigned (SmartScreen
+# warns on first start) and macOS builds are ad-hoc signed, not notarized (Gatekeeper asks
+# to confirm the first start). docs/releasing.md explains what users see and how to sign
+# later.
+#
+# The artifact names below are read by the update check (src/main/services/updates/
+# asset-choice.ts) to pick the installer for the user's system: keep them in step.
 appId: org.mongrove.app
 productName: Mongrove
 copyright: Copyright © Mongrove contributors
@@ -10,7 +18,11 @@ directories:
   buildResources: build
 
 # Only the compiled app is packaged. Production dependencies (externalised by
-# electron-vite) are added by electron-builder automatically.
+# electron-vite) are added by electron-builder automatically, and native modules
+# (kerberos, mongodb-client-encryption, cpu-features, ssh2's helpers) are unpacked from the
+# asar automatically. The SmartShell worker (out/main/shell-worker.js, a utility process)
+# and the MCP stdio launcher (out/main/mcp-bridge.js, run with ELECTRON_RUN_AS_NODE=1) both
+# run from inside app.asar: no asarUnpack entry is needed.
 files:
   - out/**/*
   - package.json
@@ -34,7 +46,13 @@ mac:
     - target: dmg
       arch: [x64, arm64]
   category: public.app-category.developer-tools
-  hardenedRuntime: true
+  # Ad-hoc signature: Apple silicon refuses to run unsigned code, and packaging changes the
+  # Electron binary, so it must be signed again. Ad-hoc signing needs no certificate. The
+  # hardened runtime is only required for notarization and, with an ad-hoc signature, would
+  # reject the Electron frameworks (library validation), so it stays off until a Developer
+  # ID certificate is configured (then: remove `identity`, set `hardenedRuntime: true`).
+  identity: '-'
+  hardenedRuntime: false
 dmg:
   artifactName: ${productName}-${version}-${arch}.${ext}
 
@@ -50,4 +68,6 @@ appImage:
 deb:
   artifactName: ${name}_${version}_${arch}.${ext}
 
+# Installers are attached to a draft GitHub Release by .github/workflows/release.yml, not by
+# electron-builder (always run with --publish never).
 publish: null
