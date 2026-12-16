@@ -3,21 +3,23 @@
 Mongrove can run as a web application: a Node server serves the interface to the browser
 and makes every MongoDB connection itself. See `features/server-mode.md` for the design.
 
-> **Sign-in is simulated for now** (`MONGROVE_AUTH=mock`): anyone who can reach the server
-> can sign in as any user. Use it for development and demos only, on a trusted network.
+> **Sign-in:** use an OpenID Connect provider in production (`MONGROVE_AUTH=oidc`, see
+> [Sign-in with OpenID Connect](#sign-in-with-openid-connect)). The simulated sign-in
+> (`MONGROVE_AUTH=mock`, used by the examples below) lets anyone who can reach the server
+> sign in as any user: development and demos only, on a trusted network.
 
 ## Configuration
 
 | Variable | Meaning |
 |---|---|
 | `MONGROVE_SECRET_KEY` | **Required.** 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts connection passwords and uploaded files. Keep a backup: without it they cannot be read. |
-| `MONGROVE_AUTH` | **Required.** `mock` (the only provider for now). |
+| `MONGROVE_AUTH` | **Required.** `oidc` (an OpenID Connect provider, see below) or `mock` (simulated sign-in). |
 | `MONGROVE_PUBLIC_URL` | The URL users open, e.g. `https://mongrove.example.com` (default `http://localhost:<port>`). Used for Origin checks. |
 | `MONGROVE_EXTRA_ORIGINS` | Other URLs where the same server is reached (comma-separated, no path), e.g. a second host name on the ingress: `https://mongrove.example.org`. They pass the Origin checks and the CSP; sign-in, OAuth issuer and MCP URLs still use `MONGROVE_PUBLIC_URL`. With `MONGROVE_COOKIE_SECURE=true`, every alias must be https. |
 | `MONGROVE_PORT` | HTTP port (default `8080`). |
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`). Put it on a persistent volume. |
 | `MONGROVE_MOCK_USERS` | JSON list of test users: `[{"sub":"alice","name":"Alice","email":"alice@example.com","groups":["dba"]}]`. `groups` (optional) simulates the provider's groups claim: any strings, such as group ids, GUIDs or LDAP DNs (`"CN=DBA,OU=Groups,DC=example,DC=com"`). A value that matches no group's id or provider names shows under **Administration › Groups › From sign-in**, where it can be linked to a group. |
-| `MONGROVE_ADMINS` | Comma-separated `sub` values of the global admins. |
+| `MONGROVE_ADMINS` | Comma-separated `sub` values of the global admins (with OIDC, the provider's `sub` claim: often an opaque id, shown in **Administration › Access** after the first sign-in). |
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids (lowercase letters, digits, `-`, `_`, `.`). Members of these groups — from the sign-in claim (through the group's provider names, or a value equal to the id) or added in **Administration › Groups** — are global admins too. Empty by default. |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
 | `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
@@ -28,6 +30,67 @@ The server refuses to start, listing every problem, when a value is missing or i
 
 Health probes: `GET /healthz` (process up) and `GET /readyz` (data folder writable, key
 loaded).
+
+## Sign-in with OpenID Connect
+
+With `MONGROVE_AUTH=oidc`, users sign in at your identity provider (Keycloak, Microsoft
+Entra ID, Okta, Auth0, Google, …) with the authorization code flow and PKCE. Register
+Mongrove at the provider as a web application:
+
+- **Redirect URI:** `<MONGROVE_PUBLIC_URL>/auth/callback`, e.g.
+  `https://mongrove.example.com/auth/callback`.
+- **Post-logout redirect URI:** `<MONGROVE_PUBLIC_URL>/auth/signed-out` (for sign-out at
+  the provider).
+- **Client type:** confidential (with a secret) or public (PKCE only, no secret).
+
+| Variable | Meaning |
+|---|---|
+| `MONGROVE_OIDC_ISSUER` | **Required.** The issuer URL; Mongrove reads `<issuer>/.well-known/openid-configuration`. Must be https; plain http only on `localhost`/`127.0.0.1`, or with `MONGROVE_OIDC_ALLOW_HTTP=true`. |
+| `MONGROVE_OIDC_CLIENT_ID` | **Required.** The client id registered at the provider. |
+| `MONGROVE_OIDC_CLIENT_SECRET` | The client secret (confidential clients). Put it in the Secret, not in the ConfigMap. |
+| `MONGROVE_OIDC_CLIENT_SECRET_FILE` | Path of a file holding the client secret instead (e.g. a mounted Kubernetes Secret or a Docker secret). Not together with `MONGROVE_OIDC_CLIENT_SECRET`. |
+| `MONGROVE_OIDC_TOKEN_AUTH_METHOD` | How Mongrove authenticates at the token endpoint: `auto` (default: `client_secret_basic` when the provider supports it, otherwise `client_secret_post`; `none` without a secret), `client_secret_basic`, `client_secret_post` or `none`. |
+| `MONGROVE_OIDC_SCOPES` | Space- or comma-separated scopes (default `openid profile email`); must include `openid`. Add the scope your provider needs for the groups claim (e.g. `groups`). |
+| `MONGROVE_OIDC_LOGOUT` | `provider` (default): sign-out also signs out at the provider when it has an `end_session_endpoint`; `local`: only Mongrove's session ends. |
+| `MONGROVE_OIDC_CLOCK_TOLERANCE` | Accepted clock difference with the provider, in seconds, for the ID token's times (default `30`, at most `600`). |
+| `MONGROVE_OIDC_ALLOW_HTTP` | `true` to accept a plain-http issuer that is not on loopback (trusted test networks only; default `false`). |
+| `MONGROVE_OIDC_GROUPS_CLAIM` | The groups claim: an exact claim name first (`https://example.com/groups` works), then a dotted path (`realm_access.roles`). Default `groups`. |
+| `MONGROVE_OIDC_GROUPS_SOURCE` | `id_token`, `userinfo` or `both` (default, merged). |
+| `MONGROVE_OIDC_GROUPS_SEPARATOR` | For a claim that is one string: `auto` (default: commas, semicolons, whitespace) or a fixed separator. |
+| `MONGROVE_OIDC_GROUPS_FIELD` | For a claim that is an array of objects: the property with the group name (default `name`). |
+| `MONGROVE_OIDC_GROUPS_CASE` | `preserve` (default) or `lower`. |
+| `MONGROVE_OIDC_GROUPS_PATTERN` | A regular expression with one capture group that extracts the name from each value; values that do not match are ignored. E.g. `^CN=([^,]+)` (LDAP DN) or `([^/]+)$` (Keycloak group path). |
+
+The server checks these at start and refuses to start on any problem. It reads the
+provider's discovery document in the background at start and again on the next sign-in if
+the provider was unreachable.
+
+The values of the groups claim appear in **Administration › Access** (last sign-in
+details) and, until linked, in **Administration › Groups › From sign-in**: link them to
+Mongrove groups there (see `features/server-mode.md`, "Groups from an OpenID Connect
+provider").
+
+| Provider | Typical settings |
+|---|---|
+| Keycloak | Issuer `https://<host>/realms/<realm>`. Groups: add a *Group Membership* mapper (claim `groups`, "Full group path" off, or keep it and set `MONGROVE_OIDC_GROUPS_PATTERN=([^/]+)$`), or use roles with `MONGROVE_OIDC_GROUPS_CLAIM=realm_access.roles`. |
+| Microsoft Entra ID | Issuer `https://login.microsoftonline.com/<tenant>/v2.0`. Groups: in the app registration, *Token configuration › Add groups claim*, preferably "Groups assigned to the application" (users in more than 200 groups otherwise get no groups claim). The values are object ids: add them as provider names. |
+| Okta | Issuer `https://<org>.okta.com/oauth2/default`. Add a groups claim to the authorization server and the `groups` scope to `MONGROVE_OIDC_SCOPES`. |
+| Auth0 | Issuer `https://<tenant>.auth0.com/`. Groups through an Action that adds a namespaced claim, e.g. `MONGROVE_OIDC_GROUPS_CLAIM=https://example.com/groups`. |
+| Google | Issuer `https://accounts.google.com`. No groups claim by default, and no provider sign-out (Mongrove signs out locally). |
+
+Notes:
+
+- **What Mongrove keeps.** Only the session (in memory) and, with it, the ID token, used
+  as `id_token_hint` when signing out at the provider. Access and refresh tokens are not
+  kept: Mongrove does not call other APIs for the user, and the session ends after 8 h
+  idle or 24 h at most, then the user signs in again (silently, if the provider's session
+  is still open).
+- **Sign-out.** Mongrove's session ends first; with `MONGROVE_OIDC_LOGOUT=provider` the
+  browser then goes to the provider's end-session endpoint and comes back to
+  `/auth/signed-out`. Without a provider session end (or with `local`), opening Mongrove
+  again may sign the user back in at once, as the provider still knows them.
+- **MCP.** The MCP OAuth flow (see below) sends users through the same OpenID Connect
+  sign-in before the consent page.
 
 ## Run from the sources
 
@@ -103,6 +166,8 @@ With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
   levels and locks are not a guarantee. For connections reachable from SmartShell, use a
   MongoDB user with only the privileges needed (for example only the `read` role for a
   production database that must stay read-only). See `features/smartshell.md`, rule 6.
+  Nobody has SmartShell by default: an admin grants it to users or groups in
+  Administration (Access → Users, or Groups), and global admins always have it.
 
 ## MCP server
 
@@ -168,8 +233,8 @@ Other clients (generic JSON):
 ### With OAuth
 
 Clients that support MCP authorization discover Mongrove's built-in authorization server
-(with the mock provider) from `/.well-known/oauth-protected-resource/mcp`, register
-themselves and open the browser for sign-in and consent. No token to copy:
+from `/.well-known/oauth-protected-resource/mcp`, register themselves and open the browser
+for sign-in (simulated, or at your OpenID Connect provider) and consent. No token to copy:
 
 ```bash
 claude mcp add --transport http mongrove https://mongrove.example.com/mcp

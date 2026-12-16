@@ -156,5 +156,20 @@
     "providerNameDuplicate": "Questo nome del provider è già nell'elenco.",
     "providerNameTaken": "È già un nome del provider del gruppo {group}.",
     "providerNamesMax": "Un gruppo ha al massimo {max} nomi del provider."
+  },
+  "shell": {
+    "column": "SmartShell",
+    "toggleUser": "SmartShell per {name}",
+    "toggleGroup": "SmartShell per i membri di {name}",
+    "always": "Sempre (admin)",
+    "viaGroup": "Tramite un gruppo",
+    "title": "SmartShell",
+    "groupHint": "I membri di questo gruppo possono aprire SmartShell sulle connessioni a cui hanno accesso. Un utente ce l'ha anche quando gli viene concessa direttamente; gli admin ce l'hanno sempre.",
+    "groupLabel": "Consenti SmartShell",
+    "unmanagedHint": "Crea il gruppo per concedere SmartShell ai suoi membri.",
+    "grantTitle": "Concedere SmartShell a {name}?",
+    "grantUserMessage": "SmartShell esegue codice sul server. Questo utente potrà fare sui database tutto ciò che l'utente MongoDB della connessione consente: i livelli di accesso e i blocchi di Mongrove non sono una garanzia.",
+    "grantGroupMessage": "SmartShell esegue codice sul server. I membri di questo gruppo potranno fare sui database tutto ciò che l'utente MongoDB della connessione consente: i livelli di accesso e i blocchi di Mongrove non sono una garanzia.",
+    "grantConfirm": "Concedi SmartShell"
   }
 }

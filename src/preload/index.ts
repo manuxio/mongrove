@@ -69,6 +69,7 @@ const api: MongroveApi = {
     get: () => invoke(IPC.library.get),
     save: (request) => invoke(IPC.library.save, request),
     savePipeline: (request) => invoke(IPC.library.savePipeline, request),
+    saveScript: (request) => invoke(IPC.library.saveScript, request),
     delete: (id) => invoke(IPC.library.delete, { id }),
     setDefault: (request) => invoke(IPC.library.setDefault, request),
     onChanged: (callback) => subscribe(IPC_EVENTS.library.changed, callback)
@@ -117,6 +118,7 @@ const api: MongroveApi = {
     removeUser: (sub) => invoke(IPC.admin.removeUser, { sub }),
     listAssignments: () => invoke(IPC.admin.listAssignments),
     setAssignment: (request) => invoke(IPC.admin.setAssignment, request),
+    setShellGrant: (request) => invoke(IPC.admin.setShellGrant, request),
     listGroups: () => invoke(IPC.admin.listGroups),
     saveGroup: (request) => invoke(IPC.admin.saveGroup, request),
     deleteGroup: (id) => invoke(IPC.admin.deleteGroup, { id }),
@@ -165,7 +167,7 @@ const api: MongroveApi = {
     drop: (request) => invoke(IPC.indexes.drop, request),
     setHidden: (request) => invoke(IPC.indexes.setHidden, request)
   },
-  // Server mode only for now: the desktop app registers no MCP handlers, so these reject.
+  // Tokens, grants, the switch and the activity log are server mode only (they reject here).
   mcp: {
     status: () => invoke(IPC.mcp.status),
     listTokens: () => invoke(IPC.mcp.listTokens),
@@ -182,7 +184,18 @@ const api: MongroveApi = {
     listActivity: (query) => invoke(IPC.mcp.listActivity, query),
     onConfirmRequest: (callback) => subscribe(IPC_EVENTS.mcp.confirmRequest, callback),
     onConfirmClosed: (callback) => subscribe(IPC_EVENTS.mcp.confirmClosed, callback),
-    onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback())
+    onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback()),
+    desktopStatus: () => invoke(IPC.mcp.desktopStatus),
+    desktopUpdate: (update) => invoke(IPC.mcp.desktopUpdate, update),
+    revealToken: () => invoke(IPC.mcp.revealToken),
+    rotateToken: () => invoke(IPC.mcp.rotateToken),
+    revokeClient: (name) => invoke(IPC.mcp.revokeClient, { name }),
+    answerClientApproval: (answer) => invoke(IPC.mcp.answerClientApproval, answer),
+    pendingPrompts: () => invoke(IPC.mcp.pendingPrompts),
+    onDesktopChanged: (callback) => subscribe(IPC_EVENTS.mcp.desktopChanged, callback),
+    onClientApprovalRequest: (callback) =>
+      subscribe(IPC_EVENTS.mcp.clientApprovalRequest, callback),
+    onClientApprovalClosed: (callback) => subscribe(IPC_EVENTS.mcp.clientApprovalClosed, callback)
   },
   shell: {
     start: (request) => invoke(IPC.shell.start, request),

@@ -19,7 +19,7 @@
 | CSV | `csv-parse` / `csv-stringify` (streaming) |
 | i18n | i18next + react-i18next (renderer) and i18next in main; ICU message format (`i18next-icu`) for plurals and variables; `Intl` for dates and numbers |
 | Local persistence | JSON files in `app.getPath('userData')`; secrets via `safeStorage` |
-| MCP | `@modelcontextprotocol/sdk` (TypeScript) + `zod`: an Electron-free core in `src/main/services/mcp/`; server mode serves it at `/mcp` (Streamable HTTP, OAuth 2.1 or personal tokens); desktop: Streamable HTTP on 127.0.0.1 + stdio launcher (planned) |
+| MCP | `@modelcontextprotocol/sdk` (TypeScript) + `zod`: an Electron-free core in `src/main/services/mcp/`; server mode serves it at `/mcp` (Streamable HTTP, OAuth 2.1 or personal tokens); desktop: Streamable HTTP on 127.0.0.1 with a bearer token, plus a stdio launcher (`out/main/mcp-bridge.js`, run by the app executable in Node mode) over a named pipe / Unix socket |
 | Packaging | electron-builder (NSIS for Windows, dmg for macOS, AppImage/deb for Linux) |
 | Tests | Vitest (unit), Playwright for Electron (e2e), `mongodb-memory-server` |
 
@@ -73,7 +73,9 @@ src/
       history/               # query history (history.json), limit, export/import
       mcp/                   # MCP core (features/mcp-server.md): tools, effective access,
                              # EJSON in/out with limits, guards, write service; ports for
-                             # principal, MongoDB clients, confirmation and audit
+                             # principal, MongoDB clients, confirmation and audit;
+                             # desktop/: 127.0.0.1 HTTP server, stdio socket, client
+                             # approval, pause, settings and token (safeStorage)
       settings/              # app settings (language, theme, …)
       session/               # session.json: windows, tabs, recent tabs per connection
     storage/                 # JSON persistence + safeStorage
@@ -85,7 +87,9 @@ src/
     config.ts                # MONGROVE_* variables, validated at start
     http/                    # HTTP server, static web renderer, security headers
     ws/                      # WebSocket endpoint (/api/ws) and the socket hub (event routing)
-    auth/                    # AuthProvider, mock provider + sign-in page, in-memory sessions
+    auth/                    # AuthProvider: OpenID Connect (openid-client, code + PKCE,
+                             # groups claim settings) and mock provider; sign-in pages,
+                             # in-memory sessions
     policy/                  # CHANNEL_POLICY: one authorization policy per invoke channel
     ipc/                     # ServerRegistrar (IpcRegistrar) and the server-mode handlers
     access/                  # access.json: known users and assignments
@@ -95,7 +99,8 @@ src/
     users/                   # per-user settings, window sessions (browser tabs), recent tabs
     mcp/                     # /mcp endpoint (Streamable HTTP), admin switch, write
                              # confirmations in the browser, activity log, mcp:* channels
-      auth/                  # OAuth 2.1 authorization server (mock provider), personal
+      auth/                  # OAuth 2.1 authorization server (sign-in delegated to the
+                             # configured provider), personal
                              # access tokens, consent page; hashes only
   shared/
     types/                   # types shared by main and renderer (DTOs, IPC contract)
@@ -171,8 +176,9 @@ docs/reference/              # private reference material (local only, excluded 
    Electron, and depend only on ports: who calls (`McpPrincipal`: effective access, the
    minimum of user access, the connection's MCP level and the token), how to reach MongoDB,
    where writes are confirmed and where calls are audited. Server mode plugs in its users,
-   tokens, browser confirmations and activity log; the desktop app will plug in its own
-   (127.0.0.1 transport, stdio, confirmation over IPC in the active window). Writes go
+   tokens, browser confirmations and activity log; the desktop app plugs in its own
+   (`services/mcp/desktop/`: 127.0.0.1 transport, local socket for the stdio launcher,
+   client approval, confirmation over IPC in the focused window, the query history as audit). Writes go
    directly through the driver in an MCP write service, separate from the document-editing
    service of the UI, because MCP writes have their own confirmation flow.
 10. **One design system in the renderer**: colours, heights, radii and type sizes are tokens

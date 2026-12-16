@@ -104,6 +104,7 @@ import type {
   SetGroupMembersRequest,
   RemoveUserRequest,
   SetAssignmentRequest,
+  SetShellGrantRequest,
   UploadFileRequest,
   UploadFileResponse
 } from './types/auth'
@@ -113,12 +114,18 @@ import type {
   McpActivityEntry,
   McpActivityQuery,
   McpAdminRevokeRequest,
+  McpClientApprovalAnswer,
+  McpClientApprovalRequest,
+  McpClientNameRequest,
   McpConfirmAnswer,
   McpConfirmClosed,
   McpConfirmRequest,
   McpCredentialsOverview,
+  McpDesktopStatus,
+  McpDesktopUpdate,
   McpGrantInfo,
   McpIdRequest,
+  McpPendingPrompts,
   McpStatus,
   McpTokenInfo,
   SetMcpConnectionSettingsRequest,
@@ -138,8 +145,10 @@ import type {
   Library,
   SavePipelineRequest,
   SaveQueryRequest,
+  SaveScriptRequest,
   SavedPipeline,
   SavedQuery,
+  SavedScript,
   SetDefaultQueryRequest
 } from './types/library'
 import type {
@@ -227,6 +236,8 @@ export const IPC = {
     save: 'library:save',
     /** Saved aggregation pipelines (features/aggregation-editor.md); deleted with `delete`. */
     savePipeline: 'library:savePipeline',
+    /** Saved SmartShell scripts (features/smartshell.md); deleted with `delete`. */
+    saveScript: 'library:saveScript',
     delete: 'library:delete',
     setDefault: 'library:setDefault'
   },
@@ -279,6 +290,7 @@ export const IPC = {
     removeUser: 'admin:removeUser',
     listAssignments: 'admin:listAssignments',
     setAssignment: 'admin:setAssignment',
+    setShellGrant: 'admin:setShellGrant',
     listGroups: 'admin:listGroups',
     saveGroup: 'admin:saveGroup',
     deleteGroup: 'admin:deleteGroup',
@@ -357,7 +369,20 @@ export const IPC = {
     listAllCredentials: 'mcp:listAllCredentials',
     adminRevoke: 'mcp:adminRevoke',
     /** Admins: the activity log, newest first. */
-    listActivity: 'mcp:listActivity'
+    listActivity: 'mcp:listActivity',
+    /** Desktop: Settings › MCP server (state, port, limits, clients). */
+    desktopStatus: 'mcp:desktopStatus',
+    desktopUpdate: 'mcp:desktopUpdate',
+    /** Desktop: the bearer token of the local HTTP server (show / copy). */
+    revealToken: 'mcp:revealToken',
+    /** Desktop: a new token; clients using the old one are refused. */
+    rotateToken: 'mcp:rotateToken',
+    /** Desktop: forgets an allowed client; its open sessions are closed. */
+    revokeClient: 'mcp:revokeClient',
+    /** Desktop: the user's answer to `mcp:clientApprovalRequest`. */
+    answerClientApproval: 'mcp:answerClientApproval',
+    /** Desktop: confirmations and approvals shown now (a window that just opened). */
+    pendingPrompts: 'mcp:pendingPrompts'
   },
   /**
    * SmartShell (features/smartshell.md). Sessions belong to the window (server mode: the
@@ -440,7 +465,13 @@ export const IPC_EVENTS = {
     /** A confirmation is no longer pending (answered, timed out or cancelled). */
     confirmClosed: 'mcp:confirmClosed',
     /** The MCP switch, the user's tokens or grants changed: reload them. */
-    changed: 'mcp:changed'
+    changed: 'mcp:changed',
+    /** Desktop: the MCP server state changed (settings, clients, running state). */
+    desktopChanged: 'mcp:desktopChanged',
+    /** Desktop: a new MCP client asks to connect (sent to one window). */
+    clientApprovalRequest: 'mcp:clientApprovalRequest',
+    /** Desktop: an approval is no longer pending. */
+    clientApprovalClosed: 'mcp:clientApprovalClosed'
   },
   shell: {
     /** Printed values and notices of a running shell; sent only to the session's owner. */
@@ -468,6 +499,7 @@ export interface InvokeContract {
   [IPC.library.get]: { request: void; response: Library }
   [IPC.library.save]: { request: SaveQueryRequest; response: SavedQuery }
   [IPC.library.savePipeline]: { request: SavePipelineRequest; response: SavedPipeline }
+  [IPC.library.saveScript]: { request: SaveScriptRequest; response: SavedScript }
   [IPC.library.delete]: { request: DeleteSavedQueryRequest; response: void }
   [IPC.library.setDefault]: { request: SetDefaultQueryRequest; response: void }
 
@@ -512,6 +544,7 @@ export interface InvokeContract {
   [IPC.admin.removeUser]: { request: RemoveUserRequest; response: void }
   [IPC.admin.listAssignments]: { request: void; response: Assignment[] }
   [IPC.admin.setAssignment]: { request: SetAssignmentRequest; response: void }
+  [IPC.admin.setShellGrant]: { request: SetShellGrantRequest; response: void }
   /** Managed groups plus the groups seen only in sign-in claims (`managed: false`). */
   [IPC.admin.listGroups]: { request: void; response: AdminGroup[] }
   [IPC.admin.saveGroup]: { request: SaveGroupRequest; response: AdminGroup }
@@ -594,6 +627,13 @@ export interface InvokeContract {
   [IPC.mcp.listAllCredentials]: { request: void; response: McpCredentialsOverview }
   [IPC.mcp.adminRevoke]: { request: McpAdminRevokeRequest; response: void }
   [IPC.mcp.listActivity]: { request: McpActivityQuery; response: McpActivityEntry[] }
+  [IPC.mcp.desktopStatus]: { request: void; response: McpDesktopStatus }
+  [IPC.mcp.desktopUpdate]: { request: McpDesktopUpdate; response: McpDesktopStatus }
+  [IPC.mcp.revealToken]: { request: void; response: string }
+  [IPC.mcp.rotateToken]: { request: void; response: McpDesktopStatus }
+  [IPC.mcp.revokeClient]: { request: McpClientNameRequest; response: McpDesktopStatus }
+  [IPC.mcp.answerClientApproval]: { request: McpClientApprovalAnswer; response: void }
+  [IPC.mcp.pendingPrompts]: { request: void; response: McpPendingPrompts }
 
   /** Starts a shell worker on an open connection. */
   [IPC.shell.start]: { request: ShellStartRequest; response: ShellStartResponse }
@@ -637,6 +677,9 @@ export interface EventContract {
   [IPC_EVENTS.mcp.confirmRequest]: McpConfirmRequest
   [IPC_EVENTS.mcp.confirmClosed]: McpConfirmClosed
   [IPC_EVENTS.mcp.changed]: null
+  [IPC_EVENTS.mcp.desktopChanged]: McpDesktopStatus
+  [IPC_EVENTS.mcp.clientApprovalRequest]: McpClientApprovalRequest
+  [IPC_EVENTS.mcp.clientApprovalClosed]: McpConfirmClosed
   /** Sent only to the window (server mode: the browser tab) that owns the session. */
   [IPC_EVENTS.shell.output]: ShellOutputEvent
   /** Sent only to the window that started the transfer. */
@@ -677,6 +720,7 @@ export interface MongroveApi {
     get(): Promise<Library>
     save(request: SaveQueryRequest): Promise<SavedQuery>
     savePipeline(request: SavePipelineRequest): Promise<SavedPipeline>
+    saveScript(request: SaveScriptRequest): Promise<SavedScript>
     delete(id: string): Promise<void>
     setDefault(request: SetDefaultQueryRequest): Promise<void>
     onChanged(callback: (library: Library) => void): Unsubscribe
@@ -725,6 +769,8 @@ export interface MongroveApi {
     removeUser(sub: string): Promise<void>
     listAssignments(): Promise<Assignment[]>
     setAssignment(request: SetAssignmentRequest): Promise<void>
+    /** Grants or revokes SmartShell to a user or a group (features/smartshell.md). */
+    setShellGrant(request: SetShellGrantRequest): Promise<void>
     listGroups(): Promise<AdminGroup[]>
     saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
     deleteGroup(id: string): Promise<void>
@@ -773,7 +819,11 @@ export interface MongroveApi {
     drop(request: DropIndexRequest): Promise<void>
     setHidden(request: SetIndexHiddenRequest): Promise<void>
   }
-  /** Server mode only for now: every call rejects in the desktop app. */
+  /**
+   * Tokens, grants, the switch and the activity log are server mode only; `desktop*`,
+   * `revealToken`, `rotateToken`, `revokeClient`, approvals and `pendingPrompts` are desktop
+   * only. Confirmations and connection settings work in both.
+   */
   mcp: {
     status(): Promise<McpStatus>
     listTokens(): Promise<McpTokenInfo[]>
@@ -791,6 +841,16 @@ export interface MongroveApi {
     onConfirmRequest(callback: (request: McpConfirmRequest) => void): Unsubscribe
     onConfirmClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
     onChanged(callback: () => void): Unsubscribe
+    desktopStatus(): Promise<McpDesktopStatus>
+    desktopUpdate(update: McpDesktopUpdate): Promise<McpDesktopStatus>
+    revealToken(): Promise<string>
+    rotateToken(): Promise<McpDesktopStatus>
+    revokeClient(name: string): Promise<McpDesktopStatus>
+    answerClientApproval(answer: McpClientApprovalAnswer): Promise<void>
+    pendingPrompts(): Promise<McpPendingPrompts>
+    onDesktopChanged(callback: (status: McpDesktopStatus) => void): Unsubscribe
+    onClientApprovalRequest(callback: (request: McpClientApprovalRequest) => void): Unsubscribe
+    onClientApprovalClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
   }
   /** SmartShell. Values cross as canonical EJSON (`ShellValue.ejson`); decode with `fromIpc`. */
   shell: {

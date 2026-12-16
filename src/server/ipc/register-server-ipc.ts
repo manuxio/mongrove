@@ -51,7 +51,8 @@ import {
   type RemoveUserRequest,
   type SaveGroupRequest,
   type SetAssignmentRequest,
-  type SetGroupMembersRequest
+  type SetGroupMembersRequest,
+  type SetShellGrantRequest
 } from '@shared/types/auth'
 import type { ConnectionConfig, SavedConnection } from '@shared/types/connection'
 import { AUTH_ERROR_CODES } from '@shared/types/ipc'
@@ -198,6 +199,13 @@ export function validateSetAssignmentRequest(raw: unknown): SetAssignmentRequest
     connectionId: requiredString(request, 'connectionId', 128),
     access: access as AccessLevel | null
   }
+}
+
+export function validateSetShellGrantRequest(raw: unknown): SetShellGrantRequest {
+  const request = plainObjectRequest(raw)
+  const granted = request['granted']
+  if (typeof granted !== 'boolean') throw invalidRequest('granted must be a boolean')
+  return { subject: validateSubject(request['subject']), granted }
 }
 
 export function validateSaveGroupRequest(raw: unknown): SaveGroupRequest {
@@ -348,7 +356,10 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.app.getInfo,
     (_request, event): AppInfo => ({
       mode: 'server',
-      user: event.user ? { ...event.user.user } : null,
+      // The SmartShell permission is read live (the session copy is refreshed on changes too).
+      user: event.user
+        ? { ...event.user.user, canUseShell: access.canUseShell(event.user.user.sub) }
+        : null,
       version: deps.version,
       platform: 'web',
       systemLocale: event.user ? (hub.get(event.user.socketId)?.locale ?? 'en') : 'en'
@@ -549,6 +560,11 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       await access.setAssignment(subject, connectionId, level)
     },
     validateSetAssignmentRequest
+  )
+  registrar.handle(
+    IPC.admin.setShellGrant,
+    ({ subject, granted }) => access.setShellGrant(subject, granted),
+    validateSetShellGrantRequest
   )
   registrar.handle(IPC.admin.listGroups, () => access.listGroups(), noRequest)
   registrar.handle(

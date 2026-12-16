@@ -8,19 +8,20 @@ import { IpcRequestError } from '../../main/ipc/errors'
  * - `public`: anyone, even without a session;
  * - `user`: any signed-in user (the handler works on that user's own data);
  * - `admin`: global admins only;
+ * - `shell`: users with the SmartShell permission (features/smartshell.md, rule 6);
  * - `denied`: never available in server mode (e.g. native file dialogs);
  * - `{ connection }`: needs that access level to the connection named in the request;
- *   with `adminOnly`, the user must also be a global admin.
+ *   with `shell`, the user must also have the SmartShell permission.
  */
 export type ChannelPolicy<C extends InvokeChannel = InvokeChannel> =
-  'public' | 'user' | 'admin' | 'denied' | ConnectionPolicy<C>
+  'public' | 'user' | 'admin' | 'shell' | 'denied' | ConnectionPolicy<C>
 
 export interface ConnectionPolicy<C extends InvokeChannel = InvokeChannel> {
   connection: 'read' | 'write'
   /** Extracts the connection id from the validated request. (Method syntax: bivariant.) */
   connectionId(request: InvokeRequest<C>): string
-  /** Global admins only, on top of the access level. */
-  adminOnly?: true
+  /** The SmartShell permission, on top of the access level. */
+  shell?: true
 }
 
 /** One policy per channel. A channel added to the contract without a policy does not compile. */
@@ -34,10 +35,10 @@ const write = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
 ): ConnectionPolicy<C> => ({ connection: 'write', connectionId })
 
-/** Read access to the connection, for global admins only. */
-const adminRead = <C extends InvokeChannel>(
+/** Read access to the connection, for users with the SmartShell permission. */
+const shellRead = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
-): ConnectionPolicy<C> => ({ connection: 'read', connectionId, adminOnly: true })
+): ConnectionPolicy<C> => ({ connection: 'read', connectionId, shell: true })
 
 const byConnectionId = (request: { connectionId: string }): string => request.connectionId
 
@@ -57,6 +58,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.library.get]: 'user',
   [IPC.library.save]: 'user',
   [IPC.library.savePipeline]: 'user',
+  [IPC.library.saveScript]: 'user',
   [IPC.library.delete]: 'user',
   [IPC.library.setDefault]: 'user',
 
@@ -96,6 +98,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.admin.removeUser]: 'admin',
   [IPC.admin.listAssignments]: 'admin',
   [IPC.admin.setAssignment]: 'admin',
+  [IPC.admin.setShellGrant]: 'admin',
   [IPC.admin.listGroups]: 'admin',
   [IPC.admin.saveGroup]: 'admin',
   [IPC.admin.deleteGroup]: 'admin',
@@ -159,18 +162,27 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.mcp.listAllCredentials]: 'admin',
   [IPC.mcp.adminRevoke]: 'admin',
   [IPC.mcp.listActivity]: 'admin',
+  // Desktop MCP server (127.0.0.1, bearer token, stdio, client approval): not in server mode.
+  [IPC.mcp.desktopStatus]: 'denied',
+  [IPC.mcp.desktopUpdate]: 'denied',
+  [IPC.mcp.revealToken]: 'denied',
+  [IPC.mcp.rotateToken]: 'denied',
+  [IPC.mcp.revokeClient]: 'denied',
+  [IPC.mcp.answerClientApproval]: 'denied',
+  [IPC.mcp.pendingPrompts]: 'denied',
 
-  // SmartShell (features/smartshell.md): global admins only until per-user SmartShell grants
-  // exist. Starting needs read access to the connection; a user without write access gets
-  // the read-only guard. The other channels carry only a session id: ShellService checks
-  // that the session belongs to the caller's socket.
-  [IPC.shell.start]: adminRead(byConnectionId),
-  [IPC.shell.evaluate]: 'admin',
-  [IPC.shell.complete]: 'admin',
-  [IPC.shell.setLocked]: 'admin',
-  [IPC.shell.interrupt]: 'admin',
-  [IPC.shell.restart]: 'admin',
-  [IPC.shell.close]: 'admin',
+  // SmartShell (features/smartshell.md, rule 6): users with the SmartShell permission
+  // (granted by an admin to them or to one of their groups; admins always). Starting also
+  // needs read access to the connection; a user without write access gets the read-only
+  // guard. The other channels carry only a session id: ShellService checks that the session
+  // belongs to the caller's socket.
+  [IPC.shell.start]: shellRead(byConnectionId),
+  [IPC.shell.evaluate]: 'shell',
+  [IPC.shell.complete]: 'shell',
+  [IPC.shell.setLocked]: 'shell',
+  [IPC.shell.interrupt]: 'shell',
+  [IPC.shell.restart]: 'shell',
+  [IPC.shell.close]: 'shell',
 
   // GridFS (features/gridfs.md): listing, previews and links (media playback, downloads)
   // read; upload links, delete and rename write. The HTTP route checks access again on
@@ -191,6 +203,12 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
 /** Looks up a user's access to a connection (null = none). */
 export type AccessLookup = (user: CurrentUser, connectionId: string) => AccessLevel | null
 
+/** Whether a user has the SmartShell permission. */
+export type ShellLookup = (user: CurrentUser) => boolean
+
+/** From the user record alone (the server passes a live lookup from the access store). */
+export const shellFromUser: ShellLookup = (user) => user.isAdmin || user.canUseShell === true
+
 export function isConnectionPolicy(policy: ChannelPolicy): policy is ConnectionPolicy {
   return typeof policy === 'object'
 }
@@ -203,7 +221,8 @@ export function authorize<C extends InvokeChannel>(
   policy: ChannelPolicy<C>,
   user: CurrentUser | null,
   request: InvokeRequest<C>,
-  accessOf: AccessLookup
+  accessOf: AccessLookup,
+  shellOf: ShellLookup = shellFromUser
 ): void {
   if (policy === 'public') return
   if (user === null) {
@@ -217,9 +236,13 @@ export function authorize<C extends InvokeChannel>(
     if (!user.isAdmin) throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
     return
   }
-  if (policy.adminOnly && !user.isAdmin) {
-    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
+  const shellRefused = (): IpcRequestError =>
+    new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'SmartShell not granted')
+  if (policy === 'shell') {
+    if (!shellOf(user)) throw shellRefused()
+    return
   }
+  if (policy.shell && !shellOf(user)) throw shellRefused()
   const access = accessOf(user, policy.connectionId(request))
   if (access === null) {
     throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'No access to this connection')

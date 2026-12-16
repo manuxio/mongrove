@@ -156,5 +156,20 @@
     "providerNameDuplicate": "This provider name is already in the list.",
     "providerNameTaken": "Already a provider name of the group {group}.",
     "providerNamesMax": "A group has at most {max} provider names."
+  },
+  "shell": {
+    "column": "SmartShell",
+    "toggleUser": "SmartShell for {name}",
+    "toggleGroup": "SmartShell for the members of {name}",
+    "always": "Always (admin)",
+    "viaGroup": "Through a group",
+    "title": "SmartShell",
+    "groupHint": "Members of this group can open SmartShell on the connections they can access. A user also has it when it is granted to them directly; admins always have it.",
+    "groupLabel": "Allow SmartShell",
+    "unmanagedHint": "Create the group to grant SmartShell to its members.",
+    "grantTitle": "Grant SmartShell to {name}?",
+    "grantUserMessage": "SmartShell runs code on the server. This user will be able to do on the databases whatever the connection's MongoDB user allows: Mongrove's access levels and locks are not a guarantee.",
+    "grantGroupMessage": "SmartShell runs code on the server. The members of this group will be able to do on the databases whatever the connection's MongoDB user allows: Mongrove's access levels and locks are not a guarantee.",
+    "grantConfirm": "Grant SmartShell"
   }
 }

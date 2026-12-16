@@ -52,7 +52,8 @@
     "shell": "SmartShell",
     "bulk": "Bulk change",
     "export": "Export",
-    "import": "Import"
+    "import": "Import",
+    "mcp": "MCP"
   },
   "day": {
     "today": "Today",
@@ -79,7 +80,8 @@
     "noOtherConnections": "No other open connection",
     "addNote": "Add note…",
     "editNote": "Edit note…",
-    "delete": "Delete entry"
+    "delete": "Delete entry",
+    "mcpClient": "by {client}"
   },
   "empty": {
     "title": "No queries yet",

@@ -33,8 +33,23 @@ async function main(): Promise<void> {
         'Do not use it in production.'
     )
   }
-  if (config.admins.size === 0) {
-    console.warn('[server] MONGROVE_ADMINS is empty: nobody can manage connections.')
+  if (config.oidc) {
+    const oidc = config.oidc
+    console.log(
+      `[server] OpenID Connect sign-in: issuer ${oidc.issuer}, client ${oidc.clientId} ` +
+        `(${oidc.clientSecret === undefined ? 'public client, PKCE' : 'confidential client'}), ` +
+        `redirect URI ${oidc.redirectUri}`
+    )
+    if (oidc.issuer.startsWith('http:')) {
+      console.warn(
+        '[server] WARNING: MONGROVE_OIDC_ISSUER is plain http: tokens travel unencrypted.'
+      )
+    }
+  }
+  if (config.admins.size === 0 && config.adminGroups.size === 0) {
+    console.warn(
+      '[server] MONGROVE_ADMINS and MONGROVE_ADMIN_GROUPS are empty: nobody can manage connections.'
+    )
   }
   await mkdir(config.dataDir, { recursive: true })
 

@@ -144,4 +144,151 @@ describe('loadConfig', () => {
     )
     expect([...loadConfig(base, defaults).adminGroups]).toEqual([])
   })
+
+  describe('MONGROVE_AUTH=oidc', () => {
+    const base = {
+      MONGROVE_SECRET_KEY: key,
+      MONGROVE_AUTH: 'oidc',
+      MONGROVE_PUBLIC_URL: 'https://mongrove.example.com',
+      MONGROVE_OIDC_ISSUER: 'https://login.example.com/realms/main',
+      MONGROVE_OIDC_CLIENT_ID: 'mongrove'
+    }
+
+    it('reads the defaults', () => {
+      const config = loadConfig(base, defaults)
+      expect(config.auth).toBe('oidc')
+      expect(config.oidc).toEqual({
+        issuer: 'https://login.example.com/realms/main',
+        clientId: 'mongrove',
+        tokenAuthMethod: 'auto',
+        scopes: ['openid', 'profile', 'email'],
+        redirectUri: 'https://mongrove.example.com/auth/callback',
+        postLogoutRedirectUri: 'https://mongrove.example.com/auth/signed-out',
+        logout: 'provider',
+        clockToleranceSeconds: 30,
+        allowHttp: false,
+        groups: {
+          claim: 'groups',
+          source: 'both',
+          separator: 'auto',
+          field: 'name',
+          case: 'preserve'
+        }
+      })
+    })
+
+    it('reads every OIDC variable', () => {
+      const config = loadConfig(
+        {
+          ...base,
+          MONGROVE_OIDC_CLIENT_SECRET: ' s3cret ',
+          MONGROVE_OIDC_TOKEN_AUTH_METHOD: 'client_secret_post',
+          MONGROVE_OIDC_SCOPES: 'openid email groups',
+          MONGROVE_OIDC_LOGOUT: 'local',
+          MONGROVE_OIDC_CLOCK_TOLERANCE: '120',
+          MONGROVE_OIDC_GROUPS_CLAIM: 'realm_access.roles',
+          MONGROVE_OIDC_GROUPS_SOURCE: 'id_token',
+          MONGROVE_OIDC_GROUPS_SEPARATOR: ' ',
+          MONGROVE_OIDC_GROUPS_FIELD: 'displayName',
+          MONGROVE_OIDC_GROUPS_CASE: 'lower',
+          MONGROVE_OIDC_GROUPS_PATTERN: '^CN=([^,]+)'
+        },
+        defaults
+      )
+      expect(config.oidc).toMatchObject({
+        clientSecret: 's3cret',
+        tokenAuthMethod: 'client_secret_post',
+        scopes: ['openid', 'email', 'groups'],
+        logout: 'local',
+        clockToleranceSeconds: 120,
+        groups: {
+          claim: 'realm_access.roles',
+          source: 'id_token',
+          separator: ' ',
+          field: 'displayName',
+          case: 'lower',
+          pattern: /^CN=([^,]+)/
+        }
+      })
+    })
+
+    it('reads the client secret from a file, and never echoes it', () => {
+      const config = loadConfig(
+        { ...base, MONGROVE_OIDC_CLIENT_SECRET_FILE: '/run/secrets/oidc' },
+        { ...defaults, readFile: (path) => (path === '/run/secrets/oidc' ? 'from-file\n' : '') }
+      )
+      expect(config.oidc?.clientSecret).toBe('from-file')
+      const unreadable = problemsOf({ ...base, MONGROVE_OIDC_CLIENT_SECRET_FILE: '/missing' })
+      expect(unreadable.join()).toContain('cannot read the file /missing')
+      const both = problemsOf({
+        ...base,
+        MONGROVE_OIDC_CLIENT_SECRET: 'top-secret',
+        MONGROVE_OIDC_CLIENT_SECRET_FILE: '/run/secrets/oidc'
+      })
+      expect(both.join()).toContain('not both')
+      expect(both.join()).not.toContain('top-secret')
+    })
+
+    it('requires the issuer and the client id', () => {
+      const problems = problemsOf({ MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'oidc' })
+      expect(problems.join()).toContain('MONGROVE_OIDC_ISSUER is required')
+      expect(problems.join()).toContain('MONGROVE_OIDC_CLIENT_ID is required')
+    })
+
+    it('allows a plain-http issuer only on loopback or with MONGROVE_OIDC_ALLOW_HTTP', () => {
+      expect(
+        problemsOf({ ...base, MONGROVE_OIDC_ISSUER: 'http://keycloak:8080/realms/x' }).join()
+      ).toContain('must be https://')
+      const allowed = loadConfig(
+        {
+          ...base,
+          MONGROVE_OIDC_ISSUER: 'http://keycloak:8080/realms/x',
+          MONGROVE_OIDC_ALLOW_HTTP: 'true'
+        },
+        defaults
+      )
+      expect(allowed.oidc?.allowHttp).toBe(true)
+      const loopback = loadConfig(
+        { ...base, MONGROVE_OIDC_ISSUER: 'http://127.0.0.1:8114' },
+        defaults
+      )
+      expect(loopback.oidc?.allowHttp).toBe(true)
+      expect(problemsOf({ ...base, MONGROVE_OIDC_ISSUER: 'login.example.com' }).join()).toContain(
+        'MONGROVE_OIDC_ISSUER must be'
+      )
+    })
+
+    it('validates scopes, enumerations, the clock tolerance and the pattern', () => {
+      const problems = problemsOf({
+        ...base,
+        MONGROVE_OIDC_SCOPES: 'profile email',
+        MONGROVE_OIDC_GROUPS_SOURCE: 'access_token',
+        MONGROVE_OIDC_GROUPS_CASE: 'upper',
+        MONGROVE_OIDC_LOGOUT: 'never',
+        MONGROVE_OIDC_TOKEN_AUTH_METHOD: 'client_secret_basic',
+        MONGROVE_OIDC_CLOCK_TOLERANCE: '9999',
+        MONGROVE_OIDC_GROUPS_PATTERN: '(a)(b)'
+      }).join('\n')
+      expect(problems).toContain('MONGROVE_OIDC_SCOPES must include "openid"')
+      expect(problems).toContain(
+        'MONGROVE_OIDC_GROUPS_SOURCE must be one of: id_token, userinfo, both'
+      )
+      expect(problems).toContain('MONGROVE_OIDC_GROUPS_CASE must be one of: preserve, lower')
+      expect(problems).toContain('MONGROVE_OIDC_LOGOUT must be one of')
+      expect(problems).toContain('client_secret_basic needs a client secret')
+      expect(problems).toContain('MONGROVE_OIDC_CLOCK_TOLERANCE')
+      expect(problems).toContain('exactly one capture group')
+      expect(problemsOf({ ...base, MONGROVE_OIDC_GROUPS_PATTERN: '([' }).join()).toContain(
+        'not a valid regular expression'
+      )
+    })
+
+    it('ignores the OIDC variables with the mock provider', () => {
+      const config = loadConfig(
+        { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock', MONGROVE_OIDC_GROUPS_CASE: 'upper' },
+        defaults
+      )
+      expect(config.oidc).toBeUndefined()
+    })
+  })
 })

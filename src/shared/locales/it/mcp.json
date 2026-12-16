@@ -205,5 +205,89 @@
       "size": "Dimensione",
       "ms": "{value} ms"
     }
+  },
+  "approval": {
+    "title": "{client} vuole connettersi",
+    "message": "{client} si connette a Mongrove {transport} per la prima volta.",
+    "via": {
+      "http": "via HTTP",
+      "stdio": "tramite il launcher stdio"
+    },
+    "hint": "Se lo consenti, potrà usare le connessioni esposte in Impostazioni › Server MCP. Le scritture restano confermate una per una. Puoi revocarlo in qualsiasi momento.",
+    "timeLeft": "{time} per rispondere, poi negato",
+    "deny": "Nega",
+    "allow": "Consenti"
+  },
+  "desktop": {
+    "title": "Server MCP",
+    "enabled": "Attivo",
+    "description": "Permette ad assistenti AI e altri client MCP di interrogare le connessioni che esponi qui sotto. Password e host non vengono mai condivisi, e ogni chiamata è salvata nella cronologia delle query.",
+    "state": {
+      "off": "Spento",
+      "running": "In esecuzione · {address} · {count, plural, one {# client} other {# client}}",
+      "paused": "In pausa · {address} · {count, plural, one {# client} other {# client}}",
+      "portInUse": "La porta {port} è occupata",
+      "failed": "Avvio non riuscito"
+    },
+    "pause": "Sospendi tutte le chiamate",
+    "resume": "Riprendi le chiamate",
+    "pausedHint": "In pausa: ogni chiamata viene rifiutata subito con un messaggio chiaro. I client restano connessi.",
+    "portInUseHint": "Un altro programma usa questa porta. Scegline un’altra qui sotto.",
+    "failedHint": "Il server MCP non è riuscito ad avviarsi. Prova un’altra porta.",
+    "saveError": "La modifica non è stata salvata: {error}",
+    "loadError": "Non è stato possibile caricare le impostazioni MCP: {error}",
+    "connectionsHint": "Cosa possono fare i client MCP su ogni connessione. Le connessioni nascoste per loro non esistono.",
+    "token": {
+      "label": "Token HTTP",
+      "valueLabel": "Token bearer del server HTTP",
+      "show": "Mostra",
+      "hide": "Nascondi",
+      "copy": "Copia token",
+      "regenerate": "Rigenera",
+      "regenerateTitle": "Rigenerare il token?",
+      "regenerateMessage": "I client configurati con il token attuale vengono rifiutati finché non ricevono quello nuovo. I client avviati tramite stdio non cambiano.",
+      "notPersistent": "Questo sistema non offre un archivio sicuro: il token cambia a ogni avvio di Mongrove."
+    },
+    "clients": {
+      "title": "Client consentiti",
+      "empty": "Nessun client consentito finora.",
+      "connected": "Connesso",
+      "lastCall": "Ultima chiamata {date}",
+      "neverCalled": "Nessuna chiamata finora",
+      "revokeLabel": "Revoca {name}",
+      "revokeTitle": "Revoca client",
+      "revokeMessage": "Revocare {name}? Le sue sessioni aperte vengono chiuse e dovrà essere consentito di nuovo per connettersi.",
+      "approvalHint": "I nuovi client devono essere approvati in Mongrove la prima volta che si connettono.",
+      "stdioHint": "Claude Desktop esegue il launcher stdio di Mongrove, che avvia Mongrove se serve; non serve il token. Riavvia Claude Desktop dopo aver cambiato la configurazione.",
+      "httpHint": "Copia inserisce il token vero nella configurazione. Tienilo riservato.",
+      "claudeCodeStdio": "Oppure tramite stdio, senza token:",
+      "claudeCodeStdioLabel": "Comando di Claude Code con stdio"
+    },
+    "port": {
+      "label": "Porta",
+      "apply": "Applica",
+      "invalid": "La porta deve essere un numero da {min} a {max}."
+    },
+    "limits": {
+      "title": "Limiti",
+      "maxDocuments": "Documenti massimi",
+      "maxResponse": "Risposta massima",
+      "timeout": "Tempo massimo",
+      "KB": "{value} KB",
+      "MB": "{value} MB",
+      "seconds": "{count, plural, one {# secondo} other {# secondi}}"
+    },
+    "statusBar": {
+      "clients": "MCP · {count, plural, one {# client} other {# client}}",
+      "paused": "MCP · in pausa",
+      "error": "MCP · non attivo",
+      "menuLabel": "Server MCP: {status}",
+      "activity": "Apri l’attività",
+      "settings": "Impostazioni MCP"
+    },
+    "notification": {
+      "confirm": "Apri Mongrove per consentire o negare la modifica entro 60 secondi.",
+      "approval": "Apri Mongrove per consentire o negare il nuovo client MCP entro 60 secondi."
+    }
   }
 }

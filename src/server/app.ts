@@ -207,7 +207,8 @@ export async function createServerApp(
 
   const registrar = new ServerRegistrar({
     ...(options.policies ? { policies: options.policies } : {}),
-    accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId)
+    accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId),
+    shellOf: (user) => access.canUseShell(user.sub)
   })
   registerServerIpc(registrar, {
     version: SERVER_VERSION,
@@ -278,11 +279,13 @@ export async function createServerApp(
   const refreshUser = (sub: string): void => {
     const isAdmin = access.isAdmin(sub)
     const groups = access.groupsOf(sub)
+    const canUseShell = access.canUseShell(sub)
     const users = new Set<CurrentUser>(sessions.sessionsOf(sub).map((s) => s.user))
     for (const socket of hub.all()) if (socket.user.sub === sub) users.add(socket.user)
     for (const user of users) {
       user.isAdmin = isAdmin
       user.groups = [...groups]
+      user.canUseShell = canUseShell
     }
     const [user] = users
     if (user) {
@@ -297,11 +300,11 @@ export async function createServerApp(
       void cancelWhere((s) => s === sub, connectionId)
       shared.revoke(sub, connectionId)
     }
-    // SmartShell is for admins only (until per-user grants exist): shells end when their
-    // user is no longer an admin or loses the connection; the others get the new guard.
+    // SmartShell (features/smartshell.md, rule 6): shells end at once when their user loses
+    // the SmartShell permission or the connection; the others get the new guard.
     shell.closeWhere(
       (owner, connectionId) =>
-        owner.sub === sub && (!isAdmin || access.accessFor(sub, connectionId) === null)
+        owner.sub === sub && (!canUseShell || access.accessFor(sub, connectionId) === null)
     )
     shell.refreshGuards()
     hub.sendToUser(sub, IPC_EVENTS.access.changed, null)
@@ -380,7 +383,8 @@ export async function createServerApp(
         sub: identity.sub,
         name: identity.name,
         isAdmin: access.isAdmin(identity.sub),
-        groups: access.groupsOf(identity.sub)
+        groups: access.groupsOf(identity.sub),
+        canUseShell: access.canUseShell(identity.sub)
       }
       if (identity.email !== undefined) user.email = identity.email
       return user

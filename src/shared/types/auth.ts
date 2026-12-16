@@ -20,6 +20,11 @@ export interface CurrentUser {
    * mode; absent in the desktop app.
    */
   groups?: string[]
+  /**
+   * May use SmartShell (features/smartshell.md, rule 6): admins, users granted it directly or
+   * through a group. Server mode; absent in the desktop app (where SmartShell is always on).
+   */
+  canUseShell?: boolean
 }
 
 /** Group ids: lowercase letters, digits, `-`, `_` and `.`, 1 to 64 characters. */
@@ -129,6 +134,8 @@ export interface AdminGroup extends Group {
   members: string[]
   /** Users whose last sign-in carried this group (`sub` values), sorted; read-only. */
   signInMembers: string[]
+  /** SmartShell granted to the group's members (managed groups only). */
+  smartShell: boolean
 }
 
 /** Who an assignment applies to. */
@@ -149,6 +156,10 @@ export interface KnownUser {
    * are resolved to groups; empty if the user never signed in or the claim was empty.
    */
   lastSignInGroups: string[]
+  /** SmartShell granted to the user directly (features/smartshell.md, rule 6). */
+  smartShell: boolean
+  /** Effective SmartShell permission: admin, direct grant or a granted group. */
+  canUseShell: boolean
 }
 
 /**
@@ -176,6 +187,12 @@ export interface SetAssignmentRequest {
   subject: AssignmentSubject
   connectionId: string
   access: AccessLevel | null
+}
+
+/** Grants (true) or revokes (false) SmartShell to a user or a group. */
+export interface SetShellGrantRequest {
+  subject: AssignmentSubject
+  granted: boolean
 }
 
 /** Creates a group (unknown id) or renames / describes an existing one. */

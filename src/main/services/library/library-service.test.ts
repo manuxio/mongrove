@@ -120,7 +120,7 @@ describe('LibraryService', () => {
     )
     const service = new LibraryService(dir)
     await service.load()
-    expect(service.get()).toEqual({ queries: [], defaults: [], pipelines: [] })
+    expect(service.get()).toEqual({ queries: [], defaults: [], pipelines: [], scripts: [] })
   })
 })
 
@@ -240,5 +240,128 @@ describe('LibraryService pipelines', () => {
     const service = new LibraryService(dir)
     await service.load()
     expect(service.get().pipelines).toEqual([])
+  })
+})
+
+describe('LibraryService scripts', () => {
+  const code = 'const n = db.orders.countDocuments({})\nprint(n)'
+
+  it('saves, replaces by name and connection, reloads and deletes scripts', async () => {
+    const service = createService()
+    await service.load()
+    const saved = service.saveScript({
+      name: ' Count ',
+      scope: 'connection',
+      connectionId: 'c1',
+      description: 'Counts orders',
+      code
+    })
+    expect(saved).toEqual({
+      id: 'q1',
+      name: 'Count',
+      scope: 'connection',
+      connectionId: 'c1',
+      description: 'Counts orders',
+      code,
+      createdAt: '2026-12-16T10:00:00.000Z',
+      updatedAt: '2026-12-16T10:00:00.000Z'
+    })
+    // Same name on another connection, and globally: separate scripts.
+    const other = service.saveScript({
+      name: 'Count',
+      scope: 'connection',
+      connectionId: 'c2',
+      code
+    })
+    const global = service.saveScript({ name: 'Count', scope: 'global', connectionId: 'c1', code })
+    expect(other?.id).toBe('q2')
+    expect(global).toMatchObject({ id: 'q3', connectionId: null, description: '' })
+    // Same name and connection: replaced, keeping the description when none is sent.
+    const replaced = service.saveScript({
+      name: 'Count',
+      scope: 'connection',
+      connectionId: 'c1',
+      code: 'print(1)'
+    })
+    expect(replaced).toMatchObject({ id: 'q1', code: 'print(1)', description: 'Counts orders' })
+    expect(
+      service.saveScript({ id: 'missing', name: 'X', scope: 'global', connectionId: null, code })
+    ).toBeNull()
+    expect(service.get().scripts).toHaveLength(3)
+    await service.flush()
+
+    const reloaded = new LibraryService(dir)
+    await reloaded.load()
+    expect(reloaded.get().scripts).toEqual(service.get().scripts)
+    expect(reloaded.delete('q1')).toBe(true)
+    expect(reloaded.get().scripts.map((s) => s.id)).toEqual(['q2', 'q3'])
+  })
+
+  it('updates a script by id (Save of a loaded script)', async () => {
+    const service = createService()
+    await service.load()
+    service.saveScript({ name: 'A', scope: 'global', connectionId: null, code })
+    const updated = service.saveScript({
+      id: 'q1',
+      name: 'A',
+      scope: 'global',
+      connectionId: null,
+      code: 'print(2)'
+    })
+    expect(updated).toMatchObject({ id: 'q1', code: 'print(2)' })
+    expect(service.get().scripts).toHaveLength(1)
+  })
+
+  it('loads older library files with no scripts and drops invalid ones', async () => {
+    await writeFile(
+      join(dir, LIBRARY_FILE),
+      JSON.stringify({ version: 1, queries: [], defaults: [], pipelines: [] })
+    )
+    const older = new LibraryService(dir)
+    await older.load()
+    expect(older.get().scripts).toEqual([])
+
+    const at = '2026-01-01T00:00:00Z'
+    await writeFile(
+      join(dir, LIBRARY_FILE),
+      JSON.stringify({
+        version: 1,
+        scripts: [
+          {
+            id: 'a',
+            name: 'No connection',
+            scope: 'connection',
+            code,
+            createdAt: at,
+            updatedAt: at
+          },
+          { id: 'b', name: 'No code', scope: 'global', createdAt: at, updatedAt: at },
+          { id: 'c', name: 'Bad scope', scope: 'collection', code, createdAt: at, updatedAt: at },
+          {
+            id: 'd',
+            name: 'Old',
+            scope: 'global',
+            connectionId: 'x',
+            code,
+            createdAt: at,
+            updatedAt: at
+          }
+        ]
+      })
+    )
+    const service = new LibraryService(dir)
+    await service.load()
+    expect(service.get().scripts).toEqual([
+      {
+        id: 'd',
+        name: 'Old',
+        scope: 'global',
+        connectionId: null,
+        description: '',
+        code,
+        createdAt: at,
+        updatedAt: at
+      }
+    ])
   })
 })
