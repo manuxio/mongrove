@@ -89,6 +89,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   },
   [IPC.connections.connect]: { connectionId: CONNECTION_ID },
   [IPC.connections.disconnect]: { connectionId: CONNECTION_ID },
+  [IPC.connections.reconnect]: { connectionId: CONNECTION_ID },
   [IPC.connections.statuses]: undefined,
   [IPC.connectionTransfer.openImportFile]: { format: 'auto' },
   [IPC.connectionTransfer.preview]: { text: 'mongodb://localhost:27017' },

@@ -1,0 +1,35 @@
+{
+  "connectionLost": {
+    "title": "Connection lost",
+    "lostFor": "{name} stopped answering {elapsed} ago. Mongrove keeps trying in the background. Your query and open tabs are kept.",
+    "closed": "{name} is no longer connected. Your query and open tabs are kept.",
+    "answering": "The server did not answer. {name} is answering again: run the operation again.",
+    "unknownConnection": "The connection",
+    "bannerLostFor": "{name} stopped answering {elapsed} ago. Trying again in the background; your tabs are kept.",
+    "bannerClosed": "{name} is no longer connected; your tabs are kept.",
+    "reconnect": "Reconnect now",
+    "reconnecting": "Reconnecting…",
+    "runAgain": "Run again",
+    "details": "Details",
+    "hideDetails": "Hide details",
+    "detailsLabel": "Error details"
+  },
+  "notAllowed": {
+    "title": "Not allowed with this user",
+    "userCommand": "You are signed in as {user}, which is not allowed to run {command} on {database}. Ask an administrator, or connect with another user.",
+    "userCommandAnyDb": "You are signed in as {user}, which is not allowed to run {command}. Ask an administrator, or connect with another user.",
+    "user": "You are signed in as {user}, which lacks a privilege this operation needs. Ask an administrator, or connect with another user.",
+    "anonymousCommand": "This connection does not sign in, and the server requires a user to run {command}. Connect with a user that has the right privileges.",
+    "anonymous": "This connection does not sign in, and the server requires a user with the right privileges. Connect with such a user.",
+    "editConnection": "Edit connection",
+    "copyError": "Copy error",
+    "serverMessage": "Server message"
+  },
+  "noResults": {
+    "fieldHint": "{field} does not appear in a sample of {count, plural, one {# document} other {# documents}} — did you mean {suggestion}?",
+    "fieldUnknown": "{field} does not appear in a sample of {count, plural, one {# document} other {# documents}}.",
+    "checkFields": "Check the field names:",
+    "use": "Use {field}",
+    "clearQuery": "Clear query"
+  }
+}

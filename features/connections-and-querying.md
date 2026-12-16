@@ -197,3 +197,4 @@ packaged renderer with Playwright.
 - 2026-12-15 — opening a collection runs the query sorted by `_id` descending; collection document count in the status bar (`explorer:estimatedCount`, read access in server mode) (@mongrove-maintainers)
 - 2026-12-15 — warning bar moved under the tab strip; line and border workspace styles are not drawn while it is shown (@mongrove-maintainers)
 - 2026-12-16 — *Server status* node under each connection and *Profiler and slow queries* on databases in the tree menu (features/server-status.md, features/profiler.md) (@manuxio)
+- 2026-12-16 — connection lost: amber dot in the tree and a line in its tabs while no server answers (`lostSince` on the status), *Reconnect now* (`connections:reconnect`); authorization and network errors get their own codes (`errors:query.notAuthorized`, `errors:query.connectionLost`) and states (features/error-states.md) (@mongrove-maintainers)

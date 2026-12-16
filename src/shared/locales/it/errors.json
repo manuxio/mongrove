@@ -62,7 +62,9 @@
     "invalidValue": "Questo valore non è valido.",
     "cancelled": "L’operazione è stata interrotta.",
     "timeout": "L’operazione ha superato il tempo massimo.",
-    "server": "Il server ha restituito un errore."
+    "server": "Il server ha restituito un errore.",
+    "notAuthorized": "L’utente di questa connessione non è autorizzato a farlo.",
+    "connectionLost": "Il server non ha risposto: la connessione è stata persa."
   },
   "documents": {
     "idChanged": "Il _id di un documento esistente non può essere modificato.",

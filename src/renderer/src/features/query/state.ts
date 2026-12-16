@@ -61,6 +61,8 @@ export interface OperationState {
   status: OperationStatus
   operationId: string | null
   error: OperationError | null
+  /** When the running (or last) operation started (`Date.now()`), for its elapsed time. */
+  startedAt?: number
 }
 
 export interface FindState extends OperationState {
@@ -185,11 +187,12 @@ export function sameQuery(a: QueryText | null, b: QueryText | null): boolean {
 export function startFind(
   state: QueryTabState,
   operationId: string,
-  request: FindRequestInfo
+  request: FindRequestInfo,
+  startedAt = Date.now()
 ): QueryTabState {
   return {
     ...state,
-    find: { ...state.find, status: 'running', operationId, error: null, request }
+    find: { ...state.find, status: 'running', operationId, error: null, request, startedAt }
   }
 }
 
@@ -236,11 +239,12 @@ export function completeCount(
 export function startExplain(
   state: QueryTabState,
   operationId: string,
-  query: QueryText
+  query: QueryText,
+  startedAt = Date.now()
 ): QueryTabState {
   return {
     ...state,
-    explain: { status: 'running', operationId, error: null, query, result: null }
+    explain: { status: 'running', operationId, error: null, query, result: null, startedAt }
   }
 }
 

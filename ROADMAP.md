@@ -117,7 +117,7 @@ See `features/server-mode.md`.
 - [x] Settings window: language, theme, accent colour, text size, query defaults, reconnect behaviour
 - [ ] Settings still to add: history limit, fonts, density, copy format
 - [x] UI consistency: design tokens, base components and bundled fonts (see features/ui-consistency.md)
-- [ ] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
+- [x] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
 - [x] Installers for Windows, macOS, Linux (see docs/releasing.md)
 - [x] Release workflow: tag → build on the three systems → GitHub Release
 - [x] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)

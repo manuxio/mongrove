@@ -44,17 +44,20 @@ export function Badge({
   )
 }
 
-export type StatusDotState = 'connected' | 'connecting' | 'error' | 'disconnected'
+export type StatusDotState = 'connected' | 'connecting' | 'lost' | 'error' | 'disconnected'
 
 const DOTS: Record<StatusDotState, string> = {
   connected: 'bg-success',
   connecting: 'bg-warning animate-pulse',
+  /** Connected, but no server answers (features/error-states.md). */
+  lost: 'bg-warning',
   error: 'bg-danger',
   disconnected: 'bg-fg-muted/60'
 }
 
 /**
- * Round dot = connection STATE (green connected, amber connecting, red error, grey closed).
+ * Round dot = connection STATE (green connected, amber connecting or lost, red error, grey
+ * closed).
  * Always with an accessible name.
  */
 export function StatusDot({

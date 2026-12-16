@@ -10,7 +10,8 @@
     "connected": "Connected",
     "connecting": "Connecting…",
     "error": "Connection error",
-    "disconnected": "Disconnected"
+    "disconnected": "Disconnected",
+    "lost": "Connection lost, trying again"
   },
   "groups": {
     "collections": "Collections",

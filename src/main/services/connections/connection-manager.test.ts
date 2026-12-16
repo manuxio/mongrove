@@ -11,7 +11,9 @@ import type {
   HostPort
 } from '@shared/types/connection'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
 import { IpcRequestError } from '../../ipc/errors'
+import { toQueryError } from '../query/mongo-errors'
 import { CONNECTION_ERROR_CODES, mapConnectionError, scrubMessage } from './connection-errors'
 import { ConnectionManager, mergeSecrets } from './connection-manager'
 import { ConnectionStore } from './connection-store'
@@ -292,6 +294,72 @@ describe('ConnectionManager.disconnect', () => {
     await Promise.all([manager.connect('s1'), manager.connect('s2')])
     await manager.closeAll()
     expect(manager.statuses()).toEqual([])
+  })
+})
+
+describe('connection lost (features/error-states.md)', () => {
+  it('marks a connection lost while its server is down and clears it when it is back', async () => {
+    const server = await MongoMemoryServer.create()
+    const lossManager = new ConnectionManager({
+      store,
+      secrets,
+      createClient: (uri: string, options: MongoClientOptions) =>
+        new MongoClient(uri, {
+          ...options,
+          serverSelectionTimeoutMS: 1000,
+          heartbeatFrequencyMS: 500
+        })
+    })
+    const lossEvents: ConnectionStatus[] = []
+    lossManager.onStatus((status) => lossEvents.push(status))
+    try {
+      await store.save(direct('lost1', hostOf(server.getUri())))
+      expect((await lossManager.connect('lost1')).state).toBe('connected')
+      expect(lossManager.status('lost1').lostSince).toBeUndefined()
+
+      await server.stop({ doCleanup: false })
+      await vi.waitFor(() => expect(lossManager.status('lost1').lostSince).toBeDefined(), {
+        timeout: 15_000,
+        interval: 100
+      })
+      // Still "connected": tabs are kept and the driver keeps trying.
+      expect(lossManager.status('lost1').state).toBe('connected')
+      expect(lossEvents.at(-1)?.state).toBe('connected')
+      expect(typeof lossEvents.at(-1)?.lostSince).toBe('string')
+
+      // Operations fail with the connection-lost code, not a raw driver error.
+      const failure = await lossManager
+        .getClient('lost1')
+        .db('a')
+        .collection('b')
+        .findOne({})
+        .catch((error: unknown) => toQueryError(error))
+      expect(failure).toMatchObject({ code: QUERY_ERROR_CODES.connectionLost })
+
+      // "Reconnect now" while the server is still down keeps the lost mark.
+      expect((await lossManager.reconnect('lost1')).lostSince).toBeDefined()
+
+      await server.start(true)
+      const status = await lossManager.reconnect('lost1')
+      await vi.waitFor(() => expect(lossManager.status('lost1').lostSince).toBeUndefined(), {
+        timeout: 15_000,
+        interval: 100
+      })
+      expect(status.state).toBe('connected')
+      expect(lossEvents.at(-1)).toMatchObject({ state: 'connected' })
+      expect(lossEvents.at(-1)?.lostSince).toBeUndefined()
+    } finally {
+      await lossManager.closeAll()
+      await server.stop()
+    }
+  }, 60_000)
+
+  it('reconnect opens a closed or failed connection', async () => {
+    await store.save(direct('r1', hostOf(standalone.getUri())))
+    const status = await manager.reconnect('r1')
+    expect(status.state).toBe('connected')
+    // Connected and not lost: nothing to do.
+    expect(await manager.reconnect('r1')).toEqual(status)
   })
 })
 

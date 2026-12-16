@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ChevronLeftIcon, ChevronRightIcon } from '../../app/icons'
+import { IconButton } from '../../components/ui/IconButton'
 import { tabElementId } from './ids'
 import { TabItem } from './TabItem'
 import { TabListMenu } from './TabListMenu'
@@ -7,6 +9,7 @@ import { useSettingsStore } from '../settings/settings-store'
 import { useTabsStore } from './store'
 import { useTabDrop } from './useTabDrop'
 import { requestCloseTab } from './close-guard'
+import { useStripScroll } from './useStripScroll'
 
 function focusTab(id: string): void {
   requestAnimationFrame(() => document.getElementById(tabElementId(id))?.focus())
@@ -16,6 +19,7 @@ function focusTab(id: string): void {
  * Tab strip (§3, §22): click or arrow keys to switch, × / middle-click / Delete to close, drag
  * (or Ctrl+Shift+Left/Right) to reorder, drag to or from another window (or out of the
  * window, or the tab's context menu) to move a tab, and a list of every tab on the right.
+ * When the tabs do not fit, the wheel scrolls them sideways and arrows appear at the edges.
  */
 export function TabStrip(): React.JSX.Element {
   const { t } = useTranslation('tabs')
@@ -25,6 +29,7 @@ export function TabStrip(): React.JSX.Element {
   const listRef = useRef<HTMLDivElement>(null)
   const hintId = useId()
   const drop = useTabDrop(listRef)
+  const scroll = useStripScroll(listRef)
 
   useEffect(() => {
     if (!activeTabId) return
@@ -88,6 +93,17 @@ export function TabStrip(): React.JSX.Element {
       <span id={hintId} className="sr-only">
         {t('keyboardHint')}
       </span>
+      {scroll.canScrollLeft && (
+        <IconButton
+          label={t('scrollLeft')}
+          size="sm"
+          tabIndex={-1}
+          onClick={() => scroll.scrollBy(-1)}
+          className="mb-1 ml-1"
+        >
+          <ChevronLeftIcon />
+        </IconButton>
+      )}
       <div
         ref={listRef}
         role="tablist"
@@ -95,7 +111,7 @@ export function TabStrip(): React.JSX.Element {
         aria-describedby={hintId}
         onPointerDown={onPointerDown}
         onKeyDown={onKeyDown}
-        className="relative flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]"
+        className="relative -mb-px flex h-[calc(100%+1px)] min-w-0 flex-1 items-end gap-0.5 overflow-x-auto overflow-y-hidden px-2 pb-px [scrollbar-width:none]"
       >
         {tabs.map((tab) => (
           <TabItem key={tab.id} tab={tab} active={tab.id === activeTabId} />
@@ -109,6 +125,17 @@ export function TabStrip(): React.JSX.Element {
           />
         )}
       </div>
+      {scroll.canScrollRight && (
+        <IconButton
+          label={t('scrollRight')}
+          size="sm"
+          tabIndex={-1}
+          onClick={() => scroll.scrollBy(1)}
+          className="mb-1"
+        >
+          <ChevronRightIcon />
+        </IconButton>
+      )}
       {tabs.length > 0 && <TabListMenu />}
     </div>
   )

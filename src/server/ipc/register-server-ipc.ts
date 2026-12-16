@@ -487,6 +487,11 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     validateConnectionIdRequest
   )
   registrar.handle(
+    IPC.connections.reconnect,
+    ({ connectionId }, event) => shared.reconnect(requireUser(event).user.sub, connectionId),
+    validateConnectionIdRequest
+  )
+  registrar.handle(
     IPC.connections.statuses,
     (_request, event) => shared.statuses(requireUser(event).user.sub),
     noRequest
