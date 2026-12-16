@@ -68,10 +68,14 @@ types, the connection's protections and the history are lost.
 
 ### Autocompletion
 
-- `@mongosh/autocomplete`: shell commands, `db.` methods, collection names of the current
-  database, method signatures and short help (deprecated methods marked).
-- Field names: inside a `find` / `aggregate` / `updateX` argument on a known collection,
-  from the existing schema sampling service (`useFieldCompletion`).
+- mongosh's own autocompleter (in the shell process): shell commands (`show`, `use`), `db.`
+  methods, collection names of the current database, cursor methods, query and stage
+  operators. mongosh's internal members (`db._…`) are hidden unless an underscore is typed.
+- Field names: inside the first argument of a find / aggregate / update… call on a known
+  collection, from a sample of 50 documents taken by the shell process (2 s limit, cached
+  for a minute). Nested paths (`address.city`) are offered inside quotes.
+- The list shows the name being completed (`find`, `address`); accepting it completes the
+  whole expression, as in mongosh. Ctrl+Space opens it; `.` opens it too.
 
 ### History
 
@@ -346,3 +350,4 @@ None.
 - 2026-12-16 — SmartShell tab: tab kind `shell` (snapshots, restore, drag), toolbar, console and
   result tabs (Tree / Table / JSON, More), Stop / Restart, destructive-call confirmation, read-only
   lock and time limit, entry points (tree, Open query in…, aggregation Open in…, palette, top bar)
+- 2026-12-16 — autocompletion: mongosh completions in the editor and field names from a sample

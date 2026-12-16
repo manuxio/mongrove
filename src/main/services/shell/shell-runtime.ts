@@ -30,6 +30,11 @@ import {
   type GuardState
 } from './read-only-guard'
 import type { WorkerInit } from './worker-protocol'
+import { fieldCompletions, fieldContext, fieldPaths, isInternalCompletion } from './completion'
+
+const FIELD_SAMPLE_SIZE = 50
+const FIELD_SAMPLE_TIME_MS = 2000
+const FIELD_CACHE_MS = 60_000
 
 /** MongoDB's MaxTimeMSExpired. */
 const MAX_TIME_EXPIRED = 50
@@ -251,8 +256,38 @@ export class ShellRuntime {
       this.autocompleter = new ShellApiAutocompleter(this.state)
       await this.state.fetchConnectionInfo().catch(() => undefined)
     }
+    const context = fieldContext(code)
+    if (context) {
+      const fields = await this.sampleFields(context.collection)
+      return fieldCompletions(code, context, fields).map((completion) => ({ completion }))
+    }
     const items = await this.autocompleter.getCompletions(code)
-    return items.map((item) => ({ completion: item.completion }))
+    return items
+      .filter((item) => !isInternalCompletion(item.completion, code))
+      .map((item) => ({ completion: item.completion }))
+  }
+
+  private readonly fieldCache = new Map<string, { at: number; fields: string[] }>()
+
+  /** Field paths of a sample of the collection, cached for a minute; [] on any error. */
+  private async sampleFields(collection: string): Promise<string[]> {
+    const database = this.database
+    const key = `${database}\u0000${collection}`
+    const cached = this.fieldCache.get(key)
+    if (cached && Date.now() - cached.at < FIELD_CACHE_MS) return cached.fields
+    let fields: string[] = []
+    try {
+      const documents = await this.provider
+        .aggregate(database, collection, [{ $sample: { size: FIELD_SAMPLE_SIZE } }], {
+          maxTimeMS: FIELD_SAMPLE_TIME_MS
+        })
+        .toArray()
+      fields = fieldPaths(documents)
+    } catch {
+      // Views without $sample support, missing privileges…: no field names.
+    }
+    this.fieldCache.set(key, { at: Date.now(), fields })
+    return fields
   }
 
   /**

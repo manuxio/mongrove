@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  completionLabel,
   completionReplaceLength,
   cssColorToHex,
   editorTheme,
@@ -85,5 +86,20 @@ describe('editorTheme', () => {
       if (rule.foreground) expect(rule.foreground).toMatch(/^[0-9a-f]{6}$/)
     }
     expect(dark.colors['editor.background']).toBe(palette.surface)
+  })
+})
+
+describe('completionLabel', () => {
+  const label = (line: string, completion: string): string =>
+    completionLabel(line, completion, completionReplaceLength(line, completion))
+
+  it('shows the part from the typed word on', () => {
+    expect(label('db.ite', 'db.items')).toBe('items')
+    expect(label('db.', 'db.aggregate')).toBe('aggregate')
+    expect(label('db.items.fi', 'db.items.find')).toBe('find')
+    expect(label('db.items.find({ ', 'db.items.find({ address')).toBe('address')
+    expect(label('db.items.find({ "addr', 'db.items.find({ "address.city')).toBe('address.city')
+    expect(label('sh', 'show')).toBe('show')
+    expect(label('x = db.it', 'db.items')).toBe('items')
   })
 })

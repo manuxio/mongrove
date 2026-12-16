@@ -4,7 +4,7 @@
  */
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import { monaco } from './monaco'
-import { completionReplaceLength, isHistoryKey, lastLine } from './editor-logic'
+import { completionLabel, completionReplaceLength, isHistoryKey, lastLine } from './editor-logic'
 import { applyEditorTheme, codeFontSize, watchAppearance } from './editor-theme'
 import type { ShellEditorHandle, ShellEditorProps } from './types'
 
@@ -151,7 +151,7 @@ export default function ShellEditor(props: ShellEditorProps): React.JSX.Element 
           const suggestions = completions.map(({ completion }, index) => {
             const length = completionReplaceLength(line, completion)
             return {
-              label: completion,
+              label: completionLabel(line, completion, length),
               kind: monaco.languages.CompletionItemKind.Property,
               insertText: completion,
               filterText: completion,
