@@ -231,6 +231,16 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       onConfirmRequest: (callback) => subscribe(IPC_EVENTS.mcp.confirmRequest, callback),
       onConfirmClosed: (callback) => subscribe(IPC_EVENTS.mcp.confirmClosed, callback),
       onChanged: (callback) => subscribe(IPC_EVENTS.mcp.changed, () => callback())
+    },
+    shell: {
+      start: (request) => invoke(IPC.shell.start, request),
+      evaluate: (request) => invoke(IPC.shell.evaluate, request),
+      complete: (request) => invoke(IPC.shell.complete, request),
+      setLocked: (request) => invoke(IPC.shell.setLocked, request),
+      interrupt: (sessionId) => invoke(IPC.shell.interrupt, { sessionId }),
+      restart: (sessionId) => invoke(IPC.shell.restart, { sessionId }),
+      close: (sessionId) => invoke(IPC.shell.close, { sessionId }),
+      onOutput: (callback) => subscribe(IPC_EVENTS.shell.output, callback)
     }
   }
 

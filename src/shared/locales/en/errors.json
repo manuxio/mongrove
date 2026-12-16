@@ -76,5 +76,15 @@
     "notFound": "This item no longer exists.",
     "confirmName": "Type the connection name to allow writes on a production connection.",
     "confirmationClosed": "This request was already answered or has expired."
+  },
+  "shell": {
+    "sessionNotFound": "This shell is no longer running. Open it again.",
+    "busy": "The shell is still running the previous code.",
+    "notAllowed": "Opening other connections is not allowed in the shell on the server.",
+    "startFailed": "The shell could not be started.",
+    "locked": "This connection is locked: the shell can only read. Unlock it to write.",
+    "interrupted": "Stopped.",
+    "restarted": "The shell was restarted: variables were lost.",
+    "timeLimit": "Stopped by the time limit of locked connections."
   }
 }

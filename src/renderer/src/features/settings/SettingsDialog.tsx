@@ -9,6 +9,7 @@ import { ConnectionsSection } from './ConnectionsSection'
 import { SETTINGS_SECTIONS, useSettingsDialog } from './dialog-store'
 import { QueriesSection } from './QueriesSection'
 import { useSettingsStore } from './settings-store'
+import { ShellSection } from './ShellSection'
 import { useSettingsShortcut } from './useSettingsShortcut'
 
 /**
@@ -74,6 +75,9 @@ export function SettingsDialog(): React.JSX.Element {
                   </Tabs.Content>
                   <Tabs.Content value="connections">
                     <ConnectionsSection settings={settings} update={update} />
+                  </Tabs.Content>
+                  <Tabs.Content value="shell">
+                    <ShellSection settings={settings} update={update} />
                   </Tabs.Content>
                   <Tabs.Content value="about">
                     <AboutSection />

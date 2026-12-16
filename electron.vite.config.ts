@@ -7,7 +7,18 @@ const shared = resolve(import.meta.dirname, 'src/shared')
 
 export default defineConfig({
   main: {
-    resolve: { alias: { '@shared': shared } }
+    resolve: { alias: { '@shared': shared } },
+    build: {
+      rollupOptions: {
+        // The app (the default entry, out/main/index.js) and the SmartShell worker process
+        // (out/main/shell-worker.js, started with utilityProcess; features/smartshell.md).
+        input: {
+          index: resolve(import.meta.dirname, 'src/main/index.ts'),
+          'shell-worker': resolve(import.meta.dirname, 'src/main/services/shell/worker-entry.ts')
+        },
+        output: { entryFileNames: '[name].js' }
+      }
+    }
   },
   preload: {
     resolve: { alias: { '@shared': shared } },

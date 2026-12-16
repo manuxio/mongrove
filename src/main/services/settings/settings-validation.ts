@@ -1,6 +1,7 @@
 import { SUPPORTED_LANGUAGES } from '@shared/locales/languages'
 import { COPY_FORMATS } from '@shared/types/documents'
 import { HISTORY_LIMITS } from '@shared/types/history'
+import { SHELL_LOCKED_TIME_LIMITS_MS } from '@shared/types/shell'
 import {
   ACCENT_IDS,
   DEFAULT_SETTINGS,
@@ -16,6 +17,7 @@ import {
   type ReconnectSettings,
   type Settings,
   type SettingsPatch,
+  type ShellSettings,
   type ThemeSetting,
   type UiScale
 } from '@shared/types/settings'
@@ -60,8 +62,13 @@ const reconnectValidators: Validators<ReconnectSettings> = {
   restoreTabs: oneOf(RESTORE_TABS_MODES)
 }
 
+const shellValidators: Validators<ShellSettings> = {
+  lockedTimeLimitMs: (value): value is number =>
+    (SHELL_LOCKED_TIME_LIMITS_MS as readonly unknown[]).includes(value)
+}
+
 /** Per-field validators of the flat (non-nested) settings. */
-const flatValidators: Validators<Omit<Settings, 'query' | 'reconnect'>> = {
+const flatValidators: Validators<Omit<Settings, 'query' | 'reconnect' | 'shell'>> = {
   language: isLanguageSetting,
   theme: isThemeSetting,
   accent: isAccentId,
@@ -75,7 +82,8 @@ const FLAT_KEYS = Object.keys(flatValidators) as FlatKey[]
 /** Nested groups: merged field by field, each field validated on its own. */
 const groups = {
   query: queryValidators,
-  reconnect: reconnectValidators
+  reconnect: reconnectValidators,
+  shell: shellValidators
 } as const
 type GroupKey = keyof typeof groups
 const GROUP_KEYS = Object.keys(groups) as GroupKey[]
@@ -106,7 +114,8 @@ export function sanitizeSettings(raw: unknown): Settings {
     reconnect: {
       ...DEFAULT_SETTINGS.reconnect,
       ...pickValid(source['reconnect'], reconnectValidators)
-    }
+    },
+    shell: { ...DEFAULT_SETTINGS.shell, ...pickValid(source['shell'], shellValidators) }
   }
   for (const key of FLAT_KEYS) {
     if (!Object.hasOwn(source, key)) continue
@@ -137,6 +146,10 @@ export function sanitizeSettingsPatch(raw: unknown): SettingsPatch | null {
     const reconnect = pickValid(raw['reconnect'], reconnectValidators)
     if (Object.keys(reconnect).length > 0) patch.reconnect = reconnect
   }
+  if (Object.hasOwn(raw, 'shell')) {
+    const shell = pickValid(raw['shell'], shellValidators)
+    if (Object.keys(shell).length > 0) patch.shell = shell
+  }
   return patch
 }
 
@@ -146,7 +159,8 @@ export function mergeSettings(current: Settings, patch: SettingsPatch): Settings
     ...current,
     ...patch,
     query: { ...current.query, ...patch.query },
-    reconnect: { ...current.reconnect, ...patch.reconnect }
+    reconnect: { ...current.reconnect, ...patch.reconnect },
+    shell: { ...current.shell, ...patch.shell }
   })
 }
 
@@ -163,7 +177,12 @@ export function settingsEqual(a: Settings, b: Settings): boolean {
 
 /** Deep copy (settings only hold primitives and one level of nested groups). */
 export function cloneSettings(settings: Settings): Settings {
-  return { ...settings, query: { ...settings.query }, reconnect: { ...settings.reconnect } }
+  return {
+    ...settings,
+    query: { ...settings.query },
+    reconnect: { ...settings.reconnect },
+    shell: { ...settings.shell }
+  }
 }
 
 function assign<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {

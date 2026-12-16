@@ -9,7 +9,8 @@ import { IpcRequestError } from '../../main/ipc/errors'
  * - `user`: any signed-in user (the handler works on that user's own data);
  * - `admin`: global admins only;
  * - `denied`: never available in server mode (e.g. native file dialogs);
- * - `{ connection }`: needs that access level to the connection named in the request.
+ * - `{ connection }`: needs that access level to the connection named in the request;
+ *   with `adminOnly`, the user must also be a global admin.
  */
 export type ChannelPolicy<C extends InvokeChannel = InvokeChannel> =
   'public' | 'user' | 'admin' | 'denied' | ConnectionPolicy<C>
@@ -18,6 +19,8 @@ export interface ConnectionPolicy<C extends InvokeChannel = InvokeChannel> {
   connection: 'read' | 'write'
   /** Extracts the connection id from the validated request. (Method syntax: bivariant.) */
   connectionId(request: InvokeRequest<C>): string
+  /** Global admins only, on top of the access level. */
+  adminOnly?: true
 }
 
 /** One policy per channel. A channel added to the contract without a policy does not compile. */
@@ -30,6 +33,11 @@ const read = <C extends InvokeChannel>(
 const write = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
 ): ConnectionPolicy<C> => ({ connection: 'write', connectionId })
+
+/** Read access to the connection, for global admins only. */
+const adminRead = <C extends InvokeChannel>(
+  connectionId: (request: InvokeRequest<C>) => string
+): ConnectionPolicy<C> => ({ connection: 'read', connectionId, adminOnly: true })
 
 const byConnectionId = (request: { connectionId: string }): string => request.connectionId
 
@@ -150,7 +158,19 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.mcp.connectionDatabases]: 'admin',
   [IPC.mcp.listAllCredentials]: 'admin',
   [IPC.mcp.adminRevoke]: 'admin',
-  [IPC.mcp.listActivity]: 'admin'
+  [IPC.mcp.listActivity]: 'admin',
+
+  // SmartShell (features/smartshell.md): global admins only until per-user SmartShell grants
+  // exist. Starting needs read access to the connection; a user without write access gets
+  // the read-only guard. The other channels carry only a session id: ShellService checks
+  // that the session belongs to the caller's socket.
+  [IPC.shell.start]: adminRead(byConnectionId),
+  [IPC.shell.evaluate]: 'admin',
+  [IPC.shell.complete]: 'admin',
+  [IPC.shell.setLocked]: 'admin',
+  [IPC.shell.interrupt]: 'admin',
+  [IPC.shell.restart]: 'admin',
+  [IPC.shell.close]: 'admin'
 }
 
 /** Looks up a user's access to a connection (null = none). */
@@ -181,6 +201,9 @@ export function authorize<C extends InvokeChannel>(
   if (policy === 'admin') {
     if (!user.isAdmin) throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
     return
+  }
+  if (policy.adminOnly && !user.isAdmin) {
+    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
   }
   const access = accessOf(user, policy.connectionId(request))
   if (access === null) {

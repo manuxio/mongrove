@@ -1,10 +1,19 @@
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { CurrentUser } from '@shared/types/auth'
+import type { ConnectionStatus } from '@shared/types/connection'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { shellSocketKey, socketIdOf } from '../main/ipc/shell'
 import type { ConnectionServices } from '../main/services/connections'
 import { ConnectionManager } from '../main/services/connections/connection-manager'
 import { ConnectionStore } from '../main/services/connections/connection-store'
 import { QueryService } from '../main/services/query/query-service'
 import { SecretStore } from '../main/services/secrets/secret-store'
+import { forkLauncher } from '../main/services/shell/fork-launcher'
+import { mongoshRuntimeVersion } from '../main/services/shell/runtime-version'
+import { ShellService } from '../main/services/shell/shell-service'
+import type { WorkerLauncher } from '../main/services/shell/worker-protocol'
 import { AccessStore } from './access/access-store'
 import { SessionStore, type SessionStoreOptions } from './auth/session-store'
 import type { ServerConfig } from './config'
@@ -23,6 +32,7 @@ import { registerMcpIpc } from './mcp/register-mcp-ipc'
 import { aesGcmEncryptor } from './secrets/aes-gcm-encryptor'
 import { UploadStore } from './uploads/upload-store'
 import { UserDataRegistry } from './users/user-data'
+import { shellWorkerExecArgv } from './shell/worker-flags'
 import { SERVER_VERSION } from './version'
 import { SocketHub } from './ws/socket-hub'
 
@@ -37,6 +47,8 @@ export interface ServerAppOptions {
   credentials?: McpCredentialStoreOptions
   /** How long a write confirmation waits for the user (default 60 s). */
   mcpConfirmTimeoutMs?: number
+  /** Starts SmartShell workers (tests); default: `shell-worker.js` next to the server build. */
+  shellLauncher?: WorkerLauncher
 }
 
 /** Every server-mode service, wired together (no HTTP yet: see `http/server.ts`). */
@@ -58,9 +70,14 @@ export interface ServerApp {
   mcpAudit: McpAuditLog
   /** Write confirmations sent to the users' browser tabs. */
   mcpConfirmations: McpConfirmBroker
+  /** SmartShell sessions, owned per socket. */
+  shell: ShellService
   /** The `/mcp` endpoint (Streamable HTTP). */
   handleMcp(request: IncomingMessage, response: ServerResponse): Promise<void>
-  /** A browser tab's socket closed (its pending confirmation moves to another tab). */
+  /**
+   * A browser tab's socket closed: its pending confirmation moves to another tab and its
+   * shells end.
+   */
   onSocketClosed(socketId: number): void
   /**
    * Builds the `CurrentUser` of a signed-in subject: admin status and groups come from the
@@ -113,10 +130,46 @@ export async function createServerApp(
     }
   })
 
+  // SmartShell (features/smartshell.md): one forked worker per shell tab, owned by the
+  // browser tab's socket. Workers cannot open other connections; a user without write
+  // access gets the read-only guard. Settings are per user, but the service reads them
+  // without an owner: the defaults apply on the server.
+  const runtimeVersion = mongoshRuntimeVersion()
+  const shell = new ShellService({
+    launch:
+      options.shellLauncher ??
+      forkLauncher({
+        // The worker is built next to the server bundle (out/server/shell-worker.js).
+        script: join(dirname(fileURLToPath(import.meta.url)), 'shell-worker.js'),
+        runtimeVersion,
+        execArgv: shellWorkerExecArgv()
+      }),
+    clientSettings: (connectionId, appName) =>
+      manager.separateClientSettings(connectionId, appName),
+    batchSize: () => DEFAULT_SETTINGS.query.pageSize,
+    lockedTimeLimitMs: () => DEFAULT_SETTINGS.shell.lockedTimeLimitMs,
+    allowNewConnections: false,
+    forcedReadOnly: (owner, connectionId) =>
+      owner.sub === undefined || access.accessFor(owner.sub, connectionId) !== 'readwrite',
+    emit: (ownerKey, event) => {
+      const socketId = socketIdOf(ownerKey)
+      if (socketId !== undefined) hub.sendTo(socketId, IPC_EVENTS.shell.output, event)
+    },
+    runtimeVersion
+  })
+  const isClosed = (status: ConnectionStatus): boolean =>
+    status.state === 'disconnected' || status.state === 'error'
+
   const shared = new SharedConnections(manager, {
     ...(options.idleCloseMs === undefined ? {} : { idleCloseMs: options.idleCloseMs }),
     hasAccess: (sub, connectionId) => access.accessFor(sub, connectionId) !== null,
-    onUserStatus: (sub, status) => hub.sendToUser(sub, IPC_EVENTS.connections.status, status)
+    onUserStatus: (sub, status) => {
+      // A user who closes the connection (or loses it) loses their shells on it.
+      if (isClosed(status)) {
+        shell.closeWhere((owner, id) => owner.sub === sub && id === status.connectionId)
+      }
+      hub.sendToUser(sub, IPC_EVENTS.connections.status, status)
+    }
   })
 
   // Running operations, owned per session (cancel only reaches your own).
@@ -155,6 +208,7 @@ export async function createServerApp(
     uploads,
     users,
     hub,
+    shell,
     queriesFor,
     cancelUserOperations: (sub, connectionId) => cancelWhere((s) => s === sub, connectionId),
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
@@ -223,6 +277,13 @@ export async function createServerApp(
       void cancelWhere((s) => s === sub, connectionId)
       shared.revoke(sub, connectionId)
     }
+    // SmartShell is for admins only (until per-user grants exist): shells end when their
+    // user is no longer an admin or loses the connection; the others get the new guard.
+    shell.closeWhere(
+      (owner, connectionId) =>
+        owner.sub === sub && (!isAdmin || access.accessFor(sub, connectionId) === null)
+    )
+    shell.refreshGuards()
     hub.sendToUser(sub, IPC_EVENTS.access.changed, null)
   }
 
@@ -254,8 +315,15 @@ export async function createServerApp(
       }, 2000)
       activityTimer.unref()
     }),
-    // A session that ends (sign-out, expiry) loses its sockets and its running operations.
+    // The shared client closed (idle, error, deleted connection): its shells end.
+    manager.onStatus((status) => {
+      if (isClosed(status)) shell.closeConnection(status.connectionId)
+    }),
+    // A session that ends (sign-out, expiry) loses its sockets, shells and running operations.
     sessions.onEnd((session, reason) => {
+      for (const socket of hub.all()) {
+        if (socket.sessionId === session.id) shell.closeOwner(shellSocketKey(socket.id))
+      }
       hub.endSession(session.id, reason)
       const entry = queries.get(session.id)
       queries.delete(session.id)
@@ -278,8 +346,12 @@ export async function createServerApp(
     credentials,
     mcpAudit,
     mcpConfirmations,
+    shell,
     handleMcp,
-    onSocketClosed: (socketId) => mcpConfirmations.socketClosed(socketId),
+    onSocketClosed: (socketId) => {
+      mcpConfirmations.socketClosed(socketId)
+      shell.closeOwner(shellSocketKey(socketId))
+    },
     userFor(identity) {
       const user: CurrentUser = {
         sub: identity.sub,
@@ -295,6 +367,7 @@ export async function createServerApp(
       unsubscribers.forEach((unsubscribe) => unsubscribe())
       if (activityTimer !== undefined) clearTimeout(activityTimer)
       mcpConfirmations.close()
+      shell.closeAll()
       hub.closeAll()
       await cancelWhere(() => true)
       await users.flush().catch((error: unknown) => {

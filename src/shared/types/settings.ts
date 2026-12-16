@@ -1,6 +1,7 @@
 import type { CurrentUser } from './auth'
 import type { CopyFormat } from './documents'
 import { DEFAULT_HISTORY_LIMIT } from './history'
+import { DEFAULT_SHELL_LOCKED_TIME_LIMIT_MS } from './shell'
 import type { LanguageCode } from '../locales/languages'
 
 export type LanguageSetting = 'system' | LanguageCode
@@ -66,6 +67,14 @@ export interface ReconnectSettings {
   restoreTabs: RestoreTabsMode
 }
 
+export interface ShellSettings {
+  /**
+   * Time limit of operations in read-only-locked shells (features/smartshell.md, rule 7),
+   * in ms; 0 = none. One of SHELL_LOCKED_TIME_LIMITS_MS.
+   */
+  lockedTimeLimitMs: number
+}
+
 /** User settings persisted by main in userData/settings.json. */
 export interface Settings {
   language: LanguageSetting
@@ -76,16 +85,18 @@ export interface Settings {
   tabStyle: TabStyle
   query: QuerySettings
   reconnect: ReconnectSettings
+  shell: ShellSettings
 }
 
 /**
  * A settings patch: top-level fields replace the current value, nested groups (`query`,
- * `reconnect`) are merged field by field.
+ * `reconnect`, `shell`) are merged field by field.
  */
 export type SettingsPatch = Partial<
-  Omit<Settings, 'query' | 'reconnect'> & {
+  Omit<Settings, 'query' | 'reconnect' | 'shell'> & {
     query: Partial<QuerySettings>
     reconnect: Partial<ReconnectSettings>
+    shell: Partial<ShellSettings>
   }
 >
 
@@ -102,6 +113,10 @@ export const DEFAULT_RECONNECT_SETTINGS: ReconnectSettings = {
   restoreTabs: 'ask'
 }
 
+export const DEFAULT_SHELL_SETTINGS: ShellSettings = {
+  lockedTimeLimitMs: DEFAULT_SHELL_LOCKED_TIME_LIMIT_MS
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   theme: 'system',
@@ -109,7 +124,8 @@ export const DEFAULT_SETTINGS: Settings = {
   uiScale: 'default',
   tabStyle: 'raised',
   query: DEFAULT_QUERY_SETTINGS,
-  reconnect: DEFAULT_RECONNECT_SETTINGS
+  reconnect: DEFAULT_RECONNECT_SETTINGS,
+  shell: DEFAULT_SHELL_SETTINGS
 }
 
 /** Runtime: the Electron desktop app or the web server (features/server-mode.md). */
