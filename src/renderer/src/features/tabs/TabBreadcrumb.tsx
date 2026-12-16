@@ -9,10 +9,11 @@ const SEPARATOR = '›'
 /**
  * `[PROD] Connection (host:port) › database › collection` above the tab content (§3); a
  * SmartShell tab shows `› database › SmartShell`, a GridFS tab `› database › GridFS buckets ›
- * bucket`, a Users and roles tab `› Users and roles`.
+ * bucket`, a Users and roles tab `› Users and roles`, server status and profiler tabs
+ * `› database › Server status` / `› database › Profiler`.
  */
 export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
-  const { t } = useTranslation(['tabs', 'gridfs'])
+  const { t } = useTranslation(['tabs', 'gridfs', 'serverStatus'])
   const connection = useSavedConnection(tab.connectionId)
   const address = connection ? connectionHostSummary(connection.config) : ''
 
@@ -50,7 +51,11 @@ export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
                 ? t('breadcrumb.shell')
                 : tab.kind === 'gridfs'
                   ? tab.bucket
-                  : tab.collection}
+                  : tab.kind === 'serverStatus'
+                    ? t('serverStatus:breadcrumb')
+                    : tab.kind === 'profiler'
+                      ? t('serverStatus:profiler.breadcrumb')
+                      : tab.collection}
             </li>
           </>
         )}

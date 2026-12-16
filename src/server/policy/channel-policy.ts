@@ -224,6 +224,16 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.gridfs.upload]: 'denied',
   [IPC.gridfs.cancelTransfer]: 'denied',
 
+  // Server status and profiler (features/server-status.md, features/profiler.md): viewing
+  // needs read access; killing an operation and changing the profiler are writes.
+  [IPC.serverStatus.overview]: read(byConnectionId),
+  [IPC.serverStatus.raw]: read(byConnectionId),
+  [IPC.serverStatus.currentOp]: read(byConnectionId),
+  [IPC.serverStatus.killOp]: write(byConnectionId),
+  [IPC.profiler.status]: read(byConnectionId),
+  [IPC.profiler.setLevel]: write(byConnectionId),
+  [IPC.profiler.slowQueries]: read(byConnectionId),
+
   // Import / export (features/import-export.md): exporting and its preview read the
   // connection; importing writes. The import preview reads only the user's own upload. Jobs
   // are per user (the handlers look them up by owner).

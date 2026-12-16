@@ -97,5 +97,22 @@
     "notFound": "The index no longer exists.",
     "conflict": "An index with the same name or the same keys already exists with other options.",
     "buildFailed": "The index could not be built: some documents do not satisfy it."
+  },
+  "suggest": {
+    "label": "Index suggestion",
+    "title": "Suggested index:",
+    "rule": "Equality: {equality} · Sort: {sort} · Range: {range}",
+    "noFields": "–",
+    "create": "Create index…",
+    "hint": "Opens the create dialog with these keys: check them before creating.",
+    "created": "Index {name} created. Run the query again to use it.",
+    "none": {
+      "noFields": "No index to suggest: the query has no filter or sort fields.",
+      "or": "No single index to suggest: each branch of the $or needs its own index.",
+      "unsupported": "No index to suggest: $text and geo queries need a text or geo index.",
+      "idOnly": "No index to suggest: _id is always indexed.",
+      "covered": "An existing index already starts with the suggested keys: it may be hidden, or the query planner preferred a scan.",
+      "unreadable": "No index to suggest: the query could not be read."
+    }
   }
 }

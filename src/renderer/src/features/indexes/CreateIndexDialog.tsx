@@ -26,6 +26,8 @@ interface CreateIndexDialogProps {
   target: CollectionRef
   /** Called after the index was created (also when the dialog was closed meanwhile). */
   onCreated: (name: string) => void
+  /** Values the form starts with (an index suggestion, features/index-suggestions.md). */
+  initialValues?: Partial<IndexFormValues>
 }
 
 /** *Create index*: keys, name, options and the `createIndex` command it runs. */
@@ -40,7 +42,7 @@ export function CreateIndexDialog(props: CreateIndexDialogProps): React.JSX.Elem
       size="lg"
       layout="custom"
     >
-      {/* Remounted on every opening: the form starts empty. */}
+      {/* Remounted on every opening: the form starts empty (or with `initialValues`). */}
       {props.open && <CreateIndexForm {...props} />}
     </Dialog>
   )
@@ -68,11 +70,15 @@ function useProblemText(): (problem: FormProblem | undefined) => string | undefi
 function CreateIndexForm({
   onOpenChange,
   target,
-  onCreated
+  onCreated,
+  initialValues
 }: CreateIndexDialogProps): React.JSX.Element {
   const { t } = useTranslation('indexes')
   const problemText = useProblemText()
-  const [values, setValues] = useState<IndexFormValues>(EMPTY_INDEX_FORM)
+  const [values, setValues] = useState<IndexFormValues>(() => ({
+    ...EMPTY_INDEX_FORM,
+    ...initialValues
+  }))
   const [submitted, setSubmitted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ErrorInfo | null>(null)

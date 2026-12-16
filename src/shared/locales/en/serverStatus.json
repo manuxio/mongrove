@@ -1,0 +1,206 @@
+{
+  "treeNode": "Server status",
+  "tabTitle": "Server status: {connection}",
+  "tabTooltip": "{connection} › server status",
+  "breadcrumb": "Server status",
+  "menu": {
+    "open": "Server status",
+    "profiler": "Profiler and slow queries"
+  },
+  "tab": {
+    "label": "Server status of {connection}"
+  },
+  "state": {
+    "loading": "Loading the server status…"
+  },
+  "toolbar": {
+    "label": "Server status actions",
+    "refresh": "Refresh",
+    "raw": "Raw serverStatus",
+    "interval": "Auto-refresh interval",
+    "every": "Refresh every {seconds} s",
+    "pause": "Pause",
+    "resume": "Resume",
+    "updatedAgo": "Updated {seconds, plural, =0 {just now} one {# s ago} other {# s ago}}",
+    "pausedAgo": "Paused · updated {seconds, plural, =0 {just now} one {# s ago} other {# s ago}}"
+  },
+  "header": {
+    "version": "MongoDB {version}",
+    "replicaSet": "replica set {name}",
+    "topology": {
+      "standalone": "standalone",
+      "replicaSet": "replica set",
+      "sharded": "sharded cluster (mongos)"
+    },
+    "uptime": "up {days, plural, =0 {} other {# d }}{hours} h {minutes} min"
+  },
+  "health": {
+    "healthy": "Healthy",
+    "warning": "Warning",
+    "critical": "Critical"
+  },
+  "indicators": {
+    "none": "–",
+    "connections": "Connections",
+    "available": "{available, number} available",
+    "availableActive": "{available, number} available · {active, number} active",
+    "opsPerSecond": "Operations per second",
+    "peak": "peak {peak, number} in the last 15 min",
+    "waiting": "Measured from the next refresh",
+    "memory": "Memory (resident)",
+    "cacheMeter": "WiredTiger cache usage",
+    "cache": "WiredTiger cache {used} of {max}",
+    "network": "Network in / out",
+    "networkValue": "{in} / {out}",
+    "perSecond": "per second"
+  },
+  "chart": {
+    "title": "Operations per second · last 15 minutes",
+    "legend": "Operation types",
+    "waiting": "The chart starts after the second refresh.",
+    "now": "now",
+    "description": "Operations per second by type over the last 15 minutes; now {total} per second in total.",
+    "type": {
+      "query": "query",
+      "insert": "insert",
+      "update": "update",
+      "delete": "delete",
+      "getmore": "getmore",
+      "command": "command"
+    }
+  },
+  "replica": {
+    "title": "Replica set members",
+    "titleWithName": "Replica set members · {name}",
+    "member": "Member",
+    "state": "State",
+    "lag": "Lag",
+    "ping": "Ping",
+    "self": "(this server)",
+    "down": "{state} · down",
+    "seconds": "{seconds} s",
+    "ms": "{ms} ms"
+  },
+  "ops": {
+    "title": "Current operations",
+    "count": "{shown, plural, one {# shown} other {# shown}} of {total, number}",
+    "opid": "Op ID",
+    "type": "Type",
+    "namespace": "Namespace",
+    "running": "Running",
+    "plan": "Plan",
+    "client": "Client",
+    "action": "Action",
+    "seconds": "{seconds} s",
+    "details": "Details",
+    "detailsOf": "Details of operation {opid}",
+    "kill": "Kill",
+    "killOf": "Kill operation {opid}",
+    "killPending": "Killing…",
+    "killLocked": "The tab is read-only: unlock it to kill operations",
+    "loading": "Loading the current operations…",
+    "empty": "No operations are running.",
+    "noMatch": "No operation matches the filters.",
+    "ownOnly": "Only your own operations are listed: this MongoDB user may not see the others (inprog privilege)."
+  },
+  "filters": {
+    "minSecs": "Minimum running time",
+    "anyDuration": "Any running time",
+    "slowerThan": "Only slower than {seconds} s",
+    "type": "Operation type",
+    "anyType": "Any type",
+    "namespace": "Database or namespace",
+    "namespacePlaceholder": "database or database.collection",
+    "text": "Search operations",
+    "textPlaceholder": "Search op ID, client, app, user…",
+    "includeIdle": "Include idle and system"
+  },
+  "kill": {
+    "title": "Kill the operation?",
+    "message": "Operation {opid} ({type} on {target}) will be interrupted.",
+    "warning": "The client receives an error. A write already in progress may be partly applied.",
+    "confirm": "Kill"
+  },
+  "details": {
+    "root": "(1) document",
+    "opTitle": "Operation {opid}"
+  },
+  "raw": {
+    "title": "Raw serverStatus"
+  },
+  "errors": {
+    "notAllowedTitle": "Not allowed with this user",
+    "notAllowed": "The MongoDB user of this connection lacks the privilege for this command. Ask an administrator, or connect with another user.",
+    "notSupportedTitle": "Not available on this deployment",
+    "notSupported": "This deployment does not support the command (for example mongos or a shared cloud tier).",
+    "confirmationRequired": "Type the requested text to confirm.",
+    "failedTitle": "Could not load",
+    "retry": "Retry",
+    "copy": "Copy error"
+  },
+  "profiler": {
+    "tabTitle": "Profiler: {database}",
+    "tabTooltip": "{connection} › {database} › profiler",
+    "breadcrumb": "Profiler and slow queries",
+    "label": "Profiler and slow queries of {database}",
+    "toolbar": "Profiler actions",
+    "openServerStatus": "Server status",
+    "levelTitle": "Profiling",
+    "levelLabel": "Level",
+    "level": {
+      "0": "Off",
+      "1": "Slow operations",
+      "2": "All operations"
+    },
+    "levelHint": {
+      "0": "Nothing is recorded in system.profile. Operations slower than slowms are still written to the server log.",
+      "1": "Operations slower than slowms are recorded in system.profile.",
+      "2": "Every operation is recorded in system.profile."
+    },
+    "slowms": "Slow threshold (ms)",
+    "slowmsInvalid": "Type a whole number of milliseconds.",
+    "apply": "Apply",
+    "locked": "The tab is read-only: unlock it to change profiling",
+    "mongos": "On mongos only level 0 is accepted: the threshold applies to the log. Change the level on each shard.",
+    "hasFilter": "A profiling filter is set on this server: it decides which operations are recorded.",
+    "level2Warning": "Level 2 records every operation and adds load: use it briefly.",
+    "confirmTitle": "Change the profiling?",
+    "confirmMessage": "Database {database}: level “{level}”, slow threshold {slowms, number} ms. The threshold applies to the whole server.",
+    "runningTitle": "Slow operations running now (profiling is off)"
+  },
+  "slow": {
+    "title": "Slow queries (system.profile)",
+    "count": "{count, plural, one {# entry} other {# entries}}",
+    "time": "Time",
+    "op": "Operation",
+    "namespace": "Namespace",
+    "duration": "Duration",
+    "plan": "Plan",
+    "docsExamined": "Docs examined",
+    "keysExamined": "Keys examined",
+    "returned": "Returned",
+    "actions": "Actions",
+    "client": "Client",
+    "ms": "{ms} ms",
+    "details": "Details",
+    "detailsSuggest": "Details and index",
+    "detailsTitle": "Profiled operation",
+    "command": "Command",
+    "openInTab": "Open in a query tab",
+    "emptyTitle": "No profiled operations",
+    "emptyOff": "Profiling is off for this database. Turn it on above to record slow queries.",
+    "emptyOn": "Nothing recorded yet with these filters. Slow operations appear here once they run.",
+    "filterCollection": "Collection",
+    "filterCollectionPlaceholder": "All collections",
+    "filterMinMillis": "Minimum duration (ms)",
+    "filterMinMillisPlaceholder": "Minimum ms",
+    "filterOp": "Operation",
+    "sort": "Sort",
+    "sortBy": {
+      "millis": "Slowest first",
+      "ts": "Newest first"
+    },
+    "limit": "Entries to read",
+    "limitValue": "{limit} entries"
+  }
+}

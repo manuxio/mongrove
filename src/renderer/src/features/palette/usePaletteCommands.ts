@@ -111,6 +111,28 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
   }
   if (connected.length > 0)
     add('refreshTree', t('command.refreshTree'), () => refreshTree(connected))
+  // Server status of each connected connection, profiler of the active tab's database.
+  for (const connection of openConnections) {
+    const connectionId = connection.config.id
+    if (statuses[connectionId]?.state !== 'connected') continue
+    add(
+      `serverStatus:${connectionId}`,
+      t('command.serverStatus', { connection: connection.config.name }),
+      () => void useTabsStore.getState().openServerStatusTab(connectionId)
+    )
+  }
+  // Server status and Users and roles tabs have no real database of their own.
+  if (
+    active &&
+    active.kind !== 'serverStatus' &&
+    active.kind !== 'users' &&
+    statuses[active.connectionId]?.state === 'connected'
+  ) {
+    const ref = { connectionId: active.connectionId, database: active.database }
+    add('profiler', t('command.profiler', { database: ref.database }), () => {
+      useTabsStore.getState().openProfilerTab(ref)
+    })
+  }
   add('treeTextSize', t('command.treeTextSize'), () => useExplorerStore.getState().cycleTextSize())
   add(
     'toggleHistory',

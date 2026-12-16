@@ -96,6 +96,8 @@ describe('flattenTree', () => {
     const { rows, pending } = flattenTree(roots, { expanded: all(roots), loads: {}, filter: '' })
     expect(labels(rows)).toEqual([
       'Local -',
+      // The Server status node (no name) comes first under a connection, then Users and roles.
+      '  ',
       '  [users]',
       '  admin -',
       '    <loading>',
@@ -191,5 +193,17 @@ describe('refresh scope', () => {
     expect(covered(roots[0]!)).toEqual(keys.slice(0, 4))
     expect(covered(shop.node)).toEqual([keys[1], keys[2]])
     expect(covered(orders.node)).toEqual([keys[2]])
+  })
+})
+
+describe('server status node', () => {
+  it('comes first under a connection once its databases are loaded', () => {
+    const [local, remote] = tree()
+    expect(local?.children?.[0]).toMatchObject({ kind: 'serverStatus', connectionId: 'c1' })
+    expect(local?.children?.[1]).toMatchObject({ kind: 'users', connectionId: 'c1' })
+    expect(local?.children?.[2]?.kind).toBe('database')
+    // Not loaded yet: no children at all (the loading row shows instead).
+    expect(remote?.children).toBeNull()
+    expect(refreshScope(local!.children![0]!)).toEqual(['c1'])
   })
 })

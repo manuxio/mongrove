@@ -33,6 +33,7 @@ import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
 import { ImportExportMenuItems } from '../import-export/ImportExportMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
+import { ServerStatusMenuItems } from '../server-status/ServerStatusMenuItems'
 import { openUsers, UsersMenuItem } from '../users/UsersMenuItem'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
@@ -47,6 +48,10 @@ function openCollection(node: TreeNode): void {
   }
   // The Collection history node opens the history panel (features/query-history.md).
   else if (node.kind === 'history') showNodeHistory(node)
+  // Server status of the connection (features/server-status.md).
+  else if (node.kind === 'serverStatus') {
+    useTabsStore.getState().openServerStatusTab(node.connectionId)
+  }
   // Users and roles of the connection, all databases (features/users-and-roles.md).
   else if (node.kind === 'users') openUsers(node)
   // A GridFS bucket opens its files (features/gridfs.md).
@@ -214,6 +219,7 @@ export function ExplorerTree(): React.JSX.Element {
         if (
           row?.node.kind === 'collection' ||
           row?.node.kind === 'history' ||
+          row?.node.kind === 'serverStatus' ||
           row?.node.kind === 'users' ||
           row?.node.kind === 'bucket'
         ) {
@@ -373,6 +379,7 @@ function TreeContextMenu({
         </ContextMenu.Item>
       )}
       <OpenShellMenuItem node={node} />
+      <ServerStatusMenuItems node={node} />
       {hasIndexes(node) && 'ref' in node && (
         <ContextMenu.Item
           className={MENU_ITEM}

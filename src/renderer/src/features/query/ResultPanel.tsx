@@ -87,7 +87,7 @@ export function ResultPanel({
         <QueryCodeView target={controller.target} fields={state.fields} />
       </Tabs.Content>
       <Tabs.Content value="explain" className="min-h-0 flex-1 focus-visible:outline-none">
-        <ExplainView controller={controller} />
+        <ExplainView controller={controller} readOnly={readOnly} />
       </Tabs.Content>
     </Tabs.Root>
   )

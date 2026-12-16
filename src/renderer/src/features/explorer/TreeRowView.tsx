@@ -118,6 +118,7 @@ function NodeRow({
       node.kind === 'indexes' ||
       node.kind === 'index' ||
       node.kind === 'history' ||
+      node.kind === 'serverStatus' ||
       node.kind === 'users' ||
       node.kind === 'bucket'
     ) {
@@ -265,6 +266,8 @@ function NodeLabel({
       )
     case 'history':
       return <span>{t('history')}</span>
+    case 'serverStatus':
+      return <span>{t('serverStatus:treeNode')}</span>
     case 'users':
       return <span>{t('users:treeNode')}</span>
   }

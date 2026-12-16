@@ -77,7 +77,7 @@ export function AggregationResultPanel({
         <AggregationCodeView controller={controller} />
       </Tabs.Content>
       <Tabs.Content value="explain" className="min-h-0 flex-1 focus-visible:outline-none">
-        <AggregationExplainView controller={controller} />
+        <AggregationExplainView controller={controller} readOnly={lock.readOnly} />
       </Tabs.Content>
     </Tabs.Root>
   )
