@@ -4,7 +4,10 @@ import { HISTORY_LIMITS } from '@shared/types/history'
 import { SHELL_LOCKED_TIME_LIMITS_MS } from '@shared/types/shell'
 import {
   ACCENT_IDS,
+  CODE_FONT_SIZES,
+  CODE_FONTS,
   DEFAULT_SETTINGS,
+  DENSITIES,
   PAGE_SIZES,
   QUERY_TIMEOUTS_MS,
   RESTORE_TABS_MODES,
@@ -89,7 +92,10 @@ const flatValidators: Validators<Omit<Settings, 'query' | 'reconnect' | 'shell' 
   theme: isThemeSetting,
   accent: isAccentId,
   uiScale: isUiScale,
-  tabStyle: oneOf(TAB_STYLES)
+  tabStyle: oneOf(TAB_STYLES),
+  density: oneOf(DENSITIES),
+  codeFont: oneOf(CODE_FONTS),
+  codeFontSize: (value): value is number => (CODE_FONT_SIZES as readonly unknown[]).includes(value)
 }
 
 type FlatKey = keyof typeof flatValidators

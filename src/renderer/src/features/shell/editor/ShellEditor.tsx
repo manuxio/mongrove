@@ -5,11 +5,9 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import { monaco } from './monaco'
 import { completionLabel, completionReplaceLength, isHistoryKey, lastLine } from './editor-logic'
-import { applyEditorTheme, codeFontSize, watchAppearance } from './editor-theme'
+import { applyEditorTheme, codeFontFamily, codeFontSize, watchAppearance } from './editor-theme'
 import type { ShellEditorHandle, ShellEditorProps } from './types'
 
-const FONT_FAMILY =
-  "'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', 'SF Mono', Consolas, monospace"
 /** `leading-relaxed`, as the other code editors. */
 const LINE_HEIGHT = 1.625
 
@@ -19,7 +17,11 @@ const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 function fontOptions(): monaco.editor.IEditorOptions {
   const fontSize = codeFontSize()
-  return { fontSize, lineHeight: Math.round(fontSize * LINE_HEIGHT) }
+  return {
+    fontFamily: codeFontFamily(),
+    fontSize,
+    lineHeight: Math.round(fontSize * LINE_HEIGHT)
+  }
 }
 
 export default function ShellEditor(props: ShellEditorProps): React.JSX.Element {
@@ -43,7 +45,6 @@ export default function ShellEditor(props: ShellEditorProps): React.JSX.Element 
     const editor = monaco.editor.create(element, {
       model,
       ariaLabel: latest.current.ariaLabel,
-      fontFamily: FONT_FAMILY,
       fontLigatures: false,
       ...fontOptions(),
       minimap: { enabled: false },
@@ -176,6 +177,8 @@ export default function ShellEditor(props: ShellEditorProps): React.JSX.Element 
       dispose: watchAppearance(() => {
         applyEditorTheme()
         editor.updateOptions(fontOptions())
+        // A newly chosen font may have other metrics.
+        monaco.editor.remeasureFonts()
       })
     })
     // Monaco measures the font when it is created: measure again once the bundled font loads.

@@ -10,7 +10,7 @@ import { PlayIcon } from '../results/icons'
 import type { GridFsFile } from './use-gridfs-files'
 
 const TH = 'px-3 py-2 text-left text-ui-sm font-semibold text-fg-muted whitespace-nowrap'
-const TD = 'px-3 py-1.5 align-middle'
+const TD = 'px-3 py-row-y align-middle'
 
 interface GridFsFileTableProps {
   files: readonly GridFsFile[]

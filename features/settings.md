@@ -45,7 +45,13 @@ instead of changing them in every tab.
       Pink, Orange, Amber); the selected one shows a check mark. It is a radio group: Tab
       enters it, arrow keys move and select. The swatch shows the preset's colour in the
       current theme.
+    - *Density* — segmented control Compact / Comfortable (default). Hint: row height of
+      trees, tables and lists.
     - *Interface text size* — select 12 px / 13 px (default) / 14 px.
+    - *Code font* — two selects in one row: the font (JetBrains Mono — default, bundled —,
+      Cascadia Mono, Consolas, SF Mono, Menlo, Fira Code, Source Code Pro, DejaVu Sans Mono,
+      System monospace) and the code editor size ("Interface size" — default —, 11, 12, 13,
+      14, 15, 16, 18 px). Font names are proper names and are not translated.
   - **Queries and results** (defaults of new query tabs)
     - *Default results view* — Tree / Table.
     - *Documents per page* — 10, 20, 50 (default), 100, 200, 500, 1000.
@@ -53,6 +59,10 @@ instead of changing them in every tab.
       "Sent as maxTimeMS".
     - *Count all matching documents* — switch "In the background" (default on), hint "Can
       be slow on large collections".
+    - *Copy format* — Shell syntax (default) / Extended JSON (relaxed) / Extended JSON
+      (canonical); see `features/document-editing.md`, "Copy".
+    - *History entries kept* — 100, 500, 1,000 (default), 5,000, 10,000; see
+      `features/query-history.md`.
   - **Connections**
     - *When reconnecting, reopen the last tabs* — Ask (default) / Always / Never. Hint:
       tabs of a disconnected connection are remembered and offered again on reconnect.
@@ -76,17 +86,37 @@ instead of changing them in every tab.
   against surface >= 3:1.
 - **Interface text size** sets the root font size (12/13, 100 %, 14/13 of the default);
   every text size and spacing is in rem, so the whole interface scales together.
+- **Density** sets `data-density` on `<html>`, which switches the density tokens of
+  `app/styles.css`: `--spacing-row` (`h-row`, list rows: 32 px comfortable, 28 px compact)
+  and `--spacing-row-y` (`py-row-y`, vertical padding of table cells and headers: 6 px /
+  4 px). Virtualized views need px heights: `rowHeight()` (`app/density.ts`) takes 4 px off
+  in compact, the same reduction as the tokens (a test checks they match). It applies to
+  the explorer tree (every tree text size), the results tree and table, the connection list
+  and the GridFS file table. Comfortable is the original look.
+- **Code font** overrides the `--font-mono` token on `<html>`: every `font-mono` text
+  (values, query text, hosts, paths, code blocks) and every code editor follows at once,
+  Monaco included. A font that is not installed falls back to the bundled JetBrains Mono;
+  "System monospace" is the platform's monospaced font. Only installed fonts are used (the
+  CSP allows no font downloads).
+- **Code editor font size** overrides the `--text-code` token (`text-code`, used by the
+  code editors: `CodeEditor` and the SmartShell Monaco editor). "Interface size" follows the
+  interface text size (13 px by default); a px value is fixed. Read-only code and data keep
+  the interface text size, so the row heights of trees and tables do not change.
+- **Copy format** applies when copying: values stay canonical EJSON over IPC and are
+  converted to text only at copy time (`src/shared/documents/copy-format.ts`).
+- **History entries kept**: lowering it deletes the oldest history entries at once (in
+  main, for every window); saved queries are never affected.
 - The query defaults apply to tabs opened after the change; open tabs keep their values.
 - Sections from the mockup without implemented settings (Editor, Safety, Keyboard
-  shortcuts, Data and storage, density, code font, history size, update check, data
-  folder) are not shown yet; they will be added with their features.
+  shortcuts, Data and storage, update check, data folder) are not shown yet; they will be
+  added with their features.
 
 ## Translations
 
 All texts are in the `settings` namespace (`src/shared/locales/{en,it}/settings.json`):
 `nav.*`, `language.*`, `theme.*`, `accent.label|hint|names.*`, `uiScale.*`,
 `query.defaultView|pageSize|timeout|count.*`, `reconnect.restoreTabs.*`, `about.*`, and
-`open` (gear button). Durations and numbers use ICU plurals / `number`. Language names are
+`density.*`, `codeFont.label|hint|option.*|size.*`, and `open` (gear button). Durations and numbers use ICU plurals / `number`. Language names are
 shown in their own language. `maxTimeMS` stays untranslated (MongoDB option name).
 
 ## Safety
@@ -101,11 +131,17 @@ default sends `maxTimeMS: 60000`; "No timeout" sends none.
 ```ts
 accent: 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink' | 'orange' | 'amber' // green
 uiScale: 'small' | 'default' | 'large'                                               // default
+density: 'compact' | 'comfortable'                                                   // comfortable
+codeFont: 'jetbrains-mono' | 'cascadia-mono' | 'consolas' | 'sf-mono' | 'menlo'
+  | 'fira-code' | 'source-code-pro' | 'dejavu-sans-mono' | 'system'                  // jetbrains-mono
+codeFontSize: 0 | 11 | 12 | 13 | 14 | 15 | 16 | 18                                   // 0 = interface size
 query: {
   defaultView: 'tree' | 'table'                       // tree
   pageSize: 10 | 20 | 50 | 100 | 200 | 500 | 1000     // 50
   defaultTimeoutMs: 0 | 5000 | 15000 | 30000 | 60000 | 120000 | 300000 // 60000, 0 = none
   countInBackground: boolean                          // true
+  copyFormat: 'shell' | 'relaxed' | 'canonical'       // shell
+  historyLimit: 100 | 500 | 1000 | 5000 | 10000       // 1000
 }
 reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
 ```
@@ -121,8 +157,11 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
 - `src/shared/types/settings.ts`: `Settings`, `SettingsPatch`, option lists, defaults.
 - `src/main/services/settings/settings-validation.ts`: per-field validation, nested merge.
 - `src/renderer/src/app/accents.ts`: presets and the CSS that applies them;
-  `app/theme.ts` applies accent and text size live (a `<style>` element and a root
-  font-size variable).
+  `app/theme.ts` applies accent, text size, density and code font live (a `<style>`
+  element, a root font-size variable, `data-density`, the `--font-mono` / `--text-code`
+  overrides from `app/code-font.ts`).
+- `app/density.ts`: `rowHeight()` / `useRowHeight()` for virtualized rows.
+- `features/settings/DisplaySettings.tsx`: the Density and Code font rows.
 - `src/renderer/src/features/settings/`: `SettingsDialog`, sections, `useSettingsDialog`
   (open state), `useSettingsStore` (renderer copy of the settings), Ctrl+, shortcut.
 
@@ -132,7 +171,12 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
   new fields, nested patch merge, no change notification for no-op patches, IPC patch
   validation.
 - Renderer: WCAG contrast of every accent preset × theme against the surfaces parsed from
-  `styles.css`; green matches the stylesheet defaults; dialog and settings stores.
+  `styles.css`; green matches the stylesheet defaults; dialog and settings stores;
+  density row heights match the CSS density tokens; code font stacks (bundled fallback)
+  and the token overrides on `<html>` (`app/display.test.ts`).
+- Main: density, code font and code font size accept every option and fall back to their
+  defaults; history trimming when the limit is lowered (`history-service.test.ts`);
+  copy-format conversion (`copy-format.test.ts`).
 
 ## Changelog
 
@@ -142,6 +186,8 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
 - 2026-12-15 — a global "Connection colour in the workspace" setting was tried and moved
   to each connection (see `features/connections-and-querying.md`); a `workspaceColor` field
   left in `settings.json` is ignored.
+- 2026-12-16 — density (compact / comfortable), code font and code editor font size in
+  Appearance; copy format and history entries kept documented in Queries and results.
 - 2026-12-16 — new `updates` group (`checkAutomatically`, `skippedVersion`, `lastCheckAt`)
   for the update check, validated field by field like the other groups; Settings › About
   gets "Check for updates" and "Check for updates automatically" in the desktop app (see

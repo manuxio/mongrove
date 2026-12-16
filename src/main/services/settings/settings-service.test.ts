@@ -3,8 +3,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   ACCENT_IDS,
+  CODE_FONT_SIZES,
+  CODE_FONTS,
   DEFAULT_QUERY_SETTINGS,
   DEFAULT_SETTINGS,
+  DENSITIES,
   PAGE_SIZES,
   QUERY_TIMEOUTS_MS,
   RESTORE_TABS_MODES,
@@ -119,6 +122,31 @@ describe('sanitizeSettings: newer fields', () => {
     expect(sanitizeSettings({ query: { copyFormat: 'xml' } }).query.copyFormat).toBe('shell')
     // Files written before copyFormat existed get the default.
     expect(sanitizeSettings({ query: { pageSize: 100 } }).query.copyFormat).toBe('shell')
+  })
+
+  it('validates density, code font and code font size', () => {
+    expect(DEFAULT_SETTINGS.density).toBe('comfortable')
+    expect(DEFAULT_SETTINGS.codeFont).toBe('jetbrains-mono')
+    expect(DEFAULT_SETTINGS.codeFontSize).toBe(0)
+    for (const density of DENSITIES) {
+      expect(sanitizeSettings({ density }).density).toBe(density)
+    }
+    for (const codeFont of CODE_FONTS) {
+      expect(sanitizeSettings({ codeFont }).codeFont).toBe(codeFont)
+    }
+    for (const codeFontSize of CODE_FONT_SIZES) {
+      expect(sanitizeSettings({ codeFontSize }).codeFontSize).toBe(codeFontSize)
+    }
+    expect(
+      sanitizeSettings({ density: 'cosy', codeFont: 'Comic Sans', codeFontSize: 13.5 })
+    ).toEqual(DEFAULT_SETTINGS)
+    expect(sanitizeSettings({ codeFontSize: '14' }).codeFontSize).toBe(0)
+    // Files written before these fields existed get the defaults.
+    expect(sanitizeSettings({ theme: 'dark' })).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark' })
+    expect(sanitizeSettingsPatch({ density: 'compact', codeFont: 'x', codeFontSize: 16 })).toEqual({
+      density: 'compact',
+      codeFontSize: 16
+    })
   })
 
   it('does not share nested objects with DEFAULT_SETTINGS', () => {

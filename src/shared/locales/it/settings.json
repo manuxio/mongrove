@@ -45,6 +45,32 @@
     "option": "{size, number} px",
     "default": "{size, number} px (predefinita)"
   },
+  "density": {
+    "label": "Densità",
+    "hint": "Altezza delle righe di alberi, tabelle ed elenchi",
+    "compact": "Compatta",
+    "comfortable": "Comoda"
+  },
+  "codeFont": {
+    "label": "Carattere del codice",
+    "hint": "Codice, valori e testo delle query. I caratteri non installati sono mostrati in JetBrains Mono. La dimensione vale per gli editor di codice.",
+    "option": {
+      "jetbrains-mono": "JetBrains Mono (predefinito)",
+      "cascadia-mono": "Cascadia Mono",
+      "consolas": "Consolas",
+      "sf-mono": "SF Mono",
+      "menlo": "Menlo",
+      "fira-code": "Fira Code",
+      "source-code-pro": "Source Code Pro",
+      "dejavu-sans-mono": "DejaVu Sans Mono",
+      "system": "Monospaziato di sistema"
+    },
+    "size": {
+      "label": "Dimensione del carattere negli editor di codice",
+      "auto": "Come l'interfaccia",
+      "option": "{size, number} px"
+    }
+  },
   "tabStyle": {
     "label": "Scheda selezionata",
     "option": {

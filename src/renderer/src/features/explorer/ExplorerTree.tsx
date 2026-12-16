@@ -29,6 +29,7 @@ import { useTabsStore } from '../tabs/store'
 import { useExplorerStore } from './store'
 import { buildTree, flattenTree, type TreeNode, type TreeRow } from './tree-model'
 import { TREE_SIZES, TreeRowView } from './TreeRowView'
+import { useDensity, rowHeight } from '../../app/density'
 import { copyText } from '@renderer/lib/clipboard'
 import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
@@ -154,14 +155,16 @@ export function ExplorerTree(): React.JSX.Element {
   )
 
   const size = TREE_SIZES[textSize] ?? TREE_SIZES[1]
+  const density = useDensity()
+  const height = rowHeight(size.height, density)
   const scrollRef = useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => size.height,
+    estimateSize: () => height,
     overscan: 12
   })
-  useEffect(() => virtualizer.measure(), [size.height, virtualizer])
+  useEffect(() => virtualizer.measure(), [height, virtualizer])
 
   const selectedIndex = rows.findIndex((r) => isNodeRow(r) && r.node.id === selectedId)
   const selectedRow = rows[selectedIndex]
@@ -326,7 +329,7 @@ export function ExplorerTree(): React.JSX.Element {
                   key={row.type === 'node' ? row.node.id : row.id}
                   role="none"
                   className="absolute top-0 left-0 w-full"
-                  style={{ height: size.height, transform: `translateY(${item.start}px)` }}
+                  style={{ height, transform: `translateY(${item.start}px)` }}
                 >
                   <TreeRowView
                     row={row}

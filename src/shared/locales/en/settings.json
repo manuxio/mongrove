@@ -45,6 +45,32 @@
     "option": "{size, number} px",
     "default": "{size, number} px (default)"
   },
+  "density": {
+    "label": "Density",
+    "hint": "Row height of trees, tables and lists",
+    "compact": "Compact",
+    "comfortable": "Comfortable"
+  },
+  "codeFont": {
+    "label": "Code font",
+    "hint": "Code, values and query text. Fonts that are not installed show as JetBrains Mono. The size applies to code editors.",
+    "option": {
+      "jetbrains-mono": "JetBrains Mono (default)",
+      "cascadia-mono": "Cascadia Mono",
+      "consolas": "Consolas",
+      "sf-mono": "SF Mono",
+      "menlo": "Menlo",
+      "fira-code": "Fira Code",
+      "source-code-pro": "Source Code Pro",
+      "dejavu-sans-mono": "DejaVu Sans Mono",
+      "system": "System monospace"
+    },
+    "size": {
+      "label": "Code editor font size",
+      "auto": "Interface size",
+      "option": "{size, number} px"
+    }
+  },
   "tabStyle": {
     "label": "Selected tab",
     "option": {
