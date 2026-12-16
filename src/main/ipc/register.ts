@@ -2,16 +2,25 @@ import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { AppInfo } from '@shared/types/settings'
 import type { FileKind } from '@shared/ipc-contract'
 import type { ConnectionServices } from '../services/connections'
+import type { DatabaseAdminService } from '../services/database-admin/database-admin-service'
 import type { DocumentService } from '../services/documents/document-service'
+import type { BulkService } from '../services/bulk/bulk-service'
+import { registerBulkIpc } from './bulk'
 import type { ExplorerService } from '../services/explorer/explorer-service'
 import type { QueryService } from '../services/query/query-service'
 import type { SettingsService } from '../services/settings/settings-service'
 import { registerAppIpc } from './app'
 import { registerConnectionsIpc } from './connections'
 import { registerDialogIpc } from './dialog-handlers'
+import { registerDatabaseAdminIpc } from './database-admin'
 import { registerDocumentsIpc } from './documents'
 import { registerExplorerIpc } from './explorer'
+import { registerSchemaIpc } from './schema'
+import type { SchemaService } from '../services/schema/schema-service'
+import { registerIndexesIpc } from './indexes'
+import type { IndexService } from '../services/indexes/index-service'
 import { registerQueryIpc } from './query'
+import { registerHistoryLibraryIpc, type HistoryLibraryDependencies } from './history-library'
 import type { Broadcaster, IpcRegistrar } from './handler'
 import { registerSessionIpc, type SessionStore } from './session'
 import { registerSettingsIpc } from './settings'
@@ -26,10 +35,16 @@ export interface IpcDependencies {
   connections?: ConnectionServices
   showOpenDialog?: (kind: FileKind) => Promise<string | null>
   explorerService?: ExplorerService
+  schemaService?: SchemaService
   queryService?: QueryService
   documentService?: DocumentService
+  bulkService?: BulkService
+  databaseAdminService?: DatabaseAdminService
+  indexService?: IndexService
   windows?: WindowRegistry
   sessions?: SessionStore
+  /** Query history and saved queries (features/query-history.md, saved-queries.md). */
+  historyLibrary?: Omit<HistoryLibraryDependencies, 'settings' | 'broadcast'>
 }
 
 /**
@@ -54,8 +69,23 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     )
   }
   if (deps.explorerService) registerExplorerIpc(deps.registrar, deps.explorerService)
+  if (deps.schemaService) registerSchemaIpc(deps.registrar, deps.schemaService)
   if (deps.queryService) registerQueryIpc(deps.registrar, deps.queryService)
   if (deps.documentService) registerDocumentsIpc(deps.registrar, deps.documentService)
+  if (deps.bulkService) registerBulkIpc(deps.registrar, deps.bulkService)
+  if (deps.databaseAdminService) {
+    registerDatabaseAdminIpc(deps.registrar, deps.databaseAdminService)
+  }
+  if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
+  if (deps.historyLibrary) {
+    unsubscribers.push(
+      registerHistoryLibraryIpc(deps.registrar, {
+        ...deps.historyLibrary,
+        settings: deps.settingsService,
+        broadcast: deps.broadcast
+      })
+    )
+  }
   if (deps.windows) {
     registerWindowsIpc(deps.registrar, deps.windows)
     if (deps.sessions) {

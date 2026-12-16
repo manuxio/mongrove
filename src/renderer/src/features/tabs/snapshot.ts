@@ -5,7 +5,7 @@
  */
 import type { JsonValue } from '@shared/bson-serialize'
 import type { TabSnapshot } from '@shared/types/session'
-import type { QueryTab, Tab } from './types'
+import type { Tab } from './types'
 
 /** Drag-and-drop type carrying a dragged tab (`DraggedTab` as JSON). */
 export const TAB_DRAG_TYPE = 'application/x-mongrove-tab'
@@ -49,11 +49,11 @@ export function tabToJson(tab: Tab): JsonValue {
 export function parseTab(value: unknown): Tab | null {
   if (!isRecord(value)) return null
   const { id, kind, connectionId, database, collection, readOnly } = value
-  if (kind !== 'query') return null
+  if (kind !== 'query' && kind !== 'indexes') return null
   if (!isText(id) || !isText(connectionId) || !isText(database) || !isText(collection)) {
     return null
   }
-  const tab: QueryTab = {
+  const tab: Tab = {
     id,
     kind,
     connectionId,

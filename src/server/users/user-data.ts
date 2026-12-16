@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { WindowBounds, WindowSession } from '@shared/types/session'
+import { HistoryService } from '../../main/services/history/history-service'
+import { LibraryService } from '../../main/services/library/library-service'
 import { SessionService } from '../../main/services/session/session-service'
 import { SettingsService } from '../../main/services/settings/settings-service'
 
@@ -18,7 +20,8 @@ export function userDirName(sub: string): string {
 
 /**
  * One user's data (features/server-mode.md, "Per-user state"): settings, the session of each
- * browser tab ("window") and recent tabs, in `users/<sha256(sub)>/`.
+ * browser tab ("window"), recent tabs, query history and saved queries, in
+ * `users/<sha256(sub)>/`.
  *
  * Browser tabs are the server's windows. A tab is identified by a key it keeps across
  * reloads (sessionStorage); a reloading tab gets its window back. A new tab takes over the
@@ -28,6 +31,8 @@ export function userDirName(sub: string): string {
 export class UserData {
   readonly settings: SettingsService
   readonly sessions: SessionService
+  readonly history: HistoryService
+  readonly library: LibraryService
   /** Window key → window id. */
   private readonly byKey = new Map<string, number>()
   /** Windows with a live socket → number of sockets. */
@@ -48,10 +53,21 @@ export class UserData {
       dir,
       options.sessionWriteDelayMs === undefined ? {} : { writeDelayMs: options.sessionWriteDelayMs }
     )
+    this.history = new HistoryService(dir, {
+      limit: () => this.settings.get().query.historyLimit
+    })
+    this.library = new LibraryService(dir)
+    // A lower history limit in the user's settings trims their history at once.
+    this.settings.onChange(() => this.history.applyLimit())
   }
 
   async load(): Promise<void> {
-    await Promise.all([this.settings.load(), this.sessions.load()])
+    await Promise.all([
+      this.settings.load(),
+      this.sessions.load(),
+      this.history.load(),
+      this.library.load()
+    ])
     const count = this.sessions.snapshot().windows.length
     // SessionService keeps loaded windows under the placeholder ids -1, -2, …
     this.saved = Array.from({ length: count }, (_, index) => -(index + 1))
@@ -161,6 +177,7 @@ export class UserDataRegistry {
     for (const data of await this.loaded()) {
       data.sessions.freeze()
       await data.sessions.flush()
+      await Promise.all([data.history.flush(), data.library.flush()])
     }
   }
 }

@@ -53,22 +53,22 @@ See `features/server-mode.md`.
 - [x] Add, edit (JSON), inline edit with BSON type, delete documents
 - [x] Commit / discard pending changes
 - [x] Copy documents (text + internal copy with exact BSON types)
-- [ ] Tolerant paste parser (arrays, documents separated by spaces/commas, shell, EJSON) with tests
-- [ ] Paste preview with `_id` handling and batched inserts
-- [ ] Paste by dropping .json/.txt files
-- [ ] Paste into the document editor (adds/replaces fields, changes highlighted)
+- [x] Tolerant paste parser (arrays, documents separated by spaces/commas, shell, EJSON) with tests
+- [x] Paste preview with `_id` handling and batched inserts
+- [x] Paste by dropping .json/.txt files
+- [x] Paste into the document editor (adds/replaces fields, changes highlighted)
 - [x] Typed confirmation (collection or database name) for destructive operations on protected connections
-- [ ] Load / Save query, Set default query
-- [ ] History log (queries, pipelines, shell, errors) shared between windows
-- [ ] History: docked side panel (Ctrl+H), toolbar buttons, Collection history node
-- [ ] History in the Query field (recent-queries menu, Alt+↑/↓) and in SmartShell (↑/↓, Ctrl+R)
-- [ ] History: collection/database/connection/all scopes, filters, reopen on another connection, notes, export
-- [ ] History: start page of a newly opened connection with its latest queries
+- [x] Load / Save query, Set default query
+- [x] History log (queries, pipelines, shell, errors) shared between windows
+- [x] History: docked side panel (Ctrl+H), toolbar buttons, Collection history node
+- [x] History in the Query field (recent-queries menu, Alt+↑/↓)
+- [x] History: collection/database/connection/all scopes, filters, reopen on another connection, notes, export
+- [x] History: start page of a newly opened connection with its latest queries
 - [ ] Command palette (Ctrl+K): search commands, collections and history
-- [ ] Indexes: list with usage, create, drop, hide
-- [ ] Create / rename / drop databases and collections, capped collections, views, validation
-- [ ] Bulk changes with preview and typed confirmation
-- [ ] Field name autocompletion
+- [x] Indexes: list with usage, create, drop, hide
+- [x] Create / rename / drop databases and collections, capped collections, views, validation
+- [x] Bulk changes with preview and typed confirmation
+- [x] Field name autocompletion
 
 ## Phase 3 — Aggregation editor
 - [ ] Stage list with checkboxes, add/rename/delete/reorder
@@ -81,6 +81,7 @@ See `features/server-mode.md`.
 ## Phase 4 — SmartShell
 - [ ] mongosh runtime integration per tab
 - [ ] Autocompletion in Monaco
+- [ ] History in SmartShell (↑/↓, Ctrl+R)
 - [ ] Run all / selection / line, text output + tree/table views
 - [ ] "Open query in… → SmartShell"
 

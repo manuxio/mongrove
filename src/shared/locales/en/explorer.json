@@ -24,7 +24,6 @@
   },
   "indexes": "Indexes",
   "history": "Collection history",
-  "historyLater": "The query history arrives in a later version.",
   "index": {
     "unique": "unique",
     "sparse": "sparse",

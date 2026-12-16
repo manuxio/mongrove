@@ -39,6 +39,18 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.settings.get]: 'user',
   [IPC.settings.set]: 'user',
 
+  // The user's own history and saved queries (query text only, no connection access).
+  [IPC.history.list]: 'user',
+  [IPC.history.add]: 'user',
+  [IPC.history.update]: 'user',
+  [IPC.history.remove]: 'user',
+  [IPC.history.clear]: 'user',
+  [IPC.history.import]: 'user',
+  [IPC.library.get]: 'user',
+  [IPC.library.save]: 'user',
+  [IPC.library.delete]: 'user',
+  [IPC.library.setDefault]: 'user',
+
   // Uploads replace local file paths in server mode.
   [IPC.dialog.openFile]: 'denied',
 
@@ -57,6 +69,8 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.explorer.databaseContents]: read(byConnectionId),
   [IPC.explorer.listIndexes]: read(byConnectionId),
   [IPC.explorer.estimatedCount]: read(byConnectionId),
+  // Read-only $sample; returns field paths and type names only.
+  [IPC.schema.sample]: read(byConnectionId),
 
   [IPC.windows.current]: 'user',
   [IPC.windows.open]: 'user',
@@ -89,6 +103,27 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.documents.insert]: write(byConnectionId),
   [IPC.documents.replace]: write(byConnectionId),
   [IPC.documents.delete]: write(byConnectionId),
+  [IPC.documents.paste]: write(byConnectionId),
+
+  // Bulk changes (features/bulk-changes.md): the preview is part of a write, so it needs
+  // write access too; cancel only stops the user's own operations.
+  [IPC.bulk.preview]: write(byConnectionId),
+  [IPC.bulk.update]: write(byConnectionId),
+  [IPC.bulk.delete]: write(byConnectionId),
+  [IPC.bulk.cancel]: 'user',
+
+  // Collection options (validation rules) are read like the explorer; every change writes.
+  [IPC.databaseAdmin.createCollection]: write(byConnectionId),
+  [IPC.databaseAdmin.dropDatabase]: write(byConnectionId),
+  [IPC.databaseAdmin.dropCollection]: write(byConnectionId),
+  [IPC.databaseAdmin.renameCollection]: write(byConnectionId),
+  [IPC.databaseAdmin.collectionOptions]: read(byConnectionId),
+  [IPC.databaseAdmin.setValidation]: write(byConnectionId),
+
+  [IPC.indexes.list]: read(byConnectionId),
+  [IPC.indexes.create]: write(byConnectionId),
+  [IPC.indexes.drop]: write(byConnectionId),
+  [IPC.indexes.setHidden]: write(byConnectionId),
 
   // MCP: each user manages their own tokens, grants and confirmations (checked by owner in
   // the handlers); admins manage the switch, the connection settings and everybody's tokens.

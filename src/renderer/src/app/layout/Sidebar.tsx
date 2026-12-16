@@ -4,6 +4,7 @@ import { IconButton } from '../../components/ui/IconButton'
 import { ExplorerSearch } from '../../features/explorer/ExplorerSearch'
 import { ExplorerTree } from '../../features/explorer/ExplorerTree'
 import { useExplorerStore } from '../../features/explorer/store'
+import { HistoryToggleButton } from '../../features/history/HistoryToggleButton'
 
 interface SidebarProps {
   width: number
@@ -28,6 +29,7 @@ export function Sidebar({ width }: SidebarProps): React.JSX.Element {
         >
           {t('sidebar.title')}
         </h2>
+        <HistoryToggleButton className="-mr-1 ml-auto" />
         <IconButton
           size="sm"
           label={t('sidebar.textSize')}

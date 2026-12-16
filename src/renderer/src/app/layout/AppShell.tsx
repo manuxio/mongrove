@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { ThemeState } from '../theme'
 import { ConnectButton } from './ConnectButton'
+import { HistoryDock } from '../../features/history/HistoryDock'
 import { MainArea } from './MainArea'
 import { Sidebar } from './Sidebar'
 import { Splitter } from './Splitter'
@@ -37,6 +38,7 @@ export function AppShell({ theme }: AppShellProps): React.JSX.Element {
           label={t('sidebar.resize')}
         />
         <MainArea />
+        <HistoryDock />
       </div>
       <StatusBar />
     </div>

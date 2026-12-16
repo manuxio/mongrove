@@ -1,0 +1,91 @@
+{
+  "title": "Incolla documenti",
+  "into": "in",
+  "target": "{connection} › {database} › {collection}",
+  "textLabel": "Testo degli appunti · modificabile",
+  "textPlaceholder": "Incolla o scrivi qui i documenti",
+  "source": {
+    "clipboard": "dagli appunti",
+    "file": "da {name}",
+    "internal": "copia di Mongrove · tipi esatti"
+  },
+  "found": "{count, plural, =0 {Nessun documento trovato} one {# documento trovato} other {# documenti trovati}}",
+  "validCount": "{count, number} validi",
+  "invalidCount": "{count, number} con errori",
+  "listLabel": "Documenti trovati",
+  "row": {
+    "fields": "{count, plural, one {# campo} other {# campi}}",
+    "idKept": "_id mantenuto",
+    "newId": "nuovo _id",
+    "line": "riga {line, number}",
+    "invalid": "non valido · saltato",
+    "expand": "Mostra il documento",
+    "collapse": "Nascondi il documento",
+    "showError": "Mostra l'errore nel testo"
+  },
+  "more": "e altri {count, number}",
+  "errorAt": "Riga {line, number}, colonna {column, number}: {message}",
+  "moreErrors": "{count, plural, one {# altro errore} other {altri # errori}}",
+  "idMode": {
+    "label": "Valori di _id esistenti",
+    "stop": "Mantienili e fermati ai duplicati",
+    "skip": "Mantienili e salta i documenti già presenti",
+    "replace": "Sostituisci i documenti già presenti",
+    "generate": "Genera un nuovo _id per ogni documento"
+  },
+  "numeric": {
+    "label": "Tipi numerici",
+    "keep": "Come nel testo (NumberLong resta Int64)",
+    "int32": "Converti gli interi in Int32",
+    "int64": "Converti gli interi in Int64"
+  },
+  "hint": "Accetta array, un documento per riga o documenti separati da spazi o virgole.",
+  "cancel": "Annulla",
+  "paste": "{count, plural, =0 {Incolla} one {Incolla # documento valido} other {Incolla # documenti validi}}",
+  "suggestImport": "{count, number} documenti: per così tanti è più adatta l'importazione guidata.",
+  "tooLarge": "I file trascinati sono troppo grandi da incollare: usa l'importazione guidata.",
+  "locked": {
+    "tab": "La scheda è in sola lettura: sbloccala per incollare documenti.",
+    "access": "Hai accesso in sola lettura a questa connessione.",
+    "unlock": "Sblocca"
+  },
+  "writing": "Scrittura di {written, number} documenti su {total, number}…",
+  "progressLabel": "Documenti scritti",
+  "stop": "Ferma",
+  "stopping": "Mi fermo dopo il blocco in corso…",
+  "summary": {
+    "title": "Incolla completato",
+    "inserted": "{count, plural, one {# documento inserito} other {# documenti inseriti}}",
+    "replaced": "{count, plural, one {# documento sostituito} other {# documenti sostituiti}}",
+    "skipped": "{count, plural, one {# saltato: il suo _id esiste già} other {# saltati: il loro _id esiste già}}",
+    "failed": "{count, plural, one {# non riuscito} other {# non riusciti}}",
+    "notWritten": "{count, plural, one {# non scritto} other {# non scritti}}",
+    "stopped": "Fermato al primo errore.",
+    "cancelled": "Fermato prima della fine.",
+    "failure": "Documento {index, number}: {message}",
+    "close": "Chiudi"
+  },
+  "confirmReplace": {
+    "title": "Sostituire i documenti esistenti?",
+    "message": "I documenti di {namespace} con lo stesso _id di un documento incollato saranno sostituiti. L'operazione non si può annullare.",
+    "confirm": "Sostituisci e incolla"
+  },
+  "menu": {
+    "paste": "Incolla documenti"
+  },
+  "errors": {
+    "unclosedBeforeNext": "manca \"}\" prima del documento successivo",
+    "unclosedAtEnd": "manca \"}\" alla fine del testo",
+    "unexpected": "\"{text}\" non è un documento",
+    "duplicateKey": "la chiave \"{key}\" compare due volte",
+    "int32Overflow": "{value} non sta in un Int32",
+    "int64Overflow": "{value} non sta in un Int64",
+    "invalidEjson": "valore Extended JSON non valido"
+  },
+  "editor": {
+    "pasted": "{count, plural, one {# campo incollato: le modifiche sono evidenziate} other {# campi incollati: le modifiche sono evidenziate}}",
+    "notOne": "Incolla esattamente un documento per aggiungerne o sostituirne i campi.",
+    "invalid": "Il testo incollato non è un documento: {message}",
+    "idKept": "L'_id non è stato modificato."
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "toolbar": {
+    "load": "Carica",
+    "loadTooltip": "Carica una query salvata",
+    "save": "Salva",
+    "saveTooltip": "Salva la query corrente",
+    "default": "Query predefinita",
+    "defaultTooltip": "Query inserita ed eseguita quando si apre questa collezione",
+    "defaultActive": "La query predefinita è impostata",
+    "setDefault": "Usa la query corrente come predefinita",
+    "clearDefault": "Rimuovi la query predefinita",
+    "label": "Query salvate"
+  },
+  "save": {
+    "title": "Salva query",
+    "name": "Nome",
+    "namePlaceholder": "es. Ordini non riusciti di oggi",
+    "nameRequired": "Inserisci un nome.",
+    "scope": "Disponibile su",
+    "scopeCollection": "Questa collezione ({collection})",
+    "scopeGlobal": "Tutte le collezioni",
+    "replaces": "Esiste già una query salvata con questo nome: verrà sostituita.",
+    "submit": "Salva",
+    "cancel": "Annulla",
+    "failed": "Non è stato possibile salvare la query."
+  },
+  "load": {
+    "title": "Carica query",
+    "search": "Cerca nelle query salvate",
+    "list": "Query salvate",
+    "emptyTitle": "Nessuna query salvata",
+    "emptyMessage": "Salva una query dalla barra degli strumenti per ritrovarla qui.",
+    "noMatch": "Nessuna query salvata corrisponde alla ricerca.",
+    "load": "Carica",
+    "loadRun": "Carica ed esegui",
+    "delete": "Elimina…",
+    "close": "Chiudi",
+    "scopeCollection": "Questa collezione",
+    "scopeGlobal": "Globale",
+    "deleteTitle": "Eliminare la query salvata?",
+    "deleteMessage": "“{name}” viene rimossa dalle query salvate.",
+    "deleteConfirm": "Elimina"
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "title": "Paste documents",
+  "into": "into",
+  "target": "{connection} › {database} › {collection}",
+  "textLabel": "Clipboard text · editable",
+  "textPlaceholder": "Paste or type documents here",
+  "source": {
+    "clipboard": "from the clipboard",
+    "file": "from {name}",
+    "internal": "Mongrove copy · exact types"
+  },
+  "found": "{count, plural, =0 {No documents found} one {# document found} other {# documents found}}",
+  "validCount": "{count, number} valid",
+  "invalidCount": "{count, number} with errors",
+  "listLabel": "Documents found",
+  "row": {
+    "fields": "{count, plural, one {# field} other {# fields}}",
+    "idKept": "_id kept",
+    "newId": "new _id",
+    "line": "line {line, number}",
+    "invalid": "not valid · skipped",
+    "expand": "Show the document",
+    "collapse": "Hide the document",
+    "showError": "Show the error in the text"
+  },
+  "more": "and {count, number} more",
+  "errorAt": "Line {line, number}, column {column, number}: {message}",
+  "moreErrors": "{count, plural, one {# more error} other {# more errors}}",
+  "idMode": {
+    "label": "Existing _id values",
+    "stop": "Keep them and stop on duplicates",
+    "skip": "Keep them and skip documents that already exist",
+    "replace": "Replace documents that already exist",
+    "generate": "Generate new _id for every document"
+  },
+  "numeric": {
+    "label": "Numeric types",
+    "keep": "Keep as in the text (NumberLong stays Int64)",
+    "int32": "Convert integers to Int32",
+    "int64": "Convert integers to Int64"
+  },
+  "hint": "Accepts arrays, one document per line, or documents separated by spaces or commas.",
+  "cancel": "Cancel",
+  "paste": "{count, plural, =0 {Paste} one {Paste # valid document} other {Paste # valid documents}}",
+  "suggestImport": "{count, number} documents: for this many the Import wizard is better suited.",
+  "tooLarge": "The dropped files are too large to paste: use the Import wizard.",
+  "locked": {
+    "tab": "The tab is read-only: unlock it to paste documents.",
+    "access": "You have read-only access to this connection.",
+    "unlock": "Unlock"
+  },
+  "writing": "Writing {written, number} of {total, number} documents…",
+  "progressLabel": "Documents written",
+  "stop": "Stop",
+  "stopping": "Stopping after the current batch…",
+  "summary": {
+    "title": "Paste finished",
+    "inserted": "{count, plural, one {# document inserted} other {# documents inserted}}",
+    "replaced": "{count, plural, one {# document replaced} other {# documents replaced}}",
+    "skipped": "{count, plural, one {# skipped: its _id already exists} other {# skipped: their _id already exists}}",
+    "failed": "{count, plural, one {# failed} other {# failed}}",
+    "notWritten": "{count, plural, one {# not written} other {# not written}}",
+    "stopped": "Stopped on the first error.",
+    "cancelled": "Stopped before the end.",
+    "failure": "Document {index, number}: {message}",
+    "close": "Close"
+  },
+  "confirmReplace": {
+    "title": "Replace existing documents?",
+    "message": "Documents of {namespace} with the same _id as a pasted document will be replaced. This cannot be undone.",
+    "confirm": "Replace and paste"
+  },
+  "menu": {
+    "paste": "Paste documents"
+  },
+  "errors": {
+    "unclosedBeforeNext": "missing \"}\" before the next document",
+    "unclosedAtEnd": "missing \"}\" at the end of the text",
+    "unexpected": "\"{text}\" is not a document",
+    "duplicateKey": "the key \"{key}\" appears twice",
+    "int32Overflow": "{value} does not fit in Int32",
+    "int64Overflow": "{value} does not fit in Int64",
+    "invalidEjson": "malformed Extended JSON value"
+  },
+  "editor": {
+    "pasted": "{count, plural, one {# field pasted: changes are highlighted} other {# fields pasted: changes are highlighted}}",
+    "notOne": "Paste exactly one document to add or replace its fields.",
+    "invalid": "The pasted text is not a document: {message}",
+    "idKept": "The _id was not changed."
+  }
+}

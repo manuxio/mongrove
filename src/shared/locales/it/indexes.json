@@ -1,0 +1,101 @@
+{
+  "tabTitle": "{collection} · indici",
+  "menu": {
+    "manage": "Gestisci indici"
+  },
+  "tab": {
+    "label": "Indici di {collection}"
+  },
+  "toolbar": {
+    "label": "Indici",
+    "create": "Crea indice…",
+    "createLocked": "La scheda è in sola lettura: sbloccala per creare indici",
+    "refresh": "Aggiorna",
+    "refreshTooltip": "Ricarica gli indici (F5)",
+    "count": "{count, plural, one {# indice} other {# indici}}",
+    "open": "Indici",
+    "openTooltip": "Gestisci gli indici di questa collezione"
+  },
+  "table": {
+    "name": "Nome",
+    "keys": "Chiavi",
+    "options": "Opzioni",
+    "size": "Dimensione",
+    "usage": "Utilizzo",
+    "actions": "Azioni",
+    "partialFilter": "parziale: {filter}",
+    "ops": "{count, plural, one {# operazione} other {# operazioni}}",
+    "since": "dal {date}",
+    "unknown": "—",
+    "sizeUnknown": "La dimensione non è disponibile (privilegi mancanti o collezione shardata che non la riporta).",
+    "usageUnknown": "Le statistiche di utilizzo non sono disponibili (richiedono il privilegio indexStats)."
+  },
+  "badge": {
+    "unique": "univoco",
+    "sparse": "sparse",
+    "ttl": "TTL {seconds, number}s",
+    "partial": "parziale",
+    "hidden": "nascosto",
+    "building": "in costruzione"
+  },
+  "actions": {
+    "hide": "Nascondi",
+    "unhide": "Mostra",
+    "hideTooltip": "Nascondi l'indice al query planner (viene comunque mantenuto)",
+    "unhideTooltip": "Permetti di nuovo al query planner di usare l'indice",
+    "drop": "Elimina…"
+  },
+  "state": {
+    "loading": "Caricamento degli indici…",
+    "errorTitle": "Non è stato possibile caricare gli indici",
+    "retry": "Riprova",
+    "emptyTitle": "Nessun indice",
+    "emptyMessage": "Le viste e le collezioni che non esistono ancora non hanno indici."
+  },
+  "create": {
+    "title": "Crea indice",
+    "keys": "Chiavi",
+    "keysHint": "Un campo per chiave: 1 crescente, -1 decrescente, oppure \"text\", \"2dsphere\", \"2d\", \"hashed\".",
+    "keysPlaceholder": "'{ campo: 1 }'",
+    "name": "Nome",
+    "nameHint": "Lascia vuoto per il nome predefinito (ad esempio status_1_date_-1).",
+    "unique": "Univoco",
+    "uniqueHint": "Rifiuta i documenti con una chiave già usata.",
+    "sparse": "Sparse",
+    "sparseHint": "Indicizza solo i documenti che hanno i campi indicizzati.",
+    "hidden": "Nascosto",
+    "hiddenHint": "Costruisci l'indice ma tienilo nascosto al query planner.",
+    "ttl": "Scadenza (secondi)",
+    "ttlHint": "Indice TTL: i documenti vengono eliminati questo numero di secondi dopo la data nel campo. Lascia vuoto per nessuna scadenza.",
+    "partialFilter": "Filtro parziale",
+    "partialFilterHint": "Indicizza solo i documenti che soddisfano questo filtro. Lascia vuoto per tutti i documenti.",
+    "partialFilterPlaceholder": "'{ status: \"active\" }'",
+    "preview": "Comando",
+    "building": "Costruzione dell'indice…",
+    "cancel": "Annulla",
+    "confirm": "Crea indice"
+  },
+  "drop": {
+    "title": "Elimina indice",
+    "message": "Eliminare l'indice {name} da {namespace}? Le query che lo usano diventeranno più lente.",
+    "confirm": "Elimina indice"
+  },
+  "form": {
+    "keysRequired": "Inserisci almeno una chiave, ad esempio '{ campo: 1 }'.",
+    "keyValueInvalid": "Il valore di {field} deve essere 1, -1 o un tipo di indice come \"text\".",
+    "nameTooLong": "Il nome può avere al massimo {max, number} caratteri.",
+    "ttlInvalid": "Inserisci un numero intero di secondi da 0 a {max, number}.",
+    "ttlSingleField": "Un indice TTL deve avere una sola chiave.",
+    "partialEmpty": "Il filtro parziale deve avere almeno una condizione.",
+    "sparseAndPartial": "Un indice non può essere sparse e parziale allo stesso tempo."
+  },
+  "errors": {
+    "failed": "L'operazione non è riuscita.",
+    "serverMessage": "Messaggio del server",
+    "confirmationRequired": "Digita il nome della collezione per confermare.",
+    "idIndex": "L'indice _id non può essere eliminato né nascosto.",
+    "notFound": "L'indice non esiste più.",
+    "conflict": "Esiste già un indice con lo stesso nome o le stesse chiavi ma con altre opzioni.",
+    "buildFailed": "Non è stato possibile costruire l'indice: alcuni documenti non lo rispettano."
+  }
+}

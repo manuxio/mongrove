@@ -13,9 +13,11 @@ import {
   type ReplaceResult
 } from '@shared/types/documents'
 import type { CollectionRef } from '@shared/types/explorer'
+import type { PasteDocumentsRequest, PasteDocumentsResponse } from '@shared/types/paste'
 import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
 import { toQueryError } from '../query/mongo-errors'
+import { decodePasteDocuments, writePasteBatch } from './paste'
 
 /** Maximum BSON size of a MongoDB document. */
 export const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
@@ -180,6 +182,29 @@ export class DocumentService {
       if (error instanceof MongoServerError) {
         throw new IpcRequestError(writeErrorCode(error), serverMessage(error))
       }
+      throw toQueryError(error)
+    }
+  }
+
+  /**
+   * Writes one batch of pasted documents (features/paste-documents.md). *Replace existing
+   * documents* needs the typed confirmation when the connection asks for it.
+   */
+  async paste(request: PasteDocumentsRequest): Promise<PasteDocumentsResponse> {
+    const documents = decodePasteDocuments(request)
+    if (
+      request.idMode === 'replace' &&
+      (await this.typedConfirmationRequired(request.connectionId)) &&
+      request.confirmName !== request.collection
+    ) {
+      throw new IpcRequestError(
+        DOCUMENT_ERROR_CODES.confirmationRequired,
+        'The collection name must be typed to confirm'
+      )
+    }
+    try {
+      return await writePasteBatch(this.collection(request), documents, request.idMode)
+    } catch (error) {
       throw toQueryError(error)
     }
   }

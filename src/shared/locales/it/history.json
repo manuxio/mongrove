@@ -1,0 +1,141 @@
+{
+  "panel": {
+    "title": "Cronologia query",
+    "close": "Chiudi la cronologia query",
+    "hint": "Ctrl+H tiene questo pannello aperto accanto al tuo lavoro",
+    "follow": "Segui la scheda attiva",
+    "contextCollection": "{collection} in {database}",
+    "contextDatabase": "Database {database}",
+    "list": "Voci della cronologia"
+  },
+  "scope": {
+    "label": "Ambito",
+    "collection": "Collezione",
+    "database": "Database",
+    "connection": "Connessione",
+    "all": "Tutte"
+  },
+  "search": {
+    "label": "Cerca nelle query",
+    "placeholder": "Cerca nelle query"
+  },
+  "filters": {
+    "label": "Filtri",
+    "all": "Tutte · {count, number}",
+    "type": "{name} · {count, number}",
+    "saved": "Salvate",
+    "errors": "Errori",
+    "slow": "Più lente di 1 s",
+    "date": {
+      "label": "Data",
+      "any": "Qualsiasi data",
+      "today": "Oggi",
+      "week": "Ultimi 7 giorni",
+      "month": "Ultimi 30 giorni"
+    },
+    "environment": {
+      "label": "Ambiente",
+      "all": "Qualsiasi ambiente"
+    },
+    "outcome": {
+      "label": "Esito",
+      "all": "Qualsiasi esito",
+      "success": "Riuscite",
+      "error": "Errori"
+    }
+  },
+  "type": {
+    "find": "Find",
+    "count": "Count",
+    "explain": "Explain",
+    "aggregate": "Aggregazione",
+    "shell": "SmartShell",
+    "bulk": "Modifica di massa",
+    "export": "Esportazione",
+    "import": "Importazione"
+  },
+  "day": {
+    "today": "Oggi",
+    "yesterday": "Ieri"
+  },
+  "entry": {
+    "error": "Errore",
+    "durationMs": "{ms, number} ms",
+    "durationS": "{seconds, number} s",
+    "documents": "{count, plural, one {# documento} other {# documenti}}",
+    "documentsMore": "{count, number}+ documenti",
+    "open": "Apri",
+    "openTooltip": "Apri in questa scheda se è sulla stessa collezione, altrimenti in una nuova scheda, ed esegui",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "copyFailed": "Copia non riuscita",
+    "star": "Salva tra le query salvate",
+    "unstar": "Rimuovi dalle query salvate",
+    "savedAs": "Salvata come “{name}”",
+    "more": "Altre azioni",
+    "openCurrent": "Apri nella scheda corrente",
+    "openNew": "Apri in una nuova scheda",
+    "openOn": "Apri su un'altra connessione",
+    "noOtherConnections": "Nessun'altra connessione aperta",
+    "addNote": "Aggiungi nota…",
+    "editNote": "Modifica nota…",
+    "delete": "Elimina voce"
+  },
+  "empty": {
+    "title": "Ancora nessuna query",
+    "message": "Le query eseguite compaiono qui, anche quelle non riuscite.",
+    "noMatchTitle": "Nessuna query corrispondente",
+    "noMatchMessage": "Cambia l'ambito, la ricerca o i filtri."
+  },
+  "note": {
+    "title": "Nota",
+    "label": "Nota su questa query",
+    "save": "Salva",
+    "cancel": "Annulla"
+  },
+  "unstar": {
+    "title": "Rimuovere dalle query salvate?",
+    "message": "“{name}” viene eliminata dalle query salvate. La voce della cronologia resta.",
+    "confirm": "Rimuovi"
+  },
+  "clear": {
+    "button": "Svuota cronologia…",
+    "title": "Svuotare la cronologia query?",
+    "message": "Tutte le voci vengono eliminate, in ogni finestra. Le query salvate restano.",
+    "confirm": "Svuota cronologia"
+  },
+  "export": {
+    "button": "Esporta"
+  },
+  "import": {
+    "button": "Importa",
+    "done": "{imported, plural, one {# voce importata} other {# voci importate}}, {skipped, plural, =0 {nessuna saltata} one {# saltata} other {# saltate}}",
+    "invalid": "Questo file non è un'esportazione della cronologia di Mongrove.",
+    "failed": "Non è stato possibile importare la cronologia."
+  },
+  "toolbar": {
+    "history": "Cronologia",
+    "historyTooltip": "Cronologia query di questa collezione (Ctrl+H)"
+  },
+  "recent": {
+    "button": "Query recenti su questa collezione (Alt+↑ / Alt+↓)",
+    "title": "Query recenti",
+    "empty": "Ancora nessuna query eseguita su questa collezione",
+    "showAll": "Mostra la cronologia query"
+  },
+  "start": {
+    "title": "Ultime query su {connection}",
+    "showAll": "Mostra tutte"
+  },
+  "tree": {
+    "showHistory": "Mostra cronologia",
+    "openHistory": "Apri la cronologia della collezione"
+  },
+  "settings": {
+    "limit": {
+      "label": "Cronologia query",
+      "hint": "Voci conservate, dalla più recente; le più vecchie vengono eliminate",
+      "option": "{count, plural, one {# query} other {# query}}"
+    }
+  }
+}

@@ -51,7 +51,7 @@ Maintainers update `status` and `since` when they merge and release.
 
 | Feature | Status | Area |
 |---|---|---|
-| [Paste documents](paste-documents.md) | accepted | documents |
+| [Paste documents](paste-documents.md) | implemented | documents |
 | [MCP server](mcp-server.md) | accepted | mcp |
 | [Connections, explorer tree and collection queries](connections-and-querying.md) | implemented | connections |
 | [Settings window and accent colour](settings.md) | implemented | settings |
@@ -60,3 +60,9 @@ Maintainers update `status` and `since` when they merge and release.
 | [Server mode (Docker / Kubernetes)](server-mode.md) | accepted | other |
 | [Document editing](document-editing.md) | implemented | documents |
 | [Query code in driver languages](query-code-languages.md) | implemented | query |
+| [Query history](query-history.md) | implemented | history |
+| [Saved queries and default query](saved-queries.md) | implemented | query |
+| [Indexes](indexes.md) | implemented | explorer |
+| [Field name autocompletion](field-autocompletion.md) | implemented | query |
+| [Databases and collections](database-management.md) | implemented | explorer |
+| [Bulk changes with preview and typed confirmation](bulk-changes.md) | implemented | documents |

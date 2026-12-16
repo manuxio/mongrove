@@ -25,6 +25,36 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.app.getInfo]: undefined,
   [IPC.settings.get]: undefined,
   [IPC.settings.set]: { theme: 'dark' },
+  [IPC.history.list]: undefined,
+  [IPC.history.add]: {
+    type: 'find',
+    connectionId: CONNECTION_ID,
+    connectionName: 'Test',
+    environment: 'none',
+    database: 'db',
+    collection: 'c',
+    query,
+    text: null,
+    durationMs: 1,
+    resultCount: 0,
+    hasMore: false,
+    outcome: 'success',
+    error: null
+  },
+  [IPC.history.update]: { id: 'missing', note: 'n' },
+  [IPC.history.remove]: { ids: ['missing'] },
+  [IPC.history.clear]: undefined,
+  [IPC.history.import]: { entries: [] },
+  [IPC.library.get]: undefined,
+  [IPC.library.save]: {
+    name: 'Saved',
+    scope: 'collection',
+    database: 'db',
+    collection: 'c',
+    query
+  },
+  [IPC.library.delete]: { id: 'missing' },
+  [IPC.library.setDefault]: { database: 'db', collection: 'c', query: null },
   [IPC.dialog.openFile]: { kind: 'pem' },
   [IPC.connections.list]: undefined,
   [IPC.connections.save]: { config: connectionConfig('new-conn', 27017), secrets: {} },
@@ -40,6 +70,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.explorer.databaseContents]: { connectionId: CONNECTION_ID, database: 'db' },
   [IPC.explorer.listIndexes]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
   [IPC.explorer.estimatedCount]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
+  [IPC.schema.sample]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
   [IPC.windows.current]: undefined,
   [IPC.windows.open]: {},
   [IPC.windows.tabMoved]: { sourceWindowId: 1, tabId: 't1' },
@@ -109,6 +140,84 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     database: 'db',
     collection: 'c',
     ids: [{ $numberInt: '1' }]
+  },
+  [IPC.documents.paste]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    documents: [{ a: { $numberInt: '1' } }],
+    idMode: 'skip'
+  },
+  [IPC.bulk.preview]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    kind: 'delete',
+    filter: '{}'
+  },
+  [IPC.bulk.update]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    filter: '{}',
+    update: '{ $set: { a: 1 } }'
+  },
+  [IPC.bulk.delete]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    filter: '{}'
+  },
+  [IPC.bulk.cancel]: { operationId: 'op' },
+  [IPC.databaseAdmin.createCollection]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    kind: 'collection'
+  },
+  [IPC.databaseAdmin.dropDatabase]: { connectionId: CONNECTION_ID, database: 'db' },
+  [IPC.databaseAdmin.dropCollection]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c'
+  },
+  [IPC.databaseAdmin.renameCollection]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    newName: 'd'
+  },
+  [IPC.databaseAdmin.collectionOptions]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c'
+  },
+  [IPC.databaseAdmin.setValidation]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    validator: {},
+    validationLevel: 'strict',
+    validationAction: 'error'
+  },
+  [IPC.indexes.list]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
+  [IPC.indexes.create]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    keys: { a: { $numberInt: '1' } },
+    options: {}
+  },
+  [IPC.indexes.drop]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c', name: 'a_1' },
+  [IPC.indexes.setHidden]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    name: 'a_1',
+    hidden: true
   },
   [IPC.mcp.status]: undefined,
   [IPC.mcp.listTokens]: undefined,
@@ -211,6 +320,33 @@ describe('CHANNEL_POLICY', () => {
 
   it('needs write access for the documents channels', () => {
     for (const channel of Object.values(IPC.documents)) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+    }
+  })
+
+  it('needs write access for the bulk changes (cancel: the user own operations)', () => {
+    for (const channel of [IPC.bulk.preview, IPC.bulk.update, IPC.bulk.delete]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+    }
+    expect(CHANNEL_POLICY[IPC.bulk.cancel]).toBe('user')
+  })
+
+  it('needs write access for database and collection changes', () => {
+    for (const channel of Object.values(IPC.databaseAdmin)) {
+      const policy = CHANNEL_POLICY[channel]
+      const expected = channel === IPC.databaseAdmin.collectionOptions ? 'read' : 'write'
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe(expected)
+    }
+  })
+})
+
+describe('indexes channels', () => {
+  it('needs read access to list and write access to change indexes', () => {
+    const list = CHANNEL_POLICY[IPC.indexes.list]
+    expect(isConnectionPolicy(list) && list.connection).toBe('read')
+    for (const channel of [IPC.indexes.create, IPC.indexes.drop, IPC.indexes.setHidden]) {
       const policy = CHANNEL_POLICY[channel]
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
     }

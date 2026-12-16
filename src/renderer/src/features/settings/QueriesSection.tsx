@@ -11,6 +11,7 @@ import { COPY_FORMATS } from '@shared/types/documents'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { RowSelect } from './RowSelect'
 import { SettingRow, SettingsSection } from './SettingRow'
+import { HistoryLimitSetting } from '../history/HistoryLimitSetting'
 
 interface SectionProps {
   settings: Settings
@@ -112,6 +113,7 @@ export function QueriesSection({ settings, update }: SectionProps): React.JSX.El
           />
         )}
       </SettingRow>
+      <HistoryLimitSetting settings={settings} update={update} />
     </SettingsSection>
   )
 }

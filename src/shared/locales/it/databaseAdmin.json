@@ -1,0 +1,103 @@
+{
+  "menu": {
+    "createDatabase": "Crea database…",
+    "createCollection": "Crea collection…",
+    "dropDatabase": "Elimina database…",
+    "renameCollection": "Rinomina collection…",
+    "validation": "Regole di validazione…",
+    "dropCollection": "Elimina collection…",
+    "dropView": "Elimina vista…",
+    "unlock": "Sblocca le modifiche ai database",
+    "lock": "Blocca le modifiche ai database",
+    "noAccess": "Accesso in sola lettura: nessuna modifica ai database"
+  },
+  "actions": {
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "create": "Crea",
+    "save": "Salva"
+  },
+  "create": {
+    "databaseTitle": "Crea database",
+    "collectionTitle": "Crea collection",
+    "databaseName": "Nome del database",
+    "databaseHint": "MongoDB crea un database insieme alla sua prima collection.",
+    "firstCollectionName": "Nome della prima collection",
+    "collectionName": "Nome",
+    "kind": "Tipo",
+    "kinds": {
+      "collection": "Collection",
+      "capped": "Collection capped",
+      "view": "Vista"
+    },
+    "size": "Dimensione massima (byte)",
+    "sizeHint": "Obbligatoria. Oltre questa dimensione vengono rimossi i documenti più vecchi.",
+    "max": "Numero massimo di documenti",
+    "maxHint": "Facoltativo.",
+    "positiveInteger": "Inserisci un numero intero maggiore di 0.",
+    "viewOn": "Collection o vista di origine",
+    "pipeline": "Pipeline",
+    "pipelineHint": "Un array di stage di aggregazione in sintassi shell, ad es. ['{ $match: { status: \"active\" } }'].",
+    "withValidation": "Regole di validazione",
+    "withValidationHint": "Rifiuta o segnala i documenti che non rispettano un validatore."
+  },
+  "drop": {
+    "databaseTitle": "Eliminare il database?",
+    "collectionTitle": "Eliminare la collection?",
+    "viewTitle": "Eliminare la vista?",
+    "databaseMessage": "Il database {database} di {connection} verrà eliminato con tutte le sue collection e i suoi documenti. L'operazione non si può annullare.",
+    "collectionMessage": "La collection {namespace} verrà eliminata con i suoi documenti e i suoi indici. L'operazione non si può annullare.",
+    "viewMessage": "La vista {namespace} verrà eliminata. La collection di origine non cambia.",
+    "tabsNote": "Le schede di query aperte su di essa verranno chiuse e le loro modifiche non salvate scartate.",
+    "typeToConfirm": "Digita {name} per confermare",
+    "confirm": "Elimina"
+  },
+  "rename": {
+    "title": "Rinomina collection",
+    "newName": "Nuovo nome",
+    "dropTarget": "Sostituisci una collection esistente con questo nome",
+    "dropTargetHint": "La collection esistente e i suoi documenti verranno eliminati. L'operazione non si può annullare.",
+    "tabsNote": "Le schede di query aperte su questa collection passeranno al nuovo nome.",
+    "confirm": "Rinomina"
+  },
+  "validation": {
+    "title": "Regole di validazione",
+    "hint": "Si applicano da ora a inserimenti e aggiornamenti; i documenti esistenti non vengono controllati. Un documento vuoto rimuove le regole.",
+    "loading": "Caricamento delle regole attuali…",
+    "validator": "Validatore",
+    "validatorHint": "Un documento di query o '{ $jsonSchema: { … } }' in sintassi shell.",
+    "level": "Livello di validazione",
+    "levels": {
+      "off": "Disattivato",
+      "strict": "Rigoroso: ogni inserimento e aggiornamento",
+      "moderate": "Moderato: solo i documenti già conformi"
+    },
+    "action": "Azione di validazione",
+    "actions": {
+      "error": "Errore: rifiuta la scrittura",
+      "warn": "Avviso: scrive e registra un avviso"
+    },
+    "noAccess": "Accesso in sola lettura: le regole non si possono modificare.",
+    "locked": "Questa connessione si apre in sola lettura: sblocca le modifiche ai database dall'albero per modificare le regole."
+  },
+  "unlock": {
+    "title": "Sbloccare le modifiche ai database?",
+    "message": "{connection} è una connessione di produzione. Da ora i database e le collection si potranno creare, rinominare ed eliminare dall'albero fino alla disconnessione.",
+    "confirm": "Sblocca le modifiche"
+  },
+  "errors": {
+    "nameEmpty": "Inserisci un nome.",
+    "nameInvalidChars": "Il nome contiene un carattere che MongoDB non consente qui.",
+    "nameTooLong": "Il nome è troppo lungo.",
+    "nameSystem": "I nomi che iniziano con \"system.\" sono riservati a MongoDB.",
+    "protectedDatabase": "I database admin, config e local non si possono eliminare.",
+    "confirmationRequired": "Digita il nome per confermare.",
+    "alreadyExists": "Esiste già una collection o una vista con questo nome.",
+    "notFound": "La collection non esiste più.",
+    "sameName": "Il nuovo nome è uguale a quello attuale.",
+    "invalidOptions": "Queste opzioni non sono adatte a questo tipo di collection.",
+    "pipelineNotArray": "La pipeline deve essere un array di stage, ad es. ['{ $match: { … } }'].",
+    "withServerMessage": "{error} {message}",
+    "atPosition": "{error} (riga {line}, colonna {column})"
+  }
+}

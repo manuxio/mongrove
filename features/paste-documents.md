@@ -1,7 +1,7 @@
 ---
 title: Paste documents
 slug: paste-documents
-status: accepted
+status: implemented
 area: documents
 authors: ["@mongrove-maintainers"]
 created: 2026-12-14
@@ -107,10 +107,30 @@ Option *Numeric types*:
 
 ## Implementation notes
 
-- `src/main/services/documents/paste-parser.ts`: splits the text into documents and parses
-  each one; returns documents plus errors with positions.
-- `src/main/services/documents/paste.ts`: writing in batches as a cancellable job.
-- Renderer: `features/documents/PasteDialog.tsx`.
+- `src/shared/documents/paste-parser.ts`: splits the text into documents (a scanner that
+  knows strings, comments and regular expressions) and parses each one: strict JSON /
+  Extended JSON by a hand-written fast path, shell syntax through `parseShellField`
+  (ejson-shell-parser in Strict mode, never `eval`). Bare numbers are rewritten into explicit
+  helpers before evaluation, so integers beyond 2^53 keep every digit. Shared, so the dialog
+  re-parses live in the renderer.
+- `src/main/services/documents/paste.ts` (`DocumentService.paste`, channel
+  `documents:paste`): writes **one batch** (`insertMany` / `bulkWrite`, `ordered: false`;
+  `ordered: true` for *stop on duplicates*) and returns inserted / replaced / skipped /
+  failed. Typed confirmation of *Replace* is checked in main too.
+- The renderer drives the batches (`features/documents/paste/paste-write.ts`): one request
+  per 1,000 documents, progress after each, *Stop* between two batches. This works the same
+  over Electron IPC and the server-mode socket and needs no job registry in main.
+- Renderer: `features/documents/paste/` (`PasteDialog.tsx`, mounted once by
+  `PasteDialogHost` in `App.tsx`; `paste-events.ts` for Ctrl+V and dropped files;
+  `editor-paste.ts` for the document editor).
+- Errors are listed under the text with line and column; clicking a document in the list
+  selects its text in the editor (the text field has no inline underline yet).
+- Dropped files: `.json`, `.jsonl`, `.ndjson`, `.txt` (or any `text/*` type), up to 64 MiB in
+  total; several files are joined.
+- From the tree there is no tab lock: the connection's *open read-only* default applies and
+  *Unlock* lifts it for that paste only.
+- Paste into the document editor: Ctrl+V in the *Fields* tab (outside an input) with exactly
+  one document adds or replaces its top-level fields; an existing document keeps its `_id`.
 
 ## Tests
 
@@ -128,3 +148,4 @@ Option *Numeric types*:
 
 - 2026-12-14 — first version (@mongrove-maintainers)
 - 2026-12-14 — *Numeric types* option described, aligned with PROJECT.md §23 (@mongrove-maintainers)
+- 2026-12-16 — implemented: tolerant parser, preview dialog, batched writes with progress, stop and summary, file drop, paste into the document editor (@manuxio)

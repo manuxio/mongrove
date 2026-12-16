@@ -17,11 +17,20 @@ import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { DatabaseIcon } from '../../components/ui/icons'
 import { useConnectionsStore, useOpenConnections } from '../connections/store'
+import {
+  dropFiles,
+  draggingFiles,
+  handlePasteEvent,
+  pasteFromClipboard
+} from '../documents/paste/paste-events'
 import { useTabsStore } from '../tabs/store'
 import { useExplorerStore } from './store'
 import { buildTree, flattenTree, type TreeNode, type TreeRow } from './tree-model'
 import { TREE_SIZES, TreeRowView } from './TreeRowView'
 import { copyText } from '@renderer/lib/clipboard'
+import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
+import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
+import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -29,6 +38,18 @@ const isNodeRow = (row: TreeRow | undefined): row is NodeRow => row?.type === 'n
 
 function openCollection(node: TreeNode): void {
   if (node.kind === 'collection') useTabsStore.getState().openQueryTab(node.ref)
+  // The Indexes node and its indexes open the index management (features/indexes.md).
+  else if (node.kind === 'indexes' || node.kind === 'index') {
+    useTabsStore.getState().openIndexesTab(node.ref)
+  }
+  // The Collection history node opens the history panel (features/query-history.md).
+  else if (node.kind === 'history') showNodeHistory(node)
+}
+
+/** Nodes whose menu offers *Manage indexes* (views have no indexes). */
+function hasIndexes(node: TreeNode): boolean {
+  if (node.kind === 'collection') return node.collectionType !== 'view'
+  return node.kind === 'indexes' || node.kind === 'index'
 }
 
 /**
@@ -177,8 +198,9 @@ export function ExplorerTree(): React.JSX.Element {
         }
         break
       case 'Enter':
-        if (row?.node.kind === 'collection') openCollection(row.node)
-        else if (row?.expandable) setExpanded(row.node.id, !row.expanded)
+        if (row?.node.kind === 'collection' || row?.node.kind === 'history') {
+          openCollection(row.node)
+        } else if (row?.expandable) setExpanded(row.node.id, !row.expanded)
         break
       case 'F5':
         // F5 refreshes the selected node only while the focus is in the tree (§2, §4).
@@ -207,6 +229,27 @@ export function ExplorerTree(): React.JSX.Element {
     setMenuNode(row.node)
   }
 
+  // Paste documents (features/paste-documents.md): Ctrl+V on the selected collection, or
+  // files dropped on a collection row.
+  const collectionAt = (e: { target: EventTarget }): TreeNode | null => {
+    const id = (e.target as Element).closest<HTMLElement>('[data-node-id]')?.dataset['nodeId']
+    const row = id ? rows.find((r) => isNodeRow(r) && r.node.id === id) : undefined
+    return isNodeRow(row) && row.node.kind === 'collection' ? row.node : null
+  }
+  const onPaste = (e: React.ClipboardEvent<HTMLDivElement>): void => {
+    if (selectedNode?.kind === 'collection') handlePasteEvent(e, selectedNode.ref)
+  }
+  const onDragOver = (e: React.DragEvent<HTMLDivElement>): void => {
+    if (draggingFiles(e) && collectionAt(e)) e.preventDefault()
+  }
+  const onDrop = (e: React.DragEvent<HTMLDivElement>): void => {
+    const node = draggingFiles(e) ? collectionAt(e) : null
+    if (node?.kind !== 'collection') return
+    e.preventDefault()
+    select(node.id)
+    void dropFiles(e, node.ref)
+  }
+
   if (openConnections.length === 0) {
     return (
       <EmptyState icon={<DatabaseIcon />} title={t('emptyTitle')} message={t('emptyMessage')}>
@@ -228,6 +271,9 @@ export function ExplorerTree(): React.JSX.Element {
           aria-activedescendant={selectedNode ? domIdOf(selectedNode.id) : undefined}
           onKeyDown={onKeyDown}
           onContextMenu={onContextMenu}
+          onPaste={onPaste}
+          onDragOver={onDragOver}
+          onDrop={onDrop}
           // Keyboard focus shows on the selected row (TreeRowView); on the panel only when
           // no row is selected.
           className={`group h-full overflow-x-hidden overflow-y-auto pb-2 focus-visible:outline-offset-[-2px] ${selectedNode ? 'focus-visible:outline-none' : ''} ${size.text}`}
@@ -270,6 +316,7 @@ export function ExplorerTree(): React.JSX.Element {
       <ContextMenu.Portal>
         {menuNode && <TreeContextMenu node={menuNode} onRefresh={refresh} />}
       </ContextMenu.Portal>
+      <DatabaseAdminDialogs />
     </ContextMenu.Root>
   )
 }
@@ -289,9 +336,23 @@ function TreeContextMenu({
           {t('menu.open')}
         </ContextMenu.Item>
       )}
+      {node.kind === 'collection' && (
+        <ContextMenu.Item className={MENU_ITEM} onSelect={() => void pasteFromClipboard(node.ref)}>
+          {t('paste:menu.paste')}
+        </ContextMenu.Item>
+      )}
+      {hasIndexes(node) && 'ref' in node && (
+        <ContextMenu.Item
+          className={MENU_ITEM}
+          onSelect={() => useTabsStore.getState().openIndexesTab(node.ref)}
+        >
+          {t('indexes:menu.manage')}
+        </ContextMenu.Item>
+      )}
       <ContextMenu.Item className={MENU_ITEM} onSelect={() => onRefresh(node)}>
         {t('menu.refresh')}
       </ContextMenu.Item>
+      <ShowHistoryMenuItem node={node} />
       {node.name !== '' && (
         <ContextMenu.Item
           className={MENU_ITEM}
@@ -300,6 +361,7 @@ function TreeContextMenu({
           {t('menu.copyName')}
         </ContextMenu.Item>
       )}
+      <DatabaseAdminMenuItems node={node} />
       {node.kind === 'connection' && (
         <>
           <ContextMenu.Separator className={MENU_SEPARATOR} />

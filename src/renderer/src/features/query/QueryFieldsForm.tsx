@@ -5,11 +5,18 @@ import { Input } from '@renderer/components/ui/Input'
 import { ShellField } from './ShellField'
 import type { QueryFields } from './state'
 import type { FieldValidation } from './use-query-controller'
+import type { CollectionRef } from '@shared/types/explorer'
 
 interface QueryFieldsFormProps {
   fields: QueryFields
   validation: FieldValidation
   onChange: (patch: Partial<QueryFields>) => void
+  /** Collection queried: enables field-name autocompletion. */
+  target?: CollectionRef
+  /** Next to the Query field: the recent-queries menu (features/query-history.md). */
+  queryAddon?: React.ReactNode
+  /** Alt+↑ (1, older) / Alt+↓ (-1, newer) through the history; false when nothing further. */
+  onHistoryStep?: (direction: 1 | -1) => boolean
 }
 
 const EMPTY_DOCUMENT_PLACEHOLDER = '{}'
@@ -18,14 +25,26 @@ const EMPTY_DOCUMENT_PLACEHOLDER = '{}'
 export function QueryFieldsForm({
   fields,
   validation,
-  onChange
+  onChange,
+  target,
+  queryAddon,
+  onHistoryStep
 }: QueryFieldsFormProps): React.JSX.Element {
   const { t } = useTranslation('query')
   const id = useId()
 
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (!onHistoryStep || event.defaultPrevented) return
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    event.preventDefault()
+    onHistoryStep(event.key === 'ArrowUp' ? 1 : -1)
+  }
+
   return (
     <div
       role="group"
+      onKeyDown={onKeyDown}
       aria-label={t('fields.label')}
       className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 lg:grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)]"
     >
@@ -37,6 +56,8 @@ export function QueryFieldsForm({
           onChange={(filter) => onChange({ filter })}
           validation={validation.filter}
           placeholder={EMPTY_DOCUMENT_PLACEHOLDER}
+          completion={target && { target, kind: 'filter' }}
+          addon={queryAddon}
         />
       </div>
       <ShellField
@@ -46,6 +67,7 @@ export function QueryFieldsForm({
         onChange={(projection) => onChange({ projection })}
         validation={validation.projection}
         placeholder={EMPTY_DOCUMENT_PLACEHOLDER}
+        completion={target && { target, kind: 'projection' }}
       />
       <ShellField
         id={`${id}-sort`}
@@ -54,6 +76,7 @@ export function QueryFieldsForm({
         onChange={(sort) => onChange({ sort })}
         validation={validation.sort}
         placeholder={EMPTY_DOCUMENT_PLACEHOLDER}
+        completion={target && { target, kind: 'sort' }}
       />
       <NumberField
         id={`${id}-skip`}
