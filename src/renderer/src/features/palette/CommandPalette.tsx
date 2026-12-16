@@ -10,6 +10,7 @@ import { useExplorerStore } from '../explorer/store'
 import { useHistoryStore } from '../history/history-store'
 import { openQuery } from '../history/reopen'
 import { useTabsStore } from '../tabs/store'
+import { isNoCollectionTab } from '../tabs/types'
 import { moveActive, rankItems } from './palette-model'
 import { collectionItems, historyItems, type AnyPaletteItem, type TabItem } from './palette-sources'
 import { isPaletteShortcut, usePaletteStore } from './palette-store'
@@ -66,7 +67,7 @@ function close(): void {
 }
 
 function useTabItems(): TabItem[] {
-  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell'])
+  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell', 'serverStatus'])
   const { tabs, activeTabId } = useTabsStore(
     useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId }))
   )
@@ -76,12 +77,16 @@ function useTabItems(): TabItem[] {
     const label =
       tab.kind === 'shell'
         ? t('shell:tabTitle', { connection: connectionName })
-        : tab.kind === 'indexes'
-          ? t('indexes:tabTitle', { collection: tab.collection })
-          : tab.kind === 'aggregation'
-            ? t('aggregation:tabTitle', { collection: tab.collection })
-            : tab.collection
-    const place = tab.kind === 'shell' ? tab.database : `${tab.database}.${tab.collection}`
+        : tab.kind === 'serverStatus'
+          ? t('serverStatus:tabTitle', { connection: connectionName })
+          : tab.kind === 'profiler'
+            ? t('serverStatus:profiler.tabTitle', { database: tab.database })
+            : tab.kind === 'indexes'
+              ? t('indexes:tabTitle', { collection: tab.collection })
+              : tab.kind === 'aggregation'
+                ? t('aggregation:tabTitle', { collection: tab.collection })
+                : tab.collection
+    const place = isNoCollectionTab(tab) ? tab.database : `${tab.database}.${tab.collection}`
     return {
       id: `tab:${tab.id}`,
       kind: 'tab',

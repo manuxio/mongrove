@@ -41,7 +41,9 @@
     "settings": "Open settings",
     "mcp": "MCP",
     "administration": "Administration",
-    "openShell": "Open SmartShell"
+    "openShell": "Open SmartShell",
+    "serverStatus": "Server status: {connection}",
+    "profiler": "Profiler and slow queries: {database}"
   },
   "shortcut": {
     "runQuery": "Ctrl+Enter",

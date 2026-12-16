@@ -11,7 +11,7 @@ const SEPARATOR = '›'
  * SmartShell tab shows `› database › SmartShell`.
  */
 export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
-  const { t } = useTranslation('tabs')
+  const { t } = useTranslation(['tabs', 'serverStatus'])
   const connection = useSavedConnection(tab.connectionId)
   const address = connection ? connectionHostSummary(connection.config) : ''
 
@@ -33,7 +33,13 @@ export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
         <li className="break-all">{tab.database}</li>
         <li aria-hidden="true">{SEPARATOR}</li>
         <li aria-current="page" className="font-semibold break-all text-fg">
-          {tab.kind === 'shell' ? t('breadcrumb.shell') : tab.collection}
+          {tab.kind === 'shell'
+            ? t('breadcrumb.shell')
+            : tab.kind === 'serverStatus'
+              ? t('serverStatus:breadcrumb')
+              : tab.kind === 'profiler'
+                ? t('serverStatus:profiler.breadcrumb')
+                : tab.collection}
         </li>
       </ol>
     </nav>

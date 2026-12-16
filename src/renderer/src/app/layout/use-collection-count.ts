@@ -21,7 +21,7 @@ export function useCollectionCount(): CollectionCount | null {
 
   // A SmartShell tab has no collection: no count.
   const ref: CollectionRef | null =
-    tab && tab.kind !== 'shell'
+    tab && tab.kind !== 'shell' && tab.kind !== 'serverStatus' && tab.kind !== 'profiler'
       ? { connectionId: tab.connectionId, database: tab.database, collection: tab.collection }
       : null
   const key = ref ? `${ref.connectionId}\u001f${ref.database}\u001f${ref.collection}` : null

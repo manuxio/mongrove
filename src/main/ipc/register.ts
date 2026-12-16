@@ -22,6 +22,7 @@ import type { SchemaService } from '../services/schema/schema-service'
 import { registerIndexesIpc } from './indexes'
 import type { IndexService } from '../services/indexes/index-service'
 import { registerQueryIpc } from './query'
+import { registerServerStatusIpc, type ServerStatusIpcServices } from './server-status'
 import { registerHistoryLibraryIpc, type HistoryLibraryDependencies } from './history-library'
 import type { Broadcaster, IpcRegistrar } from './handler'
 import { registerSessionIpc, type SessionStore } from './session'
@@ -45,6 +46,8 @@ export interface IpcDependencies {
   aggregationService?: AggregationService
   databaseAdminService?: DatabaseAdminService
   indexService?: IndexService
+  /** Server status, current operations and profiler (features/server-status.md). */
+  serverStatus?: ServerStatusIpcServices
   windows?: WindowRegistry
   sessions?: SessionStore
   /** Query history and saved queries (features/query-history.md, saved-queries.md). */
@@ -86,6 +89,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     registerDatabaseAdminIpc(deps.registrar, deps.databaseAdminService)
   }
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
+  if (deps.serverStatus) registerServerStatusIpc(deps.registrar, deps.serverStatus)
   if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
   if (deps.historyLibrary) {
     unsubscribers.push(

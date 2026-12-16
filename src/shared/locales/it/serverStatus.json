@@ -1,0 +1,206 @@
+{
+  "treeNode": "Stato del server",
+  "tabTitle": "Stato del server: {connection}",
+  "tabTooltip": "{connection} › stato del server",
+  "breadcrumb": "Stato del server",
+  "menu": {
+    "open": "Stato del server",
+    "profiler": "Profiler e query lente"
+  },
+  "tab": {
+    "label": "Stato del server di {connection}"
+  },
+  "state": {
+    "loading": "Caricamento dello stato del server…"
+  },
+  "toolbar": {
+    "label": "Azioni dello stato del server",
+    "refresh": "Aggiorna",
+    "raw": "serverStatus completo",
+    "interval": "Intervallo di aggiornamento automatico",
+    "every": "Aggiorna ogni {seconds} s",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "updatedAgo": "Aggiornato {seconds, plural, =0 {ora} one {# s fa} other {# s fa}}",
+    "pausedAgo": "In pausa · aggiornato {seconds, plural, =0 {ora} one {# s fa} other {# s fa}}"
+  },
+  "header": {
+    "version": "MongoDB {version}",
+    "replicaSet": "replica set {name}",
+    "topology": {
+      "standalone": "standalone",
+      "replicaSet": "replica set",
+      "sharded": "cluster sharded (mongos)"
+    },
+    "uptime": "attivo da {days, plural, =0 {} other {# g }}{hours} h {minutes} min"
+  },
+  "health": {
+    "healthy": "In salute",
+    "warning": "Attenzione",
+    "critical": "Critico"
+  },
+  "indicators": {
+    "none": "–",
+    "connections": "Connessioni",
+    "available": "{available, number} disponibili",
+    "availableActive": "{available, number} disponibili · {active, number} attive",
+    "opsPerSecond": "Operazioni al secondo",
+    "peak": "picco {peak, number} negli ultimi 15 min",
+    "waiting": "Misurate dal prossimo aggiornamento",
+    "memory": "Memoria (residente)",
+    "cacheMeter": "Uso della cache WiredTiger",
+    "cache": "Cache WiredTiger {used} di {max}",
+    "network": "Rete in entrata / uscita",
+    "networkValue": "{in} / {out}",
+    "perSecond": "al secondo"
+  },
+  "chart": {
+    "title": "Operazioni al secondo · ultimi 15 minuti",
+    "legend": "Tipi di operazione",
+    "waiting": "Il grafico parte dopo il secondo aggiornamento.",
+    "now": "ora",
+    "description": "Operazioni al secondo per tipo negli ultimi 15 minuti; ora {total} al secondo in totale.",
+    "type": {
+      "query": "query",
+      "insert": "insert",
+      "update": "update",
+      "delete": "delete",
+      "getmore": "getmore",
+      "command": "command"
+    }
+  },
+  "replica": {
+    "title": "Membri del replica set",
+    "titleWithName": "Membri del replica set · {name}",
+    "member": "Membro",
+    "state": "Stato",
+    "lag": "Ritardo",
+    "ping": "Ping",
+    "self": "(questo server)",
+    "down": "{state} · non raggiungibile",
+    "seconds": "{seconds} s",
+    "ms": "{ms} ms"
+  },
+  "ops": {
+    "title": "Operazioni in corso",
+    "count": "{shown, plural, one {# mostrata} other {# mostrate}} su {total, number}",
+    "opid": "ID op",
+    "type": "Tipo",
+    "namespace": "Namespace",
+    "running": "In corso da",
+    "plan": "Piano",
+    "client": "Client",
+    "action": "Azione",
+    "seconds": "{seconds} s",
+    "details": "Dettagli",
+    "detailsOf": "Dettagli dell'operazione {opid}",
+    "kill": "Termina",
+    "killOf": "Termina l'operazione {opid}",
+    "killPending": "Terminazione…",
+    "killLocked": "La scheda è in sola lettura: sbloccala per terminare le operazioni",
+    "loading": "Caricamento delle operazioni in corso…",
+    "empty": "Nessuna operazione in corso.",
+    "noMatch": "Nessuna operazione corrisponde ai filtri.",
+    "ownOnly": "Sono elencate solo le tue operazioni: questo utente MongoDB non può vedere le altre (privilegio inprog)."
+  },
+  "filters": {
+    "minSecs": "Durata minima",
+    "anyDuration": "Qualsiasi durata",
+    "slowerThan": "Solo più lente di {seconds} s",
+    "type": "Tipo di operazione",
+    "anyType": "Qualsiasi tipo",
+    "namespace": "Database o namespace",
+    "namespacePlaceholder": "database o database.collezione",
+    "text": "Cerca operazioni",
+    "textPlaceholder": "Cerca ID op, client, app, utente…",
+    "includeIdle": "Includi inattive e di sistema"
+  },
+  "kill": {
+    "title": "Terminare l'operazione?",
+    "message": "L'operazione {opid} ({type} su {target}) sarà interrotta.",
+    "warning": "Il client riceve un errore. Una scrittura già in corso può essere applicata in parte.",
+    "confirm": "Termina"
+  },
+  "details": {
+    "root": "(1) documento",
+    "opTitle": "Operazione {opid}"
+  },
+  "raw": {
+    "title": "serverStatus completo"
+  },
+  "errors": {
+    "notAllowedTitle": "Non consentito con questo utente",
+    "notAllowed": "L'utente MongoDB di questa connessione non ha il privilegio per questo comando. Chiedi a un amministratore o connettiti con un altro utente.",
+    "notSupportedTitle": "Non disponibile su questo deployment",
+    "notSupported": "Questo deployment non supporta il comando (per esempio mongos o un tier cloud condiviso).",
+    "confirmationRequired": "Digita il testo richiesto per confermare.",
+    "failedTitle": "Caricamento non riuscito",
+    "retry": "Riprova",
+    "copy": "Copia l'errore"
+  },
+  "profiler": {
+    "tabTitle": "Profiler: {database}",
+    "tabTooltip": "{connection} › {database} › profiler",
+    "breadcrumb": "Profiler e query lente",
+    "label": "Profiler e query lente di {database}",
+    "toolbar": "Azioni del profiler",
+    "openServerStatus": "Stato del server",
+    "levelTitle": "Profilazione",
+    "levelLabel": "Livello",
+    "level": {
+      "0": "Disattivata",
+      "1": "Operazioni lente",
+      "2": "Tutte le operazioni"
+    },
+    "levelHint": {
+      "0": "In system.profile non viene registrato nulla. Le operazioni più lente di slowms finiscono comunque nel log del server.",
+      "1": "Le operazioni più lente di slowms vengono registrate in system.profile.",
+      "2": "Ogni operazione viene registrata in system.profile."
+    },
+    "slowms": "Soglia di lentezza (ms)",
+    "slowmsInvalid": "Digita un numero intero di millisecondi.",
+    "apply": "Applica",
+    "locked": "La scheda è in sola lettura: sbloccala per cambiare la profilazione",
+    "mongos": "Su mongos è accettato solo il livello 0: la soglia vale per il log. Cambia il livello su ogni shard.",
+    "hasFilter": "Su questo server è impostato un filtro di profilazione: decide lui quali operazioni registrare.",
+    "level2Warning": "Il livello 2 registra ogni operazione e aggiunge carico: usalo per poco tempo.",
+    "confirmTitle": "Cambiare la profilazione?",
+    "confirmMessage": "Database {database}: livello “{level}”, soglia di lentezza {slowms, number} ms. La soglia vale per tutto il server.",
+    "runningTitle": "Operazioni lente in corso (profilazione disattivata)"
+  },
+  "slow": {
+    "title": "Query lente (system.profile)",
+    "count": "{count, plural, one {# voce} other {# voci}}",
+    "time": "Ora",
+    "op": "Operazione",
+    "namespace": "Namespace",
+    "duration": "Durata",
+    "plan": "Piano",
+    "docsExamined": "Documenti esaminati",
+    "keysExamined": "Chiavi esaminate",
+    "returned": "Restituiti",
+    "actions": "Azioni",
+    "client": "Client",
+    "ms": "{ms} ms",
+    "details": "Dettagli",
+    "detailsSuggest": "Dettagli e indice",
+    "detailsTitle": "Operazione profilata",
+    "command": "Comando",
+    "openInTab": "Apri in una scheda query",
+    "emptyTitle": "Nessuna operazione profilata",
+    "emptyOff": "La profilazione è disattivata per questo database. Attivala qui sopra per registrare le query lente.",
+    "emptyOn": "Ancora nulla di registrato con questi filtri. Le operazioni lente compaiono qui quando vengono eseguite.",
+    "filterCollection": "Collezione",
+    "filterCollectionPlaceholder": "Tutte le collezioni",
+    "filterMinMillis": "Durata minima (ms)",
+    "filterMinMillisPlaceholder": "ms minimi",
+    "filterOp": "Operazione",
+    "sort": "Ordinamento",
+    "sortBy": {
+      "millis": "Prima le più lente",
+      "ts": "Prima le più recenti"
+    },
+    "limit": "Voci da leggere",
+    "limitValue": "{limit} voci"
+  }
+}

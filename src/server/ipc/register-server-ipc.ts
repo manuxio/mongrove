@@ -21,6 +21,9 @@ import {
   validateSetIndexHiddenRequest
 } from '../../main/ipc/indexes'
 import { IndexService } from '../../main/services/indexes/index-service'
+import { registerServerStatusIpc } from '../../main/ipc/server-status'
+import { ProfilerService } from '../../main/services/server-status/profiler-service'
+import { ServerStatusService } from '../../main/services/server-status/server-status-service'
 import { noRequest, plainObjectRequest, type InvokeEventLike } from '../../main/ipc/handler'
 import {
   validateCancelRequest,
@@ -691,6 +694,21 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       if (owner.sub === undefined || !shared.isConnected(owner.sub, connectionId)) {
         throw new IpcRequestError(CONNECTION_ERROR_CODES.notConnected, 'Connection is not open')
       }
+    }
+  })
+
+  // Server status and profiler (features/server-status.md, features/profiler.md): viewing
+  // needs read access, killOp and profiler changes write access (checked by policy). The
+  // services are stateless, so they are built per request on the user's own provider.
+  const typedConfirmation = (connectionId: string): boolean =>
+    connections.store.require(connectionId).appearance.typedConfirmation
+  registerServerStatusIpc(registrar, (event) => {
+    const provider = shared.providerFor(requireUser(event).user.sub)
+    return {
+      serverStatus: new ServerStatusService(provider, {
+        typedConfirmationRequired: typedConfirmation
+      }),
+      profiler: new ProfilerService(provider, { typedConfirmationRequired: typedConfirmation })
     }
   })
 

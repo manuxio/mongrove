@@ -175,3 +175,4 @@ badges.
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — the *Create index* dialog can start with suggested keys (features/index-suggestions.md) (@manuxio)

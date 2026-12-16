@@ -64,6 +64,7 @@ src/
       indexes/               # list with size and $indexStats usage, create, drop, hide
       database-admin/        # create/rename/drop databases and collections, validation
       bulk/                  # updateMany/deleteMany with a write-free before/after preview
+      server-status/         # serverStatus, $currentOp, killOp; profiler level and system.profile
       schema/                # $sample field paths and types for autocompletion
       aggregation/           # pipelines: run, per-stage preview, count, explain, $out/$merge
       library/               # saved queries and pipelines, default queries
@@ -107,6 +108,7 @@ src/
     bson-serialize.ts        # BSON ↔ EJSON serialisation for IPC
     connections/             # pure helpers: defaults, labels, URI parsing, validation, colours
     query/                   # shell-syntax parser and formatter, Query Code, pagination
+    indexes/                 # index suggestion (Equality → Sort → Range) for COLLSCAN queries
     locales/
       languages.ts           # supported languages
       en/*.json              # English texts (base language), one file per area
@@ -125,6 +127,7 @@ src/
         indexes/             # Indexes tab
         database-admin/      # tree menu items and dialogs for databases/collections
         bulk/                # bulk update/delete dialog
+        server-status/       # server status tab (cards, SVG chart, current ops), profiler/ tab
         autocomplete/        # field-name completion and unknown-field warnings
         palette/             # command palette (Ctrl+K)
         library/             # saved queries and pipelines

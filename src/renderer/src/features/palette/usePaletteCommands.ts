@@ -42,9 +42,10 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
   )
   const historyOpen = useHistoryStore((s) => s.panelOpen)
   const statuses = useConnectionsStore((s) => s.statuses)
-  const connected = useOpenConnections()
-    .map((c) => c.config.id)
-    .filter((id) => statuses[id]?.state === 'connected')
+  const connectedNamed = useOpenConnections()
+    .filter((c) => statuses[c.config.id]?.state === 'connected')
+    .map((c) => ({ id: c.config.id, name: c.config.name }))
+  const connected = connectedNamed.map((c) => c.id)
   const active = tabs.find((tab) => tab.id === activeTabId) ?? null
   const shellTarget = useActiveShellTarget()
 
@@ -70,6 +71,24 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
   }
   if (connected.length > 0)
     add('refreshTree', t('command.refreshTree'), () => refreshTree(connected))
+  // Server status of each connected connection, profiler of the active tab's database.
+  for (const connection of connectedNamed) {
+    add(
+      `serverStatus:${connection.id}`,
+      t('command.serverStatus', { connection: connection.name }),
+      () => void useTabsStore.getState().openServerStatusTab(connection.id)
+    )
+  }
+  if (
+    active &&
+    active.kind !== 'serverStatus' &&
+    statuses[active.connectionId]?.state === 'connected'
+  ) {
+    const ref = { connectionId: active.connectionId, database: active.database }
+    add('profiler', t('command.profiler', { database: ref.database }), () => {
+      useTabsStore.getState().openProfilerTab(ref)
+    })
+  }
   add('treeTextSize', t('command.treeTextSize'), () => useExplorerStore.getState().cycleTextSize())
   add(
     'toggleHistory',

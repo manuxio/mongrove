@@ -48,7 +48,7 @@ export function wasLastCollection(connectionId: string, database: string): boole
 }
 
 function isCollectionTab(tab: Tab): tab is CollectionTab {
-  return tab.kind !== 'shell'
+  return tab.kind !== 'shell' && tab.kind !== 'serverStatus' && tab.kind !== 'profiler'
 }
 
 /**

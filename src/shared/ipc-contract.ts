@@ -154,6 +154,17 @@ import type {
   ShellStartRequest,
   ShellStartResponse
 } from './types/shell'
+import type {
+  CurrentOpRequest,
+  CurrentOpResponse,
+  KillOpRequest,
+  ProfilerStatus,
+  ServerStatusSnapshot,
+  SetProfilingLevelRequest,
+  SlowQueriesRequest,
+  SlowQueriesResponse
+} from './types/server-status'
+import type { EjsonPayload } from './bson-serialize'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -353,6 +364,24 @@ export const IPC = {
     /** A new worker: the session state is lost. */
     restart: 'shell:restart',
     close: 'shell:close'
+  },
+  /** Server status and current operations (features/server-status.md). */
+  serverStatus: {
+    /** One sample: header, indicators, counters and replica set members. */
+    overview: 'serverStatus:overview',
+    /** The full `serverStatus` output, canonical EJSON. */
+    raw: 'serverStatus:raw',
+    currentOp: 'serverStatus:currentOp',
+    /** Kills an operation after confirmation (write access). */
+    killOp: 'serverStatus:killOp'
+  },
+  /** Profiler and slow queries (features/profiler.md). */
+  profiler: {
+    status: 'profiler:status',
+    /** Changes the profiling level and slowms after confirmation (write access). */
+    setLevel: 'profiler:setLevel',
+    /** Entries of `system.profile`. */
+    slowQueries: 'profiler:slowQueries'
   }
 } as const
 
@@ -558,6 +587,17 @@ export interface InvokeContract {
   [IPC.shell.restart]: { request: ShellSessionRequest; response: void }
   /** Ends the session; resolves even if it is already gone. */
   [IPC.shell.close]: { request: ShellSessionRequest; response: void }
+
+  [IPC.serverStatus.overview]: { request: ConnectionIdRequest; response: ServerStatusSnapshot }
+  [IPC.serverStatus.raw]: { request: ConnectionIdRequest; response: EjsonPayload }
+  [IPC.serverStatus.currentOp]: { request: CurrentOpRequest; response: CurrentOpResponse }
+  /** Requires `confirmName` (the op id) on connections with typed confirmation. */
+  [IPC.serverStatus.killOp]: { request: KillOpRequest; response: void }
+  [IPC.profiler.status]: { request: DatabaseRef; response: ProfilerStatus }
+  /** Requires `confirmName` (the database) on connections with typed confirmation. */
+  [IPC.profiler.setLevel]: { request: SetProfilingLevelRequest; response: ProfilerStatus }
+  /** Empty when `system.profile` does not exist. */
+  [IPC.profiler.slowQueries]: { request: SlowQueriesRequest; response: SlowQueriesResponse }
 }
 
 export interface EventContract {
@@ -736,5 +776,17 @@ export interface MongroveApi {
     restart(sessionId: string): Promise<void>
     close(sessionId: string): Promise<void>
     onOutput(callback: (event: ShellOutputEvent) => void): Unsubscribe
+  }
+  serverStatus: {
+    overview(connectionId: string): Promise<ServerStatusSnapshot>
+    /** Canonical EJSON: decode with `fromIpc`. */
+    raw(connectionId: string): Promise<EjsonPayload>
+    currentOp(request: CurrentOpRequest): Promise<CurrentOpResponse>
+    killOp(request: KillOpRequest): Promise<void>
+  }
+  profiler: {
+    status(ref: DatabaseRef): Promise<ProfilerStatus>
+    setLevel(request: SetProfilingLevelRequest): Promise<ProfilerStatus>
+    slowQueries(request: SlowQueriesRequest): Promise<SlowQueriesResponse>
   }
 }

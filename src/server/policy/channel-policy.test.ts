@@ -287,7 +287,19 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.shell.setLocked]: { sessionId: 'missing', locked: true },
   [IPC.shell.interrupt]: { sessionId: 'missing' },
   [IPC.shell.restart]: { sessionId: 'missing' },
-  [IPC.shell.close]: { sessionId: 'missing' }
+  [IPC.shell.close]: { sessionId: 'missing' },
+  [IPC.serverStatus.overview]: { connectionId: CONNECTION_ID },
+  [IPC.serverStatus.raw]: { connectionId: CONNECTION_ID },
+  [IPC.serverStatus.currentOp]: { connectionId: CONNECTION_ID, includeIdle: false },
+  [IPC.serverStatus.killOp]: { connectionId: CONNECTION_ID, opid: { $numberInt: '999999' } },
+  [IPC.profiler.status]: { connectionId: CONNECTION_ID, database: 'db' },
+  [IPC.profiler.setLevel]: { connectionId: CONNECTION_ID, database: 'db', level: 0, slowms: 100 },
+  [IPC.profiler.slowQueries]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    sort: 'millis',
+    limit: 10
+  }
 }
 
 /**
@@ -435,6 +447,25 @@ describe('shell channels', () => {
     expect(() => authorize(start, USERS.admin, request, () => null)).toThrow(
       expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
     )
+  })
+})
+
+describe('server status and profiler channels', () => {
+  it('needs read access to view, write access to kill and change the profiler', () => {
+    for (const channel of [
+      IPC.serverStatus.overview,
+      IPC.serverStatus.raw,
+      IPC.serverStatus.currentOp,
+      IPC.profiler.status,
+      IPC.profiler.slowQueries
+    ]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+    }
+    for (const channel of [IPC.serverStatus.killOp, IPC.profiler.setLevel]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+    }
   })
 })
 

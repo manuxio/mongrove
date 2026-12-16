@@ -166,3 +166,17 @@ describe('insertTabs', () => {
     expect(insertTabs(state, [tab('x')], -5).tabs.map((t) => t.id)).toEqual(['x', 'a', 'b'])
   })
 })
+
+describe('server status and profiler tabs', () => {
+  it('round-trip without a collection', () => {
+    const tabs: Tab[] = [
+      { id: 's', kind: 'serverStatus', connectionId: 'c', database: 'admin', readOnly: true },
+      { id: 'p', kind: 'profiler', connectionId: 'c', database: 'shop', readOnly: false }
+    ]
+    for (const t of tabs) {
+      const json = tabToJson(t)
+      expect(json).not.toHaveProperty('collection')
+      expect(parseSnapshot({ tab: json, state: null })).toEqual({ tab: t, state: null })
+    }
+  })
+})

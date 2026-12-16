@@ -96,11 +96,11 @@ See `features/server-mode.md`.
 - [ ] Users and roles tab: list, filter, user detail
 - [ ] Create / edit / drop users, grant and revoke roles
 - [ ] Custom roles
-- [ ] Server status tab: header, indicators, auto-refresh
-- [ ] Operations/s chart, replica set members
-- [ ] Current operations with filter and Kill
-- [ ] Index suggestion when a query does a COLLSCAN (from Explain and server status)
-- [ ] Profiler and slow query view
+- [x] Server status tab: header, indicators, auto-refresh
+- [x] Operations/s chart, replica set members
+- [x] Current operations with filter and Kill
+- [x] Index suggestion when a query does a COLLSCAN (from Explain and server status)
+- [x] Profiler and slow query view
 - [ ] Import connections from Studio 3T
 - [ ] Import/export connections (list of URIs, JSON file without secrets)
 

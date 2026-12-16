@@ -41,7 +41,9 @@
     "settings": "Apri le impostazioni",
     "mcp": "MCP",
     "administration": "Amministrazione",
-    "openShell": "Apri la SmartShell"
+    "openShell": "Apri la SmartShell",
+    "serverStatus": "Stato del server: {connection}",
+    "profiler": "Profiler e query lente: {database}"
   },
   "shortcut": {
     "runQuery": "Ctrl+Invio",

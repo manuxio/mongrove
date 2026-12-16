@@ -117,7 +117,8 @@ function NodeRow({
       node.kind === 'collection' ||
       node.kind === 'indexes' ||
       node.kind === 'index' ||
-      node.kind === 'history'
+      node.kind === 'history' ||
+      node.kind === 'serverStatus'
     ) {
       onActivate(node)
     } else if (expandable) onToggle(node.id, !expanded)
@@ -263,5 +264,7 @@ function NodeLabel({
       )
     case 'history':
       return <span>{t('history')}</span>
+    case 'serverStatus':
+      return <span>{t('serverStatus:treeNode')}</span>
   }
 }

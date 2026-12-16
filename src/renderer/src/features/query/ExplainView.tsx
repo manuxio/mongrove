@@ -8,6 +8,8 @@ import { useFormat } from '@renderer/lib/i18n'
 import { AlertIcon } from '../results/icons'
 import type { TreeRoot } from '../results/tree-model'
 import { TreeView } from '../results/TreeView'
+import { IndexSuggestion } from '../indexes/IndexSuggestion'
+import { shapeFromQueryText } from '../indexes/suggestion-shapes'
 import { ErrorState, RunningState } from './OperationStates'
 import { sameQuery } from './state'
 import type { QueryController } from './use-query-controller'
@@ -18,8 +20,16 @@ const ROOT_EXPANDED: ReadonlySet<string> = new Set(['0'])
  * The "Explain" tab: runs `explain("executionStats")` on demand, and automatically when the
  * tab is opened after a run; shows a summary and the raw output as a tree (§4).
  */
-export function ExplainView({ controller }: { controller: QueryController }): React.JSX.Element {
+export function ExplainView({
+  controller,
+  readOnly
+}: {
+  controller: QueryController
+  /** Index creation is locked (tab lock or read-only access). */
+  readOnly: boolean
+}): React.JSX.Element {
   const { t } = useTranslation('results')
+  const { t: ti } = useTranslation('indexes')
   const { explain: explainState, find } = controller.state
   const shownQuery = find.result?.query ?? null
   const { explain } = controller
@@ -69,7 +79,17 @@ export function ExplainView({ controller }: { controller: QueryController }): Re
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border p-3">
-        <ExplainSummaryView summary={explainState.result.summary} />
+        <div className="flex min-w-0 flex-col gap-3">
+          <ExplainSummaryView summary={explainState.result.summary} />
+          {explainState.result.summary.isCollectionScan && (
+            <IndexSuggestion
+              target={controller.target}
+              shape={shapeFromQueryText(explainState.query)}
+              locked={readOnly}
+              lockedReason={ti('toolbar.createLocked')}
+            />
+          )}
+        </div>
         <div className="flex flex-col items-end gap-1">
           <Button size="sm" onClick={explain}>
             {t('explain.rerun')}

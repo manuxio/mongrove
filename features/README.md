@@ -72,3 +72,6 @@ Maintainers update `status` and `since` when they merge and release.
 | [Selected tab styles](tab-styles.md) | implemented | settings |
 | [SmartShell](smartshell.md) | accepted | shell |
 | [Tab close actions](tab-close-actions.md) | implemented | other |
+| [Server status and current operations](server-status.md) | implemented | server-status |
+| [Profiler and slow queries](profiler.md) | implemented | server-status |
+| [Index suggestions for collection scans](index-suggestions.md) | implemented | query |

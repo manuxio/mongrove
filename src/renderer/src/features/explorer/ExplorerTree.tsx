@@ -32,6 +32,7 @@ import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
+import { ServerStatusMenuItems } from '../server-status/ServerStatusMenuItems'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -45,6 +46,10 @@ function openCollection(node: TreeNode): void {
   }
   // The Collection history node opens the history panel (features/query-history.md).
   else if (node.kind === 'history') showNodeHistory(node)
+  // Server status of the connection (features/server-status.md).
+  else if (node.kind === 'serverStatus') {
+    useTabsStore.getState().openServerStatusTab(node.connectionId)
+  }
 }
 
 /** Nodes whose menu offers *Manage indexes* (views have no indexes). */
@@ -199,7 +204,11 @@ export function ExplorerTree(): React.JSX.Element {
         }
         break
       case 'Enter':
-        if (row?.node.kind === 'collection' || row?.node.kind === 'history') {
+        if (
+          row?.node.kind === 'collection' ||
+          row?.node.kind === 'history' ||
+          row?.node.kind === 'serverStatus'
+        ) {
           openCollection(row.node)
         } else if (row?.expandable) setExpanded(row.node.id, !row.expanded)
         break
@@ -351,6 +360,7 @@ function TreeContextMenu({
         </ContextMenu.Item>
       )}
       <OpenShellMenuItem node={node} />
+      <ServerStatusMenuItems node={node} />
       {hasIndexes(node) && 'ref' in node && (
         <ContextMenu.Item
           className={MENU_ITEM}

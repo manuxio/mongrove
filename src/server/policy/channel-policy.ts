@@ -170,7 +170,17 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.shell.setLocked]: 'admin',
   [IPC.shell.interrupt]: 'admin',
   [IPC.shell.restart]: 'admin',
-  [IPC.shell.close]: 'admin'
+  [IPC.shell.close]: 'admin',
+
+  // Server status and profiler (features/server-status.md, features/profiler.md): viewing
+  // needs read access; killing an operation and changing the profiler are writes.
+  [IPC.serverStatus.overview]: read(byConnectionId),
+  [IPC.serverStatus.raw]: read(byConnectionId),
+  [IPC.serverStatus.currentOp]: read(byConnectionId),
+  [IPC.serverStatus.killOp]: write(byConnectionId),
+  [IPC.profiler.status]: read(byConnectionId),
+  [IPC.profiler.setLevel]: write(byConnectionId),
+  [IPC.profiler.slowQueries]: read(byConnectionId)
 }
 
 /** Looks up a user's access to a connection (null = none). */

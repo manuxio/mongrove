@@ -22,6 +22,7 @@ import { createStage, replaceStages, type StageState } from '../aggregation/stat
 import { createShellTabState } from '../shell/state'
 import { restoreShellSnapshot, toShellSnapshotState, updateShellTab } from '../shell/store'
 import { closeShellSession } from '../shell/session'
+import { useServerStatusStore } from '../server-status/store'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
   addTab,
@@ -34,7 +35,15 @@ import {
   removeTabs,
   setTabReadOnly
 } from './tabs-logic'
-import type { AggregationTab, IndexesTab, QueryTab, ShellTab, Tab } from './types'
+import type {
+  AggregationTab,
+  IndexesTab,
+  ProfilerTab,
+  QueryTab,
+  ServerStatusTab,
+  ShellTab,
+  Tab
+} from './types'
 import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
@@ -64,6 +73,16 @@ export interface TabsState {
    * `text` in its editor. Locked like a query tab. Returns the tab id.
    */
   openShellTab: (ref: DatabaseRef, options?: { text?: string }) => string
+  /**
+   * Opens the server status of a connection (features/server-status.md), or activates the
+   * one already open. Kill is locked like a query tab. Returns the tab id.
+   */
+  openServerStatusTab: (connectionId: string) => string
+  /**
+   * Opens the profiler of a database (features/profiler.md), or activates the one already
+   * open. Changing the level is locked like a query tab. Returns the tab id.
+   */
+  openProfilerTab: (ref: DatabaseRef) => string
   /** The shell's current database changed (`use`): the tab follows it. */
   setShellDatabase: (id: string, database: string) => void
   closeTab: (id: string) => void
@@ -104,6 +123,16 @@ function cleanUpClosedTab(id: string): void {
   closeShellSession(id)
   // Pending changes and selection live in memory only.
   useDocumentsStore.getState().removeTab(id)
+  // Chart samples and filters of a server status tab.
+  useServerStatusStore.getState().removeTab(id)
+}
+
+/** A new tab's lock: the connection's "open read-only" default, or read-only access. */
+function initialReadOnly(connectionId: string): boolean {
+  const saved = useConnectionsStore.getState().saved.find((c) => c.config.id === connectionId)
+  return (
+    (saved?.config.appearance.readOnlyByDefault ?? false) || !canWrite(useAppMode.getState(), saved)
+  )
 }
 
 export function newTabId(): string {
@@ -206,6 +235,45 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     return tab.id
   },
 
+  openServerStatusTab(connectionId) {
+    const open = get().tabs.find(
+      (t) => t.kind === 'serverStatus' && t.connectionId === connectionId
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const tab: ServerStatusTab = {
+      id: newTabId(),
+      kind: 'serverStatus',
+      connectionId,
+      database: 'admin',
+      readOnly: initialReadOnly(connectionId)
+    }
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
+  openProfilerTab(ref) {
+    const open = get().tabs.find(
+      (t) =>
+        t.kind === 'profiler' && t.connectionId === ref.connectionId && t.database === ref.database
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const tab: ProfilerTab = {
+      id: newTabId(),
+      kind: 'profiler',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      readOnly: initialReadOnly(ref.connectionId)
+    }
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
   setShellDatabase(id, database) {
     set((state) => {
       const tabs = state.tabs.map((t) =>
@@ -266,6 +334,8 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         restoreAggregationSnapshot(snapshot.tab.id, snapshot.state)
       } else if (snapshot.tab.kind === 'shell') {
         restoreShellSnapshot(snapshot.tab.id, snapshot.state)
+      } else if (snapshot.tab.kind === 'serverStatus' || snapshot.tab.kind === 'profiler') {
+        // No per-tab state to restore: they load fresh data when shown.
       } else restoreFromSnapshot(snapshot.tab.id, snapshot.state)
     }
     const active = options.activeTabId
@@ -298,7 +368,9 @@ export function snapshotTab(id: string): TabSnapshot | null {
       ? toAggregationSnapshotState(tab.id)
       : tab.kind === 'shell'
         ? toShellSnapshotState(tab.id)
-        : toSnapshotState(tab.id)
+        : tab.kind === 'serverStatus' || tab.kind === 'profiler'
+          ? null
+          : toSnapshotState(tab.id)
   return { tab: tabToJson(tab), state }
 }
 

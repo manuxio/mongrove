@@ -97,5 +97,22 @@
     "notFound": "L'indice non esiste più.",
     "conflict": "Esiste già un indice con lo stesso nome o le stesse chiavi ma con altre opzioni.",
     "buildFailed": "Non è stato possibile costruire l'indice: alcuni documenti non lo rispettano."
+  },
+  "suggest": {
+    "label": "Indice suggerito",
+    "title": "Indice suggerito:",
+    "rule": "Uguaglianza: {equality} · Ordinamento: {sort} · Intervallo: {range}",
+    "noFields": "–",
+    "create": "Crea indice…",
+    "hint": "Apre la finestra di creazione con queste chiavi: controllale prima di creare.",
+    "created": "Indice {name} creato. Esegui di nuovo la query per usarlo.",
+    "none": {
+      "noFields": "Nessun indice da suggerire: la query non ha campi di filtro o di ordinamento.",
+      "or": "Nessun indice unico da suggerire: ogni ramo dell'$or richiede un suo indice.",
+      "unsupported": "Nessun indice da suggerire: le query $text e geografiche richiedono un indice testuale o geografico.",
+      "idOnly": "Nessun indice da suggerire: _id è sempre indicizzato.",
+      "covered": "Un indice esistente inizia già con le chiavi suggerite: potrebbe essere nascosto, oppure il query planner ha preferito una scansione.",
+      "unreadable": "Nessun indice da suggerire: impossibile leggere la query."
+    }
   }
 }
