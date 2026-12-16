@@ -12,6 +12,11 @@ import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from '../auth/session-store'
 import { combineAccess } from '../../main/services/mcp/access'
 import { MCP_PATH, handleOAuthRequest, type OAuthContext } from '../mcp/auth/oauth-routes'
 import { createWebSocketEndpoint, type WebSocketEndpoint } from '../ws/ws-server'
+import {
+  GRIDFS_ROUTE_PREFIX,
+  handleGridFsRoute,
+  type GridFsRouteDeps
+} from '../gridfs/gridfs-routes'
 import { RETURN_TO_PARAM, cookieOf, isSameOrigin, requestOrigin, safeNextPath } from './request'
 import { PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
 import { resolveStaticFile, sendStaticFile } from './static-files'
@@ -108,6 +113,17 @@ export function createRequestHandler(
   const provider = createAuthProvider(app)
   const csp = appCsp(app.config.allowedOrigins)
   const oauth = oauthContext(app, log)
+  const gridFs: GridFsRouteDeps = {
+    sessions: app.sessions,
+    access: app.access,
+    connections: app.connections,
+    shared: app.shared,
+    users: app.users,
+    links: app.gridFsLinks,
+    allowedOrigins: app.config.allowedOrigins,
+    maxUploadBytes: app.gridFsMaxUploadBytes,
+    log
+  }
   let warnedOrigin = false
 
   const refuseCrossOrigin = (request: IncomingMessage, response: ServerResponse): void => {
@@ -186,6 +202,11 @@ export function createRequestHandler(
     // MCP: the endpoint, then the OAuth authorization server and metadata.
     if (path === MCP_PATH) return app.handleMcp(request, response)
     if (await handleOAuthRequest(oauth, request, response, url)) return
+
+    // GridFS file streaming and uploads (features/gridfs.md).
+    if (path.startsWith(GRIDFS_ROUTE_PREFIX)) {
+      return handleGridFsRoute(gridFs, request, response, path)
+    }
 
     if (path.startsWith('/api/') || path.startsWith('/auth/')) {
       return sendText(response, 404, 'Not Found')

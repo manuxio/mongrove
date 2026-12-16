@@ -40,6 +40,28 @@ describe('collectionItems', () => {
     })
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length)
   })
+
+  it('lists GridFS buckets after the collections of their database', () => {
+    const withBuckets: DatabaseContents = {
+      ...contents('fs.files', 'orders'),
+      gridFsBuckets: ['recordings', 'fs']
+    }
+    const items = collectionItems([{ connectionId: 'a', name: 'Alpha' }], {
+      [key('contents', 'a', 'shop')]: withBuckets
+    })
+    expect(items.map((i) => [i.label, i.bucket ?? false])).toEqual([
+      ['fs.files', false],
+      ['orders', false],
+      ['fs', true],
+      ['recordings', true]
+    ])
+    expect(items[2]).toMatchObject({
+      kind: 'collection',
+      ref: { connectionId: 'a', database: 'shop', collection: 'fs' },
+      keywords: 'shop.fs Alpha GridFS'
+    })
+    expect(new Set(items.map((i) => i.id)).size).toBe(items.length)
+  })
 })
 
 const entry = (id: string, patch: Partial<HistoryEntry> = {}): HistoryEntry => ({

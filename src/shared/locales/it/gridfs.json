@@ -1,0 +1,141 @@
+{
+  "tabTitle": "GridFS: {bucket}",
+  "tabTooltip": "{connection} › {database} › bucket GridFS {bucket}",
+  "breadcrumb": "Bucket GridFS",
+  "menu": {
+    "open": "Apri bucket"
+  },
+  "palette": {
+    "detail": "Bucket GridFS · {database} · {connection}"
+  },
+  "tab": {
+    "label": "File del bucket GridFS {bucket}"
+  },
+  "search": {
+    "label": "Cerca file",
+    "filename": "Nome file",
+    "filenamePlaceholder": "Nome file",
+    "mode": "Confronto del nome file",
+    "contains": "Contiene",
+    "regex": "Regex",
+    "query": "Query sui metadati",
+    "queryPlaceholder": "'{ \"metadata.customerId\": 20117 }'",
+    "uploaded": "Caricato",
+    "anyTime": "In qualsiasi momento",
+    "withinDays": "{count, plural, =1 {Ultime 24 ore} =365 {Ultimo anno} other {Ultimi # giorni}}",
+    "run": "Cerca",
+    "refresh": "Aggiorna",
+    "refreshTooltip": "Ricarica l'elenco (F5)"
+  },
+  "actions": {
+    "label": "Azioni sui file",
+    "selected": "{count, plural, one {# file selezionato} other {# file selezionati}}",
+    "selectFirst": "Seleziona prima uno o più file",
+    "locked": "Sblocca la scheda per modificare i file",
+    "download": "Scarica",
+    "upload": "Carica…",
+    "delete": "Elimina…",
+    "rename": "Rinomina…",
+    "copyId": "Copia _id"
+  },
+  "summary": {
+    "range": "File da {from} a {to}",
+    "rangeOf": "File da {from} a {to} di {total}",
+    "bucket": "{count, plural, one {{formatted} file} other {{formatted} file}} nel bucket, {size}"
+  },
+  "table": {
+    "label": "File",
+    "selectAll": "Seleziona tutti i file della pagina",
+    "select": "Seleziona {name}",
+    "play": "Riproduci",
+    "playFile": "Riproduci {name}",
+    "filename": "Nome file",
+    "size": "Dimensione",
+    "type": "Tipo",
+    "uploaded": "Caricato",
+    "metadata": "Metadati",
+    "sortBy": "Ordina per {column}",
+    "noName": "(senza nome)",
+    "typeGuessed": "Dedotto dall'estensione del file"
+  },
+  "pager": {
+    "label": "Pagine",
+    "page": "Pagina {page}",
+    "previous": "Pagina precedente",
+    "next": "Pagina successiva",
+    "pageSize": "File per pagina"
+  },
+  "detail": {
+    "label": "Dettagli di {name}",
+    "resize": "Ridimensiona il pannello dei dettagli",
+    "size": "Dimensione",
+    "bytes": "({formatted} {count, plural, one {byte} other {byte}})",
+    "type": "Tipo",
+    "unknownType": "Sconosciuto",
+    "guessed": "(dedotto dall'estensione)",
+    "uploaded": "Caricato",
+    "chunkSize": "Dimensione dei chunk",
+    "md5": "MD5",
+    "aliases": "Alias",
+    "document": "Documento del file",
+    "documentTitle": "Documento del file",
+    "documentLabel": "Documento del file"
+  },
+  "preview": {
+    "label": "Anteprima",
+    "title": "Anteprima",
+    "loading": "Caricamento dell'anteprima…",
+    "none": "Nessuna anteprima per questo tipo. Scarica il file per aprirlo.",
+    "binary": "Questo file non è testo: nessuna anteprima.",
+    "truncated": "Sono mostrati solo i primi 256 KiB.",
+    "imageAlt": "Anteprima di {name}",
+    "imageFailed": "Impossibile mostrare l'immagine. Scarica il file per aprirlo.",
+    "mediaFailed": "Questo formato non può essere riprodotto qui. Scarica il file per riprodurlo.",
+    "audioLabel": "Lettore audio per {name}",
+    "videoLabel": "Lettore video per {name}",
+    "textLabel": "Testo di {name}"
+  },
+  "delete": {
+    "title": "{count, plural, one {Elimina file} other {Elimina file}}",
+    "message": "{count, plural, one {Eliminare # file dal bucket {bucket}?} other {Eliminare # file dal bucket {bucket}?}} I documenti dei file e i loro chunk vengono rimossi.",
+    "more": "{count, plural, one {e un altro file} other {e altri # file}}",
+    "confirm": "{count, plural, one {Elimina file} other {Elimina # file}}"
+  },
+  "rename": {
+    "title": "Rinomina file",
+    "newName": "Nuovo nome del file",
+    "cancel": "Annulla",
+    "confirm": "Rinomina"
+  },
+  "transfer": {
+    "downloadStarting": "Preparazione del download…",
+    "uploadStarting": "Preparazione del caricamento…",
+    "downloadProgress": "Download {index} di {count}: {name} ({bytes} di {total})",
+    "uploadProgress": "Caricamento {index} di {count}: {name} ({bytes} di {total})",
+    "progressLabel": "Avanzamento del trasferimento",
+    "cancel": "Annulla",
+    "downloadDone": "{count, plural, =0 {Nessun file scaricato.} one {# file scaricato.} other {# file scaricati.}}",
+    "uploadDone": "{count, plural, =0 {Nessun file caricato.} one {# file caricato ({bytes}).} other {# file caricati ({bytes}).}}",
+    "downloadCancelled": "{count, plural, =0 {Download annullato.} one {Download annullato dopo # file.} other {Download annullato dopo # file.}}",
+    "uploadCancelled": "{count, plural, =0 {Caricamento annullato.} one {Caricamento annullato dopo # file.} other {Caricamento annullato dopo # file.}}",
+    "dismiss": "Chiudi"
+  },
+  "state": {
+    "loading": "Caricamento dei file…",
+    "errorTitle": "Impossibile elencare i file",
+    "retry": "Riprova",
+    "emptyTitle": "Nessun file in questo bucket",
+    "emptyMessage": "Carica dei file con Carica… (prima sblocca la scheda).",
+    "noMatchTitle": "Nessun file corrisponde alla ricerca",
+    "noMatchMessage": "Modifica il nome file, la query sui metadati o la data di caricamento."
+  },
+  "errors": {
+    "failed": "L'operazione non è riuscita.",
+    "detail": "Dettagli"
+  },
+  "dialog": {
+    "saveTitle": "Salva file",
+    "folderTitle": "Scegli una cartella per i file",
+    "uploadTitle": "Scegli i file da caricare"
+  }
+}

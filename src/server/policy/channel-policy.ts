@@ -170,7 +170,22 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.shell.setLocked]: 'admin',
   [IPC.shell.interrupt]: 'admin',
   [IPC.shell.restart]: 'admin',
-  [IPC.shell.close]: 'admin'
+  [IPC.shell.close]: 'admin',
+
+  // GridFS (features/gridfs.md): listing, previews and links (media playback, downloads)
+  // read; upload links, delete and rename write. The HTTP route checks access again on
+  // every request. Downloads and uploads through native dialogs are desktop only.
+  [IPC.gridfs.list]: read(byConnectionId),
+  [IPC.gridfs.count]: read(byConnectionId),
+  [IPC.gridfs.stats]: read(byConnectionId),
+  [IPC.gridfs.previewText]: read(byConnectionId),
+  [IPC.gridfs.createLink]: read(byConnectionId),
+  [IPC.gridfs.delete]: write(byConnectionId),
+  [IPC.gridfs.rename]: write(byConnectionId),
+  [IPC.gridfs.createUploadLink]: write(byConnectionId),
+  [IPC.gridfs.download]: 'denied',
+  [IPC.gridfs.upload]: 'denied',
+  [IPC.gridfs.cancelTransfer]: 'denied'
 }
 
 /** Looks up a user's access to a connection (null = none). */

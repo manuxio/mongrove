@@ -66,7 +66,7 @@ function close(): void {
 }
 
 function useTabItems(): TabItem[] {
-  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell'])
+  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell', 'gridfs'])
   const { tabs, activeTabId } = useTabsStore(
     useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId }))
   )
@@ -76,12 +76,19 @@ function useTabItems(): TabItem[] {
     const label =
       tab.kind === 'shell'
         ? t('shell:tabTitle', { connection: connectionName })
-        : tab.kind === 'indexes'
-          ? t('indexes:tabTitle', { collection: tab.collection })
-          : tab.kind === 'aggregation'
-            ? t('aggregation:tabTitle', { collection: tab.collection })
-            : tab.collection
-    const place = tab.kind === 'shell' ? tab.database : `${tab.database}.${tab.collection}`
+        : tab.kind === 'gridfs'
+          ? t('gridfs:tabTitle', { bucket: tab.bucket })
+          : tab.kind === 'indexes'
+            ? t('indexes:tabTitle', { collection: tab.collection })
+            : tab.kind === 'aggregation'
+              ? t('aggregation:tabTitle', { collection: tab.collection })
+              : tab.collection
+    const place =
+      tab.kind === 'shell'
+        ? tab.database
+        : tab.kind === 'gridfs'
+          ? `${tab.database}.${tab.bucket}`
+          : `${tab.database}.${tab.collection}`
     return {
       id: `tab:${tab.id}`,
       kind: 'tab',
@@ -133,7 +140,13 @@ function run(item: AnyPaletteItem): void {
       break
     case 'collection':
       // Same as a double-click in the tree.
-      useTabsStore.getState().openQueryTab(item.ref)
+      if (item.bucket) {
+        useTabsStore.getState().openGridFsTab({
+          connectionId: item.ref.connectionId,
+          database: item.ref.database,
+          bucket: item.ref.collection
+        })
+      } else useTabsStore.getState().openQueryTab(item.ref)
       break
     case 'history':
       // Same as "Open" in the history panel.
@@ -204,6 +217,12 @@ function PaletteContent({ theme }: { theme: ThemeState }): React.JSX.Element {
           ? t('tab.current', { database: item.ref.database, connection: item.connectionName })
           : t('tab.detail', { database: item.ref.database, connection: item.connectionName })
       case 'collection':
+        if (item.bucket) {
+          return t('gridfs:palette.detail', {
+            database: item.ref.database,
+            connection: item.connectionName
+          })
+        }
         return t('collection.detail', {
           database: item.ref.database,
           connection: item.connectionName

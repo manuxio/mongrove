@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useQueryStore } from '../../features/query/store'
 import { useTabsStore } from '../../features/tabs/store'
+import { isCollectionTab } from '../../features/tabs/types'
 import type { CollectionRef } from '@shared/types/explorer'
 
 export interface CollectionCount {
@@ -19,9 +20,9 @@ export function useCollectionCount(): CollectionCount | null {
   const result = useQueryStore((s) => (tab ? s.tabs[tab.id]?.find.result : undefined))
   const [state, setState] = useState<{ key: string; count: number | null } | null>(null)
 
-  // A SmartShell tab has no collection: no count.
+  // SmartShell and GridFS tabs have no collection: no count.
   const ref: CollectionRef | null =
-    tab && tab.kind !== 'shell'
+    tab && isCollectionTab(tab)
       ? { connectionId: tab.connectionId, database: tab.database, collection: tab.collection }
       : null
   const key = ref ? `${ref.connectionId}\u001f${ref.database}\u001f${ref.collection}` : null

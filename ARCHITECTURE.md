@@ -179,6 +179,18 @@ docs/reference/              # private reference material (local only, excluded 
     in `app/styles.css`; screens are built from the base components in `components/ui/`
     (Button, Field, Dialog, Badge, Toolbar, EmptyState, …) and never restyle them with
     colour overrides. The rules are in `features/ui-consistency.md`.
+11. **GridFS media is streamed by URL, not over IPC** (`features/gridfs.md`): file bytes
+    never cross IPC. The renderer asks for a short-lived capability link to one file
+    (`gridfs:createLink`, a 32-byte random token mapped in main to connection, database,
+    bucket and file id) and gives it to `<img>` / `<audio>` / `<video>`, which fetch it with
+    Range requests (seeking). Desktop: a privileged `mongrove-media://` protocol
+    (standard, secure, streaming) handled in main; the page CSP adds `mongrove-media:` to
+    `img-src` and `media-src`. Server mode: `GET /api/gridfs/<token>`, bound to the user's
+    session and re-checked against their access on every request; `media-src 'self'`.
+    Range parsing and response headers are shared (`src/main/services/gridfs/media-http.ts`).
+    Desktop downloads and uploads stream between disk and MongoDB in main (native dialogs,
+    progress events); server mode uses download links and a one-time upload `POST` with a
+    size limit.
 
 ### Two runtimes: desktop and server
 

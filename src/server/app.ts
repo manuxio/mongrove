@@ -35,6 +35,9 @@ import { UserDataRegistry } from './users/user-data'
 import { shellWorkerExecArgv } from './shell/worker-flags'
 import { SERVER_VERSION } from './version'
 import { SocketHub } from './ws/socket-hub'
+import { GridFsLinks } from '../main/services/gridfs/gridfs-links'
+import { registerServerGridFsIpc } from './gridfs/register-gridfs-ipc'
+import { DEFAULT_GRIDFS_MAX_UPLOAD_MB } from './gridfs/limits'
 
 export interface ServerAppOptions {
   sessions?: SessionStoreOptions
@@ -49,6 +52,8 @@ export interface ServerAppOptions {
   mcpConfirmTimeoutMs?: number
   /** Starts SmartShell workers (tests); default: `shell-worker.js` next to the server build. */
   shellLauncher?: WorkerLauncher
+  /** Largest GridFS upload in bytes (`MONGROVE_GRIDFS_MAX_UPLOAD_MB`, default 1024 MiB). */
+  gridFsMaxUploadBytes?: number
 }
 
 /** Every server-mode service, wired together (no HTTP yet: see `http/server.ts`). */
@@ -72,6 +77,10 @@ export interface ServerApp {
   mcpConfirmations: McpConfirmBroker
   /** SmartShell sessions, owned per socket. */
   shell: ShellService
+  /** GridFS media, download and upload links (`/api/gridfs/<token>`, features/gridfs.md). */
+  gridFsLinks: GridFsLinks
+  /** Largest GridFS upload, in bytes. */
+  gridFsMaxUploadBytes: number
   /** The `/mcp` endpoint (Streamable HTTP). */
   handleMcp(request: IncomingMessage, response: ServerResponse): Promise<void>
   /**
@@ -214,6 +223,17 @@ export async function createServerApp(
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
     revokeUserCredentials: (sub) => credentials.revokeAllFor(sub)
   })
+  // GridFS (features/gridfs.md): links bound to the session that created them.
+  const gridFsLinks = new GridFsLinks()
+  const gridFsMaxUploadBytes =
+    options.gridFsMaxUploadBytes ?? DEFAULT_GRIDFS_MAX_UPLOAD_MB * 1024 * 1024
+  registerServerGridFsIpc(registrar, {
+    connections,
+    shared,
+    users,
+    links: gridFsLinks,
+    maxUploadBytes: gridFsMaxUploadBytes
+  })
 
   // MCP (features/mcp-server.md, "Server mode").
   const mcpConfirmations = new McpConfirmBroker(
@@ -325,6 +345,7 @@ export async function createServerApp(
         if (socket.sessionId === session.id) shell.closeOwner(shellSocketKey(socket.id))
       }
       hub.endSession(session.id, reason)
+      gridFsLinks.forget((target) => target.sessionId === session.id)
       const entry = queries.get(session.id)
       queries.delete(session.id)
       void entry?.service.then((service) => service.cancelAll())
@@ -347,6 +368,8 @@ export async function createServerApp(
     mcpAudit,
     mcpConfirmations,
     shell,
+    gridFsLinks,
+    gridFsMaxUploadBytes,
     handleMcp,
     onSocketClosed: (socketId) => {
       mcpConfirmations.socketClosed(socketId)

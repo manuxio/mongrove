@@ -3,7 +3,9 @@ import type { ServerResponse } from 'node:http'
 /**
  * Content-Security-Policy of the app: the same as the desktop renderer
  * (`src/renderer/index.html`), plus the WebSocket origins (one per allowed origin),
- * `frame-ancestors 'none'` and `form-action 'self'`.
+ * `frame-ancestors 'none'` and `form-action 'self'`. GridFS images and media come from the
+ * same origin (`/api/gridfs/<token>`), so `img-src` / `media-src` lack the desktop's
+ * `mongrove-media:` scheme.
  */
 export function appCsp(allowedOrigins: Iterable<string>): string {
   const wsOrigins = [...allowedOrigins].map((origin) => origin.replace(/^http/, 'ws')).join(' ')
@@ -14,6 +16,8 @@ export function appCsp(allowedOrigins: Iterable<string>): string {
     "worker-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
+    // GridFS audio and video playback (features/gridfs.md).
+    "media-src 'self'",
     "font-src 'self' data:",
     `connect-src 'self' ${wsOrigins}`,
     "object-src 'none'",

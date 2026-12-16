@@ -26,6 +26,16 @@ import { createInvokeListener, type Broadcaster, type IpcRegistrar } from './han
 import { registerIpcWith } from './register'
 import type { SenderTrust } from './sender'
 import { shellWindowKey, webContentsIdOf, type ShellIpcDependencies } from './shell'
+import { GridFsLinks } from '../services/gridfs/gridfs-links'
+import { GridFsService } from '../services/gridfs/gridfs-service'
+import { TransferRegistry } from '../services/gridfs/transfers'
+import {
+  electronGridFsDialogs,
+  installMediaProtocol,
+  mediaUrl,
+  sendTransferProgress
+} from '../gridfs/media-protocol'
+import type { GridFsDesktopDeps } from './gridfs'
 
 export type { SenderTrust } from './sender'
 
@@ -73,6 +83,7 @@ export interface RegisterIpcOptions {
   sessionService: SessionService
   historyLibrary?: { history: HistoryService; library: LibraryService }
   shell?: ShellIpcDependencies
+  gridFs?: GridFsDesktopDeps
   trust: SenderTrust
 }
 
@@ -165,6 +176,15 @@ export async function setupMainProcess(
     sessionService.retainRecentTabs(connectionIds())
   )
   const shellService = createDesktopShellService(settingsService, connections)
+  // GridFS (features/gridfs.md): media links served by the mongrove-media:// protocol.
+  const gridFsService = new GridFsService(connections.manager, {
+    defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs,
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
+  const gridFsLinks = new GridFsLinks()
+  const gridFsTransfers = new TransferRegistry()
+  installMediaProtocol(gridFsLinks, gridFsService)
   const windowManager = new WindowManager({
     preloadPath: options.preloadPath,
     rendererDir: options.rendererDir,
@@ -186,6 +206,14 @@ export async function setupMainProcess(
     sessionService,
     historyLibrary: { history: historyService, library: libraryService },
     shell: { shell: shellService, onStarted: (_owner, event) => watchShellOwner(event.sender?.id) },
+    gridFs: {
+      service: gridFsService,
+      links: gridFsLinks,
+      dialogs: electronGridFsDialogs,
+      transfers: gridFsTransfers,
+      mediaUrl,
+      emit: sendTransferProgress
+    },
     trust: { rendererDir: options.rendererDir, devServerUrl: options.devServerUrl }
   })
   const stopShellWiring = [
@@ -217,6 +245,7 @@ export async function setupMainProcess(
   }
   const dispose = (): void => {
     stopRetaining()
+    gridFsTransfers.cancelAll()
     stopShellWiring.forEach((stop) => stop())
     disposeIpc()
   }
