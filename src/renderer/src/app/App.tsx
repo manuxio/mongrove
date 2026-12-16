@@ -6,6 +6,7 @@ import { ConnectionManager } from '../features/connections/ConnectionManager'
 import { McpConfirmDialog } from '../features/mcp/McpConfirmDialog'
 import { McpUserDialog } from '../features/mcp/McpUserDialog'
 import { CommandPalette } from '../features/palette/CommandPalette'
+import { useUnloadGuard } from '../features/documents/useUnloadGuard'
 import { RestoreTabsDialog } from '../features/session/RestoreTabsDialog'
 import { SettingsDialog } from '../features/settings/SettingsDialog'
 import { AppShell } from './layout/AppShell'
@@ -15,6 +16,7 @@ import { useAppSync } from './useAppSync'
 export function App(): React.JSX.Element {
   const theme = useThemeSync()
   useAppSync()
+  useUnloadGuard()
   return (
     <ErrorBoundary variant="app">
       <AppShell theme={theme} />

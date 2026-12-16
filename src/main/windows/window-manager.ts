@@ -1,7 +1,8 @@
 import { join } from 'node:path'
-import { BrowserWindow, screen, shell } from 'electron'
+import { BrowserWindow, dialog, screen, shell } from 'electron'
 import type { EventChannel, EventPayload } from '@shared/ipc-contract'
 import type { TabSnapshot, WindowBounds, WindowSession } from '@shared/types/session'
+import { mainT } from '../i18n'
 import type { SessionService } from '../services/session/session-service'
 import { tabIdOf } from '../services/session/session-validation'
 import {
@@ -148,6 +149,21 @@ export class WindowManager {
       return { action: 'deny' }
     })
     win.webContents.on('will-navigate', (event) => event.preventDefault())
+    // The renderer blocks unloading while a tab has uncommitted changes; Electron shows no
+    // prompt of its own, so ask here. Choosing "Close anyway" lets the window close.
+    win.webContents.on('will-prevent-unload', (event) => {
+      const choice = dialog.showMessageBoxSync(win, {
+        type: 'warning',
+        buttons: [mainT('documents:unsavedChanges.close'), mainT('documents:unsavedChanges.stay')],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        title: mainT('documents:unsavedChanges.title'),
+        message: mainT('documents:unsavedChanges.message'),
+        detail: mainT('documents:unsavedChanges.detail')
+      })
+      if (choice === 0) event.preventDefault()
+    })
 
     if (this.options.devServerUrl) {
       void win.loadURL(this.options.devServerUrl)

@@ -217,3 +217,4 @@ placeholders, and language names in the code view.
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — the stage editor wraps long lines (@manuxio)
