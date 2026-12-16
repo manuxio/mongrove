@@ -139,14 +139,30 @@
   },
   "about": {
     "developedBy": "Developed by {name}",
-    "version": "Version",
+    "versionLine": "Version {version}",
     "platform": "Platform",
     "loading": "Loading…",
     "unavailable": "Not available",
     "platforms": {
       "win32": "Windows",
       "darwin": "macOS",
-      "linux": "Linux"
+      "linux": "Linux",
+      "web": "Web (server mode)"
+    },
+    "links": {
+      "label": "Project links",
+      "homepage": "Homepage",
+      "reportIssue": "Report an issue",
+      "releaseNotes": "Release notes"
+    },
+    "license": "Licence:",
+    "details": {
+      "title": "Technical details",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copiedAnnouncement": "Technical details copied to the clipboard",
+      "copyFailed": "Could not copy the technical details",
+      "platformValue": "{os} {version} ({arch})"
     }
   }
 }

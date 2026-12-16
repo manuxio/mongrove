@@ -1,7 +1,7 @@
 ---
 title: MCP server
 slug: mcp-server
-status: accepted
+status: implemented
 area: mcp
 authors: ["@mongrove-maintainers"]
 created: 2026-12-14

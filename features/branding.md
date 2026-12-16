@@ -40,8 +40,20 @@ next to the app name in the top bar; nothing on screen while the app starts; and
   shows the vertical logo on the theme's background until the first window appears.
 - **Browser loading screen** (server mode): the vertical logo, centred, with a slow
   "breathing" fade, until the interface has loaded.
-- **About** (Settings › About Mongrove): the vertical logo, then "Developed by Antonino
-  Emanuele Cappelleri", then version and platform.
+- **About** (Settings › About Mongrove), centred: the vertical logo (larger), "Version
+  0.4.0", "Developed by Antonino Emanuele Cappelleri", the project links **Homepage**
+  (the GitHub repository), **Report an issue** (its issues) and **Release notes** (its
+  releases), and "Licence: Apache-2.0" linking to the licence text. Below, two cards side by
+  side (stacked on narrow widths):
+  - **Updates** (desktop only): Check for updates, the state, What's new / Download when a
+    newer version exists, and "Check for updates automatically" (`features/update-check.md`);
+  - **Technical details**: Mongrove version; platform with OS release and CPU architecture
+    (desktop) or "Web (server mode)"; Electron, Chrome and Node.js versions (desktop), with a
+    **Copy** button that copies them as text for bug reports (the button shows "Copied" and
+    the change is announced to screen readers).
+  Links open in the system browser on the desktop (the window's link handler only opens
+  https URLs) and in a new tab in server mode (`target="_blank"`, `rel="noopener
+  noreferrer"`).
 
 ## Behaviour details
 
@@ -73,6 +85,10 @@ next to the app name in the top bar; nothing on screen while the app starts; and
 |---|---|---|
 | `layout:brand.logoAlt` | Mongrove | Mongrove |
 | `settings:about.developedBy` | Developed by {name} | Sviluppato da {name} |
+| `settings:about.versionLine` | Version {version} | Versione {version} |
+| `settings:about.links.*` | Homepage, Report an issue, Release notes | Sito del progetto, Segnala un problema, Note di rilascio |
+| `settings:about.license` | Licence: | Licenza: |
+| `settings:about.details.*` | Technical details, Copy, Copied, … | Dettagli tecnici, Copia, Copiato, … |
 
 The developer's name is passed as the `{name}` variable and is not translated. The splash
 window title ("Mongrove", never visible: the window has no frame) and the logo images'
@@ -140,3 +156,7 @@ there is no inline script.
 
 - 2026-12-16 — first version: brand assets, app icons and their generator, favicon, top-bar
   logo, desktop splash, browser loading screen, About logo and credits (@manuxio)
+- 2026-12-16 — redesigned About: centred larger logo, version and credits, project links
+  and licence, Updates card (desktop), Technical details card with Copy; `app:getInfo`
+  reports OS release, architecture and the Electron, Chrome and Node.js versions on the
+  desktop (@mongrove-maintainers)

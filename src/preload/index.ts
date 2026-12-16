@@ -268,6 +268,12 @@ const api: MongroveApi = {
     // Server mode only: the desktop app registers no handler, so this rejects.
     createUploadLink: (request) => invoke(IPC.gridfs.createUploadLink, request),
     onTransfer: (callback) => subscribe(IPC_EVENTS.gridfs.transfer, callback)
+  },
+  updates: {
+    status: () => invoke(IPC.updates.status),
+    check: () => invoke(IPC.updates.check),
+    skip: (version) => invoke(IPC.updates.skip, { version }),
+    onChanged: (callback) => subscribe(IPC_EVENTS.updates.changed, callback)
   }
 }
 

@@ -66,7 +66,9 @@ instead of changing them in every tab.
   - **Connections**
     - *When reconnecting, reopen the last tabs* — Ask (default) / Always / Never. Hint:
       tabs of a disconnected connection are remembered and offered again on reconnect.
-  - **About Mongrove** — version and platform (from `app.getInfo`).
+  - **About Mongrove** — logo, version, credits, project links and licence, the update
+    check (desktop) and technical details with Copy (from `app.getInfo`); see
+    `features/branding.md` and `features/update-check.md`.
 - While settings are loading the content shows a loading text.
 
 ## Behaviour details
@@ -186,3 +188,7 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
   left in `settings.json` is ignored.
 - 2026-12-16 — density (compact / comfortable), code font and code editor font size in
   Appearance; copy format and history entries kept documented in Queries and results.
+- 2026-12-16 — new `updates` group (`checkAutomatically`, `skippedVersion`, `lastCheckAt`)
+  for the update check, validated field by field like the other groups; Settings › About
+  gets "Check for updates" and "Check for updates automatically" in the desktop app (see
+  `features/update-check.md`).

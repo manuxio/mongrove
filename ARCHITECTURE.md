@@ -20,7 +20,7 @@
 | i18n | i18next + react-i18next (renderer) and i18next in main; ICU message format (`i18next-icu`) for plurals and variables; `Intl` for dates and numbers |
 | Local persistence | JSON files in `app.getPath('userData')`; secrets via `safeStorage` |
 | MCP | `@modelcontextprotocol/sdk` (TypeScript) + `zod`: an Electron-free core in `src/main/services/mcp/`; server mode serves it at `/mcp` (Streamable HTTP, OAuth 2.1 or personal tokens); desktop: Streamable HTTP on 127.0.0.1 with a bearer token, plus a stdio launcher (`out/main/mcp-bridge.js`, run by the app executable in Node mode) over a named pipe / Unix socket |
-| Packaging | electron-builder (NSIS for Windows, dmg for macOS, AppImage/deb for Linux) |
+| Packaging | electron-builder (NSIS for Windows, dmg for macOS, AppImage/deb for Linux); unsigned for now (macOS ad-hoc); release workflow publishes a draft GitHub Release (`docs/releasing.md`) |
 | Tests | Vitest (unit), Playwright for Electron (e2e), `mongodb-memory-server` |
 
 ## Processes
@@ -82,6 +82,7 @@ src/
                              # desktop/: 127.0.0.1 HTTP server, stdio socket, client
                              # approval, pause, settings and token (safeStorage)
       settings/              # app settings (language, theme, …)
+      updates/               # update check: GitHub Releases, semver, installer per system
       session/               # session.json: windows, tabs, recent tabs per connection
     storage/                 # JSON persistence + safeStorage
   preload/
@@ -211,6 +212,13 @@ docs/reference/              # private reference material (local only, excluded 
     Desktop downloads and uploads stream between disk and MongoDB in main (native dialogs,
     progress events); server mode uses download links and a one-time upload `POST` with a
     size limit.
+12. **Distribution without auto-update** (`docs/releasing.md`, `features/update-check.md`):
+    a `v*` tag builds the installers on the three systems in `.github/workflows/release.yml`
+    and attaches them to a draft GitHub Release that a maintainer publishes. The app never
+    downloads or installs updates (managed corporate machines forbid self-updating
+    software): `UpdateService` (`services/updates/`) asks the GitHub Releases API with
+    `net.fetch` (system proxy) at most once a day, and the UI only links to the installer.
+    Desktop only; the `updates:*` channels are denied in server mode. No `electron-updater`.
 
 ### Two runtimes: desktop and server
 

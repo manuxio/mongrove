@@ -320,6 +320,13 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       cancelTransfer: (transferId) => invoke(IPC.gridfs.cancelTransfer, { transferId }),
       createUploadLink: (request) => invoke(IPC.gridfs.createUploadLink, request),
       onTransfer: (callback) => subscribe(IPC_EVENTS.gridfs.transfer, callback)
+    },
+    // Desktop only: the server refuses these channels (policy `denied`); the UI hides them.
+    updates: {
+      status: () => invoke(IPC.updates.status),
+      check: () => invoke(IPC.updates.check),
+      skip: (version) => invoke(IPC.updates.skip, { version }),
+      onChanged: (callback) => subscribe(IPC_EVENTS.updates.changed, callback)
     }
   }
 
