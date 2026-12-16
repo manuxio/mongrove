@@ -29,6 +29,7 @@ import { registerSessionIpc, type SessionStore } from './session'
 import { registerSettingsIpc } from './settings'
 import { registerShellIpc, type ShellIpcDependencies } from './shell'
 import { registerWindowsIpc, type WindowRegistry } from './windows'
+import { registerGridFsDesktopIpc, type GridFsDesktopDeps } from './gridfs'
 
 export interface IpcDependencies {
   registrar: IpcRegistrar
@@ -52,6 +53,8 @@ export interface IpcDependencies {
   historyLibrary?: Omit<HistoryLibraryDependencies, 'settings' | 'broadcast'>
   /** SmartShell sessions (features/smartshell.md). */
   shell?: ShellIpcDependencies
+  /** GridFS buckets (features/gridfs.md). */
+  gridFs?: GridFsDesktopDeps
   /** Desktop MCP server (features/mcp-server.md). */
   mcp?: McpIpcDependencies
 }
@@ -90,6 +93,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   }
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
   if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
+  if (deps.gridFs) registerGridFsDesktopIpc(deps.registrar, deps.gridFs)
   if (deps.mcp) registerMcpIpc(deps.registrar, deps.mcp)
   if (deps.historyLibrary) {
     unsubscribers.push(

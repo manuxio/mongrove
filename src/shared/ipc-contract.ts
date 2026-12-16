@@ -163,6 +163,28 @@ import type {
   ShellStartRequest,
   ShellStartResponse
 } from './types/shell'
+import type {
+  BucketRef,
+  GridFsCountRequest,
+  GridFsCountResponse,
+  GridFsDeleteRequest,
+  GridFsDeleteResponse,
+  GridFsDownloadRequest,
+  GridFsFileRequest,
+  GridFsLinkRequest,
+  GridFsLinkResponse,
+  GridFsListRequest,
+  GridFsListResponse,
+  GridFsRenameRequest,
+  GridFsStats,
+  GridFsTextPreview,
+  GridFsTransferProgress,
+  GridFsTransferRequest,
+  GridFsTransferResult,
+  GridFsUploadLinkRequest,
+  GridFsUploadLinkResponse,
+  GridFsUploadRequest
+} from './types/gridfs'
 
 export interface SaveConnectionRequest {
   config: ConnectionConfig
@@ -378,6 +400,27 @@ export const IPC = {
     /** A new worker: the session state is lost. */
     restart: 'shell:restart',
     close: 'shell:close'
+  },
+  /** GridFS buckets (features/gridfs.md). */
+  gridfs: {
+    list: 'gridfs:list',
+    count: 'gridfs:count',
+    /** Number of files and total size of a bucket (null when unknown). */
+    stats: 'gridfs:stats',
+    /** The first bytes of a file as text (preview). */
+    previewText: 'gridfs:previewText',
+    /** A short-lived URL streaming one file (media playback, server-mode downloads). */
+    createLink: 'gridfs:createLink',
+    delete: 'gridfs:delete',
+    rename: 'gridfs:rename',
+    /** Desktop only: save files through a native dialog, with progress events. */
+    download: 'gridfs:download',
+    /** Desktop only: upload files picked in a native dialog, with progress events. */
+    upload: 'gridfs:upload',
+    /** Desktop only: stops a running download or upload. */
+    cancelTransfer: 'gridfs:cancelTransfer',
+    /** Server mode only: a one-time URL to POST a file to. */
+    createUploadLink: 'gridfs:createUploadLink'
   }
 } as const
 
@@ -433,6 +476,10 @@ export const IPC_EVENTS = {
   shell: {
     /** Printed values and notices of a running shell; sent only to the session's owner. */
     output: 'shell:output'
+  },
+  gridfs: {
+    /** Progress of a desktop download or upload; sent only to the window that started it. */
+    transfer: 'gridfs:transfer'
   }
 } as const
 
@@ -598,6 +645,23 @@ export interface InvokeContract {
   [IPC.shell.restart]: { request: ShellSessionRequest; response: void }
   /** Ends the session; resolves even if it is already gone. */
   [IPC.shell.close]: { request: ShellSessionRequest; response: void }
+
+  [IPC.gridfs.list]: { request: GridFsListRequest; response: GridFsListResponse }
+  [IPC.gridfs.count]: { request: GridFsCountRequest; response: GridFsCountResponse }
+  [IPC.gridfs.stats]: { request: BucketRef; response: GridFsStats | null }
+  [IPC.gridfs.previewText]: { request: GridFsFileRequest; response: GridFsTextPreview }
+  [IPC.gridfs.createLink]: { request: GridFsLinkRequest; response: GridFsLinkResponse }
+  /** Requires `confirmName` (the bucket) on connections with typed confirmation. */
+  [IPC.gridfs.delete]: { request: GridFsDeleteRequest; response: GridFsDeleteResponse }
+  [IPC.gridfs.rename]: { request: GridFsRenameRequest; response: void }
+  [IPC.gridfs.download]: { request: GridFsDownloadRequest; response: GridFsTransferResult }
+  [IPC.gridfs.upload]: { request: GridFsUploadRequest; response: GridFsTransferResult }
+  /** Resolves even when the transfer already ended. */
+  [IPC.gridfs.cancelTransfer]: { request: GridFsTransferRequest; response: void }
+  [IPC.gridfs.createUploadLink]: {
+    request: GridFsUploadLinkRequest
+    response: GridFsUploadLinkResponse
+  }
 }
 
 export interface EventContract {
@@ -618,6 +682,8 @@ export interface EventContract {
   [IPC_EVENTS.mcp.clientApprovalClosed]: McpConfirmClosed
   /** Sent only to the window (server mode: the browser tab) that owns the session. */
   [IPC_EVENTS.shell.output]: ShellOutputEvent
+  /** Sent only to the window that started the transfer. */
+  [IPC_EVENTS.gridfs.transfer]: GridFsTransferProgress
 }
 
 export type InvokeChannel = keyof InvokeContract
@@ -796,5 +862,23 @@ export interface MongroveApi {
     restart(sessionId: string): Promise<void>
     close(sessionId: string): Promise<void>
     onOutput(callback: (event: ShellOutputEvent) => void): Unsubscribe
+  }
+  /** GridFS buckets. File ids and documents are canonical EJSON; decode with `fromIpc`. */
+  gridfs: {
+    list(request: GridFsListRequest): Promise<GridFsListResponse>
+    count(request: GridFsCountRequest): Promise<GridFsCountResponse>
+    stats(ref: BucketRef): Promise<GridFsStats | null>
+    previewText(request: GridFsFileRequest): Promise<GridFsTextPreview>
+    createLink(request: GridFsLinkRequest): Promise<GridFsLinkResponse>
+    delete(request: GridFsDeleteRequest): Promise<GridFsDeleteResponse>
+    rename(request: GridFsRenameRequest): Promise<void>
+    /** Desktop only (rejects in server mode). */
+    download(request: GridFsDownloadRequest): Promise<GridFsTransferResult>
+    /** Desktop only (rejects in server mode). */
+    upload(request: GridFsUploadRequest): Promise<GridFsTransferResult>
+    cancelTransfer(transferId: string): Promise<void>
+    /** Server mode only (rejects in the desktop app). */
+    createUploadLink(request: GridFsUploadLinkRequest): Promise<GridFsUploadLinkResponse>
+    onTransfer(callback: (progress: GridFsTransferProgress) => void): Unsubscribe
   }
 }

@@ -24,6 +24,7 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
 | `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
 | `MONGROVE_MCP` | `on` / `off`: initial state of the MCP server switch (default `off`). Once an admin changes it in **Administration › MCP**, the choice is kept in the data folder and wins. |
+| `MONGROVE_GRIDFS_MAX_UPLOAD_MB` | Largest file a user can upload to a GridFS bucket, in MB (default `1024`). Larger uploads are refused (`413`). Behind an ingress, raise its body size limit to match. |
 
 The server refuses to start, listing every problem, when a value is missing or invalid.
 

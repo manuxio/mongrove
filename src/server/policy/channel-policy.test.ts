@@ -19,6 +19,8 @@ const CONNECTION_ID = 'c1'
 let mongoPort = 27017
 const query = { filter: '{}', projection: '', sort: '', skip: 0, limit: 0 }
 const tabs = [{ tab: { id: 't1' }, state: {} }]
+const bucket = { connectionId: CONNECTION_ID, database: 'db', bucket: 'fs' }
+const gridFsFilter = { filename: '', filenameMode: 'contains', query: '', uploadedWithinDays: null }
 
 /** A valid request for every channel, so validation passes and the policy decides. */
 const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
@@ -301,7 +303,24 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.shell.setLocked]: { sessionId: 'missing', locked: true },
   [IPC.shell.interrupt]: { sessionId: 'missing' },
   [IPC.shell.restart]: { sessionId: 'missing' },
-  [IPC.shell.close]: { sessionId: 'missing' }
+  [IPC.shell.close]: { sessionId: 'missing' },
+  [IPC.gridfs.list]: {
+    ...bucket,
+    filter: gridFsFilter,
+    sort: { field: 'uploadDate', direction: -1 },
+    page: 0,
+    pageSize: 10
+  },
+  [IPC.gridfs.count]: { ...bucket, filter: gridFsFilter },
+  [IPC.gridfs.stats]: bucket,
+  [IPC.gridfs.previewText]: { ...bucket, fileId: { $numberInt: '1' } },
+  [IPC.gridfs.createLink]: { ...bucket, fileId: { $numberInt: '1' }, purpose: 'media' },
+  [IPC.gridfs.delete]: { ...bucket, fileIds: [{ $numberInt: '1' }] },
+  [IPC.gridfs.rename]: { ...bucket, fileId: { $numberInt: '1' }, filename: 'b.txt' },
+  [IPC.gridfs.download]: { ...bucket, transferId: 't', fileIds: [{ $numberInt: '1' }] },
+  [IPC.gridfs.upload]: { ...bucket, transferId: 't' },
+  [IPC.gridfs.cancelTransfer]: { transferId: 't' },
+  [IPC.gridfs.createUploadLink]: { ...bucket, filename: 'a.txt', contentType: '', size: 1 }
 }
 
 /**
@@ -495,6 +514,31 @@ describe('indexes channels', () => {
     for (const channel of [IPC.indexes.create, IPC.indexes.drop, IPC.indexes.setHidden]) {
       const policy = CHANNEL_POLICY[channel]
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+    }
+  })
+})
+
+describe('gridfs channels', () => {
+  it('needs read access to list, preview and stream, write access to change files', () => {
+    for (const channel of [
+      IPC.gridfs.list,
+      IPC.gridfs.count,
+      IPC.gridfs.stats,
+      IPC.gridfs.previewText,
+      IPC.gridfs.createLink
+    ]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+    }
+    for (const channel of [IPC.gridfs.delete, IPC.gridfs.rename, IPC.gridfs.createUploadLink]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+    }
+  })
+
+  it('denies the desktop-only native-dialog transfers', () => {
+    for (const channel of [IPC.gridfs.download, IPC.gridfs.upload, IPC.gridfs.cancelTransfer]) {
+      expect(CHANNEL_POLICY[channel], channel).toBe('denied')
     }
   })
 })

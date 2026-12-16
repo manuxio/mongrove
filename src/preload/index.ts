@@ -206,6 +206,21 @@ const api: MongroveApi = {
     restart: (sessionId) => invoke(IPC.shell.restart, { sessionId }),
     close: (sessionId) => invoke(IPC.shell.close, { sessionId }),
     onOutput: (callback) => subscribe(IPC_EVENTS.shell.output, callback)
+  },
+  gridfs: {
+    list: (request) => invoke(IPC.gridfs.list, request),
+    count: (request) => invoke(IPC.gridfs.count, request),
+    stats: (ref) => invoke(IPC.gridfs.stats, ref),
+    previewText: (request) => invoke(IPC.gridfs.previewText, request),
+    createLink: (request) => invoke(IPC.gridfs.createLink, request),
+    delete: (request) => invoke(IPC.gridfs.delete, request),
+    rename: (request) => invoke(IPC.gridfs.rename, request),
+    download: (request) => invoke(IPC.gridfs.download, request),
+    upload: (request) => invoke(IPC.gridfs.upload, request),
+    cancelTransfer: (transferId) => invoke(IPC.gridfs.cancelTransfer, { transferId }),
+    // Server mode only: the desktop app registers no handler, so this rejects.
+    createUploadLink: (request) => invoke(IPC.gridfs.createUploadLink, request),
+    onTransfer: (callback) => subscribe(IPC_EVENTS.gridfs.transfer, callback)
   }
 }
 

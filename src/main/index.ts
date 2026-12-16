@@ -7,6 +7,7 @@ import { applyAppMenu, changeMainLanguage, initMainI18n, setMenuActions } from '
 import type { LanguageCode } from '@shared/locales/languages'
 import type { Settings } from '@shared/types/settings'
 import { setupMainProcess } from './ipc'
+import { registerMediaScheme } from './gridfs/media-protocol'
 import { mcpPipePath } from './services/mcp/desktop/pipe-server'
 import { openSplash } from './windows/splash'
 import type { WindowManager } from './windows/window-manager'
@@ -17,6 +18,10 @@ const MCP_BACKGROUND_FLAG = '--mcp-background'
 /** Starts Mongrove in the process that holds the single-instance lock. */
 function start(): void {
   let windowManager: WindowManager | undefined
+
+  // GridFS media playback (features/gridfs.md): the scheme's privileges must be registered
+  // before the app is ready; it is served once the services exist.
+  registerMediaScheme()
 
   // Starting Mongrove again opens a new window here instead of a second process (§22).
   // Before setup completes the first window is about to open anyway.

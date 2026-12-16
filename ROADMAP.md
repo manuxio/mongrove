@@ -90,7 +90,7 @@ See `features/server-mode.md`.
 - [ ] Export results from every result view (query, aggregation, SmartShell) in the same formats
 - [ ] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
 - [ ] Jobs with progress and cancel
-- [ ] GridFS tab: list, search, download, preview and audio playback
+- [x] GridFS tab: list, search, download, preview and audio playback
 
 ## Phase 5b — Users and server status
 - [ ] Users and roles tab: list, filter, user detail

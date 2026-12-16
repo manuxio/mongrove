@@ -7,12 +7,18 @@ import type { Tab } from './types'
  * tooltip (`connection › database › collection`).
  */
 export function useTabTitle(tab: Tab): { title: string; tooltip: string } {
-  const { t } = useTranslation(['tabs', 'indexes', 'aggregation', 'shell'])
+  const { t } = useTranslation(['tabs', 'indexes', 'aggregation', 'shell', 'gridfs'])
   const connection = useSavedConnection(tab.connectionId)?.config.name ?? ''
   if (tab.kind === 'shell') {
     return {
       title: t('shell:tabTitle', { connection }),
       tooltip: t('tabs:tooltipShell', { connection, database: tab.database })
+    }
+  }
+  if (tab.kind === 'gridfs') {
+    return {
+      title: t('gridfs:tabTitle', { bucket: tab.bucket }),
+      tooltip: t('gridfs:tabTooltip', { connection, database: tab.database, bucket: tab.bucket })
     }
   }
   const tooltip = t('tabs:tooltip', {
