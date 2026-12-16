@@ -11,7 +11,9 @@ const DETAIL_CODES: readonly string[] = [
   QUERY_ERROR_CODES.notAnObject,
   QUERY_ERROR_CODES.invalidValue,
   QUERY_ERROR_CODES.server,
-  QUERY_ERROR_CODES.timeout
+  QUERY_ERROR_CODES.timeout,
+  QUERY_ERROR_CODES.notAuthorized,
+  QUERY_ERROR_CODES.connectionLost
 ]
 
 /** An error of a GridFS operation: translated text, plus the detail when there is one. */

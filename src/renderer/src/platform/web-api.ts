@@ -134,6 +134,7 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       test: (request) => invoke(IPC.connections.test, request),
       connect: (connectionId) => invoke(IPC.connections.connect, { connectionId }),
       disconnect: (connectionId) => invoke(IPC.connections.disconnect, { connectionId }),
+      reconnect: (connectionId) => invoke(IPC.connections.reconnect, { connectionId }),
       statuses: () => invoke(IPC.connections.statuses),
       onChanged: (callback) => subscribe(IPC_EVENTS.connections.changed, callback),
       onStatus: (callback) => subscribe(IPC_EVENTS.connections.status, callback)

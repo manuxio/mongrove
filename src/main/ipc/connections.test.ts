@@ -177,6 +177,8 @@ describe('connections IPC', () => {
     const status = await registrar.call(IPC.connections.connect, { connectionId: 'c1' })
     expect(status.state).toBe('connected')
     expect(await registrar.call(IPC.connections.statuses, undefined)).toEqual([status])
+    // Reconnect on a connection that answers: nothing changes.
+    expect(await registrar.call(IPC.connections.reconnect, { connectionId: 'c1' })).toEqual(status)
     const statusEvents = broadcasts.filter((b) => b.channel === 'connections:status')
     expect(statusEvents.map((b) => (b.payload as { state: string }).state)).toEqual([
       'connecting',

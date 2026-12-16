@@ -10,6 +10,7 @@ import { ServerStatusTabView } from '../server-status/ServerStatusTabView'
 import { ProfilerTabView } from '../server-status/profiler/ProfilerTabView'
 import { UsersTabView } from '../users/UsersTabView'
 import { GridFsTabView } from '../gridfs/GridFsTabView'
+import { ConnectionLostBanner } from '../states/ConnectionLostBanner'
 import { tabElementId, tabPanelId } from './ids'
 import { useActiveTab } from './store'
 import { TabBreadcrumb } from './TabBreadcrumb'
@@ -39,6 +40,7 @@ export function TabContent(): React.JSX.Element {
       className="flex h-full min-h-0 flex-col"
     >
       <TabBreadcrumb tab={tab} />
+      {!lostAccess && <ConnectionLostBanner connectionId={tab.connectionId} />}
       <div className="min-h-0 flex-1">
         {lostAccess ? (
           <NoAccessState />

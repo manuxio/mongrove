@@ -80,7 +80,13 @@ export function AggregationResultView({
       />
     )
   } else if (run.status === 'error' && run.error) {
-    body = <ErrorState title={ta('result.failed')} error={run.error} />
+    body = (
+      <ErrorState
+        title={ta('result.failed')}
+        error={run.error}
+        connectionId={controller.target.connectionId}
+      />
+    )
   } else if (run.written) {
     body = (
       <EmptyState

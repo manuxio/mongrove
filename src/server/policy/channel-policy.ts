@@ -81,6 +81,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.connections.duplicate]: 'admin',
   [IPC.connections.test]: 'admin',
   [IPC.connections.connect]: read(byConnectionId),
+  [IPC.connections.reconnect]: read(byConnectionId),
   // Only ever touches the user's own state; must work even after access was revoked.
   [IPC.connections.disconnect]: 'user',
   [IPC.connections.statuses]: 'user',

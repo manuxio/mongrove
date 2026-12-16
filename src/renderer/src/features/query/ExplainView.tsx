@@ -52,11 +52,22 @@ export function ExplainView({
   )
 
   if (explainState.status === 'running') {
-    return <RunningState title={t('explain.running')} onStop={controller.stopExplain} />
+    return (
+      <RunningState
+        title={t('explain.running')}
+        onStop={controller.stopExplain}
+        startedAt={explainState.startedAt}
+      />
+    )
   }
   if (explainState.status === 'error' && explainState.error) {
     return (
-      <ErrorState title={t('explain.errorTitle')} error={explainState.error}>
+      <ErrorState
+        title={t('explain.errorTitle')}
+        error={explainState.error}
+        connectionId={controller.target.connectionId}
+        onRetry={explain}
+      >
         <Button onClick={explain}>{t('explain.rerun')}</Button>
       </ErrorState>
     )

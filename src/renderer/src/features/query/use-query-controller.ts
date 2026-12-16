@@ -1,7 +1,7 @@
 import { useSettingsStore } from '../settings/settings-store'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
+import { SERVER_MESSAGE_CODES } from '@shared/query/error-codes'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { QueryText, ShellParseResult } from '@shared/types/query'
 import { guarded } from '../documents/guard'
@@ -353,8 +353,6 @@ export function useQueryController(tab: QueryTab): QueryController {
   }
 }
 
-const MESSAGE_KEPT: readonly string[] = [QUERY_ERROR_CODES.server, QUERY_ERROR_CODES.timeout]
-
 /**
  * User-visible text of an operation error: the translation of its code and, for server
  * errors (or codes without a translation), the server's own message.
@@ -369,7 +367,7 @@ export function useOperationErrorText(): (error: OperationError) => {
       // Codes carry their namespace (`errors:query.server`); unprefixed ones are in `common`.
       const translated = i18n.exists(error.code, { ns: 'common' })
       const title = translated ? t(error.code, { ns: 'common' }) : t('states.errorTitle')
-      const showMessage = !translated || MESSAGE_KEPT.includes(error.code)
+      const showMessage = !translated || SERVER_MESSAGE_CODES.includes(error.code)
       const detail = showMessage && error.message ? error.message : null
       return { title, detail }
     },

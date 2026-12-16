@@ -144,3 +144,4 @@ names (operation types, member states `PRIMARY`…, plan stages `COLLSCAN`…, `
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — the "Not allowed with this user" panel also covers authorization errors mapped to `errors:query.notAuthorized` (features/error-states.md) (@mongrove-maintainers)

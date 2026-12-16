@@ -162,6 +162,12 @@ export function registerConnectionsIpc(
     validateConnectionIdRequest
   )
 
+  registrar.handle(
+    IPC.connections.reconnect,
+    ({ connectionId }) => manager.reconnect(connectionId),
+    validateConnectionIdRequest
+  )
+
   registrar.handle(IPC.connections.statuses, () => manager.statuses(), noRequest)
 
   const unsubscribers = [
