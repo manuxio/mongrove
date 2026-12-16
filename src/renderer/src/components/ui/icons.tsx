@@ -23,15 +23,6 @@ function Svg({ children, ...props }: IconProps): React.JSX.Element {
   )
 }
 
-export function LogoIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <circle cx="12" cy="8" r="5" />
-      <path d="M8 13v4c0 2-1.5 3.5-3 4M12 13v8M16 13v4c0 2 1.5 3.5 3 4" />
-    </Svg>
-  )
-}
-
 export function SearchIcon(props: IconProps): React.JSX.Element {
   return (
     <Svg {...props}>

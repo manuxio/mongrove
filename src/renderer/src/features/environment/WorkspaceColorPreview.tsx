@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkspaceColorStyle } from '@shared/types/connection'
-import { LogoIcon } from '../../components/ui/icons'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { effectiveWorkspaceStyle, workspaceColorVars } from '../environment/tint'
 
 export interface PreviewWarningBar {
@@ -56,8 +56,7 @@ export function WorkspaceColorPreview({
         data-workspace-part="top-bar"
         className="flex h-7 shrink-0 items-center gap-1.5 border-b border-border bg-chrome px-2.5"
       >
-        <LogoIcon className="text-xs text-accent" />
-        <span className="text-[0.625rem] leading-none font-bold">{t('appName')}</span>
+        <BrandLogo variant="horizontal" decorative className="h-4" />
         <span className="ml-auto flex items-center gap-1.5">
           <span className="size-2 rounded-full border border-fg-muted" />
           <span className="size-2 rounded-full border border-fg-muted" />

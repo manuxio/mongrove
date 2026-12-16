@@ -1,5 +1,8 @@
 {
   "appName": "Mongrove",
+  "brand": {
+    "logoAlt": "Mongrove"
+  },
   "topBar": {
     "toolbarLabel": "Main toolbar",
     "switchToLight": "Switch to light theme",

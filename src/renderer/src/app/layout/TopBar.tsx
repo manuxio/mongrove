@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { IconButton } from '../../components/ui/IconButton'
-import { LogoIcon, MoonIcon, SunIcon } from '../../components/ui/icons'
+import { BrandLogo } from '../../components/ui/BrandLogo'
+import { MoonIcon, SunIcon } from '../../components/ui/icons'
 import { UserMenu } from '../../features/account/UserMenu'
 import { useSettingsDialog } from '../../features/settings/dialog-store'
 import { SettingsIcon } from '../../features/settings/SettingsIcon'
@@ -23,10 +24,7 @@ export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.J
       data-workspace-part="top-bar"
       className="flex h-12 shrink-0 items-center gap-4 border-b border-border bg-chrome px-4"
     >
-      <div className="flex shrink-0 items-center gap-2">
-        <LogoIcon className="text-xl text-accent" />
-        <span className="text-ui-lg font-bold">{t('appName')}</span>
-      </div>
+      <BrandLogo variant="horizontal" className="h-8 shrink-0" />
       <div
         role="toolbar"
         aria-label={t('topBar.toolbarLabel')}

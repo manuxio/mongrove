@@ -1,6 +1,6 @@
 # electron-builder configuration. Run after `electron-vite build` (see the dist:* scripts).
-# No code signing is configured yet. No icon yet: electron-builder uses its default
-# until the app icon is added to build/ (Phase 6, see build/README.md).
+# No code signing is configured yet. The app icon is build/icon.{ico,icns,png}, picked up
+# from buildResources by name; regenerate it with scripts/generate-icons.mjs (build/README.md).
 appId: org.mongrove.app
 productName: Mongrove
 copyright: Copyright © Mongrove contributors
