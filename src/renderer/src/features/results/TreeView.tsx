@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useTranslation } from 'react-i18next'
 import { editableTypeOf, isContainer } from '@shared/documents/typed-values'
@@ -33,6 +33,7 @@ import {
   type TreeRow
 } from './tree-model'
 import { ROW_HEIGHT, TREE_GRID, TreeRowItem } from './TreeRowItem'
+import { useRowHeight } from '../../app/density'
 
 export interface TreeViewState {
   expanded: ReadonlySet<string>
@@ -84,14 +85,17 @@ export function TreeView({
 
   const rows = useMemo(() => flattenTree(roots, current.expanded), [roots, current.expanded])
   const scrollRef = useRef<HTMLDivElement>(null)
+  const rowHeight = useRowHeight(ROW_HEIGHT)
   // The virtualizer is used as documented; this app does not run the React Compiler.
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     getItemKey: (index) => rows[index]?.id ?? index,
     overscan: 12
   })
+  // Another density: the rows already measured change height.
+  useEffect(() => virtualizer.measure(), [rowHeight, virtualizer])
   const [menuRow, setMenuRow] = useState<TreeRow | null>(null)
   const [editing, setEditing] = useState<TreeEditTarget>(null)
   // Another page or query: stop editing. An applied edit changes the roots too (the pending
@@ -244,9 +248,9 @@ export function TreeView({
         className={`${TREE_GRID} shrink-0 border-b border-border bg-panel px-2 text-ui-sm font-semibold tracking-wide text-fg-muted uppercase`}
         aria-hidden="true"
       >
-        <div className="truncate py-1.5">{t('tree.key')}</div>
-        <div className="truncate py-1.5">{t('tree.value')}</div>
-        <div className="truncate py-1.5">{t('tree.type')}</div>
+        <div className="truncate py-row-y">{t('tree.key')}</div>
+        <div className="truncate py-row-y">{t('tree.value')}</div>
+        <div className="truncate py-row-y">{t('tree.type')}</div>
       </div>
       <CopyContextMenu
         target={menuTarget}
@@ -281,6 +285,7 @@ export function TreeView({
                   id={domId(row.id)}
                   row={row}
                   top={item.start}
+                  height={rowHeight}
                   expanded={row.expandable && current.expanded.has(row.id)}
                   focused={focused}
                   selected={documents ? documentSelected : focused}

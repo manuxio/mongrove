@@ -35,6 +35,34 @@ export type UiScale = (typeof UI_SCALES)[number]
 export const TAB_STYLES = ['classic', 'raised', 'underline', 'tint', 'inverted'] as const
 export type TabStyle = (typeof TAB_STYLES)[number]
 
+/**
+ * Row density of trees, tables and lists (Settings › Appearance › Density): comfortable is
+ * the original look, compact rows are a few pixels shorter (app/density.ts, styles.css).
+ */
+export const DENSITIES = ['compact', 'comfortable'] as const
+export type Density = (typeof DENSITIES)[number]
+
+/**
+ * Monospaced font of code and data (Settings › Appearance › Code font). JetBrains Mono is
+ * bundled; the others are used when installed (else JetBrains Mono); `system` is the
+ * platform's default monospaced font. Font stacks live in the renderer (app/code-font.ts).
+ */
+export const CODE_FONTS = [
+  'jetbrains-mono',
+  'cascadia-mono',
+  'consolas',
+  'sf-mono',
+  'menlo',
+  'fira-code',
+  'source-code-pro',
+  'dejavu-sans-mono',
+  'system'
+] as const
+export type CodeFont = (typeof CODE_FONTS)[number]
+
+/** Code editor font size in px; 0 = the interface text size (13 px by default). */
+export const CODE_FONT_SIZES = [0, 11, 12, 13, 14, 15, 16, 18] as const
+
 export const RESULTS_VIEWS = ['tree', 'table'] as const
 export type ResultsView = (typeof RESULTS_VIEWS)[number]
 
@@ -83,6 +111,12 @@ export interface Settings {
   uiScale: UiScale
   /** Look of the selected tab. */
   tabStyle: TabStyle
+  /** Row density of trees, tables and lists. */
+  density: Density
+  /** Monospaced font of code editors and data. */
+  codeFont: CodeFont
+  /** Code editor font size in px, 0 = interface text size. One of CODE_FONT_SIZES. */
+  codeFontSize: number
   query: QuerySettings
   reconnect: ReconnectSettings
   shell: ShellSettings
@@ -123,6 +157,9 @@ export const DEFAULT_SETTINGS: Settings = {
   accent: 'green',
   uiScale: 'default',
   tabStyle: 'raised',
+  density: 'comfortable',
+  codeFont: 'jetbrains-mono',
+  codeFontSize: 0,
   query: DEFAULT_QUERY_SETTINGS,
   reconnect: DEFAULT_RECONNECT_SETTINGS,
   shell: DEFAULT_SHELL_SETTINGS

@@ -8,6 +8,7 @@ import {
 } from '@shared/types/settings'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { AccentPicker } from './AccentPicker'
+import { CodeFontSetting, DensitySetting } from './DisplaySettings'
 import { LanguageSelector } from './LanguageSelector'
 import { RowSelect } from './RowSelect'
 import { SettingRow, SettingsSection } from './SettingRow'
@@ -20,7 +21,10 @@ interface SectionProps {
   update: (patch: SettingsPatch) => void
 }
 
-/** Language, theme, accent colour, interface text size and selected-tab style. */
+/**
+ * Language, theme, accent colour, density, interface text size, code font and selected-tab
+ * style.
+ */
 export function AppearanceSection({ settings, update }: SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings')
   const info = useAppInfo()
@@ -60,6 +64,7 @@ export function AppearanceSection({ settings, update }: SectionProps): React.JSX
           />
         )}
       </SettingRow>
+      <DensitySetting settings={settings} update={update} />
       <SettingRow label={t('uiScale.label')}>
         {(a11y) => (
           <RowSelect
@@ -75,6 +80,7 @@ export function AppearanceSection({ settings, update }: SectionProps): React.JSX
           />
         )}
       </SettingRow>
+      <CodeFontSetting settings={settings} update={update} />
       <SettingRow label={t('tabStyle.label')} hint={t(`tabStyle.hint.${settings.tabStyle}`)}>
         {(a11y) => (
           <RowSelect

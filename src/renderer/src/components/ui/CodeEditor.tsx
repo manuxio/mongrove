@@ -27,7 +27,7 @@ const INDENT = '  '
 
 /** Classes both layers must share so that every character sits at the same place. */
 const LAYER =
-  'm-0 border-0 px-2.5 py-1.5 font-mono text-ui leading-relaxed [font-variant-ligatures:none] [tab-size:2] [scrollbar-gutter:stable]'
+  'm-0 border-0 px-2.5 py-1.5 font-mono text-code leading-relaxed [font-variant-ligatures:none] [tab-size:2] [scrollbar-gutter:stable]'
 
 export interface CodeEditorProps extends Omit<
   TextareaHTMLAttributes<HTMLTextAreaElement>,
