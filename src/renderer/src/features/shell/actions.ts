@@ -2,7 +2,7 @@
  * Commands of a SmartShell tab (features/smartshell.md). They run outside React, so a run
  * goes on (and its output is kept) while another tab is shown.
  */
-import type { ShellOutputEvent } from '@shared/types/shell'
+import type { ShellCompletion, ShellOutputEvent } from '@shared/types/shell'
 import { randomId } from '@renderer/lib/random-id'
 import { toOperationError } from '../query/actions'
 import { useTabsStore } from '../tabs/store'
@@ -143,5 +143,20 @@ export async function syncShellLock(tabId: string, locked: boolean): Promise<voi
     )
   } catch {
     // The session is gone; the next run reports it.
+  }
+}
+
+/**
+ * Completions from the shell runtime (mongosh's autocompleter: shell commands, `db.`
+ * methods, collection names, cursor methods). Empty while a run is in progress or the
+ * session is not ready; never rejects.
+ */
+export async function completeShellCode(tabId: string, code: string): Promise<ShellCompletion[]> {
+  const session = getShellTab(tabId).session
+  if (!session) return []
+  try {
+    return await window.api.shell.complete({ sessionId: session.id, code })
+  } catch {
+    return []
   }
 }

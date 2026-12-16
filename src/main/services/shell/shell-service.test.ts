@@ -198,12 +198,15 @@ describe('ShellService', () => {
       database: DB,
       locked: true
     })
-    const slow =
-      'db.items.find({ $where: "sleep(20) || true" }).toArray()'
+    const slow = 'db.items.find({ $where: "sleep(20) || true" }).toArray()'
     const limited = await run(service, sessionId, slow)
     expect(limited.ok).toBe(false)
     if (!limited.ok) expect(limited.error.mongroveCode).toBe(SHELL_ERROR_CODES.timeLimit)
-    const own = await run(service, sessionId, slow.replace('.toArray()', '.maxTimeMS(60000).toArray()'))
+    const own = await run(
+      service,
+      sessionId,
+      slow.replace('.toArray()', '.maxTimeMS(60000).toArray()')
+    )
     expect(own.ok ? 'ok' : own.error).toBe('ok')
   })
 
@@ -214,7 +217,11 @@ describe('ShellService', () => {
       database: DB,
       locked: false
     })
-    const pending = run(service, sessionId, 'db.items.find({ $where: "sleep(1000) || true" }).toArray()')
+    const pending = run(
+      service,
+      sessionId,
+      'db.items.find({ $where: "sleep(1000) || true" }).toArray()'
+    )
     await new Promise((resolve) => setTimeout(resolve, 300))
     service.interrupt(owner, { sessionId })
     const result = await pending
@@ -290,5 +297,9 @@ describe('ShellService', () => {
     })
     const methods = await service.complete(owner, { sessionId, code: 'db.items.fin' })
     expect(methods.map((item) => item.completion)).toContain('db.items.find')
+    const members = await service.complete(owner, { sessionId, code: 'db.' })
+    expect(members.some((item) => item.completion.startsWith('db._'))).toBe(false)
+    const fields = await service.complete(owner, { sessionId, code: 'db.items.find({ ' })
+    expect(fields.map((item) => item.completion)).toContain('db.items.find({ i')
   })
 })
