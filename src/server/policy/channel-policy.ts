@@ -22,6 +22,8 @@ export interface ConnectionPolicy<C extends InvokeChannel = InvokeChannel> {
   connectionId(request: InvokeRequest<C>): string
   /** The SmartShell permission, on top of the access level. */
   shell?: true
+  /** Global admins only, on top of the access level. */
+  adminOnly?: true
 }
 
 /** One policy per channel. A channel added to the contract without a policy does not compile. */
@@ -264,6 +266,9 @@ export function authorize<C extends InvokeChannel>(
     return
   }
   if (policy.shell && !shellOf(user)) throw shellRefused()
+  if (policy.adminOnly && !user.isAdmin) {
+    throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'Admins only')
+  }
   const access = accessOf(user, policy.connectionId(request))
   if (access === null) {
     throw new IpcRequestError(AUTH_ERROR_CODES.forbidden, 'No access to this connection')

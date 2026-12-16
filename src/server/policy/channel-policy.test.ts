@@ -418,6 +418,7 @@ function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
   if (policy === 'admin') return isAdminRole(role) ? null : AUTH_ERROR_CODES.forbidden
   if (policy === 'shell') return hasShell(role) ? null : AUTH_ERROR_CODES.forbidden
   if (policy.shell && !hasShell(role)) return AUTH_ERROR_CODES.forbidden
+  if (policy.adminOnly && !isAdminRole(role)) return AUTH_ERROR_CODES.forbidden
   const access = ACCESS[role]
   if (access === null) return AUTH_ERROR_CODES.forbidden
   if (policy.connection === 'write' && access === 'read') return AUTH_ERROR_CODES.readOnlyAccess
