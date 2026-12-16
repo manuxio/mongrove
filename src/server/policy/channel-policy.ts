@@ -39,6 +39,11 @@ const adminRead = <C extends InvokeChannel>(
   connectionId: (request: InvokeRequest<C>) => string
 ): ConnectionPolicy<C> => ({ connection: 'read', connectionId, adminOnly: true })
 
+/** Write access to the connection, for global admins only. */
+const adminWrite = <C extends InvokeChannel>(
+  connectionId: (request: InvokeRequest<C>) => string
+): ConnectionPolicy<C> => ({ connection: 'write', connectionId, adminOnly: true })
+
 const byConnectionId = (request: { connectionId: string }): string => request.connectionId
 
 export const CHANNEL_POLICY: ChannelPolicyTable = {
@@ -143,6 +148,22 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.indexes.create]: write(byConnectionId),
   [IPC.indexes.drop]: write(byConnectionId),
   [IPC.indexes.setHidden]: write(byConnectionId),
+
+  // MongoDB users and roles (features/users-and-roles.md): reading needs read access (the
+  // MongoDB server still checks viewUser / viewRole); every change is very privileged, so it
+  // needs write access and global admin.
+  [IPC.users.list]: read(byConnectionId),
+  [IPC.users.get]: read(byConnectionId),
+  [IPC.users.listRoles]: read(byConnectionId),
+  [IPC.users.getRole]: read(byConnectionId),
+  [IPC.users.create]: adminWrite(byConnectionId),
+  [IPC.users.update]: adminWrite(byConnectionId),
+  [IPC.users.grantRoles]: adminWrite(byConnectionId),
+  [IPC.users.revokeRoles]: adminWrite(byConnectionId),
+  [IPC.users.drop]: adminWrite(byConnectionId),
+  [IPC.users.createRole]: adminWrite(byConnectionId),
+  [IPC.users.updateRole]: adminWrite(byConnectionId),
+  [IPC.users.dropRole]: adminWrite(byConnectionId),
 
   // MCP: each user manages their own tokens, grants and confirmations (checked by owner in
   // the handlers); admins manage the switch, the connection settings and everybody's tokens.

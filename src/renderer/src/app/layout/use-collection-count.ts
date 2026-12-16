@@ -19,9 +19,9 @@ export function useCollectionCount(): CollectionCount | null {
   const result = useQueryStore((s) => (tab ? s.tabs[tab.id]?.find.result : undefined))
   const [state, setState] = useState<{ key: string; count: number | null } | null>(null)
 
-  // A SmartShell tab has no collection: no count.
+  // SmartShell and Users and roles tabs have no collection: no count.
   const ref: CollectionRef | null =
-    tab && tab.kind !== 'shell'
+    tab && tab.kind !== 'shell' && tab.kind !== 'users'
       ? { connectionId: tab.connectionId, database: tab.database, collection: tab.collection }
       : null
   const key = ref ? `${ref.connectionId}\u001f${ref.database}\u001f${ref.collection}` : null

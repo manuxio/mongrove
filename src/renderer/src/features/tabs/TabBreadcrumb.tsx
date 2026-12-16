@@ -8,7 +8,7 @@ const SEPARATOR = '›'
 
 /**
  * `[PROD] Connection (host:port) › database › collection` above the tab content (§3); a
- * SmartShell tab shows `› database › SmartShell`.
+ * SmartShell tab shows `› database › SmartShell`, a Users and roles tab `› Users and roles`.
  */
 export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
   const { t } = useTranslation('tabs')
@@ -30,11 +30,19 @@ export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
           )}
         </li>
         <li aria-hidden="true">{SEPARATOR}</li>
-        <li className="break-all">{tab.database}</li>
-        <li aria-hidden="true">{SEPARATOR}</li>
-        <li aria-current="page" className="font-semibold break-all text-fg">
-          {tab.kind === 'shell' ? t('breadcrumb.shell') : tab.collection}
-        </li>
+        {tab.kind === 'users' ? (
+          <li aria-current="page" className="font-semibold break-all text-fg">
+            {t('breadcrumb.users')}
+          </li>
+        ) : (
+          <>
+            <li className="break-all">{tab.database}</li>
+            <li aria-hidden="true">{SEPARATOR}</li>
+            <li aria-current="page" className="font-semibold break-all text-fg">
+              {tab.kind === 'shell' ? t('breadcrumb.shell') : tab.collection}
+            </li>
+          </>
+        )}
       </ol>
     </nav>
   )

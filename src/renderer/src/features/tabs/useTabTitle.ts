@@ -7,8 +7,14 @@ import type { Tab } from './types'
  * tooltip (`connection › database › collection`).
  */
 export function useTabTitle(tab: Tab): { title: string; tooltip: string } {
-  const { t } = useTranslation(['tabs', 'indexes', 'aggregation', 'shell'])
+  const { t } = useTranslation(['tabs', 'indexes', 'aggregation', 'shell', 'users'])
   const connection = useSavedConnection(tab.connectionId)?.config.name ?? ''
+  if (tab.kind === 'users') {
+    return {
+      title: t('users:tabTitle', { connection }),
+      tooltip: t('users:tabTooltip', { connection })
+    }
+  }
   if (tab.kind === 'shell') {
     return {
       title: t('shell:tabTitle', { connection }),

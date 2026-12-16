@@ -21,6 +21,8 @@ import { registerSchemaIpc } from './schema'
 import type { SchemaService } from '../services/schema/schema-service'
 import { registerIndexesIpc } from './indexes'
 import type { IndexService } from '../services/indexes/index-service'
+import { registerUsersIpc } from './users'
+import type { UsersService } from '../services/users/users-service'
 import { registerQueryIpc } from './query'
 import { registerHistoryLibraryIpc, type HistoryLibraryDependencies } from './history-library'
 import type { Broadcaster, IpcRegistrar } from './handler'
@@ -45,6 +47,8 @@ export interface IpcDependencies {
   aggregationService?: AggregationService
   databaseAdminService?: DatabaseAdminService
   indexService?: IndexService
+  /** MongoDB users and roles (features/users-and-roles.md). */
+  usersService?: UsersService
   windows?: WindowRegistry
   sessions?: SessionStore
   /** Query history and saved queries (features/query-history.md, saved-queries.md). */
@@ -86,6 +90,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     registerDatabaseAdminIpc(deps.registrar, deps.databaseAdminService)
   }
   if (deps.indexService) registerIndexesIpc(deps.registrar, deps.indexService)
+  if (deps.usersService) registerUsersIpc(deps.registrar, deps.usersService)
   if (deps.shell) registerShellIpc(deps.registrar, deps.shell)
   if (deps.historyLibrary) {
     unsubscribers.push(

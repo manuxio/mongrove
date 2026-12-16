@@ -66,7 +66,7 @@ function close(): void {
 }
 
 function useTabItems(): TabItem[] {
-  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell'])
+  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell', 'users'])
   const { tabs, activeTabId } = useTabsStore(
     useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId }))
   )
@@ -74,14 +74,21 @@ function useTabItems(): TabItem[] {
   return tabs.map((tab) => {
     const connectionName = saved.find((c) => c.config.id === tab.connectionId)?.config.name ?? ''
     const label =
-      tab.kind === 'shell'
-        ? t('shell:tabTitle', { connection: connectionName })
-        : tab.kind === 'indexes'
-          ? t('indexes:tabTitle', { collection: tab.collection })
-          : tab.kind === 'aggregation'
-            ? t('aggregation:tabTitle', { collection: tab.collection })
-            : tab.collection
-    const place = tab.kind === 'shell' ? tab.database : `${tab.database}.${tab.collection}`
+      tab.kind === 'users'
+        ? t('users:tabTitle', { connection: connectionName })
+        : tab.kind === 'shell'
+          ? t('shell:tabTitle', { connection: connectionName })
+          : tab.kind === 'indexes'
+            ? t('indexes:tabTitle', { collection: tab.collection })
+            : tab.kind === 'aggregation'
+              ? t('aggregation:tabTitle', { collection: tab.collection })
+              : tab.collection
+    const place =
+      tab.kind === 'users'
+        ? t('users:paletteKeywords')
+        : tab.kind === 'shell'
+          ? tab.database
+          : `${tab.database}.${tab.collection}`
     return {
       id: `tab:${tab.id}`,
       kind: 'tab',

@@ -94,6 +94,22 @@ import type {
   SetIndexHiddenRequest
 } from './types/indexes'
 import type {
+  CreateUserRequest,
+  DropRoleRequest,
+  DropUserRequest,
+  ListRolesRequest,
+  ListRolesResponse,
+  ListUsersResponse,
+  RoleDetails,
+  RoleNameRef,
+  SaveRoleRequest,
+  UpdateUserRequest,
+  UserDetails,
+  UserRef,
+  UserRolesRequest,
+  UsersScope
+} from './types/users'
+import type {
   AddUserRequest,
   AdminGroup,
   Assignment,
@@ -315,6 +331,21 @@ export const IPC = {
     drop: 'indexes:drop',
     setHidden: 'indexes:setHidden'
   },
+  /** MongoDB users and roles (features/users-and-roles.md). */
+  users: {
+    list: 'users:list',
+    get: 'users:get',
+    create: 'users:create',
+    update: 'users:update',
+    grantRoles: 'users:grantRoles',
+    revokeRoles: 'users:revokeRoles',
+    drop: 'users:drop',
+    listRoles: 'users:listRoles',
+    getRole: 'users:getRole',
+    createRole: 'users:createRole',
+    updateRole: 'users:updateRole',
+    dropRole: 'users:dropRole'
+  },
   /** MCP server (features/mcp-server.md). Server mode only for now. */
   mcp: {
     status: 'mcp:status',
@@ -528,6 +559,24 @@ export interface InvokeContract {
   [IPC.indexes.drop]: { request: DropIndexRequest; response: void }
   [IPC.indexes.setHidden]: { request: SetIndexHiddenRequest; response: void }
 
+  /** Users of one database, or of all databases (`database: null`). */
+  [IPC.users.list]: { request: UsersScope; response: ListUsersResponse }
+  [IPC.users.get]: { request: UserRef; response: UserDetails }
+  /** The password is sent to the server only: never stored, logged or returned. */
+  [IPC.users.create]: { request: CreateUserRequest; response: void }
+  [IPC.users.update]: { request: UpdateUserRequest; response: void }
+  [IPC.users.grantRoles]: { request: UserRolesRequest; response: void }
+  /** Requires `confirmName` (the user name) on connections with typed confirmation. */
+  [IPC.users.revokeRoles]: { request: UserRolesRequest; response: void }
+  /** Requires `confirmName` (the user name) on connections with typed confirmation. */
+  [IPC.users.drop]: { request: DropUserRequest; response: void }
+  [IPC.users.listRoles]: { request: ListRolesRequest; response: ListRolesResponse }
+  [IPC.users.getRole]: { request: RoleNameRef; response: RoleDetails }
+  [IPC.users.createRole]: { request: SaveRoleRequest; response: void }
+  [IPC.users.updateRole]: { request: SaveRoleRequest; response: void }
+  /** Requires `confirmName` (the role name) on connections with typed confirmation. */
+  [IPC.users.dropRole]: { request: DropRoleRequest; response: void }
+
   [IPC.mcp.status]: { request: void; response: McpStatus }
   /** The caller's own personal access tokens. */
   [IPC.mcp.listTokens]: { request: void; response: McpTokenInfo[] }
@@ -706,6 +755,21 @@ export interface MongroveApi {
     create(request: CreateIndexRequest): Promise<CreateIndexResponse>
     drop(request: DropIndexRequest): Promise<void>
     setHidden(request: SetIndexHiddenRequest): Promise<void>
+  }
+  /** MongoDB users and roles. Passwords go to main only in `create` / `update`. */
+  users: {
+    list(scope: UsersScope): Promise<ListUsersResponse>
+    get(ref: UserRef): Promise<UserDetails>
+    create(request: CreateUserRequest): Promise<void>
+    update(request: UpdateUserRequest): Promise<void>
+    grantRoles(request: UserRolesRequest): Promise<void>
+    revokeRoles(request: UserRolesRequest): Promise<void>
+    drop(request: DropUserRequest): Promise<void>
+    listRoles(request: ListRolesRequest): Promise<ListRolesResponse>
+    getRole(ref: RoleNameRef): Promise<RoleDetails>
+    createRole(request: SaveRoleRequest): Promise<void>
+    updateRole(request: SaveRoleRequest): Promise<void>
+    dropRole(request: DropRoleRequest): Promise<void>
   }
   /** Server mode only for now: every call rejects in the desktop app. */
   mcp: {

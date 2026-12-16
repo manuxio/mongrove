@@ -62,6 +62,7 @@ src/
       query/                 # find, count, explain, cancel
       documents/             # document CRUD, guarded replace, paste batches
       indexes/               # list with size and $indexStats usage, create, drop, hide
+      users/                 # MongoDB users and custom roles (usersInfo, rolesInfo, create…)
       database-admin/        # create/rename/drop databases and collections, validation
       bulk/                  # updateMany/deleteMany with a write-free before/after preview
       schema/                # $sample field paths and types for autocompletion
@@ -123,6 +124,7 @@ src/
         results/             # tree view, table view, document editor
         documents/           # editing, copy, paste/ (PasteDialog, file drop)
         indexes/             # Indexes tab
+        users/               # Users and roles tab (users, custom roles, dialogs)
         database-admin/      # tree menu items and dialogs for databases/collections
         bulk/                # bulk update/delete dialog
         autocomplete/        # field-name completion and unknown-field warnings

@@ -32,6 +32,7 @@ import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
+import { openUsers, UsersMenuItem } from '../users/UsersMenuItem'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -45,6 +46,8 @@ function openCollection(node: TreeNode): void {
   }
   // The Collection history node opens the history panel (features/query-history.md).
   else if (node.kind === 'history') showNodeHistory(node)
+  // Users and roles of the connection, all databases (features/users-and-roles.md).
+  else if (node.kind === 'users') openUsers(node)
 }
 
 /** Nodes whose menu offers *Manage indexes* (views have no indexes). */
@@ -199,7 +202,11 @@ export function ExplorerTree(): React.JSX.Element {
         }
         break
       case 'Enter':
-        if (row?.node.kind === 'collection' || row?.node.kind === 'history') {
+        if (
+          row?.node.kind === 'collection' ||
+          row?.node.kind === 'history' ||
+          row?.node.kind === 'users'
+        ) {
           openCollection(row.node)
         } else if (row?.expandable) setExpanded(row.node.id, !row.expanded)
         break
@@ -359,6 +366,7 @@ function TreeContextMenu({
           {t('indexes:menu.manage')}
         </ContextMenu.Item>
       )}
+      <UsersMenuItem node={node} />
       <ContextMenu.Item className={MENU_ITEM} onSelect={() => onRefresh(node)}>
         {t('menu.refresh')}
       </ContextMenu.Item>

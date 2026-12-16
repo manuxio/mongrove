@@ -1,7 +1,7 @@
 import type { DatabaseRef } from '@shared/ipc-contract'
 import type { CollectionRef } from '@shared/types/explorer'
 
-export type TabKind = 'query' | 'indexes' | 'aggregation' | 'shell'
+export type TabKind = 'query' | 'indexes' | 'aggregation' | 'shell' | 'users'
 
 /** A tab in the main area (§3). Future kinds: gridfs. */
 export interface QueryTab extends CollectionRef {
@@ -38,12 +38,26 @@ export interface ShellTab extends DatabaseRef {
   readOnly: boolean
 }
 
+/** Scope of a Users and roles tab that lists every database. */
+export const ALL_DATABASES = ''
+
+/**
+ * MongoDB users and roles of a connection (PROJECT.md §11, features/users-and-roles.md). It
+ * has no collection: `database` is the scope of the lists, or `ALL_DATABASES` ('').
+ */
+export interface UsersTab extends DatabaseRef {
+  id: string
+  kind: 'users'
+  /** True while creating, changing and dropping users and roles is locked. */
+  readOnly: boolean
+}
+
 /** Tabs bound to one collection. */
 export type CollectionTab = QueryTab | IndexesTab | AggregationTab
 
-export type Tab = CollectionTab | ShellTab
+export type Tab = CollectionTab | ShellTab | UsersTab
 
-/** The tab's collection, or null for tabs without one (SmartShell). */
+/** The tab's collection, or null for tabs without one (SmartShell, Users and roles). */
 export function tabCollection(tab: Tab): string | null {
-  return tab.kind === 'shell' ? null : tab.collection
+  return tab.kind === 'shell' || tab.kind === 'users' ? null : tab.collection
 }

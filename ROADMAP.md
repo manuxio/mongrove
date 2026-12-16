@@ -93,9 +93,9 @@ See `features/server-mode.md`.
 - [ ] GridFS tab: list, search, download, preview and audio playback
 
 ## Phase 5b — Users and server status
-- [ ] Users and roles tab: list, filter, user detail
-- [ ] Create / edit / drop users, grant and revoke roles
-- [ ] Custom roles
+- [x] Users and roles tab: list, filter, user detail
+- [x] Create / edit / drop users, grant and revoke roles
+- [x] Custom roles
 - [ ] Server status tab: header, indicators, auto-refresh
 - [ ] Operations/s chart, replica set members
 - [ ] Current operations with filter and Kill

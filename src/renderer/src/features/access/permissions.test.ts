@@ -4,6 +4,7 @@ import {
   accessBadgeLevel,
   canAdminister,
   canManageConnections,
+  canManageMongoUsers,
   canUseShell,
   canWrite,
   connectionAccess,
@@ -27,6 +28,13 @@ describe('permissions', () => {
     expect(canUseShell(serverAdmin)).toBe(true)
     expect(canUseShell(serverUser)).toBe(false)
     expect(canUseShell({ mode: 'server', user: null })).toBe(false)
+  })
+
+  it('MongoDB users and roles: desktop, and server admins with write access', () => {
+    expect(canManageMongoUsers(desktop, undefined)).toBe(true)
+    expect(canManageMongoUsers(serverAdmin, readwrite)).toBe(true)
+    expect(canManageMongoUsers(serverUser, readwrite)).toBe(false)
+    expect(canManageMongoUsers(serverUser, read)).toBe(false)
   })
 
   it('desktop: everything, no badges', () => {
