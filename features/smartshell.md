@@ -172,20 +172,26 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
      `db.getMongo()` prints the URI without the password.
    - SSH connections go through the tunnel that main already keeps.
 6. **Server mode**
-   - SmartShell runs user code on the server. It is **off by default**.
-   - `MONGROVE_SMARTSHELL` sets who may use it:
-     - `off` (default);
-     - `admins`;
-     - `writers` (users with write access to the connection).
+   - SmartShell runs user code on the server, so an admin decides who may use it.
+   - Admin → Users and Admin → Groups gain a "SmartShell" permission:
+     - nobody has it by default;
+     - a user has it when it is granted to them or to one of their groups;
+     - global admins always have it.
+   - The permission is stored in `access.json` with the users and groups. Revoking it
+     closes that user's open shells at once.
+   - Without the permission, the SmartShell entries are hidden and the shell channels are
+     refused.
    - The worker runs under Node's permission model (`--permission`): no file system access
      outside the runtime's own folder, no child processes, no worker threads, no native
      addons. mongosh's `require`, `load` and file helpers are removed.
-   - The shell channels need write access to the connection (the channel policy). A user
+   - The shell channels also need access to the connection (the channel policy). A user
      with read-only access gets the read-only guard of rule 4, whatever the lock state.
 7. **Load**
    - The run can be stopped at any time.
-   - There is no automatic timeout, as in mongosh. The connection's default `maxTimeMS` is
-     not applied to shell operations, and the toolbar says so.
+   - There is no automatic timeout, as in mongosh: scripts may legitimately run long
+     operations, and a timeout added behind the user's back would make the shell behave
+     differently from mongosh. The connection's default `maxTimeMS` is not applied to shell
+     operations, and the toolbar says so. Code can still set `maxTimeMS` itself.
 
 ## Data and compatibility
 
@@ -226,8 +232,8 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
     - `shell:interrupt`, `shell:restart`, `shell:close`;
     - `shell:complete` (autocompletion).
   - Event `shell:output`: console lines and result descriptors, streamed during a run.
-  - Server policy: `write(byConnectionId)` for every channel, plus the `MONGROVE_SMARTSHELL`
-    gate.
+  - Server policy: `read(byConnectionId)` for every channel, plus the SmartShell
+    permission; writes are then limited by the read-only guard.
 - **Renderer**
   - `src/renderer/src/features/shell/`: tab view, toolbar, Monaco editor wrapper, output
     panel (console and result tabs reusing the results views), Ctrl+R search, saved-scripts
@@ -249,7 +255,8 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
   - output limits.
 - **Destructive-call scanner**: calls found, and ignored in comments and strings.
 - **Server mode**:
-  - the `MONGROVE_SMARTSHELL` gate and the channel policy;
+  - the SmartShell permission (direct, through a group, admins) and the channel policy;
+  - revoking the permission closes open shells;
   - the worker cannot read a file outside its folder.
 - **End-to-end**:
   - run, results in Tree/Table, Stop;
@@ -271,15 +278,20 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
 
 ## Open questions
 
-1. **Server mode default**: off, or on for admins only?
-2. **Read-only lock**: should a locked production shell also block reads that may be heavy
-   (no `maxTimeMS`), or is the Stop button enough?
-3. **Destructive scan**: should `updateMany` / `replaceOne` ask for confirmation too (as
-   written), or only deletes, drops and `$out`/`$merge`?
-4. **Saved scripts**: in this phase (as written), or later?
-5. **`maxTimeMS`**: never applied (as in mongosh, as written), or the connection default
-   applied to every operation unless the code sets one?
+1. **Heavy reads on locked connections**: on a read-only-locked connection writes are
+   refused, but a read can still load the server (for example a `find` without an index on
+   a large collection). Should such tabs also apply a time limit to reads, or is the Stop
+   button enough?
+
+## Decisions
+
+- 2026-12-16:
+  - Server mode: an admin grants SmartShell to users or groups (rule 6).
+  - `updateMany` and `replaceOne` ask for confirmation like deletes and drops.
+  - Saved scripts are part of this phase.
+  - No automatic `maxTimeMS` (rule 7).
 
 ## Changelog
 
 - 2026-12-16 — first version, proposed (@manuxio)
+- 2026-12-16 — decisions on server access, confirmations, saved scripts and `maxTimeMS`
