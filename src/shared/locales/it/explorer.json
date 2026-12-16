@@ -10,7 +10,8 @@
     "connected": "Connesso",
     "connecting": "Connessione in corso…",
     "error": "Errore di connessione",
-    "disconnected": "Disconnesso"
+    "disconnected": "Disconnesso",
+    "lost": "Connessione persa, nuovo tentativo in corso"
   },
   "groups": {
     "collections": "Collezioni",

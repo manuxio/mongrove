@@ -24,6 +24,12 @@ export interface ConnectionsState {
   /** Opens a connection. Listeners of `onConnectedHere` are told unless `silent`. */
   connect: (id: string, options?: ConnectOptions) => Promise<void>
   disconnect: (id: string) => Promise<void>
+  /**
+   * "Reconnect now" on a lost or failed connection (features/error-states.md): its tabs stay
+   * open. A failed connection that opens again is offered its remembered tabs as `connect`
+   * does. Never rejects.
+   */
+  reconnect: (id: string) => Promise<void>
   /** Applies a saved connection returned by main (save/duplicate) before the event arrives. */
   upsertSaved: (connection: SavedConnection) => void
   removeSaved: (id: string) => void
@@ -140,6 +146,22 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
       }
     } catch (error) {
       set((state) => withStatus(state, errorStatus(id, error)))
+    }
+  },
+
+  reconnect: async (id) => {
+    const current = get().statuses[id]
+    if (current?.state === 'connecting') return
+    const wasOpen = current?.state === 'connected'
+    if (!wasOpen) set((state) => withStatus(state, { connectionId: id, state: 'connecting' }))
+    try {
+      const status = await window.api.connections.reconnect(id)
+      set((state) => withStatus(state, status))
+      if (!wasOpen && status.state === 'connected') {
+        connectedListeners.forEach((listener) => listener(id))
+      }
+    } catch (error) {
+      if (!wasOpen) set((state) => withStatus(state, errorStatus(id, error)))
     }
   },
 

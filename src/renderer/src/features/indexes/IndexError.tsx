@@ -9,6 +9,8 @@ import type { ErrorInfo } from '../explorer/errors'
 const SERVER_MESSAGE_CODES: readonly string[] = [
   QUERY_ERROR_CODES.server,
   QUERY_ERROR_CODES.timeout,
+  QUERY_ERROR_CODES.notAuthorized,
+  QUERY_ERROR_CODES.connectionLost,
   INDEX_ERROR_CODES.conflict,
   INDEX_ERROR_CODES.buildFailed,
   INDEX_ERROR_CODES.notFound

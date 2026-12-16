@@ -39,8 +39,8 @@ Nothing new to learn: the same things look the same.
 - An invalid field stays red while focused; its message is under it.
 - Red always means danger: one red per theme, a solid red only on the button that confirms
   a destructive action.
-- A round dot is the state of a connection (green connected, amber connecting, red error,
-  grey closed); a small square is the connection's colour.
+- A round dot is the state of a connection (green connected, amber connecting or lost, red
+  error, grey closed); a small square is the connection's colour.
 - Every empty, running and failed panel shows an icon, a title and, where useful, a
   message, details and actions.
 - While a query runs or after it failed, the result toolbar shows no range, no count and
@@ -111,7 +111,7 @@ Rules:
 | `Badge`, `StatusDot`, `ColorSwatch` | one badge style (tone × `strong` for environments); round dot = state, square = connection colour. |
 | `MENU_CONTENT`, `MENU_ITEM`, `MENU_SEPARATOR`, `MENU_LABEL` | classes for every Radix drop-down and context menu; no bold items. |
 | `Toolbar`, `ToolbarGroup`, `ToolbarSpacer` | every bar of controls. |
-| `EmptyState` | icon (required) in a `neutral` / `accent` / `danger` circle, title, message, children (details, actions). |
+| `EmptyState` | icon (required) in a `neutral` / `accent` / `warning` (connection lost) / `danger` circle, title, message (text, or text with code-styled names), children (details, actions). |
 | `InlineStatus` | one line of feedback with an icon (`busy` shows a spinner): test results, form-level errors. |
 | `CodeBlock` | read-only code and server messages. |
 | `icons.tsx` | icons shared by several features (close, chevrons, alert, lock, spinner, …). |
@@ -164,3 +164,4 @@ both themes.
   screen migrated to them (@mongrove-maintainers)
 - 2026-12-16 — density tokens (`h-row`, `py-row-y`, switched by `data-density`) and the
   `text-code` token; virtualized rows use `rowHeight()` (`app/density.ts`)
+- 2026-12-16 — `EmptyState` `warning` tone and rich messages, `StatusDot` `lost` state, `WifiOffIcon` (features/error-states.md) (@mongrove-maintainers)

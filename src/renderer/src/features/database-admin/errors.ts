@@ -1,10 +1,10 @@
 import { useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
-import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
+import { SERVER_MESSAGE_CODES } from '@shared/query/error-codes'
 import type { ParseErrorPosition } from '@shared/types/query'
 import { toErrorInfo } from '../explorer/errors'
 
-const WITH_SERVER_MESSAGE = new Set<string>([QUERY_ERROR_CODES.server, QUERY_ERROR_CODES.timeout])
+const WITH_SERVER_MESSAGE = new Set<string>(SERVER_MESSAGE_CODES)
 
 /**
  * Text of an error thrown by `window.api.databaseAdmin`: Mongrove's codes are translated;

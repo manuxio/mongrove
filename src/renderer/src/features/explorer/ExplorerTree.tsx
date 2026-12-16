@@ -16,6 +16,8 @@ import { MENU_CONTENT, MENU_ITEM, MENU_SEPARATOR } from '../../components/ui/men
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { DatabaseIcon } from '../../components/ui/icons'
+import type { StatusDotState } from '../../components/ui/Badge'
+import type { ConnectionStatus } from '@shared/types/connection'
 import { useConnectionsStore, useOpenConnections } from '../connections/store'
 import {
   dropFiles,
@@ -66,6 +68,12 @@ function openCollection(node: TreeNode): void {
 }
 
 /** Nodes whose menu offers *Manage indexes* (views have no indexes). */
+/** The dot of a connection row: a lost connection (still open) shows amber. */
+function dotState(status: ConnectionStatus | undefined): StatusDotState | undefined {
+  if (!status) return undefined
+  return status.state === 'connected' && status.lostSince !== undefined ? 'lost' : status.state
+}
+
 function hasIndexes(node: TreeNode): boolean {
   if (node.kind === 'collection') return node.collectionType !== 'view'
   return node.kind === 'indexes' || node.kind === 'index'
@@ -328,7 +336,7 @@ export function ExplorerTree(): React.JSX.Element {
                     domId={node ? domIdOf(node.id) : ''}
                     selected={node !== null && node.id === selectedId}
                     connection={connectionId ? connectionsById.get(connectionId) : undefined}
-                    connectionState={connectionId ? statuses[connectionId]?.state : undefined}
+                    connectionState={connectionId ? dotState(statuses[connectionId]) : undefined}
                     onToggle={onToggle}
                     onSelect={select}
                     onActivate={openCollection}

@@ -75,6 +75,22 @@ export function ChevronDownIcon(props: IconProps): React.JSX.Element {
   )
 }
 
+export function ChevronLeftIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="m15 18-6-6 6-6" />
+    </Svg>
+  )
+}
+
+export function ChevronRightIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="m9 18 6-6-6-6" />
+    </Svg>
+  )
+}
+
 export function CloseIcon(props: IconProps): React.JSX.Element {
   return (
     <Svg {...props}>
@@ -96,6 +112,21 @@ export function AlertIcon(props: IconProps): React.JSX.Element {
     <Svg {...props}>
       <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" />
       <path d="M12 9v4M12 17h.01" />
+    </Svg>
+  )
+}
+
+/** Connection lost (features/error-states.md). */
+export function WifiOffIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <path d="m2 2 20 20" />
+      <path d="M8.5 16.5a5 5 0 0 1 7 0" />
+      <path d="M5 12.9a10 10 0 0 1 5.2-2.8" />
+      <path d="M19 12.9a10 10 0 0 0-2.1-1.6" />
+      <path d="M2 8.8a15 15 0 0 1 4.2-2.6" />
+      <path d="M22 8.8A15 15 0 0 0 10.7 5" />
+      <path d="M12 20h.01" />
     </Svg>
   )
 }

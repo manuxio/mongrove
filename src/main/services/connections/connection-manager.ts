@@ -1,5 +1,5 @@
 import { readFile as readLocalFile } from 'node:fs/promises'
-import { MongoClient, type MongoClientOptions } from 'mongodb'
+import { MongoClient, type MongoClientOptions, type TopologyDescriptionChangedEvent } from 'mongodb'
 import type {
   ConnectionConfig,
   ConnectionSecrets,
@@ -198,11 +198,64 @@ export class ConnectionManager implements ClientProvider {
       )
     }
     entry.status = { connectionId: id, state: 'connected', ...opened.info }
+    this.watchTopology(id, entry.token, opened.client)
     this.emit(entry.status)
     this.deps.store.touch(id, this.now()).catch((error: unknown) => {
       console.warn('[connections] cannot record lastConnectedAt:', (error as Error).message)
     })
     return { ...entry.status }
+  }
+
+  /**
+   * Connection lost (features/error-states.md): when no server of the topology is known any
+   * more (heartbeats or operations failed), the status gets `lostSince`; when a server
+   * answers again, it is removed. The driver keeps monitoring the servers meanwhile, so the
+   * same client recovers by itself.
+   */
+  private watchTopology(id: string, token: object, client: MongoClient): void {
+    client.on('topologyDescriptionChanged', (event: TopologyDescriptionChangedEvent) => {
+      const entry = this.entries.get(id)
+      if (!entry || entry.token !== token || entry.status.state !== 'connected') return
+      this.setLost(entry, !event.newDescription.hasKnownServers)
+    })
+  }
+
+  private setLost(entry: Entry, lost: boolean): void {
+    if (lost === (entry.status.lostSince !== undefined)) return
+    if (lost) {
+      entry.status = { ...entry.status, lostSince: this.now().toISOString() }
+    } else {
+      const status = { ...entry.status }
+      delete status.lostSince
+      entry.status = status
+    }
+    this.emit(entry.status)
+  }
+
+  /**
+   * "Reconnect now": a closed or failed connection is opened again (as `connect`); a lost one
+   * (`lostSince`) is checked at once with a `ping` on its client, which also wakes the
+   * driver's monitors instead of waiting for the next heartbeat. Resolves with the status;
+   * it never rejects for connection failures.
+   */
+  async reconnect(connectionId: string): Promise<ConnectionStatus> {
+    const entry = this.entries.get(connectionId)
+    if (!entry || entry.status.state === 'disconnected' || entry.status.state === 'error') {
+      return this.connect(connectionId)
+    }
+    if (entry.pending) return entry.pending
+    const client = entry.client
+    if (!client || entry.status.lostSince === undefined) return this.status(connectionId)
+    const token = entry.token
+    try {
+      await client.db('admin').command({ ping: 1 })
+      if (entry.token === token && this.entries.get(connectionId) === entry) {
+        this.setLost(entry, false)
+      }
+    } catch {
+      // Still unreachable: the status keeps `lostSince`; the driver keeps trying.
+    }
+    return this.status(connectionId)
   }
 
   private onTunnelLost(id: string, token: object, code: string, message: string): void {

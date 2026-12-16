@@ -4,6 +4,8 @@ import type { SVGProps } from 'react'
 export {
   AlertIcon as WarningIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CloseIcon,
   LockIcon,
   UnlockIcon

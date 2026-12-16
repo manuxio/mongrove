@@ -1,21 +1,25 @@
 import type { ReactNode } from 'react'
 import { cx } from './cx'
 
-export type EmptyStateTone = 'neutral' | 'accent' | 'danger'
+export type EmptyStateTone = 'neutral' | 'accent' | 'warning' | 'danger'
 
 const TONES: Record<EmptyStateTone, string> = {
   neutral: 'bg-surface-muted text-fg-muted',
   accent: 'bg-accent-subtle text-accent-text',
+  warning: 'bg-warning/15 text-warning',
   danger: 'bg-danger/15 text-danger'
 }
 
 interface EmptyStateProps {
   /** Always give one: every state has an icon (mockup 14). */
   icon: ReactNode
-  /** neutral: nothing yet / stopped; accent: running or a result; danger: failed. */
+  /**
+   * neutral: nothing yet / stopped / not allowed; accent: running or a result; warning:
+   * connection lost (it may come back); danger: failed.
+   */
   tone?: EmptyStateTone
   title: string
-  message?: string
+  message?: ReactNode
   /** Optional details (CodeBlock) and actions (buttons) below the message. */
   children?: ReactNode
 }
