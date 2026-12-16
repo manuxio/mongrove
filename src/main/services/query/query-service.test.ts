@@ -1,13 +1,26 @@
-import { Binary, Decimal128, Double, Int32, Long, ObjectId, UUID, type Document } from 'mongodb'
+import {
+  Binary,
+  Decimal128,
+  Double,
+  Int32,
+  Long,
+  MongoClient,
+  ObjectId,
+  UUID,
+  type Document
+} from 'mongodb'
+import { MongoMemoryServer } from 'mongodb-memory-server'
 import { EJSON } from 'bson'
 import { fromIpc, toIpc } from '@shared/bson-serialize'
 import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
+import { parseUnauthorizedMessage } from '@shared/query/unauthorized'
 import type { FindRequest, QueryText } from '@shared/types/query'
 import { IPC_ERROR_CODES } from '@shared/types/ipc'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { summarizeExplain } from './explain-summary'
 import { QueryService } from './query-service'
 import {
+  FakeClientProvider,
   startTestServer,
   TEST_CONNECTION_ID,
   testConnectionConfig,
@@ -339,5 +352,53 @@ describe('QueryService timeouts and cancellation', () => {
     const first = service.find(req)
     await expect(service.find(req)).rejects.toMatchObject({ code: IPC_ERROR_CODES.invalidRequest })
     await first
+  })
+})
+
+describe('QueryService with a user without privileges (features/error-states.md)', () => {
+  let server: MongoMemoryServer | undefined
+  let client: MongoClient | undefined
+
+  afterAll(async () => {
+    await client?.close()
+    await server?.stop()
+  })
+
+  it('maps an authorization error to notAuthorized with the server message', async () => {
+    server = await MongoMemoryServer.create({
+      auth: {
+        enable: true,
+        customRootName: 'root',
+        customRootPwd: 'root-pw',
+        extraUsers: [
+          {
+            createUser: 'monitoring',
+            pwd: 'monitoring-pw',
+            roles: [{ role: 'read', db: 'sales' }],
+            database: 'admin'
+          }
+        ]
+      }
+    })
+    client = await MongoClient.connect(server.getUri(), {
+      auth: { username: 'monitoring', password: 'monitoring-pw' },
+      authSource: 'admin'
+    })
+    const restricted = new QueryService(new FakeClientProvider(client))
+    const error = await restricted
+      .find(request({ database: 'secret', collection: 'keys', query: { sort: '' } }))
+      .catch((e: unknown) => e)
+    expect(error).toMatchObject({ code: QUERY_ERROR_CODES.notAuthorized })
+    const message = (error as Error).message
+    expect(parseUnauthorizedMessage(message)).toMatchObject({ command: 'find', database: 'secret' })
+    await expect(
+      restricted.count({
+        connectionId: TEST_CONNECTION_ID,
+        database: 'secret',
+        collection: 'keys',
+        operationId: 'count-denied',
+        query: emptyQuery
+      })
+    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.notAuthorized })
   })
 })

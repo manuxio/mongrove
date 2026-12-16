@@ -183,7 +183,7 @@ describe('ExplorerService with a user without listDatabases privilege', () => {
     const contents = await restricted.databaseContents(TEST_CONNECTION_ID, 'sales')
     expect(contents.collections).toEqual([{ name: 'deals', type: 'collection' }])
     await expect(restricted.databaseContents(TEST_CONNECTION_ID, 'secret')).rejects.toMatchObject({
-      code: QUERY_ERROR_CODES.server
+      code: QUERY_ERROR_CODES.notAuthorized
     })
     await expect(
       restricted.listIndexes({
@@ -191,6 +191,6 @@ describe('ExplorerService with a user without listDatabases privilege', () => {
         database: 'secret',
         collection: 'keys'
       })
-    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.server })
+    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.notAuthorized })
   })
 })

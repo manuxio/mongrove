@@ -1,0 +1,35 @@
+{
+  "connectionLost": {
+    "title": "Connessione persa",
+    "lostFor": "{name} non risponde da {elapsed}. Mongrove continua a riprovare in background. La query e le schede aperte restano.",
+    "closed": "{name} non è più connessa. La query e le schede aperte restano.",
+    "answering": "Il server non ha risposto. {name} risponde di nuovo: esegui di nuovo l’operazione.",
+    "unknownConnection": "La connessione",
+    "bannerLostFor": "{name} non risponde da {elapsed}. Nuovi tentativi in background; le schede restano aperte.",
+    "bannerClosed": "{name} non è più connessa; le schede restano aperte.",
+    "reconnect": "Riconnetti ora",
+    "reconnecting": "Riconnessione…",
+    "runAgain": "Esegui di nuovo",
+    "details": "Dettagli",
+    "hideDetails": "Nascondi dettagli",
+    "detailsLabel": "Dettagli dell’errore"
+  },
+  "notAllowed": {
+    "title": "Non consentito con questo utente",
+    "userCommand": "Sei connesso come {user}, che non può eseguire {command} su {database}. Chiedi a un amministratore, o connettiti con un altro utente.",
+    "userCommandAnyDb": "Sei connesso come {user}, che non può eseguire {command}. Chiedi a un amministratore, o connettiti con un altro utente.",
+    "user": "Sei connesso come {user}, a cui manca un privilegio necessario per questa operazione. Chiedi a un amministratore, o connettiti con un altro utente.",
+    "anonymousCommand": "Questa connessione non usa un utente, e il server ne richiede uno per eseguire {command}. Connettiti con un utente che abbia i privilegi necessari.",
+    "anonymous": "Questa connessione non usa un utente, e il server ne richiede uno con i privilegi necessari. Connettiti con un utente di questo tipo.",
+    "editConnection": "Modifica connessione",
+    "copyError": "Copia errore",
+    "serverMessage": "Messaggio del server"
+  },
+  "noResults": {
+    "fieldHint": "{field} non compare in un campione di {count, plural, one {# documento} other {# documenti}}: forse intendevi {suggestion}?",
+    "fieldUnknown": "{field} non compare in un campione di {count, plural, one {# documento} other {# documenti}}.",
+    "checkFields": "Controlla i nomi dei campi:",
+    "use": "Usa {field}",
+    "clearQuery": "Svuota la query"
+  }
+}

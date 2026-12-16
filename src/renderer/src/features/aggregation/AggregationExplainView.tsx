@@ -55,7 +55,12 @@ export function AggregationExplainView({
   }
   if (explainState.status === 'error' && explainState.error) {
     return (
-      <ErrorState title={t('explain.errorTitle')} error={explainState.error}>
+      <ErrorState
+        title={t('explain.errorTitle')}
+        error={explainState.error}
+        connectionId={controller.target.connectionId}
+        onRetry={explain}
+      >
         <Button onClick={explain}>{t('explain.rerun')}</Button>
       </ErrorState>
     )

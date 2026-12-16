@@ -191,6 +191,12 @@ export interface ConnectionStatus {
    * lost access to it. Its tabs stay open and show the "no access" state.
    */
   reason?: 'accessRevoked'
+  /**
+   * With `state: 'connected'`: set while no server of the connection answers (ISO time when
+   * it was noticed). The driver keeps trying in the background and the field disappears as
+   * soon as a server answers again (features/error-states.md).
+   */
+  lostSince?: string
 }
 
 /** Result of "Test connection". */

@@ -140,3 +140,4 @@ untranslated.
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — the sample also feeds the field-name hint of an empty result (features/error-states.md) (@mongrove-maintainers)

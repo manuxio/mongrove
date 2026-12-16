@@ -306,6 +306,8 @@ export const IPC = {
     test: 'connections:test',
     connect: 'connections:connect',
     disconnect: 'connections:disconnect',
+    /** "Reconnect now" on a lost or failed connection (features/error-states.md). */
+    reconnect: 'connections:reconnect',
     statuses: 'connections:statuses'
   },
   /** Connection import and export (features/connection-import-export.md). */
@@ -636,6 +638,7 @@ export interface InvokeContract {
   [IPC.connections.test]: { request: TestConnectionRequest; response: ConnectionTestResult }
   [IPC.connections.connect]: { request: ConnectionIdRequest; response: ConnectionStatus }
   [IPC.connections.disconnect]: { request: ConnectionIdRequest; response: void }
+  [IPC.connections.reconnect]: { request: ConnectionIdRequest; response: ConnectionStatus }
   [IPC.connections.statuses]: { request: void; response: ConnectionStatus[] }
 
   [IPC.connectionTransfer.openImportFile]: {
@@ -927,6 +930,7 @@ export interface MongroveApi {
     test(request: TestConnectionRequest): Promise<ConnectionTestResult>
     connect(connectionId: string): Promise<ConnectionStatus>
     disconnect(connectionId: string): Promise<void>
+    reconnect(connectionId: string): Promise<ConnectionStatus>
     statuses(): Promise<ConnectionStatus[]>
     onChanged(callback: (connections: SavedConnection[]) => void): Unsubscribe
     onStatus(callback: (status: ConnectionStatus) => void): Unsubscribe
