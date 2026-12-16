@@ -437,7 +437,7 @@ async function handleAuthorizePost(
   response: ServerResponse
 ): Promise<void> {
   const language = languageFromAcceptLanguage(request.headers['accept-language'])
-  if (!isSameOrigin(request, ctx.config.publicOrigin)) {
+  if (!isSameOrigin(request, ctx.config.allowedOrigins)) {
     return sendOAuthErrorPage(response, 403, language, 'badOrigin')
   }
   let form: URLSearchParams

@@ -2,18 +2,18 @@ import type { ServerResponse } from 'node:http'
 
 /**
  * Content-Security-Policy of the app: the same as the desktop renderer
- * (`src/renderer/index.html`), plus the WebSocket origin, `frame-ancestors 'none'` and
- * `form-action 'self'`.
+ * (`src/renderer/index.html`), plus the WebSocket origins (one per allowed origin),
+ * `frame-ancestors 'none'` and `form-action 'self'`.
  */
-export function appCsp(publicOrigin: string): string {
-  const wsOrigin = publicOrigin.replace(/^http/, 'ws')
+export function appCsp(allowedOrigins: Iterable<string>): string {
+  const wsOrigins = [...allowedOrigins].map((origin) => origin.replace(/^http/, 'ws')).join(' ')
   return [
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
-    `connect-src 'self' ${wsOrigin}`,
+    `connect-src 'self' ${wsOrigins}`,
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",

@@ -275,7 +275,8 @@ ignored, with a warning in the server log that does not contain the values.
   Electron IPC contract (`src/shared/ipc-contract.ts`). `src/shared/server-protocol.ts`
   defines the frames.
 - **Upgrade checks:** the WebSocket upgrade requires a valid session cookie and an
-  `Origin` equal to `MONGROVE_PUBLIC_URL`. Otherwise it gets 401 or 403.
+  `Origin` equal to `MONGROVE_PUBLIC_URL` or to one of `MONGROVE_EXTRA_ORIGINS`. Otherwise
+  it gets 401 or 403.
 - **Message limits:** messages over 16 MiB are refused. Every request is validated by the
   same validators as in Electron.
 - **Events** go only to the sessions allowed to see them:
@@ -327,6 +328,7 @@ ignored, with a warning in the server log that does not contain the values.
 |---|---|
 | `MONGROVE_PORT` | HTTP port (default 8080) |
 | `MONGROVE_PUBLIC_URL` | External URL, used for Origin checks and cookies |
+| `MONGROVE_EXTRA_ORIGINS` | Comma-separated aliases (http(s) URLs without a path) where the same server is also reached; accepted by the Origin checks (sign-in, sign-out, WebSocket, OAuth consent) and listed in the CSP `connect-src` (default empty) |
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`) |
 | `MONGROVE_SECRET_KEY` | AES-256 key for connection secrets (required) |
 | `MONGROVE_AUTH` | `mock` (only option for now) |
@@ -547,3 +549,5 @@ These complete the sections above; the renderer relies on them.
 - 2026-12-15 — MCP server: `/mcp` endpoint, OAuth 2.1 and personal tokens, `mcp:*` channels,
   `MONGROVE_MCP`; a removed user loses their MCP grants and tokens (see
   `features/mcp-server.md`) (@manuxio)
+- 2026-12-16 — `MONGROVE_EXTRA_ORIGINS`: aliases of the public URL (e.g. a second ingress
+  host) pass the Origin checks and the CSP (@manuxio)

@@ -106,7 +106,7 @@ export function createRequestHandler(
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void> {
   const log = options.log ?? ((message: string) => console.warn(message))
   const provider = createAuthProvider(app)
-  const csp = appCsp(app.config.publicOrigin)
+  const csp = appCsp(app.config.allowedOrigins)
   const oauth = oauthContext(app, log)
   let warnedOrigin = false
 
@@ -116,7 +116,7 @@ export function createRequestHandler(
       const seen = requestOrigin(request, app.config.trustProxy) ?? 'unknown'
       log(
         `[auth] refused a request from another origin (the server is reached as ${seen}). ` +
-          'If this is unexpected, check MONGROVE_PUBLIC_URL and MONGROVE_TRUST_PROXY.'
+          'If this is unexpected, check MONGROVE_PUBLIC_URL, MONGROVE_EXTRA_ORIGINS and MONGROVE_TRUST_PROXY.'
       )
     }
     sendLoginPage(response, 403, {
@@ -154,7 +154,7 @@ export function createRequestHandler(
         return provider.start({ request, response, language, next })
       }
       if (method !== 'POST') return sendText(response, 405, 'Method Not Allowed')
-      if (!isSameOrigin(request, app.config.publicOrigin)) {
+      if (!isSameOrigin(request, app.config.allowedOrigins)) {
         return refuseCrossOrigin(request, response)
       }
       const identity = await provider.complete({ request, response, language, next })
@@ -175,7 +175,7 @@ export function createRequestHandler(
 
     if (path === SERVER_HTTP.logout) {
       if (method !== 'POST') return sendText(response, 405, 'Method Not Allowed')
-      if (!isSameOrigin(request, app.config.publicOrigin)) {
+      if (!isSameOrigin(request, app.config.allowedOrigins)) {
         return refuseCrossOrigin(request, response)
       }
       app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')

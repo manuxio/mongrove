@@ -31,6 +31,11 @@ export interface ServerConfig {
   publicUrl: string
   /** Origin of `publicUrl` (scheme://host[:port]), used for Origin checks. */
   publicOrigin: string
+  /**
+   * Origins accepted by the Origin checks and the CSP: `publicOrigin` first, then the
+   * aliases of `MONGROVE_EXTRA_ORIGINS`.
+   */
+  allowedOrigins: ReadonlySet<string>
   dataDir: string
   /** AES-256 key (32 bytes). Never log it. */
   secretKey: Buffer
@@ -180,12 +185,36 @@ function parsePublicUrl(env: Env, port: number, problems: string[]): URL {
   }
 }
 
+/**
+ * `MONGROVE_EXTRA_ORIGINS`: comma-separated http(s) URLs (no path) where the same server is
+ * also reached, e.g. a second host name on the ingress.
+ */
+function parseExtraOrigins(env: Env, problems: string[]): string[] {
+  const origins: string[] = []
+  for (const raw of (env['MONGROVE_EXTRA_ORIGINS'] ?? '').split(',').map((o) => o.trim())) {
+    if (raw === '') continue
+    try {
+      const url = new URL(raw)
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('scheme')
+      if (url.username || url.password || url.search || url.hash) throw new Error('extra parts')
+      if (url.pathname !== '/' && url.pathname !== '') throw new Error('path')
+      origins.push(url.origin)
+    } catch {
+      problems.push(
+        `MONGROVE_EXTRA_ORIGINS: "${raw}" must be an http:// or https:// URL without a path`
+      )
+    }
+  }
+  return origins
+}
+
 /** Reads and validates the configuration. Throws a `ConfigError` listing every problem. */
 export function loadConfig(env: Env, defaults: { staticDir: string }): ServerConfig {
   const problems: string[] = []
   const port = parsePort(env, problems)
   const publicUrl = parsePublicUrl(env, port, problems)
   const secretKey = parseSecretKey(env, problems)
+  const extraOrigins = parseExtraOrigins(env, problems)
 
   const authRaw = env['MONGROVE_AUTH']?.trim()
   let auth: AuthProviderName = 'mock'
@@ -238,6 +267,7 @@ export function loadConfig(env: Env, defaults: { staticDir: string }): ServerCon
     port,
     publicUrl: publicUrl.origin,
     publicOrigin: publicUrl.origin,
+    allowedOrigins: new Set([publicUrl.origin, ...extraOrigins]),
     dataDir,
     secretKey,
     auth,
