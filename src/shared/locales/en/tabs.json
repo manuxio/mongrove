@@ -9,6 +9,8 @@
   "keyboardHint": "Arrow keys switch tabs, Ctrl+Shift+Left/Right moves the tab, Delete closes it, Shift+F10 opens its menu (move to a new window, close several tabs).",
   "allTabs": "All tabs",
   "allTabsCount": "{count, plural, one {All tabs (# open)} other {All tabs (# open)}}",
+  "scrollLeft": "Scroll tabs left",
+  "scrollRight": "Scroll tabs right",
   "readOnly": "Read-only",
   "breadcrumb": {
     "label": "Location",

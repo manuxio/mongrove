@@ -40,6 +40,12 @@ Settings › Appearance › **Selected tab**, a list with a hint describing the 
 In every style the environment badge (PROD / TEST / DEV) stays on each tab, so the
 connection of an inactive tab is still visible. The change applies at once to every window.
 
+- **Many tabs:** when the tabs do not fit, the mouse wheel over the strip scrolls them
+  sideways (a vertical wheel is turned into horizontal scrolling; trackpads scroll as
+  usual) and the strip never moves vertically. Arrow buttons (‹ ›) appear at the edges that
+  hide tabs and scroll by most of the visible width; they are not in the Tab order, since
+  the arrow keys and the list of every tab already reach hidden tabs.
+
 ## Behaviour details
 
 - A connection without a colour: Raised and Classic show no bar; Tint uses the accent colour.
@@ -76,3 +82,4 @@ New setting `tabStyle` (`classic` | `raised` | `underline` | `tint` | `inverted`
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-16 — wheel scrolls the tab strip sideways, scroll arrows at the edges, fixed a few pixels of vertical scrolling of the strip (@manuxio)
