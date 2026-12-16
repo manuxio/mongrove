@@ -1,5 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { UI_SCALES, type Settings, type SettingsPatch, type UiScale } from '@shared/types/settings'
+import {
+  TAB_STYLES,
+  UI_SCALES,
+  type Settings,
+  type SettingsPatch,
+  type UiScale
+} from '@shared/types/settings'
 import { SegmentedControl } from '../../components/ui/SegmentedControl'
 import { AccentPicker } from './AccentPicker'
 import { LanguageSelector } from './LanguageSelector'
@@ -14,7 +20,7 @@ interface SectionProps {
   update: (patch: SettingsPatch) => void
 }
 
-/** Language, theme, accent colour and interface text size. */
+/** Language, theme, accent colour, interface text size and selected-tab style. */
 export function AppearanceSection({ settings, update }: SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings')
   const info = useAppInfo()
@@ -64,6 +70,19 @@ export function AppearanceSection({ settings, update }: SectionProps): React.JSX
               label: t(scale === 'default' ? 'uiScale.default' : 'uiScale.option', {
                 size: UI_SCALE_PX[scale]
               })
+            }))}
+            {...a11y}
+          />
+        )}
+      </SettingRow>
+      <SettingRow label={t('tabStyle.label')} hint={t(`tabStyle.hint.${settings.tabStyle}`)}>
+        {(a11y) => (
+          <RowSelect
+            value={settings.tabStyle}
+            onChange={(tabStyle) => update({ tabStyle })}
+            options={TAB_STYLES.map((style) => ({
+              value: style,
+              label: t(`tabStyle.option.${style}`)
             }))}
             {...a11y}
           />

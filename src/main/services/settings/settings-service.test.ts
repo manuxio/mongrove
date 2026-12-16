@@ -8,6 +8,7 @@ import {
   PAGE_SIZES,
   QUERY_TIMEOUTS_MS,
   RESTORE_TABS_MODES,
+  TAB_STYLES,
   UI_SCALES
 } from '@shared/types/settings'
 import { COPY_FORMATS } from '@shared/types/documents'
@@ -69,6 +70,10 @@ describe('sanitizeSettings: newer fields', () => {
   it('accepts every accent, text size and query value', () => {
     for (const accent of ACCENT_IDS) expect(sanitizeSettings({ accent }).accent).toBe(accent)
     for (const uiScale of UI_SCALES) expect(sanitizeSettings({ uiScale }).uiScale).toBe(uiScale)
+    for (const tabStyle of TAB_STYLES) {
+      expect(sanitizeSettings({ tabStyle }).tabStyle).toBe(tabStyle)
+    }
+    expect(sanitizeSettings({ tabStyle: 'neon' }).tabStyle).toBe('raised')
     for (const pageSize of PAGE_SIZES) {
       expect(sanitizeSettings({ query: { pageSize } }).query.pageSize).toBe(pageSize)
     }
