@@ -191,9 +191,11 @@ Context menu of the tree and table views and of the editor:
   a transaction). Documents that fail stay pending with their error shown on their root
   row; the others are cleared. A summary says how many were saved.
 - An edited document equal to its original (same bytes) is not written.
-- Pending changes are kept per tab in memory only (not in the session file); they are lost
-  if the app quits. Closing the whole window does not ask yet (only closing a tab does),
-  and a tab dragged to another window leaves its pending changes behind.
+- Pending changes are kept per tab in memory only (not in the session file). Closing a tab
+  with pending changes asks *Commit / Discard / Cancel*. Closing or reloading the whole
+  window (or quitting the app) while any tab has pending changes asks *Close anyway / Keep
+  editing* (a native dialog on desktop, the browser's own prompt in server mode). A tab
+  dragged to another window still leaves its pending changes behind.
 - `_id` of an existing document is never changed.
 - Inline edits apply to the document as last read; a pending document that is no longer on
   the page (another page shown) is still committed.
@@ -274,3 +276,4 @@ translated.
   the next / previous row keeping the kind of edit (value or key), in the tree and the
   table; the type menu opens with Alt+↓ (@mongrove-maintainers)
 - 2026-12-15 — in the editor's Fields tab, Tab on a key being renamed only ends the rename; dialogs no longer close when an edited field drops the focus (@mongrove-maintainers)
+- 2026-12-16 — closing, reloading or quitting a window with uncommitted changes asks first (@manuxio)

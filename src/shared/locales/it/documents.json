@@ -81,5 +81,12 @@
     "readOnlyAccess": "Hai accesso in sola lettura a questa connessione: i documenti non possono essere eliminati.",
     "unlock": "Sblocca",
     "dismiss": "Chiudi"
+  },
+  "unsavedChanges": {
+    "title": "Modifiche non salvate",
+    "message": "Alcuni tab hanno modifiche non ancora salvate.",
+    "detail": "Se chiudi ora, quelle modifiche vanno perse.",
+    "close": "Chiudi comunque",
+    "stay": "Continua a modificare"
   }
 }

@@ -203,6 +203,7 @@ function StageEditorBody({
           value={stage.body}
           onChange={setBody}
           language="shell"
+          softWrap
           invalid={!!message}
           aria-describedby={
             [message ? errorId : null, suggest.warningsId].filter(Boolean).join(' ') || undefined
