@@ -69,24 +69,23 @@ describe('workspace colour styles', () => {
     )
   })
 
-  it('draws the tint as gradients that never exceed the capped strength', () => {
+  it('draws the tint as one window gradient that never exceeds the capped strength', () => {
     const tint = rule("[data-workspace-color='tint']")
-    for (const part of ['top-bar', 'sidebar', 'status-bar']) {
-      expect(tint).toMatch(new RegExp(`--mg-ws-${part}-bg: linear-gradient\\(`))
-      // Each gradient ends on the plain chrome.
-      const gradient = new RegExp(`--mg-ws-${part}-bg: (linear-gradient\\([^;]*\\));`).exec(tint)
-      expect(gradient?.[1]).toMatch(/var\(--mg-panel\) \d+%\s*\)$/)
-    }
+    expect(tint).toMatch(/--mg-ws-shell-bg: radial-gradient\(/)
+    // The gradient ends on the plain chrome.
+    const gradient = /--mg-ws-shell-bg: (radial-gradient\([^;]*\));/.exec(tint)
+    expect(gradient?.[1]).toMatch(/var\(--mg-panel\) \d+%\s*\)$/)
     // Every stop mixes at most --tint-strength: scale factors are below 1, and the only
-    // unscaled stop is the top-left of the top bar.
+    // unscaled stop is the top-left corner of the window.
     const factors = [...tint.matchAll(/var\(--tint-strength\) \* ([\d.]+)\)/g)].map((m) =>
       Number(m[1])
     )
-    expect(factors.length).toBeGreaterThan(10)
+    expect(factors.length).toBeGreaterThan(4)
     for (const factor of factors) expect(factor).toBeLessThan(1)
     expect(tint.match(/var\(--tint\) var\(--tint-strength\),/g)).toHaveLength(1)
-    // The chrome itself stays neutral.
+    // The chrome itself stays neutral; with the tint it lets the shell gradient through.
     expect(css).toMatch(/--mg-chrome: var\(--mg-panel\);/)
+    expect(css).toMatch(/background-image: var\(--mg-ws-shell-bg\)/)
   })
 
   it('sets no tint strength for the line and border styles', () => {

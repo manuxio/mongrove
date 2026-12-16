@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../app/icons'
 import { IconButton } from '../../components/ui/IconButton'
@@ -85,6 +92,13 @@ export function TabStrip(): React.JSX.Element {
       onDragOver={drop.onDragOver}
       onDragLeave={drop.onDragLeave}
       onDrop={drop.onDrop}
+      data-workspace-part="tab-strip"
+      // Workspace tint: the strip's own colour becomes a veil over the window gradient.
+      style={
+        {
+          '--mg-strip-veil': tabStyle === 'raised' ? 'var(--mg-hover)' : 'transparent'
+        } as CSSProperties
+      }
       className={`flex h-10 shrink-0 items-end border-b border-border ${
         // Raised: inactive tabs sit on a recessed strip, the selected one is a card.
         tabStyle === 'raised' ? 'bg-hover' : 'bg-chrome'

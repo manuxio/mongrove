@@ -108,17 +108,18 @@ fills those gaps so the behaviour is documented in one place.
     drawn over its border (no layout change, no background change).
   - *Border*: a 2 px frame in the colour around the main area (tab strip and tab content),
     inside the window; a real border, so it never covers scrollbars.
-  - *Tint*: soft gradients from the colour, interpolated in oklab with ease-out stops (no
-    hard edges): the top bar fades from its left edge to the plain chrome at 68 % of its
-    width, the sidebar fades diagonally from its top, the status bar from its left end;
-    the tab strip stays neutral. The strength is the strongest point (top-left of the top
-    bar), lowered per colour and theme so that every chrome text keeps at least 4.5:1
-    (palette colours cap at 15–16 % in the light theme, 29–30 % in the dark theme).
+  - *Tint*: one soft radial gradient from the window's top-left corner, interpolated in
+    oklab with ease-out stops (no hard edges). The chrome (top bar, sidebar, tab strip,
+    status bar) is transparent over it, so the colour flows across the parts without seams;
+    the tab strip keeps its recessed look as a light veil; tab content stays on the plain
+    surface. The strength is the strongest point (the top-left corner), lowered per colour
+    and theme so that every chrome text keeps at least 4.5:1 (palette colours cap at
+    15–16 % in the light theme, 29–30 % in the dark theme).
   - Tabs keep their top border in their connection colour in every style.
   - Implementation: `data-workspace-color` and `--tint`, `--tint-strength-light`,
     `--tint-strength-dark` on `<html>`; `app/styles.css` turns them into inherited
-    variables read by the parts marked `data-workspace-part` (top-bar, sidebar, main,
-    status-bar). The preview sets the same on its mock window.
+    variables read by the parts marked `data-workspace-part` (shell, top-bar, sidebar, main,
+    tab-strip, status-bar). The preview sets the same on its mock window.
 - **Warning bar colour**: *Same as environment* uses production red `#c0392b`, test orange
   `#d35400`, development green `#1e8449`, none grey `#57606a`; *Same as connection colour*
   falls back to the environment's when the connection has no colour. The bar is solid and
@@ -199,3 +200,4 @@ packaged renderer with Playwright.
 - 2026-12-16 — *Server status* node under each connection and *Profiler and slow queries* on databases in the tree menu (features/server-status.md, features/profiler.md) (@manuxio)
 - 2026-12-16 — connection lost: amber dot in the tree and a line in its tabs while no server answers (`lostSince` on the status), *Reconnect now* (`connections:reconnect`); authorization and network errors get their own codes (`errors:query.notAuthorized`, `errors:query.connectionLost`) and states (features/error-states.md) (@mongrove-maintainers)
 - 2026-12-16 — the warning bar wraps the message under the title in narrow windows instead of breaking it letter by letter; server mode says secrets are stored encrypted on the server instead of in the system keychain (@manuxio)
+- 2026-12-16 — tint: one continuous gradient across the window instead of a separate gradient per part (@manuxio)
