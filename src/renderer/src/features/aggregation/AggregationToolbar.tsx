@@ -18,6 +18,7 @@ import { HistoryIcon, LoadIcon, SaveIcon } from '../history/icons'
 import { CopyIcon, PlayIcon, StopIcon } from '../results/icons'
 import { AggregationOptionsPopover } from './AggregationOptionsPopover'
 import { LoadPipelineDialog } from './LoadPipelineDialog'
+import { OpenPipelineInMenu } from './OpenPipelineInMenu'
 import { PastePipelineDialog } from './PastePipelineDialog'
 import { SavePipelineDialog } from './SavePipelineDialog'
 import { enabledStages, optionsFrom, replaceStages, stagesFromSaved } from './state'
@@ -35,8 +36,8 @@ interface AggregationToolbarProps {
 }
 
 /**
- * Run pipeline (+ Run count), Stop, Load / Save pipeline, Query history, Copy / Paste, Options,
- * read preference and timeout (PROJECT.md §5, mockup 03).
+ * Run pipeline (+ Run count), Stop, Load / Save pipeline, Query history, Copy / Paste, Open
+ * in… (SmartShell), Options, read preference and timeout (PROJECT.md §5, mockup 03).
  */
 export function AggregationToolbar({
   controller,
@@ -181,6 +182,7 @@ export function AggregationToolbar({
         <Button variant="ghost" onClick={() => setPasting(true)} title={t('toolbar.pasteTooltip')}>
           {t('toolbar.paste')}
         </Button>
+        <OpenPipelineInMenu controller={controller} />
       </ToolbarGroup>
 
       <ToolbarSpacer />

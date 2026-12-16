@@ -40,6 +40,7 @@
     "i18next": "^27.2.12",
     "i18next-icu": "^2.7.1",
     "intl-messageformat": "^12.2.1",
+    "monaco-editor": "^0.58.0",
     "mongodb": "^7.10.0",
     "radix-ui": "^1.8.4",
     "react": "^19.3.1",

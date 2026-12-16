@@ -9,6 +9,9 @@ import { useConnectionsStore } from '../connections/store'
 import { useIsServerMode } from '@renderer/platform/mode'
 import { useTabsStore } from './store'
 import { moveTabToNewWindow } from './transfer'
+import type { Tab } from './types'
+import { useTabTitle } from './useTabTitle'
+import type { SavedConnection } from '@shared/types/connection'
 
 /** Drop-down list of every open tab, on the right of the strip (§3). */
 export function TabListMenu(): React.JSX.Element {
@@ -47,21 +50,7 @@ export function TabListMenu(): React.JSX.Element {
                   <span className="mt-1.5 flex self-start">
                     <ColorSwatch color={connection?.config.appearance.color} />
                   </span>
-                  <span className="flex min-w-0 flex-col">
-                    <span className="flex items-center gap-1.5 break-words">
-                      {connection && (
-                        <EnvironmentBadge environment={connection.config.appearance.environment} />
-                      )}
-                      {tab.collection}
-                    </span>
-                    <span className="text-ui-sm font-normal break-words text-fg-muted">
-                      {t('tooltip', {
-                        connection: connection?.config.name ?? '',
-                        database: tab.database,
-                        collection: tab.collection
-                      })}
-                    </span>
-                  </span>
+                  <TabListEntry tab={tab} connection={connection} />
                 </DropdownMenu.RadioItem>
               )
             })}
@@ -83,5 +72,25 @@ export function TabListMenu(): React.JSX.Element {
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
+  )
+}
+
+/** Title and `connection › database › collection` of one tab in the list. */
+function TabListEntry({
+  tab,
+  connection
+}: {
+  tab: Tab
+  connection: SavedConnection | undefined
+}): React.JSX.Element {
+  const { title, tooltip } = useTabTitle(tab)
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="flex items-center gap-1.5 break-words">
+        {connection && <EnvironmentBadge environment={connection.config.appearance.environment} />}
+        {title}
+      </span>
+      <span className="text-ui-sm font-normal break-words text-fg-muted">{tooltip}</span>
+    </span>
   )
 }

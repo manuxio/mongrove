@@ -79,11 +79,11 @@ See `features/server-mode.md`.
 - [x] "Open query in… → Aggregation editor" from the query tab
 
 ## Phase 4 — SmartShell
-- [ ] mongosh runtime integration per tab
+- [x] mongosh runtime integration per tab
 - [ ] Autocompletion in Monaco
 - [ ] History in SmartShell (↑/↓, Ctrl+R)
-- [ ] Run all / selection / line, text output + tree/table views
-- [ ] "Open query in… → SmartShell"
+- [x] Run all / selection / line, text output + tree/table views
+- [x] "Open query in… → SmartShell"
 
 ## Phase 5 — Import/Export and GridFS
 - [ ] Export JSON / NDJSON / CSV / BSON (collection, several collections, database)

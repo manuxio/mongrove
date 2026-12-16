@@ -6,6 +6,7 @@ import {
   accessBadgeLevel,
   canAdminister,
   canManageConnections,
+  canUseShell,
   canWrite,
   type AccessContext
 } from './permissions'
@@ -16,6 +17,11 @@ export function useAccessContext(): AccessContext {
 
 export function useCanManageConnections(): boolean {
   return canManageConnections(useAccessContext())
+}
+
+/** SmartShell entries are shown (desktop app, server admins). */
+export function useCanUseShell(): boolean {
+  return canUseShell(useAccessContext())
 }
 
 export function useCanAdminister(): boolean {

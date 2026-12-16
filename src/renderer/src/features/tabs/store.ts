@@ -5,6 +5,7 @@ import { queryToFields } from '../history/history-model'
 import { skipNextRecord } from '../history/record'
 import { create } from 'zustand'
 import type { CollectionRef } from '@shared/types/explorer'
+import type { DatabaseRef } from '@shared/ipc-contract'
 import type { TabSnapshot } from '@shared/types/session'
 import { canWrite } from '../access/permissions'
 import { useConnectionsStore, type ConnectionsState } from '../connections/store'
@@ -18,6 +19,9 @@ import {
   useAggregationStore
 } from '../aggregation/store'
 import { createStage, replaceStages, type StageState } from '../aggregation/state'
+import { createShellTabState } from '../shell/state'
+import { restoreShellSnapshot, toShellSnapshotState, updateShellTab } from '../shell/store'
+import { closeShellSession } from '../shell/session'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
   addTab,
@@ -29,7 +33,7 @@ import {
   removeTabs,
   setTabReadOnly
 } from './tabs-logic'
-import type { AggregationTab, IndexesTab, QueryTab, Tab } from './types'
+import type { AggregationTab, IndexesTab, QueryTab, ShellTab, Tab } from './types'
 import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
@@ -54,6 +58,13 @@ export interface TabsState {
     ref: CollectionRef,
     options?: { stages?: StageState[]; autoRun?: boolean }
   ) => string
+  /**
+   * Opens a new SmartShell tab on a connection and database (features/smartshell.md), with
+   * `text` in its editor. Locked like a query tab. Returns the tab id.
+   */
+  openShellTab: (ref: DatabaseRef, options?: { text?: string }) => string
+  /** The shell's current database changed (`use`): the tab follows it. */
+  setShellDatabase: (id: string, database: string) => void
   closeTab: (id: string) => void
   /** Closes every tab of a connection (used when it is disconnected). */
   closeConnectionTabs: (connectionId: string) => void
@@ -163,15 +174,44 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     return tab.id
   },
 
+  openShellTab(ref, options = {}) {
+    const saved = useConnectionsStore.getState().saved.find((c) => c.config.id === ref.connectionId)
+    const tab: ShellTab = {
+      id: newTabId(),
+      kind: 'shell',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      readOnly:
+        (saved?.config.appearance.readOnlyByDefault ?? false) ||
+        !canWrite(useAppMode.getState(), saved)
+    }
+    updateShellTab(tab.id, () => createShellTabState(options.text ?? ''))
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
+  setShellDatabase(id, database) {
+    set((state) => {
+      const tabs = state.tabs.map((t) =>
+        t.id === id && t.kind === 'shell' && t.database !== database ? { ...t, database } : t
+      )
+      return tabs.some((t, i) => t !== state.tabs[i]) ? { tabs } : state
+    })
+  },
+
   closeTab(id) {
     set((state) => closeTabById(state, id))
     useAggregationStore.getState().removeTab(id)
+    // Closing the tab ends its shell process.
+    closeShellSession(id)
     // Pending changes and selection live in memory only.
     useDocumentsStore.getState().removeTab(id)
   },
 
   closeConnectionTabs(connectionId) {
+    const shells = get().tabs.filter((t) => t.kind === 'shell' && t.connectionId === connectionId)
     set((state) => removeTabs(state, (t) => t.connectionId === connectionId))
+    for (const tab of shells) closeShellSession(tab.id)
   },
 
   activateTab(id) {
@@ -204,6 +244,8 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     for (const snapshot of resolved) {
       if (snapshot.tab.kind === 'aggregation') {
         restoreAggregationSnapshot(snapshot.tab.id, snapshot.state)
+      } else if (snapshot.tab.kind === 'shell') {
+        restoreShellSnapshot(snapshot.tab.id, snapshot.state)
       } else restoreFromSnapshot(snapshot.tab.id, snapshot.state)
     }
     const active = options.activeTabId
@@ -222,6 +264,8 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
 
   removeMovedTab(id) {
     set((state) => closeTabById(state, id))
+    // The other window starts its own shell (session variables are not carried over).
+    closeShellSession(id)
   }
 }))
 
@@ -230,7 +274,11 @@ export function snapshotTab(id: string): TabSnapshot | null {
   const tab = useTabsStore.getState().tabs.find((t) => t.id === id)
   if (!tab) return null
   const state =
-    tab.kind === 'aggregation' ? toAggregationSnapshotState(tab.id) : toSnapshotState(tab.id)
+    tab.kind === 'aggregation'
+      ? toAggregationSnapshotState(tab.id)
+      : tab.kind === 'shell'
+        ? toShellSnapshotState(tab.id)
+        : toSnapshotState(tab.id)
   return { tab: tabToJson(tab), state }
 }
 

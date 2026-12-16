@@ -4,6 +4,7 @@ import {
   accessBadgeLevel,
   canAdminister,
   canManageConnections,
+  canUseShell,
   canWrite,
   connectionAccess,
   effectiveReadOnly,
@@ -21,6 +22,13 @@ const read = { access: 'read' as const }
 const readwrite = { access: 'readwrite' as const }
 
 describe('permissions', () => {
+  it('SmartShell: desktop and server admins only', () => {
+    expect(canUseShell(desktop)).toBe(true)
+    expect(canUseShell(serverAdmin)).toBe(true)
+    expect(canUseShell(serverUser)).toBe(false)
+    expect(canUseShell({ mode: 'server', user: null })).toBe(false)
+  })
+
   it('desktop: everything, no badges', () => {
     expect(canManageConnections(desktop)).toBe(true)
     expect(canAdminister(desktop)).toBe(false)

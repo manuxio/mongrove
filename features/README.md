@@ -70,4 +70,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Command palette](command-palette.md) | implemented | other |
 | [Aggregation editor](aggregation-editor.md) | implemented | aggregation |
 | [Selected tab styles](tab-styles.md) | implemented | settings |
-| [SmartShell](smartshell.md) | proposed | shell |
+| [SmartShell](smartshell.md) | accepted | shell |

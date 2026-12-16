@@ -66,7 +66,7 @@ function close(): void {
 }
 
 function useTabItems(): TabItem[] {
-  const { t } = useTranslation(['palette', 'indexes'])
+  const { t } = useTranslation(['palette', 'indexes', 'aggregation', 'shell'])
   const { tabs, activeTabId } = useTabsStore(
     useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId }))
   )
@@ -74,16 +74,21 @@ function useTabItems(): TabItem[] {
   return tabs.map((tab) => {
     const connectionName = saved.find((c) => c.config.id === tab.connectionId)?.config.name ?? ''
     const label =
-      tab.kind === 'indexes'
-        ? t('indexes:tabTitle', { collection: tab.collection })
-        : tab.collection
+      tab.kind === 'shell'
+        ? t('shell:tabTitle', { connection: connectionName })
+        : tab.kind === 'indexes'
+          ? t('indexes:tabTitle', { collection: tab.collection })
+          : tab.kind === 'aggregation'
+            ? t('aggregation:tabTitle', { collection: tab.collection })
+            : tab.collection
+    const place = tab.kind === 'shell' ? tab.database : `${tab.database}.${tab.collection}`
     return {
       id: `tab:${tab.id}`,
       kind: 'tab',
       label,
-      keywords: `${tab.database}.${tab.collection} ${connectionName}`,
+      keywords: `${place} ${connectionName}`,
       tabId: tab.id,
-      ref: { connectionId: tab.connectionId, database: tab.database, collection: tab.collection },
+      ref: { connectionId: tab.connectionId, database: tab.database },
       connectionName,
       active: tab.id === activeTabId
     }

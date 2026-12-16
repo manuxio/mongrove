@@ -33,26 +33,29 @@ function isText(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= MAX_TEXT
 }
 
-/** The tab model as plain JSON. */
+/** The tab model as plain JSON (a SmartShell tab has no collection). */
 export function tabToJson(tab: Tab): JsonValue {
-  return {
+  const json: Record<string, JsonValue> = {
     id: tab.id,
     kind: tab.kind,
     connectionId: tab.connectionId,
     database: tab.database,
-    collection: tab.collection,
     readOnly: tab.readOnly
   }
+  if (tab.kind !== 'shell') json['collection'] = tab.collection
+  return json
 }
 
 /** Parses a tab model; null when it is not a valid, known tab. */
 export function parseTab(value: unknown): Tab | null {
   if (!isRecord(value)) return null
   const { id, kind, connectionId, database, collection, readOnly } = value
-  if (kind !== 'query' && kind !== 'indexes' && kind !== 'aggregation') return null
-  if (!isText(id) || !isText(connectionId) || !isText(database) || !isText(collection)) {
-    return null
+  if (!isText(id) || !isText(connectionId) || !isText(database)) return null
+  if (kind === 'shell') {
+    return { id, kind, connectionId, database, readOnly: readOnly === true }
   }
+  if (kind !== 'query' && kind !== 'indexes' && kind !== 'aggregation') return null
+  if (!isText(collection)) return null
   const tab: Tab = {
     id,
     kind,

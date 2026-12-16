@@ -18,7 +18,8 @@ export interface CommandItem extends PaletteItem {
 export interface TabItem extends PaletteItem {
   kind: 'tab'
   tabId: string
-  ref: CollectionRef
+  /** The tab's connection and database (a SmartShell tab has no collection). */
+  ref: { connectionId: string; database: string }
   connectionName: string
   active: boolean
 }

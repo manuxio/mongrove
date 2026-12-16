@@ -7,6 +7,7 @@ import type { CollectionRef } from '@shared/types/explorer'
 import { useExplorerStore } from '../explorer/store'
 import { loadKeys, type ConnectionNode, type DatabaseNode } from '../explorer/tree-model'
 import { useTabsStore } from '../tabs/store'
+import type { CollectionTab, Tab } from '../tabs/types'
 
 const NODE_BASE = { name: '', children: null, loadKey: null, loaded: false } as const
 
@@ -46,20 +47,27 @@ export function wasLastCollection(connectionId: string, database: string): boole
   return count <= 1
 }
 
-/** Closes the query tabs that match (their collection no longer exists). */
+function isCollectionTab(tab: Tab): tab is CollectionTab {
+  return tab.kind !== 'shell'
+}
+
+/**
+ * Closes the collection tabs that match (their collection no longer exists). SmartShell
+ * tabs stay: a shell works on any database, even a dropped one.
+ */
 export function closeTabsWhere(match: (tab: CollectionRef) => boolean): void {
   const store = useTabsStore.getState()
-  for (const tab of store.tabs.filter(match)) store.closeTab(tab.id)
+  for (const tab of store.tabs.filter(isCollectionTab).filter(match)) store.closeTab(tab.id)
 }
 
 /** Query tabs of a renamed collection follow it to its new name. */
 export function retargetTabs(from: CollectionRef, newName: string): void {
   useTabsStore.setState((state) => {
-    if (!state.tabs.some((tab) => sameCollection(tab, from))) return state
+    const moves = (tab: Tab): tab is CollectionTab =>
+      isCollectionTab(tab) && sameCollection(tab, from)
+    if (!state.tabs.some(moves)) return state
     return {
-      tabs: state.tabs.map((tab) =>
-        sameCollection(tab, from) ? { ...tab, collection: newName } : tab
-      )
+      tabs: state.tabs.map((tab) => (moves(tab) ? { ...tab, collection: newName } : tab))
     }
   })
 }

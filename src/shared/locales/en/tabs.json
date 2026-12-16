@@ -3,6 +3,7 @@
   "emptyTitle": "No tabs open",
   "emptyMessage": "Double-click a collection in the tree to open it.",
   "tooltip": "{connection} › {database} › {collection}",
+  "tooltipShell": "{connection} › {database} › SmartShell",
   "close": "Close tab {title}",
   "closeShortcut": "Close (Ctrl+W, middle-click)",
   "keyboardHint": "Arrow keys switch tabs, Ctrl+Shift+Left/Right moves the tab, Delete closes it, Shift+F10 opens its menu (move to a new window).",
@@ -11,7 +12,8 @@
   "readOnly": "Read-only",
   "breadcrumb": {
     "label": "Location",
-    "address": "({address})"
+    "address": "({address})",
+    "shell": "SmartShell"
   },
   "moveActiveToNewWindow": "Move current tab to new window",
   "menu": {

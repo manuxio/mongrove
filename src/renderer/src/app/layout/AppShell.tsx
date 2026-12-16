@@ -3,6 +3,7 @@ import type { ThemeState } from '../theme'
 import { ConnectButton } from './ConnectButton'
 import { Splitter } from '../../components/ui/Splitter'
 import { HistoryDock } from '../../features/history/HistoryDock'
+import { ShellButton } from '../../features/shell/ShellButton'
 import { MainArea } from './MainArea'
 import { Sidebar } from './Sidebar'
 import { StatusBar } from './StatusBar'
@@ -26,7 +27,12 @@ export function AppShell({ theme }: AppShellProps): React.JSX.Element {
       <TopBar
         isDark={theme.isDark}
         onToggleTheme={() => theme.setTheme(theme.isDark ? 'light' : 'dark')}
-        toolbar={<ConnectButton />}
+        toolbar={
+          <>
+            <ConnectButton />
+            <ShellButton />
+          </>
+        }
       />
       <div className="flex min-h-0 flex-1">
         <Sidebar width={sidebarWidth} />

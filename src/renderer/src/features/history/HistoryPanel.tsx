@@ -14,6 +14,7 @@ import { CloseIcon } from '@renderer/components/ui/icons'
 import { useFormat } from '@renderer/lib/i18n'
 import { useSavedConnection } from '../connections/store'
 import { useActiveTab } from '../tabs/store'
+import { tabCollection } from '../tabs/types'
 import { FilterChip } from './FilterChip'
 import {
   DATE_FILTERS,
@@ -65,7 +66,7 @@ export function HistoryPanel(): React.JSX.Element {
     return {
       connectionId: activeTab.connectionId,
       database: activeTab.database,
-      collection: activeTab.collection
+      collection: tabCollection(activeTab)
     }
   }, [pinned, activeTab])
   const contextConnection = useSavedConnection(context?.connectionId)

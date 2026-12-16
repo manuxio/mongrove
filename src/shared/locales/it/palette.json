@@ -38,7 +38,8 @@
     "darkTheme": "Passa al tema scuro",
     "settings": "Apri le impostazioni",
     "mcp": "MCP",
-    "administration": "Amministrazione"
+    "administration": "Amministrazione",
+    "openShell": "Apri la SmartShell"
   },
   "shortcut": {
     "runQuery": "Ctrl+Invio",

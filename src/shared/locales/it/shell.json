@@ -1,5 +1,96 @@
 {
+  "tabTitle": "SmartShell: {connection}",
+  "tab": {
+    "label": "SmartShell"
+  },
   "notice": {
-    "restarted": "La shell è stata riavviata: le variabili sono andate perse."
+    "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
+    "restartedByUser": "Shell riavviata: variabili e risultati sono stati cancellati.",
+    "restoredSession": "Questa scheda è stata ripristinata: le variabili della sessione precedente non sono state conservate.",
+    "truncated": "Il valore è stato tagliato: supera 1 MB."
+  },
+  "editor": {
+    "label": "Codice della SmartShell",
+    "loading": "Caricamento dell'editor…"
+  },
+  "layout": {
+    "resizeOutput": "Ridimensiona il pannello dei risultati"
+  },
+  "toolbar": {
+    "label": "Barra degli strumenti della SmartShell",
+    "database": "Database",
+    "runAll": "Esegui tutto",
+    "runAllShortcut": "Ctrl ↵",
+    "runAllTooltip": "Esegue tutto l'editor (Ctrl+Invio)",
+    "runSelection": "Esegui selezione",
+    "runSelectionTooltip": "Esegue il testo selezionato (Ctrl+Maiusc+Invio)",
+    "runLine": "Esegui riga",
+    "runLineShortcut": "Maiusc ↵",
+    "runLineTooltip": "Esegue la riga del cursore (Maiusc+Invio)",
+    "stop": "Interrompi",
+    "stopTooltip": "Interrompe il codice in esecuzione e le operazioni che ha avviato",
+    "timeLimit": "Limite di tempo {seconds, number} s",
+    "noTimeLimit": "Nessun limite di tempo automatico: il timeout predefinito della connessione non vale per la shell. Il codice può impostare maxTimeMS da sé.",
+    "runtime": "runtime mongosh {version}",
+    "more": "Altre azioni della shell",
+    "restart": "Riavvia la shell",
+    "clearConsole": "Svuota la console",
+    "timeLimitTooltip": "Questa scheda è bloccata: le scritture sono rifiutate e le operazioni si fermano dopo questo tempo, se il codice non imposta un suo maxTimeMS."
+  },
+  "status": {
+    "starting": "Avvio…",
+    "ready": "Pronta",
+    "running": "In esecuzione…",
+    "stopped": "Interrotta dall'utente",
+    "crashed": "La shell si è arrestata",
+    "error": "Non avviata"
+  },
+  "output": {
+    "label": "Risultati",
+    "console": "Console",
+    "result": "Risultato {number, number} · {operation}",
+    "resultPlain": "Risultato {number, number}"
+  },
+  "console": {
+    "empty": "Esegui del codice: il suo output compare qui.",
+    "dropped": "{count, plural, one {# riga più vecchia è stata scartata} other {# righe più vecchie sono state scartate}} (la console tiene le ultime 5.000 righe).",
+    "prompt": "> {code}",
+    "timeLimit": "Interrotta dal limite di tempo delle connessioni bloccate ({seconds, number} s).",
+    "unknownError": "Il codice non è andato a buon fine."
+  },
+  "result": {
+    "empty": "Nessun documento",
+    "jsonLabel": "Risultato in JSON",
+    "summary": "{count, plural, one {# documento} other {# documenti}} · {ms, number} ms",
+    "range": "Documenti da {from, number} a {to, number} · {ms, number} ms",
+    "more": "Altri",
+    "moreTooltip": "Legge il blocco successivo del cursore (it)",
+    "moreUnavailable": "Un'altra esecuzione ha sostituito questo cursore",
+    "json": "JSON"
+  },
+  "confirm": {
+    "title": "Eseguire codice distruttivo?",
+    "message": "Questo codice contiene {count, plural, one {una chiamata} other {# chiamate}} che può cancellare o sovrascrivere dati su {connection}, database {database}:",
+    "line": "riga {line, number}",
+    "bestEffort": "Questo controllo non è una garanzia: il codice costruito durante l'esecuzione può nascondere una chiamata. La vera protezione è il blocco in sola lettura.",
+    "run": "Esegui"
+  },
+  "banner": {
+    "startFailed": "Non è stato possibile avviare la shell.",
+    "startAgain": "Avvia di nuovo",
+    "crashed": "Il processo della shell non è in esecuzione. Riavvialo per continuare: il testo dell'editor è conservato."
+  },
+  "menu": {
+    "openHere": "Apri qui la SmartShell"
+  },
+  "openIn": {
+    "label": "Apri in…",
+    "pipelineTooltip": "Apre la pipeline in un altro editor",
+    "shell": "SmartShell"
+  },
+  "topBar": {
+    "label": "SmartShell",
+    "tooltip": "Apre una SmartShell sulla connessione e sul database della scheda attuale",
+    "disabledTooltip": "Apri una scheda su una connessione per avviare una SmartShell"
   }
 }

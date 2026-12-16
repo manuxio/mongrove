@@ -6,7 +6,10 @@ import type { Tab } from './types'
 
 const SEPARATOR = '›'
 
-/** `[PROD] Connection (host:port) › database › collection` above the tab content (§3). */
+/**
+ * `[PROD] Connection (host:port) › database › collection` above the tab content (§3); a
+ * SmartShell tab shows `› database › SmartShell`.
+ */
 export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
   const { t } = useTranslation('tabs')
   const connection = useSavedConnection(tab.connectionId)
@@ -30,7 +33,7 @@ export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
         <li className="break-all">{tab.database}</li>
         <li aria-hidden="true">{SEPARATOR}</li>
         <li aria-current="page" className="font-semibold break-all text-fg">
-          {tab.collection}
+          {tab.kind === 'shell' ? t('breadcrumb.shell') : tab.collection}
         </li>
       </ol>
     </nav>
