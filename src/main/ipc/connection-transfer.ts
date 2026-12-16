@@ -19,7 +19,7 @@ import {
   type ImportApplyRequest,
   type ImportFormatHint,
   type ImportOpenFileRequest,
-  type ImportPreviewRequest
+  type ConnectionImportPreviewRequest
 } from '@shared/types/connection-transfer'
 import type { ConnectionTransferService } from '../services/connections/connection-transfer'
 import { IpcRequestError, invalidRequest } from './errors'
@@ -47,14 +47,14 @@ export function validateImportOpenFileRequest(raw: unknown): ImportOpenFileReque
   return { format: formatHint(request['format']) }
 }
 
-export function validateImportPreviewRequest(raw: unknown): ImportPreviewRequest {
+export function validateImportPreviewRequest(raw: unknown): ConnectionImportPreviewRequest {
   const request = plainObjectRequest(raw)
   const text = request['text']
   if (typeof text !== 'string') throw invalidRequest('text must be a string')
   if (text.length > MAX_TEXT_LENGTH) {
     throw new IpcRequestError(TRANSFER_ERROR_CODES.tooLarge, 'Import too large')
   }
-  const result: ImportPreviewRequest = { text, format: formatHint(request['format']) }
+  const result: ConnectionImportPreviewRequest = { text, format: formatHint(request['format']) }
   const fileName = request['fileName']
   if (fileName !== undefined && fileName !== null && fileName !== '') {
     if (typeof fileName !== 'string' || fileName.length > MAX_FILE_NAME) {

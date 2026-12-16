@@ -94,7 +94,7 @@ export interface ImportPreview {
   problems: ImportProblem[]
 }
 
-export interface ImportPreviewRequest {
+export interface ConnectionImportPreviewRequest {
   text: string
   fileName?: string
   format?: ImportFormatHint

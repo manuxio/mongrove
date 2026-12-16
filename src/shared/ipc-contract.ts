@@ -33,7 +33,7 @@ import type {
   ImportApplyResponse,
   ImportOpenFileRequest,
   ImportPreview,
-  ImportPreviewRequest
+  ConnectionImportPreviewRequest
 } from './types/connection-transfer'
 import type { CollectionRef, DatabaseContents, DatabaseInfo, IndexInfo } from './types/explorer'
 import type { SchemaSample, SchemaSampleRequest } from './types/schema-sample'
@@ -614,7 +614,10 @@ export interface InvokeContract {
     response: ImportPreview | null
   }
   /** Parses the text; secrets found stay in main until `apply`. */
-  [IPC.connectionTransfer.preview]: { request: ImportPreviewRequest; response: ImportPreview }
+  [IPC.connectionTransfer.preview]: {
+    request: ConnectionImportPreviewRequest
+    response: ImportPreview
+  }
   /** Saves the chosen items; the preview is used once. */
   [IPC.connectionTransfer.apply]: { request: ImportApplyRequest; response: ImportApplyResponse }
   [IPC.connectionTransfer.export]: {
@@ -892,7 +895,7 @@ export interface MongroveApi {
   /** Users who can manage connections only (server mode: global admins). */
   connectionTransfer: {
     openImportFile(request: ImportOpenFileRequest): Promise<ImportPreview | null>
-    preview(request: ImportPreviewRequest): Promise<ImportPreview>
+    preview(request: ConnectionImportPreviewRequest): Promise<ImportPreview>
     apply(request: ImportApplyRequest): Promise<ImportApplyResponse>
     export(request: ExportConnectionsRequest): Promise<ExportConnectionsResponse>
   }
