@@ -195,7 +195,8 @@ Context menu of the tree and table views and of the editor:
   with pending changes asks *Commit / Discard / Cancel*. Closing or reloading the whole
   window (or quitting the app) while any tab has pending changes asks *Close anyway / Keep
   editing* (a native dialog on desktop, the browser's own prompt in server mode). A tab
-  dragged to another window still leaves its pending changes behind.
+  with pending changes cannot be dropped into another window; dragging it out of the
+  window (or *Move to a new window*) first asks *Commit / Discard / Cancel*, then moves it.
 - `_id` of an existing document is never changed.
 - Inline edits apply to the document as last read; a pending document that is no longer on
   the page (another page shown) is still committed.
@@ -277,3 +278,4 @@ translated.
   table; the type menu opens with Alt+↓ (@mongrove-maintainers)
 - 2026-12-15 — in the editor's Fields tab, Tab on a key being renamed only ends the rename; dialogs no longer close when an edited field drops the focus (@mongrove-maintainers)
 - 2026-12-16 — closing, reloading or quitting a window with uncommitted changes asks first (@manuxio)
+- 2026-12-16 — moving a tab with uncommitted changes to another window asks to commit or discard them first (@manuxio)
