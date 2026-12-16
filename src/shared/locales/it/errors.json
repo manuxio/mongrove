@@ -86,5 +86,22 @@
     "interrupted": "Interrotto.",
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
     "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate."
+  },
+  "importExport": {
+    "pathNotAllowed": "Questo file non è stato scelto in una finestra di selezione. Sceglilo di nuovo.",
+    "fileUnreadable": "Il file non può essere letto.",
+    "fileNotWritable": "Il file non può essere scritto.",
+    "uploadNotFound": "Il file caricato non è più disponibile. Caricalo di nuovo.",
+    "invalidJson": "JSON / Extended JSON non valido.",
+    "invalidBson": "File BSON non valido.",
+    "invalidCsv": "CSV non valido.",
+    "notADocument": "Il valore non è un documento.",
+    "missingKey": "Al documento manca uno dei campi chiave dell'upsert.",
+    "emptyFile": "Il file non contiene documenti.",
+    "confirmationRequired": "Scrivi il nome della collezione per confermare.",
+    "tooManyJobs": "Ci sono troppe attività in corso. Attendi che una finisca.",
+    "notSupported": "Non disponibile qui.",
+    "cancelled": "Annullato.",
+    "zipTooLarge": "Il file zip sarebbe troppo grande (4 GiB per file, 65.535 file)."
   }
 }

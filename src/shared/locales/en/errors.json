@@ -86,5 +86,22 @@
     "interrupted": "Stopped.",
     "restarted": "The shell was restarted: variables were lost.",
     "timeLimit": "Stopped by the time limit of locked connections."
+  },
+  "importExport": {
+    "pathNotAllowed": "This file was not chosen in a file dialog. Choose it again.",
+    "fileUnreadable": "The file cannot be read.",
+    "fileNotWritable": "The file cannot be written.",
+    "uploadNotFound": "The uploaded file is no longer available. Upload it again.",
+    "invalidJson": "Not valid JSON / Extended JSON.",
+    "invalidBson": "Invalid BSON file.",
+    "invalidCsv": "Not valid CSV.",
+    "notADocument": "The value is not a document.",
+    "missingKey": "The document lacks one of the upsert key fields.",
+    "emptyFile": "The file has no documents.",
+    "confirmationRequired": "Type the collection name to confirm.",
+    "tooManyJobs": "Too many jobs are running. Wait for one to finish.",
+    "notSupported": "Not available here.",
+    "cancelled": "Cancelled.",
+    "zipTooLarge": "The zip file would be too large (4 GiB per file, 65,535 files)."
   }
 }

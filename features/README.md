@@ -72,3 +72,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Selected tab styles](tab-styles.md) | implemented | settings |
 | [SmartShell](smartshell.md) | accepted | shell |
 | [Tab close actions](tab-close-actions.md) | implemented | other |
+| [Import and export with background jobs](import-export.md) | implemented | import-export |

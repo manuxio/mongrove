@@ -60,8 +60,10 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.library.delete]: 'user',
   [IPC.library.setDefault]: 'user',
 
-  // Uploads replace local file paths in server mode.
+  // Uploads replace local file paths in server mode; exports are downloaded.
   [IPC.dialog.openFile]: 'denied',
+  [IPC.dialog.saveFile]: 'denied',
+  [IPC.dialog.openDirectory]: 'denied',
 
   // Filtered to the user's assignments by the handler.
   [IPC.connections.list]: 'user',
@@ -170,7 +172,18 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.shell.setLocked]: 'admin',
   [IPC.shell.interrupt]: 'admin',
   [IPC.shell.restart]: 'admin',
-  [IPC.shell.close]: 'admin'
+  [IPC.shell.close]: 'admin',
+
+  // Import / export (features/import-export.md): exporting and its preview read the
+  // connection; importing writes. The import preview reads only the user's own upload. Jobs
+  // are per user (the handlers look them up by owner).
+  [IPC.importExport.export]: read(byConnectionId),
+  [IPC.importExport.previewExport]: read(byConnectionId),
+  [IPC.importExport.import]: write(byConnectionId),
+  [IPC.importExport.previewImport]: 'user',
+  [IPC.jobs.list]: 'user',
+  [IPC.jobs.cancel]: 'user',
+  [IPC.jobs.dismiss]: 'user'
 }
 
 /** Looks up a user's access to a connection (null = none). */

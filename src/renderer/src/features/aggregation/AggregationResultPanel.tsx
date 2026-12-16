@@ -1,6 +1,8 @@
 import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import type { TabLock } from '../documents/useTabLock'
+import { ExportResultButton } from '../import-export/ExportResultButton'
+import type { ExportInit } from '../import-export/export-model'
 import { AggregationCodeView } from './AggregationCodeView'
 import { AggregationExplainView } from './AggregationExplainView'
 import { AggregationResultView } from './AggregationResultView'
@@ -28,6 +30,18 @@ export function AggregationResultPanel({
     state.run.status === 'running' || state.run.status === 'error'
       ? undefined
       : (state.run.result?.durationMs ?? state.run.written?.durationMs)
+  // Export… (features/import-export.md): the pipeline of the result shown, or its page.
+  const shown = state.run.status === 'running' ? null : state.run.result
+  const exportInit: ExportInit | null = shown
+    ? {
+        origin: 'aggregation',
+        ...controller.target,
+        stages: shown.stages,
+        options: state.options,
+        page: shown.documents,
+        ...(state.readPreference ? { readPreference: state.readPreference } : {})
+      }
+    : null
 
   return (
     <Tabs.Root
@@ -49,9 +63,12 @@ export function AggregationResultPanel({
             {t('tabs.explain')}
           </Tabs.Trigger>
         </Tabs.List>
-        {took !== undefined && (
-          <span className="ml-auto text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
-        )}
+        <span className="ml-auto flex items-center gap-3">
+          {took !== undefined && (
+            <span className="text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
+          )}
+          <ExportResultButton init={exportInit} />
+        </span>
       </div>
       <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
         <AggregationResultView controller={controller} lock={lock} />

@@ -44,7 +44,7 @@ function start(): void {
       preloadPath: join(__dirname, '../preload/index.cjs'),
       devServerUrl: !app.isPackaged ? devServerUrl : undefined
     })
-    const { settingsService, connections, sessionService, shellService } = services
+    const { settingsService, connections, sessionService, shellService, jobs } = services
     const windows = services.windowManager
     windowManager = windows
 
@@ -78,8 +78,11 @@ function start(): void {
       sessionService.freeze()
       // Shell workers are child processes: end them before the connections close.
       shellService.closeAll()
-      void sessionService
-        .flush()
+      // Running imports / exports stop (an export removes its partial file).
+      void jobs
+        .closeAll()
+        .catch(() => undefined)
+        .then(() => sessionService.flush())
         .catch(() => undefined)
         .then(() => connections.manager.closeAll())
         .finally(() => app.quit())

@@ -12,6 +12,7 @@ import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from '../auth/session-store'
 import { combineAccess } from '../../main/services/mcp/access'
 import { MCP_PATH, handleOAuthRequest, type OAuthContext } from '../mcp/auth/oauth-routes'
 import { createWebSocketEndpoint, type WebSocketEndpoint } from '../ws/ws-server'
+import { handleTransferRequest, type TransferRouteContext } from '../transfers/transfer-routes'
 import { RETURN_TO_PARAM, cookieOf, isSameOrigin, requestOrigin, safeNextPath } from './request'
 import { PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
 import { resolveStaticFile, sendStaticFile } from './static-files'
@@ -85,6 +86,23 @@ export function oauthContext(app: ServerApp, log: (message: string) => void): OA
   }
 }
 
+/** What the import / export routes need from the app. */
+export function transferRouteContext(
+  app: ServerApp,
+  log: (message: string) => void
+): TransferRouteContext {
+  return {
+    sessions: app.sessions,
+    transfers: app.transfers,
+    allowedOrigins: app.config.allowedOrigins,
+    canImport: (sub) =>
+      app.connections.store
+        .list()
+        .some((config) => app.access.accessFor(sub, config.id) === 'readwrite'),
+    log: (message, error) => log(error instanceof Error ? `${message}: ${error.message}` : message)
+  }
+}
+
 /** True when the data folder is usable and the key loaded (`/readyz`). */
 export async function isReady(app: ServerApp): Promise<boolean> {
   if (app.config.secretKey.length !== 32) return false
@@ -108,6 +126,7 @@ export function createRequestHandler(
   const provider = createAuthProvider(app)
   const csp = appCsp(app.config.allowedOrigins)
   const oauth = oauthContext(app, log)
+  const transferContext = transferRouteContext(app, log)
   let warnedOrigin = false
 
   const refuseCrossOrigin = (request: IncomingMessage, response: ServerResponse): void => {
@@ -182,6 +201,9 @@ export function createRequestHandler(
       response.setHeader('Set-Cookie', sessionCookie(app, '', 0))
       return redirect(response, SERVER_HTTP.login)
     }
+
+    // Import / export files (features/import-export.md).
+    if (await handleTransferRequest(transferContext, request, response, url)) return
 
     // MCP: the endpoint, then the OAuth authorization server and metadata.
     if (path === MCP_PATH) return app.handleMcp(request, response)

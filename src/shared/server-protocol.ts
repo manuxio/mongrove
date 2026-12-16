@@ -55,5 +55,18 @@ export const SERVER_HTTP = {
   login: '/auth/login',
   logout: '/auth/logout',
   healthz: '/healthz',
-  readyz: '/readyz'
+  readyz: '/readyz',
+  /**
+   * Import files (features/import-export.md): `POST` with the raw file as body and the file
+   * name in the `name` query parameter; answers `{ "id": "<upload id>" }` (JSON).
+   */
+  transferUpload: '/api/transfers/upload',
+  /** Export downloads: `GET <prefix><token>` (the token of `JobResult.download`). */
+  transferDownloadPrefix: '/api/transfers/download/'
 } as const
+
+/** Response of `SERVER_HTTP.transferUpload`. */
+export interface TransferUploadResponse {
+  id: string
+  size: number
+}

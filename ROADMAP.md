@@ -86,10 +86,10 @@ See `features/server-mode.md`.
 - [x] "Open query in… → SmartShell"
 
 ## Phase 5 — Import/Export and GridFS
-- [ ] Export JSON / NDJSON / CSV / BSON (collection, several collections, database)
-- [ ] Export results from every result view (query, aggregation, SmartShell) in the same formats
-- [ ] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
-- [ ] Jobs with progress and cancel
+- [x] Export JSON / NDJSON / CSV / BSON (collection, several collections, database)
+- [x] Export results from every result view (query, aggregation, SmartShell) in the same formats
+- [x] Import JSON / NDJSON / CSV / BSON with insert/upsert/drop modes
+- [x] Jobs with progress and cancel
 - [ ] GridFS tab: list, search, download, preview and audio playback
 
 ## Phase 5b — Users and server status

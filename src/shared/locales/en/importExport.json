@@ -1,0 +1,244 @@
+{
+  "menu": {
+    "export": "Export…",
+    "import": "Import…",
+    "importLocked": "Database changes are locked on this connection: unlock them first."
+  },
+  "palette": {
+    "export": "Export…",
+    "import": "Import…",
+    "jobs": "Show jobs"
+  },
+  "resultButton": {
+    "label": "Export…",
+    "tooltip": "Export this result to a file"
+  },
+  "dialog": {
+    "modeLabel": "Export or import",
+    "export": "Export",
+    "import": "Import",
+    "back": "Back",
+    "cancel": "Cancel"
+  },
+  "export": {
+    "title": "Export",
+    "stepsLabel": "Export steps",
+    "steps": {
+      "source": "Source",
+      "format": "Format and fields",
+      "destination": "Destination",
+      "review": "Review and run"
+    },
+    "next": {
+      "source": "Next: source",
+      "format": "Next: format",
+      "destination": "Next: destination",
+      "review": "Next: review"
+    },
+    "run": "Export",
+    "background": "Large exports run in the background; you can keep working."
+  },
+  "summary": {
+    "title": "Source",
+    "collections": "{count, plural, one {# collection} other {# collections}}",
+    "pipeline": "Pipeline: {count, plural, one {# stage} other {# stages}}",
+    "query": "Query: {query}",
+    "shellResult": "SmartShell result",
+    "pageOnly": "This page only",
+    "estimated": "≈ {count, number} {count, plural, one {document} other {documents}}"
+  },
+  "source": {
+    "database": "Database",
+    "chooseDatabase": "Choose a database…",
+    "loading": "Loading…",
+    "collections": "Collections",
+    "collectionsCount": "Collections · {checked, number} of {total, number}",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "noCollections": "This database has no collections.",
+    "viewName": "{name} (view)",
+    "queryTitle": "Query",
+    "filter": "Query",
+    "filterPlaceholder": "'{ }' (every document)",
+    "projection": "Projection",
+    "sort": "Sort",
+    "skip": "Skip",
+    "limit": "Limit",
+    "limitHint": "0 = no limit",
+    "scopeLabel": "What to export",
+    "scopeAll": "Whole result",
+    "scopePage": "This page only ({count, plural, one {# document} other {# documents}})",
+    "scopeAllQueryHint": "The query is run again on the server with the same filter, projection, sort, skip and limit, and every document is exported.",
+    "scopeAllPipelineHint": "The pipeline is run again on the server with the same options, and every document is exported.",
+    "scopePageHint": "Only the documents on screen are exported.",
+    "shellNote": "The {count, plural, one {document} other {# documents}} shown in the result will be exported (the code is not run again)."
+  },
+  "format": {
+    "label": "Format",
+    "names": {
+      "json": "JSON array",
+      "ndjson": "JSON Lines",
+      "csv": "CSV",
+      "bson": "BSON"
+    },
+    "descriptions": {
+      "json": "Extended JSON, one file",
+      "ndjson": "One document per line",
+      "csv": "For Excel and reports",
+      "bson": "mongorestore compatible"
+    },
+    "options": "Options",
+    "ejsonMode": "Extended JSON mode",
+    "relaxed": "Relaxed",
+    "canonical": "Canonical",
+    "relaxedHint": "Readable numbers and dates; some types are approximated.",
+    "canonicalHint": "Every BSON type explicit: an exact copy.",
+    "pretty": "Pretty print",
+    "delimiter": "Delimiter",
+    "dates": "Dates",
+    "datesIso": "ISO 8601, UTC",
+    "datesEpoch": "Epoch milliseconds",
+    "header": "Header row",
+    "flatten": "Flatten subdocuments",
+    "metadata": "Write metadata",
+    "metadataHint": "A .metadata.json file with the indexes and options of each collection.",
+    "gzip": "Compress (gzip)",
+    "fieldsAuto": "The columns are taken from the first documents."
+  },
+  "delimiters": {
+    "auto": "Detect automatically",
+    "comma": "Comma ,",
+    "semicolon": "Semicolon ;",
+    "tab": "Tab",
+    "pipe": "Pipe |"
+  },
+  "fields": {
+    "label": "Fields",
+    "count": "Fields · {checked, number} of {total, number}",
+    "scanMore": "Scan more docs",
+    "loading": "Sampling documents…",
+    "none": "No fields found."
+  },
+  "preview": {
+    "label": "Preview",
+    "loading": "Loading preview…",
+    "empty": "No documents to export."
+  },
+  "destination": {
+    "download": "The file is prepared on the server, then your browser downloads it.",
+    "downloadZip": "The files are prepared on the server in a zip file, then your browser downloads it.",
+    "layoutLabel": "Destination type",
+    "folder": "Folder",
+    "zip": "Zip file",
+    "layoutHint": "One file per collection, in database/collection (the mongodump layout).",
+    "chooseFile": "Choose file…",
+    "chooseFolder": "Choose folder…",
+    "none": "Nothing chosen yet",
+    "metadataNext": "The metadata file is written next to the BSON file."
+  },
+  "review": {
+    "format": "Format",
+    "source": "Source",
+    "destination": "Destination",
+    "collections": "{count, plural, one {# collection} other {# collections}} of {database}",
+    "page": "The documents on screen",
+    "pipeline": "The whole pipeline result",
+    "query": "The whole query result",
+    "download": "Download from the browser",
+    "folder": "Folder {path}",
+    "fields": "Fields",
+    "yes": "Yes"
+  },
+  "import": {
+    "title": "Import",
+    "fileSection": "File",
+    "format": "Format",
+    "database": "Database",
+    "collection": "Collection",
+    "csvOptions": "CSV options",
+    "types": "Types",
+    "typesInfer": "Detect types",
+    "typesString": "Keep text",
+    "typesInferHint": "Numbers, true/false, null, ISO dates and 24-hex ObjectIds become their types; cells with '{ … }' or [ … ] are read as Extended JSON.",
+    "header": "First row has field names",
+    "ignoreEmpty": "Skip empty cells",
+    "bsonOptions": "BSON options",
+    "restoreIndexes": "Restore indexes",
+    "metadataAuto": "From the .metadata.json file next to the BSON file, or the one chosen below.",
+    "metadataUpload": "Upload the .metadata.json file of the collection.",
+    "mode": "Mode",
+    "modes": {
+      "insert": "Insert",
+      "upsert": "Upsert",
+      "dropInsert": "Drop, then insert"
+    },
+    "modeHints": {
+      "insert": "Adds every document; documents with an existing _id fail.",
+      "upsert": "Replaces the documents that match the key fields and inserts the others.",
+      "dropInsert": "Drops the collection (documents, indexes, validation rules), then inserts."
+    },
+    "keys": "Key fields",
+    "keysHint": "Comma-separated, e.g. _id or email, tenant",
+    "dropWarning": "{namespace} will be dropped before the import: its documents and indexes are lost.",
+    "dropConfirm": "I understand that the collection is dropped",
+    "typeToConfirm": "Type {name} to confirm",
+    "onError": "On error",
+    "continue": "Continue",
+    "stop": "Stop at the first error",
+    "run": "Import",
+    "runDrop": "Drop and import",
+    "locked": "Database changes are locked on this connection: unlock them from the tree's context menu.",
+    "lockedTab": "The tab is read-only: unlock it to import.",
+    "noAccess": "You have read-only access to this connection."
+  },
+  "file": {
+    "choose": "Choose file…",
+    "chooseMetadata": "Choose metadata file…",
+    "upload": "Upload file…",
+    "uploadMetadata": "Upload metadata file…",
+    "none": "No file chosen",
+    "nameSize": "{name} ({size})",
+    "uploading": "Uploading",
+    "uploadProgress": "{sent} of {total}",
+    "cancelUpload": "Cancel",
+    "tooLarge": "The file is larger than the server accepts.",
+    "uploadFailed": "The upload failed."
+  },
+  "importPreview": {
+    "label": "Preview of the first documents",
+    "empty": "No documents found."
+  },
+  "jobs": {
+    "title": "Jobs",
+    "indicatorLabel": "Jobs: {running, number} running, {finished, number} finished",
+    "running": "{count, plural, one {# job running} other {# jobs running}}",
+    "finished": "{count, plural, one {# job finished} other {# jobs finished}}",
+    "clearFinished": "Clear finished",
+    "exportTitle": "Export · {format}",
+    "importTitle": "Import · {format}",
+    "exportSubject": "{namespace} → {file}",
+    "importSubject": "{file} → {namespace}",
+    "namespaces": "{first} and {count, plural, one {# other} other {# others}}",
+    "amounts": "{count, plural, one {{documents} document} other {{documents} documents}} · {bytes}",
+    "rate": "{rate} docs/s",
+    "rateEta": "{rate} · about {eta} left",
+    "step": "{step}/{steps} {current} · {rest}",
+    "progressLabel": "Progress of {title}",
+    "failed": "Failed: {error}",
+    "failedPlain": "Failed.",
+    "cancelled": "Cancelled after {count, plural, one {# document} other {# documents}}.",
+    "exported": "{count, plural, one {# document} other {# documents}} exported to {files, plural, one {# file} other {# files}}.",
+    "imported": "{inserted, number} inserted, {upserted, number} upserted, {modified, number} replaced, {failed, number} failed.",
+    "indexErrors": "{count, plural, one {# index} other {# indexes}} could not be created.",
+    "documentError": "Document {index, number}: {message}",
+    "documentErrorLine": "Document {index, number} (line {line, number}): {message}",
+    "moreErrors": "More errors were only counted.",
+    "showErrors": "Show errors ({count, number})",
+    "hideErrors": "Hide errors",
+    "cancel": "Cancel",
+    "dismiss": "Dismiss",
+    "download": "Download",
+    "show": "Show",
+    "closeNotification": "Close notification"
+  }
+}
