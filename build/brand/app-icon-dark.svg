@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="MONGROVE"><title>MONGROVE</title><rect width="120" height="120" rx="26" fill="#151B1E"/><g transform="translate(13.2 14.565) scale(0.78)">
+  <g fill="none" stroke="#E6ECEA" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M60 40V97" stroke-width="8.5"/>
+    <path d="M60 80A19 19 0 0 0 22 80V97" stroke-width="7"/>
+    <path d="M60 80A19 19 0 0 1 98 80V97" stroke-width="7"/>
+  </g>
+  <path d="M26 54 A10 10 0 0 1 16 44 V40 A19 19 0 0 1 37.323 21.143 A24 24 0 0 1 82.677 21.143 A19 19 0 0 1 104 40 V44 A10 10 0 0 1 94 54 Z" fill="#34C38F"/>
+  <path d="M14 107 q5.75 -4.5 11.5 0 t11.5 0 t11.5 0 t11.5 0 t11.5 0 t11.5 0 t11.5 0 t11.5 0" fill="none" stroke="#34C38F" stroke-width="4.5" stroke-linecap="round"/>
+</g></svg>

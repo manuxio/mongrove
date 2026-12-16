@@ -1,10 +1,14 @@
 import { useTranslation } from 'react-i18next'
+import { BrandLogo } from '../../components/ui/BrandLogo'
 import { SettingsSection } from './SettingRow'
 import { useAppInfo } from './useAppInfo'
 
 const KNOWN_PLATFORMS = ['win32', 'darwin', 'linux'] as const
 
-/** Mongrove version and platform. */
+/** A person's name: the same in every language, passed to the translated sentence. */
+const DEVELOPER = 'Antonino Emanuele Cappelleri'
+
+/** Mongrove logo, credits, version and platform. */
 export function AboutSection(): React.JSX.Element {
   const { t } = useTranslation(['settings', 'layout'])
   const info = useAppInfo()
@@ -13,6 +17,10 @@ export function AboutSection(): React.JSX.Element {
 
   return (
     <SettingsSection title={t('nav.about')}>
+      <div className="flex flex-col items-start gap-3 py-3">
+        <BrandLogo variant="vertical" className="h-24" />
+        <p className="m-0 text-fg-muted">{t('about.developedBy', { name: DEVELOPER })}</p>
+      </div>
       <dl className="grid grid-cols-1 gap-x-6 gap-y-2 py-2 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)]">
         <dt className="text-fg-muted">{t('about.version')}</dt>
         <dd className="m-0 font-mono select-text">

@@ -1,11 +1,13 @@
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
+import appIcon from '../../build/icon.png?asset'
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import { resolveLanguageSetting } from '@shared/i18n/resolve'
 import { applyAppMenu, changeMainLanguage, initMainI18n, setMenuActions } from './i18n'
 import type { LanguageCode } from '@shared/locales/languages'
 import type { Settings } from '@shared/types/settings'
 import { setupMainProcess } from './ipc'
+import { openSplash } from './windows/splash'
 import type { WindowManager } from './windows/window-manager'
 
 /** Starts Mongrove in the process that holds the single-instance lock. */
@@ -22,11 +24,19 @@ function start(): void {
     }
   })
 
+  // The window icon on Windows and Linux (macOS uses the bundle icon). Packaged Windows builds
+  // get it from the executable too; this also covers development.
+  if (process.platform !== 'darwin') {
+    app.on('browser-window-created', (_event, win) => win.setIcon(appIcon))
+  }
+
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })
 
   void app.whenReady().then(async () => {
+    // Shown while the services load; closed when the first window appears.
+    const splash = openSplash(app.getPath('userData'))
     const devServerUrl = process.env['ELECTRON_RENDERER_URL']
     const services = await setupMainProcess({
       userDataDir: app.getPath('userData'),
@@ -74,7 +84,7 @@ function start(): void {
     })
 
     // Restores the saved windows, or opens a fresh one.
-    windows.openWindow()
+    splash.closeWhenShown(windows.openWindow())
     app.on('activate', () => {
       if (windows.count === 0) windows.openWindow()
     })

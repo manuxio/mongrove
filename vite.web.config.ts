@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@shared': resolve(import.meta.dirname, 'src/shared'),
+      '@brand': resolve(import.meta.dirname, 'build/brand'),
       '@renderer': resolve(import.meta.dirname, 'src/renderer/src')
     }
   },

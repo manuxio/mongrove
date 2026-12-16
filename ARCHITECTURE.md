@@ -54,7 +54,7 @@ src/
     index.ts                 # window bootstrap, security
     i18n/                    # main-process i18n and app menu
     ipc/                     # one file per domain, registers the handlers
-    windows/                 # WindowManager, single instance, window placement
+    windows/                 # WindowManager, single instance, window placement, start-up splash
     services/
       connections/           # ConnectionManager, connection store, client options, SSH tunnel
       secrets/               # SecretStore (safeStorage-encrypted secrets.json)
@@ -161,6 +161,8 @@ docs/reference/              # private reference material (local only, excluded 
    `directConnection` to the chosen member, or one tunnel per member.
 7. **Electron security**: `contextIsolation`, `sandbox`, `nodeIntegration: false`, strict CSP,
    no `remote`, IPC arguments validated in main.
+   The start-up splash (`src/main/windows/splash.ts`) is a data-URL page with no preload, no
+   JavaScript and a `default-src 'none'` CSP.
 8. **i18n**: keys are grouped by area (`query.run`, `paste.idHandling.skip`); the files
    `src/shared/locales/<language>/<area>.json` are used by both main and renderer. A test
    compares every language with English and reports missing or extra keys; a lint rule

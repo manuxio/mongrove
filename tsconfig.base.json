@@ -15,7 +15,8 @@
     "forceConsistentCasingInFileNames": true,
     "composite": true,
     "paths": {
-      "@shared/*": ["./src/shared/*"]
+      "@shared/*": ["./src/shared/*"],
+      "@brand/*": ["./build/brand/*"]
     }
   }
 }

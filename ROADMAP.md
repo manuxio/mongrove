@@ -121,4 +121,4 @@ See `features/server-mode.md`.
 - [ ] Installers for Windows, macOS, Linux
 - [ ] Release workflow: tag → build on the three systems → GitHub Release
 - [ ] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
-- [ ] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues)
+- [x] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues), logo, splash screen and About credits (see features/branding.md)

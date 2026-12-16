@@ -1,12 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0e3b36"/>
-  <path d="M10 53h44" stroke="#4fb3d9" stroke-width="3" stroke-linecap="round"/>
-  <g fill="none" stroke="#d1a76c" stroke-width="3.4" stroke-linecap="round">
-    <path d="M32 30v11"/>
-    <path d="M32 39c-7 0-13 4-17 14"/>
-    <path d="M32 39c-3 2-6 6-7.5 14"/>
-    <path d="M32 39c3 2 6 6 7.5 14"/>
-    <path d="M32 39c7 0 13 4 17 14"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- build/brand/favicon-{light,dark}.svg in one file: follows the browser's colour scheme. -->
+  <style>
+    .bg { fill: #EEF4F0 }
+    .trunk { stroke: #1B1F23 }
+    .canopy { fill: #1A7350 }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #151B1E }
+      .trunk { stroke: #E6ECEA }
+      .canopy { fill: #34C38F }
+    }
+  </style>
+  <rect class="bg" width="64" height="64" rx="14"/>
+  <g transform="translate(32 32) scale(0.5) translate(-60 -51.25)">
+    <g class="trunk" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="11">
+      <path d="M60 40V92"/>
+      <path d="M60 80A19 19 0 0 0 22 80V92"/>
+      <path d="M60 80A19 19 0 0 1 98 80V92"/>
+    </g>
+    <path class="canopy" d="M26 54 A10 10 0 0 1 16 44 V40 A19 19 0 0 1 37.323 21.143 A24 24 0 0 1 82.677 21.143 A19 19 0 0 1 104 40 V44 A10 10 0 0 1 94 54 Z"/>
   </g>
-  <path d="M32 8c-7.5 0-13 4.6-13.6 10.6C13 19.4 9.6 23 10.2 27.4c.6 4.4 4.9 7.2 9.8 6.8 2.7 2.4 7 3.4 12 3.4s9.3-1 12-3.4c4.9.4 9.2-2.4 9.8-6.8.6-4.4-2.8-8-8.2-8.8C45 12.6 39.5 8 32 8z" fill="#5fcf7e"/>
 </svg>

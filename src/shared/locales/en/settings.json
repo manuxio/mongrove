@@ -101,6 +101,7 @@
     }
   },
   "about": {
+    "developedBy": "Developed by {name}",
     "version": "Version",
     "platform": "Platform",
     "loading": "Loading…",
