@@ -125,6 +125,7 @@
     "label": "Connection string",
     "placeholder": "mongodb://host:27017 or mongodb+srv://cluster.example.net",
     "hint": "A password in the string is moved to your system keychain and is not stored in the connection.",
+    "hintServer": "A password in the string is moved to the server's encrypted secret store and is not stored in the connection.",
     "invalid": "This is not a valid connection string.",
     "continue": "Continue"
   },
@@ -163,6 +164,7 @@
     "replicaSetName": "Replica set name",
     "uri": "Connection string",
     "uriHint": "mongodb:// or mongodb+srv://. A password in the string is moved to your system keychain.",
+    "uriHintServer": "mongodb:// or mongodb+srv://. A password in the string is moved to the server's encrypted secret store.",
     "group": "Group",
     "groupHint": "Optional. Connections with the same group are listed together."
   },
@@ -217,7 +219,8 @@
     "privateKeyFile": "Private key file",
     "passphrase": "Passphrase",
     "password": "SSH password",
-    "note": "Passwords and passphrases are encrypted with your system keychain. The local tunnel port is picked automatically."
+    "note": "Passwords and passphrases are encrypted with your system keychain. The local tunnel port is picked automatically.",
+    "noteServer": "Passwords and passphrases are stored encrypted on the server. The local tunnel port is picked automatically."
   },
   "advanced": {
     "readPreference": "Read preference",

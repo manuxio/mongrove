@@ -48,7 +48,7 @@ function Bar({ active }: { active: ActiveConnectionAppearance }): React.JSX.Elem
           {appearance.warningBar.title}
         </strong>
       )}
-      <span className="min-w-0 flex-1 break-words">{message}</span>
+      <span className="min-w-[min(16rem,100%)] flex-1 break-words">{message}</span>
       {/* The span carries the tooltip: a disabled button gets no pointer events. */}
       <span
         className="inline-flex"
