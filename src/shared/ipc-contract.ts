@@ -113,12 +113,18 @@ import type {
   McpActivityEntry,
   McpActivityQuery,
   McpAdminRevokeRequest,
+  McpClientApprovalAnswer,
+  McpClientApprovalRequest,
+  McpClientNameRequest,
   McpConfirmAnswer,
   McpConfirmClosed,
   McpConfirmRequest,
   McpCredentialsOverview,
+  McpDesktopStatus,
+  McpDesktopUpdate,
   McpGrantInfo,
   McpIdRequest,
+  McpPendingPrompts,
   McpStatus,
   McpTokenInfo,
   SetMcpConnectionSettingsRequest,
@@ -335,7 +341,20 @@ export const IPC = {
     listAllCredentials: 'mcp:listAllCredentials',
     adminRevoke: 'mcp:adminRevoke',
     /** Admins: the activity log, newest first. */
-    listActivity: 'mcp:listActivity'
+    listActivity: 'mcp:listActivity',
+    /** Desktop: Settings › MCP server (state, port, limits, clients). */
+    desktopStatus: 'mcp:desktopStatus',
+    desktopUpdate: 'mcp:desktopUpdate',
+    /** Desktop: the bearer token of the local HTTP server (show / copy). */
+    revealToken: 'mcp:revealToken',
+    /** Desktop: a new token; clients using the old one are refused. */
+    rotateToken: 'mcp:rotateToken',
+    /** Desktop: forgets an allowed client; its open sessions are closed. */
+    revokeClient: 'mcp:revokeClient',
+    /** Desktop: the user's answer to `mcp:clientApprovalRequest`. */
+    answerClientApproval: 'mcp:answerClientApproval',
+    /** Desktop: confirmations and approvals shown now (a window that just opened). */
+    pendingPrompts: 'mcp:pendingPrompts'
   },
   /**
    * SmartShell (features/smartshell.md). Sessions belong to the window (server mode: the
@@ -397,7 +416,13 @@ export const IPC_EVENTS = {
     /** A confirmation is no longer pending (answered, timed out or cancelled). */
     confirmClosed: 'mcp:confirmClosed',
     /** The MCP switch, the user's tokens or grants changed: reload them. */
-    changed: 'mcp:changed'
+    changed: 'mcp:changed',
+    /** Desktop: the MCP server state changed (settings, clients, running state). */
+    desktopChanged: 'mcp:desktopChanged',
+    /** Desktop: a new MCP client asks to connect (sent to one window). */
+    clientApprovalRequest: 'mcp:clientApprovalRequest',
+    /** Desktop: an approval is no longer pending. */
+    clientApprovalClosed: 'mcp:clientApprovalClosed'
   },
   shell: {
     /** Printed values and notices of a running shell; sent only to the session's owner. */
@@ -547,6 +572,13 @@ export interface InvokeContract {
   [IPC.mcp.listAllCredentials]: { request: void; response: McpCredentialsOverview }
   [IPC.mcp.adminRevoke]: { request: McpAdminRevokeRequest; response: void }
   [IPC.mcp.listActivity]: { request: McpActivityQuery; response: McpActivityEntry[] }
+  [IPC.mcp.desktopStatus]: { request: void; response: McpDesktopStatus }
+  [IPC.mcp.desktopUpdate]: { request: McpDesktopUpdate; response: McpDesktopStatus }
+  [IPC.mcp.revealToken]: { request: void; response: string }
+  [IPC.mcp.rotateToken]: { request: void; response: McpDesktopStatus }
+  [IPC.mcp.revokeClient]: { request: McpClientNameRequest; response: McpDesktopStatus }
+  [IPC.mcp.answerClientApproval]: { request: McpClientApprovalAnswer; response: void }
+  [IPC.mcp.pendingPrompts]: { request: void; response: McpPendingPrompts }
 
   /** Starts a shell worker on an open connection. */
   [IPC.shell.start]: { request: ShellStartRequest; response: ShellStartResponse }
@@ -573,6 +605,9 @@ export interface EventContract {
   [IPC_EVENTS.mcp.confirmRequest]: McpConfirmRequest
   [IPC_EVENTS.mcp.confirmClosed]: McpConfirmClosed
   [IPC_EVENTS.mcp.changed]: null
+  [IPC_EVENTS.mcp.desktopChanged]: McpDesktopStatus
+  [IPC_EVENTS.mcp.clientApprovalRequest]: McpClientApprovalRequest
+  [IPC_EVENTS.mcp.clientApprovalClosed]: McpConfirmClosed
   /** Sent only to the window (server mode: the browser tab) that owns the session. */
   [IPC_EVENTS.shell.output]: ShellOutputEvent
 }
@@ -707,7 +742,11 @@ export interface MongroveApi {
     drop(request: DropIndexRequest): Promise<void>
     setHidden(request: SetIndexHiddenRequest): Promise<void>
   }
-  /** Server mode only for now: every call rejects in the desktop app. */
+  /**
+   * Tokens, grants, the switch and the activity log are server mode only; `desktop*`,
+   * `revealToken`, `rotateToken`, `revokeClient`, approvals and `pendingPrompts` are desktop
+   * only. Confirmations and connection settings work in both.
+   */
   mcp: {
     status(): Promise<McpStatus>
     listTokens(): Promise<McpTokenInfo[]>
@@ -725,6 +764,16 @@ export interface MongroveApi {
     onConfirmRequest(callback: (request: McpConfirmRequest) => void): Unsubscribe
     onConfirmClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
     onChanged(callback: () => void): Unsubscribe
+    desktopStatus(): Promise<McpDesktopStatus>
+    desktopUpdate(update: McpDesktopUpdate): Promise<McpDesktopStatus>
+    revealToken(): Promise<string>
+    rotateToken(): Promise<McpDesktopStatus>
+    revokeClient(name: string): Promise<McpDesktopStatus>
+    answerClientApproval(answer: McpClientApprovalAnswer): Promise<void>
+    pendingPrompts(): Promise<McpPendingPrompts>
+    onDesktopChanged(callback: (status: McpDesktopStatus) => void): Unsubscribe
+    onClientApprovalRequest(callback: (request: McpClientApprovalRequest) => void): Unsubscribe
+    onClientApprovalClosed(callback: (event: McpConfirmClosed) => void): Unsubscribe
   }
   /** SmartShell. Values cross as canonical EJSON (`ShellValue.ejson`); decode with `fromIpc`. */
   shell: {

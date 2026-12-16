@@ -25,7 +25,8 @@ const TYPE_TONES: Partial<Record<HistoryEntry['type'], BadgeTone>> = {
   count: 'accent',
   explain: 'accent',
   shell: 'success',
-  aggregate: 'warning'
+  aggregate: 'warning',
+  mcp: 'accent'
 }
 
 /** Translated text of a recorded error: its code's message, plus the server's message. */
@@ -88,6 +89,11 @@ export function HistoryEntryCard({ entry, showWhere }: HistoryEntryCardProps): R
   const meta = [
     formatDateTime(new Date(entry.at), { timeStyle: 'short' }),
     entry.outcome === 'error' ? t(`type.${entry.type}`) : null,
+    // MCP calls: who called, and denials or timeouts by name.
+    entry.mcp ? t('entry.mcpClient', { client: entry.mcp.client }) : null,
+    entry.mcp && entry.mcp.outcome !== 'ok' && entry.mcp.outcome !== 'error'
+      ? t(`mcp:outcomes.${entry.mcp.outcome}`)
+      : null,
     duration,
     results
   ].filter((part): part is string => part !== null)

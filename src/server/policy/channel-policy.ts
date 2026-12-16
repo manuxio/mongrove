@@ -159,6 +159,14 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.mcp.listAllCredentials]: 'admin',
   [IPC.mcp.adminRevoke]: 'admin',
   [IPC.mcp.listActivity]: 'admin',
+  // Desktop MCP server (127.0.0.1, bearer token, stdio, client approval): not in server mode.
+  [IPC.mcp.desktopStatus]: 'denied',
+  [IPC.mcp.desktopUpdate]: 'denied',
+  [IPC.mcp.revealToken]: 'denied',
+  [IPC.mcp.rotateToken]: 'denied',
+  [IPC.mcp.revokeClient]: 'denied',
+  [IPC.mcp.answerClientApproval]: 'denied',
+  [IPC.mcp.pendingPrompts]: 'denied',
 
   // SmartShell (features/smartshell.md): global admins only until per-user SmartShell grants
   // exist. Starting needs read access to the connection; a user without write access gets
