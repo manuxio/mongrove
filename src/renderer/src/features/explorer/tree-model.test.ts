@@ -54,7 +54,7 @@ const labels = (rows: TreeRow[]): string[] =>
   rows.map((r) =>
     r.type === 'status'
       ? `${'  '.repeat(r.depth)}<${r.load.state}>`
-      : `${'  '.repeat(r.depth)}${r.node.kind === 'group' ? `[${r.node.group}]` : r.node.kind === 'indexes' ? '[indexes]' : r.node.kind === 'history' ? '[history]' : r.node.name}${r.expanded ? ' -' : r.expandable ? ' +' : ''}`
+      : `${'  '.repeat(r.depth)}${r.node.kind === 'group' ? `[${r.node.group}]` : r.node.kind === 'indexes' ? '[indexes]' : r.node.kind === 'history' ? '[history]' : r.node.kind === 'users' ? '[users]' : r.node.name}${r.expanded ? ' -' : r.expandable ? ' +' : ''}`
   )
 
 describe('flattenTree', () => {
@@ -96,6 +96,7 @@ describe('flattenTree', () => {
     const { rows, pending } = flattenTree(roots, { expanded: all(roots), loads: {}, filter: '' })
     expect(labels(rows)).toEqual([
       'Local -',
+      '  [users]',
       '  admin -',
       '    <loading>',
       '  shop -',

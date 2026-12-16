@@ -29,6 +29,18 @@ export function canUseShell(ctx: AccessContext): boolean {
   return ctx.mode === 'desktop' || ctx.user?.isAdmin === true || ctx.user?.canUseShell === true
 }
 
+/**
+ * Create, change and drop MongoDB users and roles (features/users-and-roles.md): always in
+ * the desktop app; in server mode, global admins only (with write access to the connection).
+ */
+export function canManageMongoUsers(
+  ctx: AccessContext,
+  connection: Pick<SavedConnection, 'access'> | undefined
+): boolean {
+  if (ctx.mode === 'desktop') return true
+  return ctx.user?.isAdmin === true && canWrite(ctx, connection)
+}
+
 /** Access to one connection: everything in the desktop app and for admins. */
 export function connectionAccess(
   ctx: AccessContext,

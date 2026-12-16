@@ -274,6 +274,46 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     name: 'a_1',
     hidden: true
   },
+  [IPC.users.list]: { connectionId: CONNECTION_ID, database: null },
+  [IPC.users.get]: { connectionId: CONNECTION_ID, database: 'admin', user: 'u' },
+  [IPC.users.create]: {
+    connectionId: CONNECTION_ID,
+    database: 'admin',
+    user: 'u',
+    password: 'p',
+    roles: []
+  },
+  [IPC.users.update]: { connectionId: CONNECTION_ID, database: 'admin', user: 'u', password: 'p' },
+  [IPC.users.grantRoles]: {
+    connectionId: CONNECTION_ID,
+    database: 'admin',
+    user: 'u',
+    roles: [{ role: 'read', db: 'db' }]
+  },
+  [IPC.users.revokeRoles]: {
+    connectionId: CONNECTION_ID,
+    database: 'admin',
+    user: 'u',
+    roles: [{ role: 'read', db: 'db' }]
+  },
+  [IPC.users.drop]: { connectionId: CONNECTION_ID, database: 'admin', user: 'u' },
+  [IPC.users.listRoles]: { connectionId: CONNECTION_ID, database: 'db', showBuiltin: true },
+  [IPC.users.getRole]: { connectionId: CONNECTION_ID, database: 'db', role: 'r' },
+  [IPC.users.createRole]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    role: 'r',
+    privileges: [{ resource: { db: 'db', collection: '' }, actions: ['find'] }],
+    roles: []
+  },
+  [IPC.users.updateRole]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    role: 'r',
+    privileges: [],
+    roles: []
+  },
+  [IPC.users.dropRole]: { connectionId: CONNECTION_ID, database: 'db', role: 'r' },
   [IPC.mcp.status]: undefined,
   [IPC.mcp.listTokens]: undefined,
   [IPC.mcp.createToken]: { name: 'Laptop', expiresInDays: 30, connectionIds: null, readOnly: true },
@@ -378,6 +418,7 @@ function expectedDenial(policy: ChannelPolicy, role: Role): string | null {
   if (policy === 'admin') return isAdminRole(role) ? null : AUTH_ERROR_CODES.forbidden
   if (policy === 'shell') return hasShell(role) ? null : AUTH_ERROR_CODES.forbidden
   if (policy.shell && !hasShell(role)) return AUTH_ERROR_CODES.forbidden
+  if (policy.adminOnly && !isAdminRole(role)) return AUTH_ERROR_CODES.forbidden
   const access = ACCESS[role]
   if (access === null) return AUTH_ERROR_CODES.forbidden
   if (policy.connection === 'write' && access === 'read') return AUTH_ERROR_CODES.readOnlyAccess
@@ -515,6 +556,48 @@ describe('indexes channels', () => {
       const policy = CHANNEL_POLICY[channel]
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
     }
+  })
+})
+
+describe('users channels', () => {
+  const reads: InvokeChannel[] = [
+    IPC.users.list,
+    IPC.users.get,
+    IPC.users.listRoles,
+    IPC.users.getRole
+  ]
+
+  it('needs read access to list and show users and roles', () => {
+    for (const channel of reads) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+      expect(isConnectionPolicy(policy) && policy.adminOnly, channel).toBeUndefined()
+    }
+  })
+
+  it('needs write access and global admin for every change', () => {
+    for (const channel of Object.values(IPC.users)) {
+      if (reads.includes(channel)) continue
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
+      expect(isConnectionPolicy(policy) && policy.adminOnly, channel).toBe(true)
+    }
+  })
+
+  it('refuses users:create to a non-admin with write access', () => {
+    const policy = CHANNEL_POLICY[IPC.users.create]
+    const request = {
+      connectionId: CONNECTION_ID,
+      database: 'admin',
+      user: 'u',
+      password: 'p',
+      roles: []
+    }
+    const lookup = (): AccessLevel | null => 'readwrite'
+    expect(() => authorize(policy, USERS.readwrite, request, lookup)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.forbidden })
+    )
+    expect(() => authorize(policy, USERS.admin, request, lookup)).not.toThrow()
   })
 })
 

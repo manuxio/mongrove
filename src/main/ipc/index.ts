@@ -11,6 +11,7 @@ import { AggregationService } from '../services/aggregation/aggregation-service'
 import { ExplorerService } from '../services/explorer/explorer-service'
 import { SchemaService } from '../services/schema/schema-service'
 import { IndexService } from '../services/indexes/index-service'
+import { UsersService } from '../services/users/users-service'
 import { QueryService } from '../services/query/query-service'
 import { electronEncryptor } from '../services/secrets/electron-encryptor'
 import { SessionService } from '../services/session/session-service'
@@ -87,6 +88,7 @@ export interface RegisterIpcOptions {
   aggregationService: AggregationService
   databaseAdminService: DatabaseAdminService
   indexService: IndexService
+  usersService: UsersService
   windowManager: WindowManager
   sessionService: SessionService
   historyLibrary?: { history: HistoryService; library: LibraryService }
@@ -170,6 +172,10 @@ export async function setupMainProcess(
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
   })
+  const usersService = new UsersService(connections.manager, {
+    typedConfirmationRequired: (connectionId) =>
+      connections.store.require(connectionId).appearance.typedConfirmation
+  })
   const databaseAdminService = new DatabaseAdminService(connections.manager, {
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
@@ -220,6 +226,7 @@ export async function setupMainProcess(
     aggregationService,
     databaseAdminService,
     indexService,
+    usersService,
     windowManager,
     sessionService,
     historyLibrary: { history: historyService, library: libraryService },

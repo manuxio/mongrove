@@ -21,6 +21,8 @@ import {
   validateSetIndexHiddenRequest
 } from '../../main/ipc/indexes'
 import { IndexService } from '../../main/services/indexes/index-service'
+import { registerUsersIpc } from '../../main/ipc/users'
+import { UsersService } from '../../main/services/users/users-service'
 import { noRequest, plainObjectRequest, type InvokeEventLike } from '../../main/ipc/handler'
 import {
   validateCancelRequest,
@@ -693,6 +695,17 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     registrar,
     (event) =>
       new DatabaseAdminService(shared.providerFor(requireUser(event).user.sub), {
+        typedConfirmationRequired: (connectionId) =>
+          connections.store.require(connectionId).appearance.typedConfirmation
+      })
+  )
+
+  // MongoDB users and roles (features/users-and-roles.md): listing needs read access to
+  // the connection; every change needs write access and global admin (checked by policy).
+  registerUsersIpc(
+    registrar,
+    (event) =>
+      new UsersService(shared.providerFor(requireUser(event).user.sub), {
         typedConfirmationRequired: (connectionId) =>
           connections.store.require(connectionId).appearance.typedConfirmation
       })

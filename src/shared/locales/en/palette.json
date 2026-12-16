@@ -41,7 +41,8 @@
     "settings": "Open settings",
     "mcp": "MCP",
     "administration": "Administration",
-    "openShell": "Open SmartShell"
+    "openShell": "Open SmartShell",
+    "openUsers": "Users and roles: {connection}"
   },
   "shortcut": {
     "runQuery": "Ctrl+Enter",

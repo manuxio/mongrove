@@ -6,6 +6,7 @@ import {
   accessBadgeLevel,
   canAdminister,
   canManageConnections,
+  canManageMongoUsers,
   canUseShell,
   canWrite,
   type AccessContext
@@ -22,6 +23,13 @@ export function useCanManageConnections(): boolean {
 /** SmartShell entries are shown (desktop app, server admins and granted users). */
 export function useCanUseShell(): boolean {
   return canUseShell(useAccessContext())
+}
+
+/** MongoDB users and roles may be changed through this connection. */
+export function useCanManageMongoUsers(connectionId: string | null | undefined): boolean {
+  const ctx = useAccessContext()
+  const connection = useSavedConnection(connectionId)
+  return canManageMongoUsers(ctx, connection)
 }
 
 export function useCanAdminister(): boolean {

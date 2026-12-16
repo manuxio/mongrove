@@ -32,6 +32,7 @@ import { ShowHistoryMenuItem, showNodeHistory } from '../history/tree-history'
 import { DatabaseAdminDialogs } from '../database-admin/DatabaseAdminDialogs'
 import { DatabaseAdminMenuItems } from '../database-admin/DatabaseAdminMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
+import { openUsers, UsersMenuItem } from '../users/UsersMenuItem'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -45,6 +46,8 @@ function openCollection(node: TreeNode): void {
   }
   // The Collection history node opens the history panel (features/query-history.md).
   else if (node.kind === 'history') showNodeHistory(node)
+  // Users and roles of the connection, all databases (features/users-and-roles.md).
+  else if (node.kind === 'users') openUsers(node)
   // A GridFS bucket opens its files (features/gridfs.md).
   else if (node.kind === 'bucket') {
     useTabsStore.getState().openGridFsTab({
@@ -210,6 +213,7 @@ export function ExplorerTree(): React.JSX.Element {
         if (
           row?.node.kind === 'collection' ||
           row?.node.kind === 'history' ||
+          row?.node.kind === 'users' ||
           row?.node.kind === 'bucket'
         ) {
           openCollection(row.node)
@@ -376,6 +380,7 @@ function TreeContextMenu({
           {t('indexes:menu.manage')}
         </ContextMenu.Item>
       )}
+      <UsersMenuItem node={node} />
       <ContextMenu.Item className={MENU_ITEM} onSelect={() => onRefresh(node)}>
         {t('menu.refresh')}
       </ContextMenu.Item>

@@ -167,6 +167,20 @@ const api: MongroveApi = {
     drop: (request) => invoke(IPC.indexes.drop, request),
     setHidden: (request) => invoke(IPC.indexes.setHidden, request)
   },
+  users: {
+    list: (scope) => invoke(IPC.users.list, scope),
+    get: (ref) => invoke(IPC.users.get, ref),
+    create: (request) => invoke(IPC.users.create, request),
+    update: (request) => invoke(IPC.users.update, request),
+    grantRoles: (request) => invoke(IPC.users.grantRoles, request),
+    revokeRoles: (request) => invoke(IPC.users.revokeRoles, request),
+    drop: (request) => invoke(IPC.users.drop, request),
+    listRoles: (request) => invoke(IPC.users.listRoles, request),
+    getRole: (ref) => invoke(IPC.users.getRole, ref),
+    createRole: (request) => invoke(IPC.users.createRole, request),
+    updateRole: (request) => invoke(IPC.users.updateRole, request),
+    dropRole: (request) => invoke(IPC.users.dropRole, request)
+  },
   // Tokens, grants, the switch and the activity log are server mode only (they reject here).
   mcp: {
     status: () => invoke(IPC.mcp.status),
