@@ -56,11 +56,14 @@ Nothing new to learn: the same things look the same.
 | `--spacing-control-sm` (28 px) | `h-control-sm`, … | dense toolbars, secondary actions |
 | `--spacing-control-xs` (20 px) | `size-control-xs` | icon buttons inside tabs and chips |
 | `--spacing-badge` (18 px) | `h-badge` | badges |
+| `--spacing-row` (32 px; compact 28 px) | `h-row` | list rows (Settings › Density) |
+| `--spacing-row-y` (6 px; compact 4 px) | `py-row-y` | vertical padding of table cells and headers (Settings › Density) |
 | `--radius-control` (6 px) | `rounded-control` | controls, list rows |
 | `--radius-chip` (4 px) | `rounded-chip` | badges, key hints, menu items |
 | `--radius-panel` (8 px) | `rounded-panel` | dialogs, menus, panels |
 | `--text-ui-xs` / `ui-sm` / `ui` / `ui-lg` / `title` | `text-*` | 11 / 12 / 13 (body) / 15 / 16 px |
-| `--font-sans`, `--font-mono` | `font-sans`, `font-mono` | Inter and JetBrains Mono, bundled |
+| `--font-sans`, `--font-mono` | `font-sans`, `font-mono` | Inter and JetBrains Mono, bundled; Settings › Code font overrides `--font-mono` |
+| `--text-code` (= `text-ui`) | `text-code` | code editors; Settings › Code font size overrides it |
 | `danger` | `text-danger`, `border-danger` | error text, invalid fields, danger outlines |
 | `danger-solid`, `danger-solid-fg` | `bg-danger-solid` | only the button that confirms a destructive action |
 | `popover` | `bg-popover` | every menu and drop-down |
@@ -159,4 +162,6 @@ both themes.
 
 - 2026-12-15 — first version: design tokens, base components and the rules above; every
   screen migrated to them (@mongrove-maintainers)
+- 2026-12-16 — density tokens (`h-row`, `py-row-y`, switched by `data-density`) and the
+  `text-code` token; virtualized rows use `rowHeight()` (`app/density.ts`)
 - 2026-12-16 — `EmptyState` `warning` tone and rich messages, `StatusDot` `lost` state, `WifiOffIcon` (features/error-states.md) (@mongrove-maintainers)

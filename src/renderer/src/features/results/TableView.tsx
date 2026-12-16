@@ -33,6 +33,7 @@ import { TableCellEditor } from './TableCellEditor'
 import { cellKey, collectColumns, f2Field, fieldValue } from './table-model'
 import { childEntries } from './tree-model'
 import { TONE_CLASSES, useContainerSummary, ValueText } from './value-display'
+import { useRowHeight } from '../../app/density'
 
 interface DocumentRow {
   index: number
@@ -42,6 +43,7 @@ interface DocumentRow {
 const features = tableFeatures({ columnSizingFeature, columnResizingFeature })
 const columnHelper = createColumnHelper<typeof features, DocumentRow>()
 
+/** Row height in px at comfortable density: one text line, cell padding, border. */
 const ROW_HEIGHT = 33
 const ID_COLUMN_SIZE = 240
 const COLUMN_SIZE = 160
@@ -127,11 +129,12 @@ export function TableView({
   const editable = handlers?.editable === true
   const scrollRef = useRef<HTMLDivElement>(null)
   const rows = table.getRowModel().rows
+  const rowHeight = useRowHeight(ROW_HEIGHT)
   // The virtualizer is used as documented; this app does not run the React Compiler.
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     getItemKey: (index) => rows[index]?.id ?? index,
     overscan: 8
   })
@@ -336,7 +339,7 @@ export function TableView({
                   title={error ?? undefined}
                   data-index={item.index}
                   ref={virtualizer.measureElement}
-                  style={{ transform: `translateY(${item.start}px)` }}
+                  style={{ minHeight: rowHeight, transform: `translateY(${item.start}px)` }}
                   onMouseDown={(event) => {
                     // Shift / Ctrl+click select documents, not text across the rows.
                     if (event.shiftKey || event.ctrlKey || event.metaKey) {
@@ -345,7 +348,7 @@ export function TableView({
                     }
                   }}
                   onClick={(event) => handlers?.onSelect(index, modifiersOf(event))}
-                  className={`absolute top-0 left-0 flex min-h-[33px] w-full border-b border-border/60 select-none ${
+                  className={`absolute top-0 left-0 flex w-full border-b border-border/60 select-none ${
                     selected ? 'bg-accent-subtle' : 'hover:bg-hover'
                   }`}
                 >
@@ -377,7 +380,7 @@ export function TableView({
                         onDoubleClick={
                           editable ? () => startEdit(index, document, field) : undefined
                         }
-                        className="relative min-w-0 shrink-0 overflow-hidden border-r border-border/60 px-3 py-1.5"
+                        className="relative min-w-0 shrink-0 overflow-hidden border-r border-border/60 px-3 py-row-y"
                       >
                         {found.present && (
                           <TableCellValue

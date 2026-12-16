@@ -115,7 +115,7 @@ See `features/server-mode.md`.
 
 ## Phase 6 — Polish and distribution
 - [x] Settings window: language, theme, accent colour, text size, query defaults, reconnect behaviour
-- [ ] Settings still to add: history limit, fonts, density, copy format
+- [x] Settings still to add: history limit, fonts, density, copy format
 - [x] UI consistency: design tokens, base components and bundled fonts (see features/ui-consistency.md)
 - [x] Error and waiting states (connection lost, insufficient privileges, query running, no results with field-name hint)
 - [ ] Installers for Windows, macOS, Linux

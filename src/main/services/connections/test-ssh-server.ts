@@ -29,12 +29,22 @@ export async function startTestSshServer(): Promise<TestSshServer> {
   const password = 'tunnel-pw'
   const keyPassphrase = 'key-pass'
   const hostKey = utils.generateKeyPairSync('ed25519')
-  const clientKey = utils.generateKeyPairSync('ed25519', {
+  // ssh2 occasionally emits a public key its own parser rejects ("Malformed OpenSSH public
+  // key"); a fresh pair parses, so try a few before failing the test run.
+  let clientKey = utils.generateKeyPairSync('ed25519', {
     passphrase: keyPassphrase,
     cipher: 'aes256-cbc',
     rounds: 16
   })
-  const parsed = utils.parseKey(clientKey.public)
+  let parsed = utils.parseKey(clientKey.public)
+  for (let attempt = 1; parsed instanceof Error && attempt < 5; attempt++) {
+    clientKey = utils.generateKeyPairSync('ed25519', {
+      passphrase: keyPassphrase,
+      cipher: 'aes256-cbc',
+      rounds: 16
+    })
+    parsed = utils.parseKey(clientKey.public)
+  }
   if (parsed instanceof Error) throw parsed
   const allowedKey = (Array.isArray(parsed) ? parsed[0] : parsed) as ParsedKey
   const allowedPublic = allowedKey.getPublicSSH()
