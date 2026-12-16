@@ -55,7 +55,7 @@ export function ReleaseNotesDialog(): React.JSX.Element | null {
     >
       <h3 className="mb-2 font-semibold break-words">{release.name}</h3>
       {release.notes.trim() ? (
-        <pre className="max-h-[50vh] overflow-auto font-mono text-ui-sm break-words whitespace-pre-wrap select-text">
+        <pre className="m-0 max-h-[50vh] overflow-auto rounded-control border border-border bg-surface-muted p-3 font-mono text-ui-sm break-words whitespace-pre-wrap select-text">
           {release.notes}
         </pre>
       ) : (

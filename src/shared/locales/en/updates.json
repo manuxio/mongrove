@@ -14,6 +14,7 @@
     "manualInstall": "Mongrove does not download or install updates: download the installer with your browser and install it as usual, or ask your administrator."
   },
   "check": {
+    "title": "Updates",
     "button": "Check for updates",
     "idle": "Updates have not been checked yet.",
     "checking": "Checking for updates…",
@@ -23,6 +24,6 @@
     "failedResponse": "Could not check for updates: GitHub sent an unexpected answer. Try again later.",
     "lastChecked": "Last checked: {when}",
     "automatic": "Check for updates automatically",
-    "automaticHint": "At most once a day, from GitHub Releases. Nothing is downloaded or installed. When off, Mongrove contacts GitHub only when you click Check for updates."
+    "automaticHint": "At most once a day, from GitHub Releases. Nothing is downloaded or installed."
   }
 }

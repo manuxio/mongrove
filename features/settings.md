@@ -56,7 +56,9 @@ instead of changing them in every tab.
   - **Connections**
     - *When reconnecting, reopen the last tabs* — Ask (default) / Always / Never. Hint:
       tabs of a disconnected connection are remembered and offered again on reconnect.
-  - **About Mongrove** — version and platform (from `app.getInfo`).
+  - **About Mongrove** — logo, version, credits, project links and licence, the update
+    check (desktop) and technical details with Copy (from `app.getInfo`); see
+    `features/branding.md` and `features/update-check.md`.
 - While settings are loading the content shows a loading text.
 
 ## Behaviour details

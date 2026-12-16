@@ -14,6 +14,7 @@
     "manualInstall": "Mongrove non scarica né installa aggiornamenti: scarica l'installer con il browser e installalo come al solito, oppure chiedi al tuo amministratore."
   },
   "check": {
+    "title": "Aggiornamenti",
     "button": "Cerca aggiornamenti",
     "idle": "Gli aggiornamenti non sono ancora stati controllati.",
     "checking": "Ricerca aggiornamenti in corso…",
@@ -23,6 +24,6 @@
     "failedResponse": "Impossibile cercare aggiornamenti: GitHub ha inviato una risposta inattesa. Riprova più tardi.",
     "lastChecked": "Ultimo controllo: {when}",
     "automatic": "Cerca aggiornamenti automaticamente",
-    "automaticHint": "Al massimo una volta al giorno, dalle release su GitHub. Non viene scaricato né installato nulla. Se disattivato, Mongrove contatta GitHub solo quando fai clic su Cerca aggiornamenti."
+    "automaticHint": "Al massimo una volta al giorno, dalle release su GitHub. Non viene scaricato né installato nulla."
   }
 }

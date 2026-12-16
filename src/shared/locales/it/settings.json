@@ -113,14 +113,30 @@
   },
   "about": {
     "developedBy": "Sviluppato da {name}",
-    "version": "Versione",
+    "versionLine": "Versione {version}",
     "platform": "Piattaforma",
     "loading": "Caricamento…",
     "unavailable": "Non disponibile",
     "platforms": {
       "win32": "Windows",
       "darwin": "macOS",
-      "linux": "Linux"
+      "linux": "Linux",
+      "web": "Web (modalità server)"
+    },
+    "links": {
+      "label": "Link del progetto",
+      "homepage": "Sito del progetto",
+      "reportIssue": "Segnala un problema",
+      "releaseNotes": "Note di rilascio"
+    },
+    "license": "Licenza:",
+    "details": {
+      "title": "Dettagli tecnici",
+      "copy": "Copia",
+      "copied": "Copiato",
+      "copiedAnnouncement": "Dettagli tecnici copiati negli appunti",
+      "copyFailed": "Impossibile copiare i dettagli tecnici",
+      "platformValue": "{os} {version} ({arch})"
     }
   }
 }

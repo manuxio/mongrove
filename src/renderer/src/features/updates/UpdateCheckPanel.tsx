@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { UpdateStatus } from '@shared/types/updates'
 import { Button } from '@renderer/components/ui/Button'
@@ -23,11 +23,13 @@ function tone(status: UpdateStatus): InlineStatusTone {
 
 /**
  * Settings › About: the update check state, "Check for updates" and "Check for updates
- * automatically" (features/update-check.md). Desktop only: the caller hides it in server mode.
+ * automatically" (features/update-check.md), as a card. Desktop only: the caller hides it in
+ * server mode.
  */
-export function UpdateCheckPanel(): React.JSX.Element {
+export function UpdateCheckPanel({ className }: { className?: string }): React.JSX.Element {
   const { t } = useTranslation(['updates', 'layout'])
   const { formatDateTime } = useFormat()
+  const headingId = useId()
   const status = useUpdatesStore((state) => state.status)
   const check = useUpdatesStore((state) => state.check)
   const setNotesOpen = useUpdatesStore((state) => state.setNotesOpen)
@@ -57,34 +59,40 @@ export function UpdateCheckPanel(): React.JSX.Element {
   const checking = status?.state === 'checking'
 
   return (
-    <div className="flex w-full max-w-md flex-col items-center gap-2">
-      <div className="flex flex-wrap items-center justify-center gap-2">
+    <section
+      aria-labelledby={headingId}
+      className={`flex flex-col gap-2 rounded-panel border border-border bg-surface-muted px-4 py-3 ${className ?? ''}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 id={headingId} className="m-0 text-ui-sm font-semibold text-fg-muted">
+          {t('check.title')}
+        </h4>
         <Button size="sm" onClick={() => void check()} disabled={checking || status === null}>
           {t('check.button')}
         </Button>
-        {release && (
-          <>
-            <Button size="sm" variant="link" onClick={() => setNotesOpen(true)}>
-              {t('notice.whatsNew')}
-            </Button>
-            <a
-              href={downloadUrl(release)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-control px-1.5 font-medium text-accent-text hover:underline"
-            >
-              {t('notice.download')}
-            </a>
-          </>
-        )}
       </div>
       {status && (
-        <div className="flex flex-col items-center gap-0.5 text-center">
+        <div className="flex flex-col gap-0.5">
           <InlineStatus tone={tone(status)} role="status">
             {message(status)}
           </InlineStatus>
+          {release && (
+            <div className="flex flex-wrap items-center gap-x-3 pl-5">
+              <Button size="sm" variant="link" onClick={() => setNotesOpen(true)}>
+                {t('notice.whatsNew')}
+              </Button>
+              <a
+                href={downloadUrl(release)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-chip px-1.5 text-ui-sm font-medium text-accent-text hover:underline"
+              >
+                {t('notice.download')}
+              </a>
+            </div>
+          )}
           {status.lastCheckAt !== null && status.state !== 'checking' && (
-            <span className="text-ui-sm text-fg-muted">
+            <span className="pl-5 text-ui-sm text-fg-muted">
               {t('check.lastChecked', {
                 when: formatDateTime(new Date(status.lastCheckAt), {
                   dateStyle: 'medium',
@@ -96,7 +104,7 @@ export function UpdateCheckPanel(): React.JSX.Element {
         </div>
       )}
       {automatic !== undefined && (
-        <div className="mt-1 text-left">
+        <div className="mt-1 border-t border-border pt-3">
           <Switch
             checked={automatic}
             onCheckedChange={(checked) => update({ updates: { checkAutomatically: checked } })}
@@ -105,6 +113,6 @@ export function UpdateCheckPanel(): React.JSX.Element {
           />
         </div>
       )}
-    </div>
+    </section>
   )
 }

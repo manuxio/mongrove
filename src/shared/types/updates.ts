@@ -3,8 +3,10 @@
  * version and tells the user; it never downloads or installs anything itself. Desktop only.
  */
 
+import { PROJECT_REPOSITORY } from '../project'
+
 /** The public repository whose releases are checked. */
-export const UPDATE_REPOSITORY = 'manuxio/mongrove'
+export const UPDATE_REPOSITORY = PROJECT_REPOSITORY
 
 /** Minimum time between two automatic checks (at most once a day). */
 export const UPDATE_CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000
