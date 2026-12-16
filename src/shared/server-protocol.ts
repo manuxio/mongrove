@@ -54,6 +54,10 @@ export type ServerFrame = ResultFrame | EventFrame | SessionEndedFrame
 export const SERVER_HTTP = {
   login: '/auth/login',
   logout: '/auth/logout',
+  /** OpenID Connect redirect URI (`MONGROVE_AUTH=oidc`). */
+  callback: '/auth/callback',
+  /** "You signed out" page, and the OpenID Connect post-logout redirect URI. */
+  signedOut: '/auth/signed-out',
   healthz: '/healthz',
   readyz: '/readyz'
 } as const
