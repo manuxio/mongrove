@@ -43,6 +43,23 @@
     "option": "{size, number} px",
     "default": "{size, number} px (default)"
   },
+  "tabStyle": {
+    "label": "Selected tab",
+    "option": {
+      "classic": "Classic",
+      "raised": "Raised card (default)",
+      "underline": "Accent underline",
+      "tint": "Connection tint",
+      "inverted": "Inverted"
+    },
+    "hint": {
+      "classic": "Every tab shows its connection colour on top; the selected one is white.",
+      "raised": "Only the selected tab shows its connection colour, as a card joined to the page.",
+      "underline": "No colour bars; the selected tab has an underline in the accent colour.",
+      "tint": "Only the selected tab shows its connection colour, as a tinted background and top bar.",
+      "inverted": "The selected tab is filled with the text colour, for the strongest contrast."
+    }
+  },
   "query": {
     "defaultView": {
       "label": "Default results view",

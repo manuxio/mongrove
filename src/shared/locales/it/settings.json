@@ -43,6 +43,23 @@
     "option": "{size, number} px",
     "default": "{size, number} px (predefinita)"
   },
+  "tabStyle": {
+    "label": "Scheda selezionata",
+    "option": {
+      "classic": "Classica",
+      "raised": "Scheda in rilievo (predefinita)",
+      "underline": "Sottolineatura colore d'accento",
+      "tint": "Tinta della connessione",
+      "inverted": "Invertita"
+    },
+    "hint": {
+      "classic": "Ogni scheda mostra in alto il colore della sua connessione; quella selezionata è bianca.",
+      "raised": "Solo la scheda selezionata mostra il colore della connessione, come una scheda unita alla pagina.",
+      "underline": "Nessuna barra colorata; la scheda selezionata ha una sottolineatura nel colore d'accento.",
+      "tint": "Solo la scheda selezionata mostra il colore della connessione, con sfondo tinto e barra in alto.",
+      "inverted": "La scheda selezionata è piena del colore del testo, per il massimo contrasto."
+    }
+  },
   "query": {
     "defaultView": {
       "label": "Vista predefinita dei risultati",

@@ -23,6 +23,17 @@ export type AccentId = (typeof ACCENT_IDS)[number]
 export const UI_SCALES = ['small', 'default', 'large'] as const
 export type UiScale = (typeof UI_SCALES)[number]
 
+/**
+ * How the selected tab stands out in the tab strip (features/tab-styles.md):
+ * - classic: every tab shows its connection colour on top; the selected one is white;
+ * - raised: only the selected tab shows the colour, as a card joined to the page;
+ * - underline: no colour bars; the selected tab has an accent underline;
+ * - tint: only the selected tab shows the colour, as a tinted background and top bar;
+ * - inverted: the selected tab is filled with the text colour.
+ */
+export const TAB_STYLES = ['classic', 'raised', 'underline', 'tint', 'inverted'] as const
+export type TabStyle = (typeof TAB_STYLES)[number]
+
 export const RESULTS_VIEWS = ['tree', 'table'] as const
 export type ResultsView = (typeof RESULTS_VIEWS)[number]
 
@@ -61,6 +72,8 @@ export interface Settings {
   theme: ThemeSetting
   accent: AccentId
   uiScale: UiScale
+  /** Look of the selected tab. */
+  tabStyle: TabStyle
   query: QuerySettings
   reconnect: ReconnectSettings
 }
@@ -94,6 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   accent: 'green',
   uiScale: 'default',
+  tabStyle: 'raised',
   query: DEFAULT_QUERY_SETTINGS,
   reconnect: DEFAULT_RECONNECT_SETTINGS
 }

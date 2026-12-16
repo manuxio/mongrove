@@ -8,6 +8,7 @@ import {
   QUERY_TIMEOUTS_MS,
   RESTORE_TABS_MODES,
   RESULTS_VIEWS,
+  TAB_STYLES,
   UI_SCALES,
   type AccentId,
   type LanguageSetting,
@@ -64,7 +65,8 @@ const flatValidators: Validators<Omit<Settings, 'query' | 'reconnect'>> = {
   language: isLanguageSetting,
   theme: isThemeSetting,
   accent: isAccentId,
-  uiScale: isUiScale
+  uiScale: isUiScale,
+  tabStyle: oneOf(TAB_STYLES)
 }
 
 type FlatKey = keyof typeof flatValidators

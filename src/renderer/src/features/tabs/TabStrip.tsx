@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { tabElementId } from './ids'
 import { TabItem } from './TabItem'
 import { TabListMenu } from './TabListMenu'
+import { useSettingsStore } from '../settings/settings-store'
 import { useTabsStore } from './store'
 import { useTabDrop } from './useTabDrop'
 import { requestCloseTab } from './close-guard'
@@ -20,6 +21,7 @@ export function TabStrip(): React.JSX.Element {
   const { t } = useTranslation('tabs')
   const tabs = useTabsStore((s) => s.tabs)
   const activeTabId = useTabsStore((s) => s.activeTabId)
+  const tabStyle = useSettingsStore((s) => s.settings?.tabStyle ?? 'raised')
   const listRef = useRef<HTMLDivElement>(null)
   const hintId = useId()
   const drop = useTabDrop(listRef)
@@ -78,7 +80,10 @@ export function TabStrip(): React.JSX.Element {
       onDragOver={drop.onDragOver}
       onDragLeave={drop.onDragLeave}
       onDrop={drop.onDrop}
-      className="flex h-10 shrink-0 items-end border-b border-border bg-chrome"
+      className={`flex h-10 shrink-0 items-end border-b border-border ${
+        // Raised: inactive tabs sit on a recessed strip, the selected one is a card.
+        tabStyle === 'raised' ? 'bg-hover' : 'bg-chrome'
+      }`}
     >
       <span id={hintId} className="sr-only">
         {t('keyboardHint')}
