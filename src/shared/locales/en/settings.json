@@ -106,11 +106,6 @@
       "seconds": "{count, plural, one {# second} other {# seconds}}",
       "minutes": "{count, plural, one {# minute} other {# minutes}}"
     },
-    "count": {
-      "label": "Count all matching documents",
-      "hint": "Can be slow on large collections",
-      "switch": "In the background"
-    },
     "copyFormat": {
       "label": "Copy format",
       "hint": "Text of copied documents and values",

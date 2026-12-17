@@ -5,7 +5,7 @@ import { JobsIndicator } from '../../features/import-export/JobsIndicator'
 import { McpStatusItem } from '../../features/mcp/desktop/McpStatusItem'
 import { UpdateNotice } from '../../features/updates/UpdateNotice'
 import { useServerConnection } from '../../platform/server-connection'
-import { useCollectionCount } from './use-collection-count'
+import { CollectionCountItem } from './CollectionCountItem'
 
 /** Bottom bar: global status on the left, connection summary on the right. */
 export function StatusBar(): React.JSX.Element {
@@ -14,7 +14,6 @@ export function StatusBar(): React.JSX.Element {
   // Server mode: the WebSocket to the server (always `connected` in the desktop app).
   const socket = useServerConnection((state) => state.socket)
   const down = socket === 'reconnecting' || socket === 'offline'
-  const collection = useCollectionCount()
 
   return (
     <footer
@@ -35,14 +34,7 @@ export function StatusBar(): React.JSX.Element {
         <UpdateNotice />
       </span>
       <span className="flex items-center gap-4">
-        {collection && collection.count !== null && (
-          <span title={t('statusBar.estimatedTooltip')}>
-            {t('statusBar.collectionCount', {
-              collection: collection.collection,
-              count: collection.count
-            })}
-          </span>
-        )}
+        <CollectionCountItem />
         <McpStatusItem />
         <span>{t('statusBar.connections', { count: openCount })}</span>
       </span>

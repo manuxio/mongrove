@@ -83,3 +83,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Local sign-in with two-factor authentication (server mode)](local-auth.md) | implemented | users |
 | [Charts from queries and aggregations](query-charts.md) | implemented | results |
 | [Auto-refresh of query, aggregation and chart results](auto-refresh.md) | implemented | results |
+| [Document totals counted only on request](manual-count.md) | implemented | query |

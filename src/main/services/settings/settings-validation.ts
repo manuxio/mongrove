@@ -58,7 +58,6 @@ const queryValidators: Validators<QuerySettings> = {
   pageSize: oneOf(PAGE_SIZES),
   defaultTimeoutMs: (value): value is number =>
     (QUERY_TIMEOUTS_MS as readonly unknown[]).includes(value),
-  countInBackground: (value): value is boolean => typeof value === 'boolean',
   copyFormat: oneOf(COPY_FORMATS),
   historyLimit: (value): value is number => (HISTORY_LIMITS as readonly unknown[]).includes(value)
 }

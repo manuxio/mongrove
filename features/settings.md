@@ -57,8 +57,6 @@ instead of changing them in every tab.
     - *Documents per page* — 10, 20, 50 (default), 100, 200, 500, 1000.
     - *Query timeout* — No timeout, 5 s, 15 s, 30 s, 60 s (default), 2 min, 5 min. Hint
       "Sent as maxTimeMS".
-    - *Count all matching documents* — switch "In the background" (default on), hint "Can
-      be slow on large collections".
     - *Copy format* — Shell syntax (default) / Extended JSON (relaxed) / Extended JSON
       (canonical); see `features/document-editing.md`, "Copy".
     - *History entries kept* — 100, 500, 1,000 (default), 5,000, 10,000; see
@@ -139,7 +137,6 @@ query: {
   defaultView: 'tree' | 'table'                       // tree
   pageSize: 10 | 20 | 50 | 100 | 200 | 500 | 1000     // 50
   defaultTimeoutMs: 0 | 5000 | 15000 | 30000 | 60000 | 120000 | 300000 // 60000, 0 = none
-  countInBackground: boolean                          // true
   copyFormat: 'shell' | 'relaxed' | 'canonical'       // shell
   historyLimit: 100 | 500 | 1000 | 5000 | 10000       // 1000
 }
@@ -192,3 +189,5 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
   for the update check, validated field by field like the other groups; Settings › About
   gets "Check for updates" and "Check for updates automatically" in the desktop app (see
   `features/update-check.md`).
+- 2026-12-17 — removed *Count all matching documents* (`query.countInBackground`): totals
+  are counted only on request (features/manual-count.md) (@manuxio)

@@ -246,6 +246,11 @@ export function startCount(
   }
 }
 
+/** Drops the count (a total that may be stale): the counter offers Count again. */
+export function forgetCount(state: QueryTabState): QueryTabState {
+  return { ...state, count: { ...IDLE, query: null, value: null, durationMs: null } }
+}
+
 export function completeCount(
   state: QueryTabState,
   operationId: string,

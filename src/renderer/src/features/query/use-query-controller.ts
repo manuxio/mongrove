@@ -1,4 +1,3 @@
-import { useSettingsStore } from '../settings/settings-store'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SERVER_MESSAGE_CODES } from '@shared/query/error-codes'
@@ -22,7 +21,6 @@ import {
   validateFields
 } from './actions'
 import {
-  knownTotal,
   parseCountField,
   parseTimeoutField,
   silentFindRunning,
@@ -63,7 +61,7 @@ export interface QueryController {
   validQuery: QueryText | null
   setFields: (patch: Partial<QueryFields>) => void
   update: (reducer: (state: QueryTabState) => QueryTabState) => void
-  /** Runs the typed query from the first page, then counts in the background. */
+  /** Runs the typed query from the first page (no count: totals only on request). */
   run: () => void
   /** "Run count": counts the documents matching the typed query. */
   runCountOnly: () => void
@@ -231,10 +229,9 @@ export function useQueryController(tab: QueryTab): QueryController {
     if (current.resultTab === 'code') {
       updateQueryTab(tabId, (s) => ({ ...s, resultTab: 'result' }))
     }
-    // Settings › "Count all matching documents in the background" (on by default).
-    const countAfter = useSettingsStore.getState().settings?.query.countInBackground ?? true
+    // No count: totals are counted only on request (features/manual-count.md).
     guarded(tabId, 'navigate', () => {
-      const done = runFind(tabId, target, query, 0, getQueryTab(tabId).pageSize, { countAfter })
+      const done = runFind(tabId, target, query, 0, getQueryTab(tabId).pageSize)
       if (record) void done.then(() => recordFind(tabId, target, query))
     })
   }, [currentQuery, tabId, target])
@@ -267,9 +264,8 @@ export function useQueryController(tab: QueryTab): QueryController {
     const last = shown()
     if (!last) return
     // Reading the same page again (refresh, or after a write): a known total may be stale
-    // (inserted or deleted documents), so it is counted again.
-    const countAfter = knownTotal(getQueryTab(tabId)) !== null
-    void runFind(tabId, target, last.query, last.page, last.pageSize, { countAfter })
+    // (inserted or deleted documents), so it is forgotten rather than counted again.
+    void runFind(tabId, target, last.query, last.page, last.pageSize, { forgetCount: true })
   }, [shown, tabId, target])
 
   const refresh = useCallback(() => guarded(tabId, 'navigate', reload), [tabId, reload])

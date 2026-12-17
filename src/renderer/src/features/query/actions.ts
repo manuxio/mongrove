@@ -12,6 +12,7 @@ import type { QueryText, ShellParseResult } from '@shared/types/query'
 import {
   cancelOperation,
   completeCount,
+  forgetCount,
   completeExplain,
   completeFind,
   failOperation,
@@ -86,8 +87,11 @@ export type FindOutcome =
   { status: 'done' } | { status: 'error'; error: OperationError } | { status: 'skipped' }
 
 export interface FindOptions {
-  /** Count the matching documents afterwards (a whole first page is counted for free). */
-  countAfter?: boolean
+  /**
+   * The shown page read again (Refresh, or after a write): a known total may be stale, so
+   * it is forgotten. Totals are never counted on their own (features/manual-count.md).
+   */
+  forgetCount?: boolean
   /**
    * An auto-refresh run (features/auto-refresh.md): the shown result stays on screen and
    * the count is never run again (only updated for free when the whole result fits).
@@ -143,12 +147,12 @@ export async function runFind(
       }
       return { status: 'done' }
     }
-    if (!options.countAfter) return { status: 'done' }
     if (wholeResult) {
       // The whole result fits in the first page: the count is known without asking.
       setFreeCount(tabId, query, documents.length)
-    } else {
-      void runCount(tabId, target, query)
+    } else if (options.forgetCount) {
+      supersede(tabId, 'count')
+      updateQueryTab(tabId, forgetCount)
     }
     return { status: 'done' }
   } catch (error) {
@@ -172,7 +176,7 @@ function setFreeCount(tabId: string, query: QueryText, value: number): void {
   )
 }
 
-/** Counts the documents matching a query (background count, or "Run count"). */
+/** Counts the documents matching a query ("Run count", or the counter's Count button). */
 export async function runCount(
   tabId: string,
   target: CollectionRef,

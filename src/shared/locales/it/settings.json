@@ -106,11 +106,6 @@
       "seconds": "{count, plural, one {# secondo} other {# secondi}}",
       "minutes": "{count, plural, one {# minuto} other {# minuti}}"
     },
-    "count": {
-      "label": "Conta tutti i documenti corrispondenti",
-      "hint": "Può essere lento sulle collezioni grandi",
-      "switch": "In background"
-    },
     "copyFormat": {
       "label": "Formato di copia",
       "hint": "Testo dei documenti e dei valori copiati",
