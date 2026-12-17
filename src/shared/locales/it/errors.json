@@ -11,7 +11,10 @@
     "noHost": "Nessun host configurato per questa connessione.",
     "notConnected": "Questa connessione non è aperta.",
     "notFound": "Questa connessione non esiste più.",
-    "unknown": "Connessione non riuscita."
+    "unknown": "Connessione non riuscita.",
+    "mechanismUnavailable": "Questo metodo di autenticazione non è disponibile in questa build di Mongrove: manca un modulo necessario.",
+    "x509NeedsCertificate": "L'autenticazione X.509 richiede il TLS con un certificato client.",
+    "oidcBrowserUnavailable": "L'accesso OIDC dal browser è disponibile solo nell'app desktop."
   },
   "ssh": {
     "authFailed": "Autenticazione SSH non riuscita. Controlla nome utente, password o chiave privata.",
@@ -113,7 +116,8 @@
     "interrupted": "Interrotto.",
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
     "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate.",
-    "runFailed": "Il codice non è riuscito:"
+    "runFailed": "Il codice non è riuscito:",
+    "authMechanismUnsupported": "SmartShell non può usare il metodo di autenticazione di questa connessione."
   },
   "gridfs": {
     "fileNotFound": "Il file non esiste più (è stato eliminato nel frattempo).",
