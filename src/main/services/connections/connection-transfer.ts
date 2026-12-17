@@ -8,7 +8,7 @@ import {
 } from '@shared/connections/transfer/common'
 import { parseImportText } from '@shared/connections/transfer/detect'
 import { buildMongroveFile } from '@shared/connections/transfer/mongrove-file'
-import { buildUriList } from '@shared/connections/transfer/uri-list'
+import { buildUriList, type ExportCredentials } from '@shared/connections/transfer/uri-list'
 import { stripUriCredentials } from '@shared/connections/uri'
 import { validateConnectionConfig } from '@shared/connections/validate'
 import { UPLOAD_REF_PREFIX } from '@shared/types/auth'
@@ -262,11 +262,17 @@ export class ConnectionTransferService {
         count: configs.length
       }
     }
-    const passwordOf = request.includeCredentials
-      ? (config: ConnectionConfig): string | undefined => this.deps.secrets.get(config.id).password
+    const credentialsOf = request.includeCredentials
+      ? (config: ConnectionConfig): ExportCredentials => {
+          const { password, awsSessionToken } = this.deps.secrets.get(config.id)
+          const credentials: ExportCredentials = {}
+          if (password !== undefined) credentials.password = password
+          if (awsSessionToken !== undefined) credentials.awsSessionToken = awsSessionToken
+          return credentials
+        }
       : undefined
     return {
-      content: buildUriList(configs, passwordOf),
+      content: buildUriList(configs, credentialsOf),
       fileName: `mongrove-connections-${day(now)}.txt`,
       mimeType: 'text/plain',
       count: configs.length

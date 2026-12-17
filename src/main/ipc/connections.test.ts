@@ -108,7 +108,8 @@ describe('connections IPC', () => {
       password: true,
       tlsKeyPassphrase: false,
       sshPassword: false,
-      sshPassphrase: false
+      sshPassphrase: false,
+      awsSessionToken: false
     })
     const list = await registrar.call(IPC.connections.list, undefined)
     expect(list).toEqual([saved])
@@ -133,7 +134,10 @@ describe('connections IPC', () => {
   it('saves nothing when encryption is unavailable', async () => {
     encryptor.available = false
     const error = await registrar
-      .call(IPC.connections.save, { config: local(), secrets: { password: SECRET } })
+      .call(IPC.connections.save, {
+        config: local('c1', { auth: { mechanism: 'DEFAULT', username: 'u' } }),
+        secrets: { password: SECRET }
+      })
       .catch((e: unknown) => e)
     expect((error as IpcRequestError).code).toBe('errors:secrets.unavailable')
     expect(await registrar.call(IPC.connections.list, undefined)).toEqual([])

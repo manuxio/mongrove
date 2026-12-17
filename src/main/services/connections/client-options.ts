@@ -1,9 +1,11 @@
 import { readFile } from 'node:fs/promises'
-import type { MongoClientOptions } from 'mongodb'
+import type { AuthMechanismProperties, MongoClientOptions } from 'mongodb'
+import { EXTERNAL_AUTH_SOURCE, isPasswordMechanism } from '@shared/connections/auth-mechanisms'
 import { DEFAULT_AUTH_SOURCE } from '@shared/connections/defaults'
 import { formatHostList } from '@shared/connections/hosts'
 import { describeUri, stripUriCredentials } from '@shared/connections/uri'
 import type { ConnectionConfig, ConnectionSecrets, HostPort } from '@shared/types/connection'
+import type { AuthCallbackData } from './auth-callbacks'
 
 export const SERVER_SELECTION_TIMEOUT_MS = 10_000
 export const APP_NAME = 'Mongrove'
@@ -15,7 +17,10 @@ export interface TunnelEndpoint {
 
 export interface ClientSettings {
   uri: string
+  /** Plain data only (no functions): the settings may be sent to the SmartShell worker. */
   options: MongoClientOptions
+  /** Credentials the driver takes as callbacks; see `applyAuthCallbacks`. */
+  callbacks?: AuthCallbackData
 }
 
 /** Thrown when a configuration cannot be turned into client options (code in `errors`). */
@@ -33,7 +38,8 @@ export class ClientOptionsError extends Error {
 export const CLIENT_OPTIONS_ERROR_CODES = {
   invalidUri: 'errors:connection.invalidUri',
   srvOverSsh: 'errors:ssh.srvNotSupported',
-  noHost: 'errors:connection.noHost'
+  noHost: 'errors:connection.noHost',
+  x509NeedsCertificate: 'errors:connection.x509NeedsCertificate'
 } as const
 
 /**
@@ -101,12 +107,7 @@ export function buildClientOptions(
     uri = stripped
   }
 
-  if (config.auth.mechanism !== 'none' && config.auth.username) {
-    options.auth = { username: config.auth.username }
-    if (secrets.password !== undefined) options.auth.password = secrets.password
-    options.authSource = config.auth.authSource || DEFAULT_AUTH_SOURCE
-    if (config.auth.mechanism !== 'DEFAULT') options.authMechanism = config.auth.mechanism
-  }
+  const callbacks = applyAuth(config, secrets, options)
 
   options.tls = config.tls.enabled
   if (config.tls.enabled) {
@@ -130,7 +131,83 @@ export function buildClientOptions(
     }
   }
 
-  return { uri, options }
+  return callbacks ? { uri, options, callbacks } : { uri, options }
+}
+
+/**
+ * Sets the authentication options of `config.auth` and returns the credentials that the
+ * driver takes as callbacks. The OIDC browser sign-in callback is added by the caller
+ * (desktop app only, `ConnectionManager`).
+ */
+function applyAuth(
+  config: ConnectionConfig,
+  secrets: ConnectionSecrets,
+  options: MongoClientOptions
+): AuthCallbackData | undefined {
+  const { auth } = config
+  const { mechanism } = auth
+  if (mechanism === 'none') return undefined
+
+  if (isPasswordMechanism(mechanism)) {
+    if (!auth.username) return undefined
+    options.auth = { username: auth.username }
+    if (secrets.password !== undefined) options.auth.password = secrets.password
+    options.authSource = auth.authSource || DEFAULT_AUTH_SOURCE
+    if (mechanism !== 'DEFAULT') options.authMechanism = mechanism
+    return undefined
+  }
+
+  options.authMechanism = mechanism
+  options.authSource = EXTERNAL_AUTH_SOURCE
+  switch (mechanism) {
+    case 'MONGODB-X509':
+      if (!config.tls.enabled || !config.tls.certificateFile) {
+        throw new ClientOptionsError(
+          CLIENT_OPTIONS_ERROR_CODES.x509NeedsCertificate,
+          'X.509 needs TLS with a client certificate'
+        )
+      }
+      // The driver wants both keys; X.509 has no password.
+      if (auth.username) options.auth = { username: auth.username, password: undefined }
+      return undefined
+    case 'PLAIN':
+      options.auth = { username: auth.username ?? '', password: secrets.password ?? '' }
+      return undefined
+    case 'GSSAPI': {
+      options.auth = { username: auth.username ?? '', password: secrets.password || undefined }
+      const props: AuthMechanismProperties = {}
+      if (auth.kerberos?.serviceName) props.SERVICE_NAME = auth.kerberos.serviceName
+      if (auth.kerberos?.serviceRealm) props.SERVICE_REALM = auth.kerberos.serviceRealm
+      const canonicalize = auth.kerberos?.canonicalizeHostName
+      if (canonicalize && canonicalize !== 'none') props.CANONICALIZE_HOST_NAME = canonicalize
+      if (Object.keys(props).length > 0) options.authMechanismProperties = props
+      return undefined
+    }
+    case 'MONGODB-AWS': {
+      // Driver 7 takes no user/password for AWS: an access key goes through a provider.
+      if (auth.aws?.source !== 'accessKey') return undefined
+      const aws: NonNullable<AuthCallbackData['aws']> = {
+        accessKeyId: auth.username ?? '',
+        secretAccessKey: secrets.password ?? ''
+      }
+      if (secrets.awsSessionToken) aws.sessionToken = secrets.awsSessionToken
+      return { aws }
+    }
+    case 'MONGODB-OIDC': {
+      const oidc = auth.oidc ?? { flow: 'browser' }
+      if (auth.username) options.auth = { username: auth.username, password: undefined }
+      if (oidc.flow === 'machine') {
+        const props: AuthMechanismProperties = {}
+        if (oidc.environment) props.ENVIRONMENT = oidc.environment
+        if (oidc.tokenResource) props.TOKEN_RESOURCE = oidc.tokenResource
+        options.authMechanismProperties = props
+      } else if (oidc.trustedEndpoint) {
+        options.authMechanismProperties = { ALLOWED_HOSTS: ['*'] }
+      }
+      return undefined
+    }
+  }
+  return undefined
 }
 
 /**

@@ -209,3 +209,4 @@ packaged renderer with Playwright.
   the strength cap now accounts for text tinted by the layer (@manuxio)
 - 2026-12-17 — document totals are counted only on request: no background count after a
   find, and the status bar shows *Count documents* (features/manual-count.md) (@manuxio)
+- 2026-12-17 — authentication methods X.509, LDAP (PLAIN), Kerberos (GSSAPI), AWS IAM and OIDC in the Authentication tab, connection strings and details (features/auth-mechanisms.md) (@manuxio)

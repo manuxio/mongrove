@@ -207,8 +207,12 @@ describe('validateConnectionConfig', () => {
       'uri'
     )
     invalid(
-      variant((c) => (c['auth'] = { mechanism: 'PLAIN' })),
+      variant((c) => (c['auth'] = { mechanism: 'MONGODB-CR' })),
       'auth.mechanism'
+    )
+    invalid(
+      variant((c) => (c['auth'] = { mechanism: 'PLAIN' })),
+      'auth.username'
     )
     invalid(
       variant((c) => (c['auth'] = { mechanism: 'DEFAULT' })),
@@ -283,5 +287,79 @@ describe('validateSecretsPatch', () => {
     expect(() => validateSecretsPatch({ token: 'x' })).toThrow(ConnectionValidationError)
     expect(() => validateSecretsPatch({ password: 1 })).toThrow(ConnectionValidationError)
     expect(() => validateSecretsPatch([])).toThrow(ConnectionValidationError)
+  })
+})
+
+describe('validateConnectionConfig: authentication mechanisms', () => {
+  const withAuth = (auth: unknown): unknown => variant((c) => (c['auth'] = auth))
+  const authOf = (auth: unknown): unknown => validateConnectionConfig(withAuth(auth)).auth
+
+  it('accepts every mechanism with its settings', () => {
+    expect(authOf({ mechanism: 'MONGODB-X509' })).toEqual({ mechanism: 'MONGODB-X509' })
+    expect(authOf({ mechanism: 'PLAIN', username: 'l', authSource: 'admin' })).toEqual({
+      mechanism: 'PLAIN',
+      username: 'l'
+    })
+    expect(
+      authOf({
+        mechanism: 'GSSAPI',
+        username: 'u@R',
+        kerberos: { serviceName: ' svc ', canonicalizeHostName: 'forwardAndReverse', x: 1 }
+      })
+    ).toEqual({
+      mechanism: 'GSSAPI',
+      username: 'u@R',
+      kerberos: { serviceName: 'svc', canonicalizeHostName: 'forwardAndReverse' }
+    })
+    expect(authOf({ mechanism: 'MONGODB-AWS' })).toEqual({
+      mechanism: 'MONGODB-AWS',
+      aws: { source: 'environment' }
+    })
+    expect(
+      authOf({ mechanism: 'MONGODB-AWS', aws: { source: 'accessKey' }, username: 'AKID' })
+    ).toEqual({ mechanism: 'MONGODB-AWS', aws: { source: 'accessKey' }, username: 'AKID' })
+    expect(
+      authOf({
+        mechanism: 'MONGODB-OIDC',
+        oidc: { flow: 'machine', environment: 'gcp', tokenResource: 'aud' }
+      })
+    ).toEqual({
+      mechanism: 'MONGODB-OIDC',
+      oidc: { flow: 'machine', environment: 'gcp', tokenResource: 'aud' }
+    })
+    expect(
+      authOf({
+        mechanism: 'MONGODB-OIDC',
+        username: 'u',
+        oidc: { flow: 'browser', trustedEndpoint: true }
+      })
+    ).toEqual({
+      mechanism: 'MONGODB-OIDC',
+      username: 'u',
+      oidc: { flow: 'browser', trustedEndpoint: true }
+    })
+  })
+
+  it('rejects incomplete or unknown settings', () => {
+    invalid(withAuth({ mechanism: 'GSSAPI' }), 'auth.username')
+    invalid(
+      withAuth({ mechanism: 'GSSAPI', username: 'u', kerberos: { canonicalizeHostName: 'yes' } }),
+      'auth.kerberos.canonicalizeHostName'
+    )
+    invalid(withAuth({ mechanism: 'MONGODB-AWS', aws: { source: 'accessKey' } }), 'auth.username')
+    invalid(withAuth({ mechanism: 'MONGODB-AWS', aws: { source: 'vault' } }), 'auth.aws.source')
+    invalid(
+      withAuth({ mechanism: 'MONGODB-OIDC', oidc: { flow: 'machine' } }),
+      'auth.oidc.environment'
+    )
+    invalid(
+      withAuth({ mechanism: 'MONGODB-OIDC', oidc: { flow: 'machine', environment: 'azure' } }),
+      'auth.oidc.tokenResource'
+    )
+    invalid(withAuth({ mechanism: 'MONGODB-OIDC', oidc: { flow: 'device' } }), 'auth.oidc.flow')
+  })
+
+  it('accepts the session token secret', () => {
+    expect(validateSecretsPatch({ awsSessionToken: 'tok' })).toEqual({ awsSessionToken: 'tok' })
   })
 })

@@ -165,7 +165,7 @@ describe('parseConnectionUri', () => {
     expect(code('mongodb://h/?tls=true&ssl=false')).toBe(URI_ERROR_CODES.invalidOption)
     expect(code('mongodb://h/?readPreference=fastest')).toBe(URI_ERROR_CODES.invalidOption)
     expect(code('mongodb://a,b/?directConnection=true')).toBe(URI_ERROR_CODES.invalidOption)
-    expect(code('mongodb://u@h/?authMechanism=MONGODB-X509')).toBe(
+    expect(code('mongodb://u@h/?authMechanism=MONGODB-CR')).toBe(
       URI_ERROR_CODES.unsupportedAuthMechanism
     )
   })

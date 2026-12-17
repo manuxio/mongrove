@@ -151,6 +151,7 @@ export class ShellService {
     const init: WorkerInit = {
       uri: settings.uri,
       options: settings.options,
+      ...(settings.callbacks ? { auth: settings.callbacks } : {}),
       database: session.database,
       guard: this.guardOf(session),
       batchSize: this.deps.batchSize()

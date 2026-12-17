@@ -95,14 +95,16 @@ describe('connections in server mode', () => {
     const view = forBob[0]
     expect(view?.config.auth.username).toBeUndefined()
     expect(view?.config.uri).toBe(`mongodb://127.0.0.1:${port}/`)
-    expect(Object.values(view?.secrets ?? {})).toEqual([false, false, false, false])
+    expect(Object.values(view?.secrets ?? {})).toEqual([false, false, false, false, false])
 
     const forAlice = await alice.call<SavedConnection[]>(IPC.connections.list)
     expect(forAlice.map((c) => [c.config.id, c.access])).toEqual([
       ['c1', 'readwrite'],
       ['c2', 'readwrite']
     ])
-    expect(forAlice[0]?.secrets.password).toBe(true)
+    // The password is dropped: mechanism "none" does not use it (features/auth-mechanisms.md).
+    expect(forAlice[0]?.secrets.password).toBe(false)
+    expect(forAlice[0]?.secrets.sshPassphrase).toBe(true)
 
     const dave = await signIn(test.app, { sub: 'dave', name: 'Dave', isAdmin: false })
     expect(await dave.call(IPC.connections.list)).toEqual([])
@@ -256,6 +258,28 @@ describe('connections in server mode', () => {
     await new Promise((resolve) => setTimeout(resolve, 100))
     await carol.call(IPC.query.cancel, { operationId: 'slow-op-2' })
     expect(await again).toMatchObject({ ok: false, error: { code: 'errors:query.cancelled' } })
+  })
+
+  it('refuses the OIDC browser sign-in, which is desktop only', async () => {
+    const request = {
+      config: connectionConfig('c4', port, {
+        auth: { mechanism: 'MONGODB-OIDC', oidc: { flow: 'browser' } }
+      }),
+      secrets: {}
+    }
+    for (const channel of [IPC.connections.save, IPC.connections.test]) {
+      expect(await alice.invoke(channel, request)).toMatchObject({
+        ok: false,
+        error: { code: 'errors:connection.oidcBrowserUnavailable' }
+      })
+    }
+    const workload = {
+      config: connectionConfig('c4', port, {
+        auth: { mechanism: 'MONGODB-OIDC', oidc: { flow: 'machine', environment: 'k8s' } }
+      }),
+      secrets: {}
+    }
+    expect(await alice.invoke(IPC.connections.save, workload)).toMatchObject({ ok: true })
   })
 
   it('requires uploaded files instead of server paths', async () => {

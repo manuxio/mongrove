@@ -20,7 +20,64 @@ export const READ_PREFERENCE_MODES: readonly ReadPreferenceMode[] = [
   'nearest'
 ]
 
-export type AuthMechanism = 'none' | 'DEFAULT' | 'SCRAM-SHA-256' | 'SCRAM-SHA-1'
+export type AuthMechanism =
+  | 'none'
+  | 'DEFAULT'
+  | 'SCRAM-SHA-256'
+  | 'SCRAM-SHA-1'
+  /** Client certificate (TLS required); the user name is the certificate subject. */
+  | 'MONGODB-X509'
+  /** LDAP through SASL PLAIN, authenticated against `$external`. */
+  | 'PLAIN'
+  /** Kerberos. */
+  | 'GSSAPI'
+  /** AWS IAM. */
+  | 'MONGODB-AWS'
+  /** OpenID Connect (workload identity or, in the desktop app, browser sign-in). */
+  | 'MONGODB-OIDC'
+
+/** `CANONICALIZE_HOST_NAME` of Kerberos (`none` = use the host name as written). */
+export type KerberosCanonicalization = 'none' | 'forward' | 'forwardAndReverse'
+
+/** GSSAPI properties; every field optional (driver defaults: service `mongodb`, no realm). */
+export interface KerberosOptions {
+  serviceName?: string
+  serviceRealm?: string
+  canonicalizeHostName?: KerberosCanonicalization
+}
+
+/**
+ * Where MONGODB-AWS credentials come from: the AWS environment of the computer that connects
+ * (variables, shared files, instance or task role) or an access key stored with the
+ * connection (id in `auth.username`, secret key in the `password` secret, optional session
+ * token in `awsSessionToken`).
+ */
+export type AwsCredentialSource = 'environment' | 'accessKey'
+
+export interface AwsOptions {
+  source: AwsCredentialSource
+}
+
+/**
+ * OIDC flow: `machine` uses a built-in workload environment of the driver; `browser` is the
+ * interactive sign-in of a person (desktop app only).
+ */
+export type OidcFlow = 'machine' | 'browser'
+
+export type OidcEnvironment = 'azure' | 'gcp' | 'k8s'
+
+export interface OidcOptions {
+  flow: OidcFlow
+  /** `machine` only. */
+  environment?: OidcEnvironment
+  /** `machine` with `azure` or `gcp` (required there): the token audience. */
+  tokenResource?: string
+  /**
+   * `browser` only: trust the server's identity provider even when the host is not in the
+   * driver's default list of allowed hosts (`ALLOWED_HOSTS: ['*']`).
+   */
+  trustedEndpoint?: boolean
+}
 
 export type Environment = 'production' | 'test' | 'development' | 'none'
 
@@ -31,9 +88,22 @@ export interface HostPort {
 
 export interface AuthConfig {
   mechanism: AuthMechanism
+  /**
+   * User name; per mechanism: the certificate subject (X.509, optional), the Kerberos
+   * principal, the AWS access key id (`accessKey` source), the OIDC principal (optional).
+   */
   username?: string
-  /** Defaults to "admin" when empty. */
+  /**
+   * Defaults to "admin" when empty. Only for DEFAULT and SCRAM: the other mechanisms always
+   * authenticate against `$external`.
+   */
   authSource?: string
+  /** GSSAPI only. */
+  kerberos?: KerberosOptions
+  /** MONGODB-AWS only (missing = `environment`). */
+  aws?: AwsOptions
+  /** MONGODB-OIDC only. */
+  oidc?: OidcOptions
 }
 
 export interface TlsConfig {
@@ -149,6 +219,8 @@ export interface ConnectionSecrets {
   tlsKeyPassphrase?: string
   sshPassword?: string
   sshPassphrase?: string
+  /** MONGODB-AWS with an access key: the optional session token of temporary credentials. */
+  awsSessionToken?: string
 }
 
 export type SecretName = keyof ConnectionSecrets
@@ -220,5 +292,11 @@ export const CONNECTION_COLORS = [
 ] as const
 
 export function emptySecretFlags(): SecretFlags {
-  return { password: false, tlsKeyPassphrase: false, sshPassword: false, sshPassphrase: false }
+  return {
+    password: false,
+    tlsKeyPassphrase: false,
+    sshPassword: false,
+    sshPassphrase: false,
+    awsSessionToken: false
+  }
 }

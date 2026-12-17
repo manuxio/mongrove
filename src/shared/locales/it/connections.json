@@ -59,7 +59,13 @@
     "joined": "{a} · {b}",
     "group": "Gruppo",
     "lastConnected": "Ultima connessione",
-    "never": "Mai"
+    "never": "Mai",
+    "awsSources": {
+      "environment": "credenziali dall'ambiente",
+      "accessKey": "chiave di accesso {key}"
+    },
+    "oidcBrowser": "accesso dal browser",
+    "oidcEnvironment": "identità del carico di lavoro ({environment})"
   },
   "actions": {
     "delete": "Elimina…",
@@ -174,12 +180,74 @@
       "none": "Nessuna",
       "DEFAULT": "Predefinito (negoziato)",
       "SCRAM-SHA-256": "SCRAM-SHA-256",
-      "SCRAM-SHA-1": "SCRAM-SHA-1"
+      "SCRAM-SHA-1": "SCRAM-SHA-1",
+      "MONGODB-X509": "Certificato X.509",
+      "PLAIN": "LDAP (PLAIN)",
+      "GSSAPI": "Kerberos (GSSAPI)",
+      "MONGODB-AWS": "AWS IAM",
+      "MONGODB-OIDC": "OIDC"
     },
     "username": "Nome utente",
     "password": "Password",
     "authSource": "Database di autenticazione",
-    "authSourceHint": "Lascia vuoto per usare «{default}»."
+    "authSourceHint": "Lascia vuoto per usare «{default}».",
+    "externalSource": "Si autentica sul database «$external».",
+    "x509": {
+      "username": "Soggetto del certificato (facoltativo)",
+      "usernameHint": "Lascia vuoto per usare il soggetto del certificato client.",
+      "certificateHint": "Il certificato client e la chiave sono gli stessi della scheda TLS. Scegliere un certificato qui attiva il TLS."
+    },
+    "kerberos": {
+      "principal": "Principal",
+      "password": "Password (facoltativa)",
+      "passwordHint": "Lascia vuoto per usare il ticket Kerberos di questo computer.",
+      "passwordHintServer": "Lascia vuoto per usare il ticket Kerberos del server su cui gira Mongrove.",
+      "serviceName": "Nome del servizio",
+      "serviceNameHint": "Lascia vuoto per usare «{default}».",
+      "serviceRealm": "Realm del servizio",
+      "canonicalize": "Canonicalizza il nome host",
+      "canonicalizeModes": {
+        "none": "No",
+        "forward": "Risoluzione diretta",
+        "forwardAndReverse": "Risoluzione diretta e inversa"
+      }
+    },
+    "aws": {
+      "source": "Credenziali",
+      "sources": {
+        "environment": "Dall'ambiente",
+        "accessKey": "Chiave di accesso"
+      },
+      "environmentHint": "Usa le credenziali AWS di questo computer: variabili d'ambiente, file delle credenziali condiviso, o il ruolo dell'istanza o del task.",
+      "environmentHintServer": "Usa le credenziali AWS del server su cui gira Mongrove: variabili d'ambiente, file delle credenziali condiviso, o il ruolo dell'istanza o del task.",
+      "accessKeyId": "ID chiave di accesso",
+      "secretAccessKey": "Chiave di accesso segreta",
+      "sessionToken": "Token di sessione (facoltativo)"
+    },
+    "oidc": {
+      "flow": "Accesso",
+      "flows": {
+        "machine": "Identità del carico di lavoro",
+        "browser": "Accesso dal browser"
+      },
+      "environment": "Ambiente",
+      "environments": {
+        "azure": "Azure",
+        "gcp": "Google Cloud",
+        "k8s": "Kubernetes"
+      },
+      "environmentHint": "Usa l'identità del computer su cui gira Mongrove, fornita dall'ambiente.",
+      "environmentHintServer": "Usa l'identità del server su cui gira Mongrove, fornita dall'ambiente. L'accesso dal browser è disponibile solo nell'app desktop.",
+      "tokenResource": "Risorsa del token",
+      "tokenResourceHint": "Il destinatario del token, per esempio l'URI dell'ID applicazione.",
+      "clientId": "Client ID dell'identità gestita (facoltativo)",
+      "clientIdHint": "Lascia vuoto per usare l'identità assegnata dal sistema.",
+      "username": "Principal (facoltativo)",
+      "usernameHint": "Suggerito al provider di identità quando accedi.",
+      "browserHint": "Quando ti connetti, il browser apre la pagina di accesso del provider di identità del server. I token restano in memoria fino alla chiusura di Mongrove.",
+      "trustedEndpoint": "Considera attendibile il provider di identità di questo server",
+      "trustedEndpointHint": "Serve per gli host fuori dall'elenco di host noti del driver. Attivalo solo per server di cui ti fidi: è il server a scegliere la pagina che apre il browser."
+    }
   },
   "secret": {
     "storedPlaceholder": "•••• salvata",
@@ -246,7 +314,9 @@
     "uriInvalid": "Questa stringa di connessione non è valida.",
     "usernameRequired": "Inserisci un nome utente.",
     "keyFileRequired": "Scegli un file di chiave privata.",
-    "timeoutInvalid": "Inserisci un numero intero di millisecondi (0 o più)."
+    "timeoutInvalid": "Inserisci un numero intero di millisecondi (0 o più).",
+    "x509CertificateRequired": "X.509 richiede il TLS con un certificato client.",
+    "tokenResourceRequired": "Inserisci la risorsa del token."
   },
   "test": {
     "running": "Prova in corso…",

@@ -10,6 +10,7 @@ export const CONNECTION_ERROR_CODES = {
   tls: 'errors:connection.tls',
   tlsFileUnreadable: 'errors:connection.tlsFileUnreadable',
   invalidOptions: 'errors:connection.invalidOptions',
+  mechanismUnavailable: 'errors:connection.mechanismUnavailable',
   notConnected: 'errors:connection.notConnected',
   notFound: 'errors:connection.notFound',
   unknown: 'errors:connection.unknown'
@@ -84,6 +85,10 @@ export function mapConnectionError(
   }
   if (e?.code === 'ENOENT' || e?.code === 'EACCES' || e?.code === 'EISDIR') {
     return { code: CONNECTION_ERROR_CODES.tlsFileUnreadable, message }
+  }
+  // An optional module of the driver (kerberos, the AWS SDK) is not part of this build.
+  if (e?.name === 'MongoMissingDependencyError') {
+    return { code: CONNECTION_ERROR_CODES.mechanismUnavailable, message }
   }
   if (e?.name === 'MongoParseError' || e?.name === 'MongoInvalidArgumentError') {
     return { code: CONNECTION_ERROR_CODES.invalidOptions, message }

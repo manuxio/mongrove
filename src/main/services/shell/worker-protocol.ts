@@ -4,12 +4,15 @@
  */
 import type { MongoClientOptions } from 'mongodb'
 import type { ShellCompletion, ShellEvaluateResponse, ShellValue } from '@shared/types/shell'
+import type { AuthCallbackData } from '../connections/auth-callbacks'
 import type { GuardState } from './read-only-guard'
 
 export interface WorkerInit {
   uri: string
   /** Driver options with credentials and TLS material in memory (never file paths). */
   options: MongoClientOptions
+  /** Credentials the driver takes as callbacks (features/auth-mechanisms.md). */
+  auth?: AuthCallbackData
   database: string
   guard: GuardState
   /** Documents shown per cursor batch (`it`). */
