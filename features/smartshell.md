@@ -235,8 +235,12 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
        file reads, no writes, no child processes, no worker threads, no native addons. So
        it does not read the operating system's certificate store either: a server behind a
        private CA needs the CA file in the connection.
-     - Node's permissions do not limit the network. Strong isolation needs a separate
-       container and a Kubernetes `NetworkPolicy`.
+     - Node's permissions do not limit the network. In server mode the workers run in
+       Mongrove's pod and share its network: they reach whatever the server reaches. The
+       egress NetworkPolicy of `deploy/k8s/base/networkpolicy.yaml` blocks the cloud
+       metadata ranges by default; operators should narrow it to their database CIDRs
+       (`deploy/README.md`, "Network policies"). Strong isolation needs a separate
+       container.
      - So, for connections reachable from SmartShell, use a MongoDB user with only the
        privileges needed (for example only the `read` role for a production database that
        must stay read-only); `deploy/README.md` says so too.
@@ -387,3 +391,5 @@ None.
 - 2026-12-17 — the editor's context menu follows the app theme (it had no background and black
   text: Monaco's colour variables do not reach its shadow root) (@manuxio)
 - 2026-12-17 — authentication mechanisms (features/auth-mechanisms.md): the worker gets an AWS access key or the OIDC browser token as data; identities of the computer (AWS environment, Kerberos, OIDC workload) are refused with `errors:shell.authMechanismUnsupported` (@manuxio)
+- 2026-12-17 — rule 6: workers share the server pod's network; the egress NetworkPolicy in
+  `deploy/k8s/base/` limits it (@manuxio)

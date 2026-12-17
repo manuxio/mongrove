@@ -41,10 +41,18 @@ spec:
           ports:
             - name: mongo
               containerPort: 27017
+          # The image's mongodb user (uid 999): the entrypoint runs without root, so it does
+          # not need to change owners or switch users. Writable: /data/db and /tmp only.
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
           readinessProbe:
             exec:
               command: [mongosh, --quiet, --eval, 'db.adminCommand({ ping: 1 })']
@@ -59,10 +67,15 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data/db
+            - name: tmp
+              mountPath: /tmp
             - name: seed
               mountPath: /docker-entrypoint-initdb.d
               readOnly: true
       volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
         - name: seed
           configMap:
             name: mongo-demo-seed

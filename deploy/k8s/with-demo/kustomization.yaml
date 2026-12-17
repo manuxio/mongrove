@@ -1,4 +1,5 @@
-# Mongrove plus two demo MongoDB servers (mongo-ro, mongo-rw) with sample data.
+# DEMO: Mongrove plus two demo MongoDB servers (mongo-ro, mongo-rw) with sample data, and
+# the simulated sign-in (mock-auth.yaml: anyone who reaches it is admin). Test clusters only.
 #   kubectl apply -k deploy/k8s/with-demo
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
@@ -6,3 +7,5 @@ resources:
   - ../base
 components:
   - ../demo
+patches:
+  - path: mock-auth.yaml
