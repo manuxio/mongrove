@@ -95,6 +95,8 @@ Dialog *Validation rules* (`database.collection` in the header) loads the curren
 
 *Save* sends `collMod`; an empty document removes the rules. A hint says that the rules
 apply to inserts and updates from now on and that existing documents are not checked.
+Closing the dialog (Escape, close button, click outside, *Cancel*) with rules other than
+the loaded ones asks *Discard changes?*; unchanged or read-only rules close at once.
 
 ## Behaviour details
 
@@ -195,3 +197,4 @@ as they are in both languages: *collection*, *capped*, *pipeline*, `$jsonSchema`
 ## Changelog
 
 - 2026-12-16 — first version, implemented (@manuxio)
+- 2026-12-17 — closing *Validation rules* with edited rules asks *Discard changes?* (@manuxio)

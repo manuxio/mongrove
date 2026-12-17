@@ -62,6 +62,12 @@ two columns: the left one is the editing column, in numbered sections; the right
 holds the status (what is still missing, or the progress of the run) on the left, **Cancel**
 and the danger button **Update N documents** / **Delete N documents** on the right.
 
+Closing the editor (Escape, the close button, a click outside, **Cancel**) after changing
+something (filter, scope, changes, code, run options, typed collection name) asks
+*Discard changes?* first, as the document editor does; an untouched editor, a running
+change and a change that already ran close at once. The sample order and the Builder |
+Code switch do not count as changes.
+
 ### 1 · Documents
 
 - Header: the live **match count** badge: *15 documents* (spinner while counting; amber
@@ -349,3 +355,4 @@ toolbar buttons in `bulk` (`toolbar.*`), menu items in `bulk` (`menu.*`).
 - 2026-12-17 — Run anyway: confirming a change the preview shows the server refusing for some
   sampled documents asks for a second, explicit confirmation (@manuxio)
 - 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)
+- 2026-12-17 — closing the editor with typed input asks *Discard changes?* (Escape no longer loses the filter) (@manuxio)

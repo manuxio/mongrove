@@ -1,8 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { RoleDetails, RoleRef } from '@shared/types/users'
 import { Button } from '@renderer/components/ui/Button'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from '@renderer/components/ui/Dialog'
+import {
+  useCloseGuard,
+  useDiscardChanges,
+  useRegisterCloseGuard,
+  type CloseGuard
+} from '@renderer/components/ui/DiscardChanges'
 import { Field } from '@renderer/components/ui/Field'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { NativeSelect } from '@renderer/components/ui/Select'
@@ -47,31 +53,63 @@ export function RoleEditorDialog({
     target?.mode === 'edit'
       ? t('roleForm.editTitle', { role: target.details.role })
       : t('roleForm.createTitle')
+  // Closing with changes asks first.
+  const { guardRef, onOpenChange } = useCloseGuard(
+    useCallback(
+      (open: boolean) => {
+        if (!open) onClose()
+      },
+      [onClose]
+    )
+  )
   return (
     <Dialog
       open={target !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
+      onOpenChange={onOpenChange}
       title={title}
       size="lg"
       layout="custom"
     >
-      {target && <RoleForm target={target} onClose={onClose} context={context} onSaved={onSaved} />}
+      {target && (
+        <RoleForm
+          target={target}
+          onClose={onClose}
+          context={context}
+          onSaved={onSaved}
+          closeGuardRef={guardRef}
+        />
+      )}
     </Dialog>
   )
+}
+
+/** What the role form describes, to tell whether closing would lose changes. */
+function formContent(
+  name: string,
+  database: string,
+  privileges: readonly PrivilegeDraft[],
+  roles: readonly RoleRef[]
+): string {
+  return JSON.stringify({
+    name,
+    database,
+    privileges: privileges.map(({ id: _id, ...privilege }) => privilege),
+    roles
+  })
 }
 
 function RoleForm({
   target,
   onClose,
   context,
-  onSaved
+  onSaved,
+  closeGuardRef
 }: {
   target: RoleEditorTarget
   onClose: () => void
   context: UsersTabContext
   onSaved: (key: RoleKey) => void
+  closeGuardRef: RefObject<CloseGuard | null>
 }): React.JSX.Element {
   const { t } = useTranslation('users')
   const { tab, databases, customRoles } = context
@@ -86,6 +124,13 @@ function RoleForm({
   const [submitted, setSubmitted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ErrorInfo | null>(null)
+  // What the form started from (privilege ids are drawn here: compared without them).
+  const [initial] = useState(() => formContent(name, database, privileges, roles))
+  const discard = useDiscardChanges({
+    dirty: !busy && formContent(name, database, privileges, roles) !== initial,
+    close: onClose
+  })
+  useRegisterCloseGuard(closeGuardRef, discard.guard)
 
   const names = useMemo(
     () => [...new Set([...databases, 'admin', initialDb])].sort((a, b) => a.localeCompare(b)),
@@ -178,13 +223,14 @@ function RoleForm({
       <DialogFooter
         start={busy ? <InlineStatus tone="busy">{t('roleForm.saving')}</InlineStatus> : undefined}
       >
-        <Button variant="subtle" onClick={onClose} disabled={busy}>
+        <Button variant="subtle" onClick={discard.requestClose} disabled={busy}>
           {t('dialog.cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={busy || (submitted && !valid)}>
           {editing ? t('roleForm.save') : t('roleForm.create')}
         </Button>
       </DialogFooter>
+      {discard.confirmDialog}
     </DialogForm>
   )
 }
