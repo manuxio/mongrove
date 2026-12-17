@@ -1,0 +1,11 @@
+# Voluntary disruptions (node drains, upgrades) keep at least one replica serving.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: mongrove
+  namespace: mongrove
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mongrove

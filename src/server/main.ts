@@ -47,9 +47,9 @@ async function main(): Promise<void> {
     }
   }
   if (config.local) {
+    const where = config.state ? 'the state database' : `${config.dataDir}/local-users.json`
     console.log(
-      `[server] Local sign-in: accounts in ${config.dataDir}/local-users.json, first ` +
-        `administrator "${config.local.admin}"`
+      `[server] Local sign-in: accounts in ${where}, first administrator "${config.local.admin}"`
     )
   }
   if (config.admins.size === 0 && config.adminGroups.size === 0) {

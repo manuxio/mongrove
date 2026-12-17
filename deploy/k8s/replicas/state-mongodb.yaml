@@ -1,0 +1,103 @@
+# EXAMPLE ONLY: a single MongoDB server for Mongrove's shared state, so that the overlay
+# works out of the box on a test cluster. It is one pod (no high availability), with the
+# root user doing everything. For production use a replica set (a managed service, or one
+# run by an operator) with a user limited to the state database: Mongrove then hears about
+# changes through a change stream instead of polling every 2 seconds.
+#
+# Credentials: mongrove-state-secret (state-secret.example.yaml).
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongrove-state
+  namespace: mongrove
+  labels:
+    app.kubernetes.io/name: mongrove-state
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: mongrove-state
+  ports:
+    - name: mongo
+      port: 27017
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: mongrove-state
+  namespace: mongrove
+  labels:
+    app.kubernetes.io/name: mongrove-state
+spec:
+  serviceName: mongrove-state
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: mongrove-state
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: mongrove-state
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mongo
+          image: mongo:8
+          ports:
+            - name: mongo
+              containerPort: 27017
+          envFrom:
+            - secretRef:
+                name: mongrove-state-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            exec:
+              command: [mongosh, --quiet, --eval, 'db.adminCommand({ ping: 1 })']
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: data
+              mountPath: /data/db
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+---
+# Only Mongrove's pods may reach the state database (where NetworkPolicies are enforced,
+# e.g. k3s).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongrove-state
+  namespace: mongrove
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mongrove-state
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongrove
+      ports:
+        - port: 27017

@@ -7,7 +7,11 @@ import {
   type SecretName
 } from '@shared/types/connection'
 import { IpcRequestError } from '../../ipc/errors'
-import { JsonStore } from '../../storage/json-store'
+import {
+  documentStoreOf,
+  type DocumentLocation,
+  type DocumentStore
+} from '../../storage/json-store'
 
 export const SECRETS_FILE = 'secrets.json'
 
@@ -36,20 +40,27 @@ interface SecretsFile {
  * secret fails with `errors:secrets.unavailable`. Secret values are never logged.
  */
 export class SecretStore {
-  private readonly store: JsonStore
+  private readonly store: DocumentStore
   private data: Record<string, StoredSecrets> = {}
   private queue: Promise<unknown> = Promise.resolve()
 
   constructor(
-    dir: string,
+    dir: DocumentLocation,
     private readonly encryptor: Encryptor
   ) {
-    this.store = new JsonStore(dir)
+    this.store = documentStoreOf(dir)
   }
 
   async load(): Promise<void> {
     const raw = await this.store.read(SECRETS_FILE, null)
     this.data = parseFile(raw)
+  }
+
+  /** Reads the file again (server mode: another replica changed it), after pending writes. */
+  reload(): Promise<void> {
+    const result = this.queue.catch(() => undefined).then(() => this.load())
+    this.queue = result
+    return result
   }
 
   isAvailable(): boolean {

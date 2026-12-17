@@ -142,7 +142,8 @@ const last = (pages: Page[]): Page => {
 }
 
 function sessionOf(browser: Browser): ReturnType<TestApp['app']['sessions']['get']> {
-  return test?.app.sessions.get(browser.cookies.get('mongrove_sid'))
+  if (!test) return Promise.resolve(undefined)
+  return test.app.sessions.get(browser.cookies.get('mongrove_sid'))
 }
 
 describe('OIDC sign-in', () => {
@@ -168,7 +169,7 @@ describe('OIDC sign-in', () => {
     expect(callback?.headers.get('location')).toBe('/some/page?x=1')
     expect(idp.tokenAuthMethods).toEqual(['client_secret_basic'])
 
-    const session = sessionOf(browser)
+    const session = await sessionOf(browser)
     expect(session?.user).toMatchObject({
       sub: 'u-alice',
       name: 'Alice Doe',
@@ -203,7 +204,7 @@ describe('OIDC sign-in', () => {
     await browser.follow('/')
     const user = test?.app.access.listUsers().find((u) => u.sub === 'u-alice')
     expect(user?.lastSignInGroups).toEqual(['dba', 'devs'])
-    expect(sessionOf(browser)?.user.isAdmin).toBe(true)
+    expect((await sessionOf(browser))?.user.isAdmin).toBe(true)
   })
 
   it('falls back to preferred_username for the name, and uses a public client', async () => {
@@ -214,7 +215,7 @@ describe('OIDC sign-in', () => {
     idp.autoApprove = 'u-bob'
     const browser = new Browser()
     await browser.follow('/')
-    expect(sessionOf(browser)?.user).toMatchObject({ sub: 'u-bob', name: 'bob' })
+    expect((await sessionOf(browser))?.user).toMatchObject({ sub: 'u-bob', name: 'bob' })
     expect(idp.tokenAuthMethods).toEqual(['none'])
   })
 
@@ -223,7 +224,7 @@ describe('OIDC sign-in', () => {
     idp.autoApprove = 'u-bob'
     const browser = new Browser()
     await browser.follow('/')
-    expect(sessionOf(browser)).toBeDefined()
+    expect(await sessionOf(browser)).toBeDefined()
     expect(idp.tokenAuthMethods).toEqual(['client_secret_post'])
   })
 
@@ -247,7 +248,7 @@ describe('OIDC sign-in', () => {
     const forged = new URL(String(last(again).headers.get('location')))
     forged.searchParams.set('state', 'forged')
     expect((await browser.request(forged)).status).toBe(400)
-    expect(sessionOf(browser)).toBeUndefined()
+    expect(await sessionOf(browser)).toBeUndefined()
   })
 
   it('completes a sign-in once only', async () => {
@@ -278,7 +279,7 @@ describe('OIDC sign-in', () => {
     expect(page.status).toBe(400)
     expect(page.body).toContain('could not be verified')
     expect(page.headers.get('content-security-policy')).toContain("default-src 'none'")
-    expect(sessionOf(browser)).toBeUndefined()
+    expect(await sessionOf(browser)).toBeUndefined()
     expect(logs.some((m) => m.startsWith('[auth] OpenID Connect sign-in failed: '))).toBe(true)
   })
 
@@ -290,7 +291,7 @@ describe('OIDC sign-in', () => {
     ;(idp.options as { idTokenLifetimeSeconds?: number }).idTokenLifetimeSeconds = 30
     const browser = new Browser()
     await browser.follow('/')
-    expect(sessionOf(browser)).toBeDefined()
+    expect(await sessionOf(browser)).toBeDefined()
   })
 
   it('shows the provider refusal with a retry link that keeps the return path', async () => {
@@ -338,7 +339,7 @@ describe('OIDC sign-out', () => {
     idp.autoApprove = 'u-alice'
     const browser = new Browser()
     await browser.follow('/')
-    const idToken = sessionOf(browser)?.idToken
+    const idToken = (await sessionOf(browser))?.idToken
     expect(idToken).toBeDefined()
 
     const out = await browser.request('/auth/logout', {
@@ -406,7 +407,7 @@ describe('OIDC sign-out', () => {
     })
     expect(out.status).toBe(403)
     expect(out.body).toContain('did not come from Mongrove')
-    expect(sessionOf(browser)).toBeDefined()
+    expect(await sessionOf(browser)).toBeDefined()
   })
 })
 

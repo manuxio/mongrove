@@ -1,0 +1,47 @@
+# Mongrove with 2 replicas behind one Ingress (features/server-replicas.md, deploy/README.md
+# "Several replicas").
+#   1. Create mongrove-secret as for the base (secret.example.yaml) and add
+#      MONGROVE_STATE_MONGODB_URI to it (see state-secret.example.yaml)
+#   2. Create mongrove-state-secret (state-secret.example.yaml): the credentials of the
+#      EXAMPLE state database below
+#   3. kubectl apply -k deploy/k8s/replicas
+#
+# What changes compared to the base:
+#   - replicas: 2, rolling updates, preferably on different nodes, a PodDisruptionBudget;
+#   - the state (sessions, accounts, access, connections, MCP credentials, user data) lives
+#     in a MongoDB database shared by the replicas; /data is a per-pod emptyDir (import /
+#     export files in progress and the MCP activity log only);
+#   - sticky sessions at the ingress (cookie affinity) for NGINX and Traefik (the k3s
+#     default), so each browser stays on one replica while it is up.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+  - state-mongodb.yaml
+  - pdb.yaml
+patches:
+  - path: deployment-patch.yaml
+  - path: ingress-patch.yaml
+  - path: service-patch.yaml
+  # /data becomes a per-pod scratch folder (transfers in progress, MCP activity log).
+  - target:
+      kind: Deployment
+      name: mongrove
+    patch: |-
+      - op: test
+        path: /spec/template/spec/volumes/0/name
+        value: data
+      - op: replace
+        path: /spec/template/spec/volumes/0
+        value:
+          name: data
+          emptyDir:
+            sizeLimit: 2Gi
+  # The shared state replaces the data volume: no PersistentVolumeClaim for Mongrove.
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: mongrove-data
+        namespace: mongrove

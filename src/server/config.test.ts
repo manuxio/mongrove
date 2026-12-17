@@ -16,6 +16,48 @@ function problemsOf(env: Record<string, string>): string[] {
 }
 
 describe('loadConfig', () => {
+  it('reads the shared state database settings (absent by default)', () => {
+    const base = { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock' }
+    expect(loadConfig(base, defaults).state).toBeUndefined()
+    const uri = 'mongodb://mongrove:pa55@state-0.state:27017/?replicaSet=rs0'
+    expect(loadConfig({ ...base, MONGROVE_STATE_MONGODB_URI: uri }, defaults).state).toEqual({
+      uri,
+      database: 'mongrove_state',
+      pollMs: 2000
+    })
+    const fromFile = loadConfig(
+      {
+        ...base,
+        MONGROVE_STATE_MONGODB_URI_FILE: '/run/secrets/state',
+        MONGROVE_STATE_DATABASE: 'team_state',
+        MONGROVE_STATE_POLL_MS: '500'
+      },
+      { ...defaults, readFile: (path) => (path === '/run/secrets/state' ? `${uri}\n` : '') }
+    )
+    expect(fromFile.state).toEqual({ uri, database: 'team_state', pollMs: 500 })
+  })
+
+  it('refuses invalid state database settings without showing the URI', () => {
+    const base = { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock' }
+    const problems = problemsOf({
+      ...base,
+      MONGROVE_STATE_MONGODB_URI: 'postgres://user:s3cret@db',
+      MONGROVE_STATE_DATABASE: 'bad name',
+      MONGROVE_STATE_POLL_MS: '5'
+    })
+    expect(problems).toHaveLength(3)
+    expect(problems.join('\n')).not.toContain('s3cret')
+    expect(
+      problemsOf({
+        ...base,
+        MONGROVE_STATE_MONGODB_URI: 'mongodb://a',
+        MONGROVE_STATE_MONGODB_URI_FILE: '/x'
+      })
+    ).toEqual([
+      'Set either MONGROVE_STATE_MONGODB_URI or MONGROVE_STATE_MONGODB_URI_FILE, not both'
+    ])
+  })
+
   it('adds the aliases of MONGROVE_EXTRA_ORIGINS to the allowed origins', () => {
     const config = loadConfig(
       {

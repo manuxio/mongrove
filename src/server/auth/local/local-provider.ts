@@ -40,8 +40,8 @@ import {
   passwordProblem,
   type PasswordHash
 } from './passwords'
-import { AttemptWindow, clientAddress } from './rate-limit'
-import { SetupCode } from './setup-code'
+import { AttemptWindow, clientAddress, type AttemptLimiter } from './rate-limit'
+import { SetupCode, type SetupCodeOptions, type SetupCodeSource } from './setup-code'
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp'
 
 export const PENDING_COOKIE = 'mongrove_pending'
@@ -88,25 +88,35 @@ export interface LocalAuthProviderOptions {
   now?: () => number
   /** Attempts per client address and window (default 30 in 10 minutes; tests raise it). */
   addressLimit?: { max: number; windowMs: number }
+  /**
+   * Shared state (several replicas, features/server-replicas.md): the attempt counter per
+   * client address and the setup code. Default: in memory.
+   */
+  limiter?: (limit?: { max: number; windowMs: number }) => AttemptLimiter
+  setupCode?: (options: SetupCodeOptions) => SetupCodeSource
 }
 
 export class LocalAuthProvider implements AuthProvider {
   readonly name = 'local' as const
   private readonly pending = new Map<string, Pending>()
-  private readonly attempts: AttemptWindow
+  private readonly attempts: AttemptLimiter
   private readonly now: () => number
-  readonly setupCode: SetupCode
+  readonly setupCode: SetupCodeSource
 
   constructor(private readonly options: LocalAuthProviderOptions) {
     this.now = options.now ?? (() => Date.now())
-    this.attempts = options.addressLimit
-      ? new AttemptWindow(options.addressLimit.max, options.addressLimit.windowMs)
-      : new AttemptWindow()
-    this.setupCode = new SetupCode({
+    const limit = options.addressLimit
+    this.attempts = options.limiter
+      ? options.limiter(limit)
+      : limit
+        ? new AttemptWindow(limit.max, limit.windowMs)
+        : new AttemptWindow()
+    const codeOptions: SetupCodeOptions = {
       admin: options.admin,
       loginUrl: `${options.publicUrl}${SERVER_HTTP.login}`,
       log: options.log
-    })
+    }
+    this.setupCode = options.setupCode ? options.setupCode(codeOptions) : new SetupCode(codeOptions)
   }
 
   private get store(): LocalUserStore {
@@ -189,7 +199,7 @@ export class LocalAuthProvider implements AuthProvider {
     const typed = form.get('username') ?? ''
     const username = usernameFrom(typed)
     const values = typed.length <= 64 ? typed.trim() : ''
-    if (!this.takeAttempt(request)) {
+    if (!(await this.takeAttempt(request))) {
       this.sendSignIn(response, language, next, 429, 'locked', values)
       return null
     }
@@ -227,12 +237,12 @@ export class LocalAuthProvider implements AuthProvider {
       redirect(response, loginAction(next))
       return null
     }
-    if (!this.takeAttempt(request)) {
+    if (!(await this.takeAttempt(request))) {
       this.sendSetup(response, language, next, 429, 'locked')
       return null
     }
     if (!this.setupCode.active) this.setupCode.start()
-    const check = this.setupCode.check(form.get('setupCode') ?? '')
+    const check = await this.setupCode.check(form.get('setupCode') ?? '')
     if (check !== 'ok') {
       const error = check === 'replaced' ? 'setupCodeReplaced' : 'wrongSetupCode'
       this.sendSetup(response, language, next, 401, error)
@@ -262,7 +272,7 @@ export class LocalAuthProvider implements AuthProvider {
   ): Promise<SignInResult | null> {
     const pending = this.requirePending(request, response, language, next, ['signIn'], 'code')
     if (!pending) return null
-    if (!this.takeAttempt(request)) {
+    if (!(await this.takeAttempt(request))) {
       this.showStep(response, language, pending, 429, 'locked')
       return null
     }
@@ -302,7 +312,7 @@ export class LocalAuthProvider implements AuthProvider {
       return null
     }
     await this.store.setPassword(pending.username, form.get('password') ?? '')
-    this.options.sessions.endSessionsOf(pending.username)
+    await this.options.sessions.endSessionsOf(pending.username)
     const user = this.store.get(pending.username)
     if (user?.totpSecret === null) {
       pending.step = 'enroll'
@@ -328,7 +338,7 @@ export class LocalAuthProvider implements AuthProvider {
       'enroll'
     )
     if (!pending?.secret) return null
-    if (!this.takeAttempt(request)) {
+    if (!(await this.takeAttempt(request))) {
       this.showStep(response, language, pending, 429, 'locked')
       return null
     }
@@ -339,7 +349,7 @@ export class LocalAuthProvider implements AuthProvider {
       pending.usedStep = step
     } else {
       await this.store.setAuthenticator(pending.username, pending.secret, step, codes)
-      this.options.sessions.endSessionsOf(pending.username)
+      await this.options.sessions.endSessionsOf(pending.username)
       delete pending.secret
     }
     pending.recoveryCodes = codes
@@ -384,7 +394,7 @@ export class LocalAuthProvider implements AuthProvider {
         usedStep,
         recoveryCodes
       })
-      this.setupCode.stop()
+      await this.setupCode.invalidate()
       this.options.log(`[auth] first administrator "${pending.username}" is set up`)
     }
     return this.finish(request, response, language, pending)
@@ -447,7 +457,7 @@ export class LocalAuthProvider implements AuthProvider {
     response: ServerResponse,
     language: LanguageCode
   ): Promise<void> {
-    const session = this.options.sessions.touch(cookieOf(request, SESSION_COOKIE))
+    const session = await this.options.sessions.touch(cookieOf(request, SESSION_COOKIE))
     if (!session) return redirect(response, SERVER_HTTP.login)
     const sub = session.user.sub
     const user = this.store.get(sub)
@@ -503,7 +513,8 @@ export class LocalAuthProvider implements AuthProvider {
         this.drop(request, response)
         return page(400, { error: { form: 'authenticator', code: 'pendingExpired' } })
       }
-      if (!this.takeAttempt(request)) return this.showStep(response, language, mine, 429, 'locked')
+      if (!(await this.takeAttempt(request)))
+        return this.showStep(response, language, mine, 429, 'locked')
       const used = verifyTotp(mine.secret, form.get('code') ?? '', this.now())
       if (used === null) {
         mine.wrongCodes++
@@ -518,7 +529,7 @@ export class LocalAuthProvider implements AuthProvider {
       }
       const codes = generateRecoveryCodes()
       await this.store.setAuthenticator(sub, mine.secret, used, codes)
-      this.options.sessions.endSessionsOf(sub, session.id)
+      await this.options.sessions.endSessionsOf(sub, session.id)
       this.options.log(`[auth] ${sub} set up a new authenticator`)
       delete mine.secret
       mine.step = 'recoveryCodes'
@@ -537,7 +548,8 @@ export class LocalAuthProvider implements AuthProvider {
             ? 'recovery'
             : null
     if (formName === null) return page(400, { error: { form: 'password', code: 'pendingExpired' } })
-    if (!this.takeAttempt(request)) return page(429, { error: { form: formName, code: 'locked' } })
+    if (!(await this.takeAttempt(request)))
+      return page(429, { error: { form: formName, code: 'locked' } })
 
     // Every change asks for the current password; the authenticator ones also for a code.
     const current = await this.store.checkPassword(
@@ -554,7 +566,7 @@ export class LocalAuthProvider implements AuthProvider {
       if (problem) return page(400, { error: { form: formName, code: problem } })
       await this.store.setPassword(sub, form.get('password') ?? '')
       await this.store.recordSuccess(sub)
-      this.options.sessions.endSessionsOf(sub, session.id)
+      await this.options.sessions.endSessionsOf(sub, session.id)
       this.options.log(`[auth] ${sub} changed their password`)
       return redirect(response, `${SERVER_HTTP.account}?done=passwordChanged`)
     }
@@ -763,7 +775,7 @@ export class LocalAuthProvider implements AuthProvider {
 
   // ---- helpers
 
-  private takeAttempt(request: IncomingMessage): boolean {
+  private async takeAttempt(request: IncomingMessage): Promise<boolean> {
     return this.attempts.take(clientAddress(request, this.options.trustProxy), this.now())
   }
 

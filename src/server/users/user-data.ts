@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import type { WindowBounds, WindowSession } from '@shared/types/session'
-import { HistoryService } from '../../main/services/history/history-service'
-import { LibraryService } from '../../main/services/library/library-service'
-import { SessionService } from '../../main/services/session/session-service'
-import { SettingsService } from '../../main/services/settings/settings-service'
+import type { DocumentLocation } from '../../main/storage/json-store'
+import { HISTORY_FILE, HistoryService } from '../../main/services/history/history-service'
+import { LIBRARY_FILE, LibraryService } from '../../main/services/library/library-service'
+import { SESSION_FILE, SessionService } from '../../main/services/session/session-service'
+import { SETTINGS_FILE, SettingsService } from '../../main/services/settings/settings-service'
+import type { DocumentBackend } from '../state/document-backend'
 
 export const USERS_DIR = 'users'
 /** Windows (browser tabs) of a user without a live socket that are kept for a reload. */
@@ -44,7 +46,7 @@ export class UserData {
 
   constructor(
     readonly sub: string,
-    dir: string,
+    dir: DocumentLocation,
     private readonly nextWindowId: () => number,
     options: { sessionWriteDelayMs?: number } = {}
   ) {
@@ -71,6 +73,24 @@ export class UserData {
     const count = this.sessions.snapshot().windows.length
     // SessionService keeps loaded windows under the placeholder ids -1, -2, …
     this.saved = Array.from({ length: count }, (_, index) => -(index + 1))
+  }
+
+  /**
+   * Reads one of the user's documents again after another replica changed it (settings,
+   * history, saved queries). The window layout is only written by the replica holding the
+   * tab, so it is not reloaded.
+   */
+  async reloadDocument(name: string): Promise<void> {
+    switch (name) {
+      case SETTINGS_FILE:
+        return this.settings.reload()
+      case HISTORY_FILE:
+        await this.history.flush()
+        return this.history.load()
+      case LIBRARY_FILE:
+        await this.library.flush()
+        return this.library.load()
+    }
   }
 
   /** Gives a browser tab its window: its own one after a reload, or a restored/new one. */
@@ -142,15 +162,48 @@ export class UserDataRegistry {
       sessionWriteDelayMs?: number
       /** Called once per user after their data is loaded (wire events here). */
       onLoad?: (data: UserData) => void
+      /** The shared state database (several replicas); absent = the data folder. */
+      documents?: DocumentBackend
     } = {}
   ) {}
+
+  /** Where a user's documents are. */
+  private locationOf(sub: string): DocumentLocation {
+    const dirName = userDirName(sub)
+    const documents = this.options.documents
+    if (!documents) return join(this.dataDir, USERS_DIR, dirName)
+    // Written in the background by the replica holding the tab: last writer wins.
+    return documents.scope(`${USERS_DIR}/${dirName}`, {
+      lastWriterWins: [SESSION_FILE, HISTORY_FILE]
+    })
+  }
+
+  /** True when the user of folder `dirName` is loaded (or loading) here. */
+  isLoaded(dirName: string): boolean {
+    for (const sub of this.users.keys()) if (userDirName(sub) === dirName) return true
+    return false
+  }
+
+  /**
+   * Another replica changed `users/<dir>/<name>`: reloads it if that user is loaded here.
+   * Returns false if the user is not loaded.
+   */
+  async reloadDocument(dirName: string, name: string): Promise<boolean> {
+    for (const data of await this.loaded()) {
+      if (userDirName(data.sub) === dirName) {
+        await data.reloadDocument(name)
+        return true
+      }
+    }
+    return false
+  }
 
   get(sub: string): Promise<UserData> {
     let pending = this.users.get(sub)
     if (!pending) {
       const data = new UserData(
         sub,
-        join(this.dataDir, USERS_DIR, userDirName(sub)),
+        this.locationOf(sub),
         () => ++this.windowCounter,
         this.options.sessionWriteDelayMs === undefined
           ? {}

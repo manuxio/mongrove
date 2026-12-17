@@ -404,7 +404,7 @@ async function handleAuthorizeGet(
       })
     )
   }
-  const session = ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
   if (!session) {
     const target = safeNextPath(`${url.pathname}${url.search}`)
     if (target === '/') return sendOAuthErrorPage(response, 400, language, 'invalidRequest')
@@ -455,7 +455,7 @@ async function handleAuthorizePost(
   } catch {
     return sendOAuthErrorPage(response, 400, language, 'invalidRequest')
   }
-  const session = ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
   const requestId = form.get('request') ?? ''
   const params = session
     ? ctx.credentials.takePendingAuthorization(requestId, session.id)
@@ -586,6 +586,8 @@ export async function handleOAuthRequest(
     sendStatus(response, 404, 'Not Found')
     return true
   }
+  // Several replicas: a client registered (or a token issued) on another one is known at once.
+  await ctx.credentials.sync()
   const method = request.method ?? 'GET'
   if (method === 'OPTIONS' && CORS_PATHS.has(path)) {
     setSecurityHeaders(response, PAGE_CSP)

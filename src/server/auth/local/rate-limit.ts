@@ -44,8 +44,50 @@ export function afterFailure(state: LockoutState, now: number): LockoutState {
   }
 }
 
+/**
+ * Counts attempts per key (client address): in memory (`AttemptWindow`), or shared between
+ * replicas (state/mongo-rate-limit.ts).
+ */
+export interface AttemptLimiter {
+  /** Records an attempt; false when the key already made too many in the window. */
+  take(key: string, now: number): boolean | Promise<boolean>
+}
+
+/**
+ * Failed attempts of usernames without an account (so they look like real ones): in memory
+ * (`MemoryLockouts`), or shared between replicas.
+ */
+export interface UnknownLockouts {
+  get(username: string): LockoutState | undefined | Promise<LockoutState | undefined>
+  set(username: string, state: LockoutState, now: number): void | Promise<void>
+  /** The last state this process saw (synchronous checks). */
+  peek(username: string): LockoutState | undefined
+}
+
+/** In-memory `UnknownLockouts`, capped at about 10 000 usernames. */
+export class MemoryLockouts implements UnknownLockouts {
+  private readonly states = new Map<string, LockoutState>()
+
+  get(username: string): LockoutState | undefined {
+    return this.states.get(username)
+  }
+
+  peek(username: string): LockoutState | undefined {
+    return this.states.get(username)
+  }
+
+  set(username: string, state: LockoutState, now: number): void {
+    this.states.set(username, state)
+    if (this.states.size > 10_000) {
+      for (const [name, value] of this.states) {
+        if (!isLocked(value, now) && value.failedAttempts === 0) this.states.delete(name)
+      }
+    }
+  }
+}
+
 /** Sliding-window counter of attempts per key (client address). */
-export class AttemptWindow {
+export class AttemptWindow implements AttemptLimiter {
   private readonly attempts = new Map<string, number[]>()
 
   constructor(
