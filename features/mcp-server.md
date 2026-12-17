@@ -46,6 +46,11 @@ user's safety preferences; it can be the controlled gateway instead.
     exposed until the user ticks them.
   - Default when a connection is first exposed: *Selected only*, with nothing ticked, so the
     user chooses consciously.
+  - **Query history** (desktop only), for each connection that is not hidden: a *Share*
+    switch, **off by default**, that lets `query_history` read the user's recent queries on
+    that connection. Queries may contain sensitive values (customer ids, e-mails in filters),
+    so the user turns it on per connection. Connections saved before the switch existed
+    read as off.
   - Connections whose environment is *Production* cannot be set to *Read and write*
     without typing the connection name, and confirmation for writes cannot be turned off.
 - **Clients**: the first time a new MCP client connects, Mongrove asks the user to allow it
@@ -111,7 +116,7 @@ Read tools (available at *Read* and above):
 | `explain` | `explain("executionStats")` for a find or aggregate. |
 | `list_indexes` | Indexes with options and usage (`$indexStats`). |
 | `server_status` | Summary of `serverStatus`, replica set members and current slow operations. |
-| `query_history` | The user's recent queries on a collection (lets the assistant reuse them). |
+| `query_history` | The user's recent queries on a collection (lets the assistant reuse them). Only on connections where the user turned *Query history* on; otherwise a tool error ("not enabled for this connection"). |
 
 Write tools (only at *Read and write*, each confirmed as above):
 
@@ -297,8 +302,9 @@ in English**: they are read by language models and must be stable.
   connection strings removed from every message). Ports in `types.ts`: `McpPrincipal`,
   `McpClientSource`, `McpConfirmPort`, `McpAuditSink`, `McpTrustStore`, `McpLimits`.
 - **Per-connection settings**: `ConnectionConfig.mcp` (`McpConnectionSettings`: `level`,
-  `databases: { mode: 'all' | 'selected', names }`, `confirmWrites`), optional and additive.
-  A missing field reads as hidden / selected none / confirm writes; production connections
+  `databases: { mode: 'all' | 'selected', names }`, `confirmWrites`, `queryHistory`),
+  optional and additive. A missing field reads as hidden / selected none / confirm writes /
+  no query history; production connections
   always confirm. Validated by `validateMcpSettings` (`src/shared/connections/validate.ts`).
 - **Server** (`src/server/mcp/`): `mcp-endpoint.ts` serves `/mcp` statelessly (a new SDK
   server and `StreamableHTTPServerTransport` per request, JSON responses; `GET` and
@@ -447,10 +453,6 @@ Decisions where this file was silent or could not be followed:
 - **Exposing SmartShell**: most flexible, but arbitrary code cannot be checked or limited.
   Rejected for now; may come back as an opt-in, per-connection, always-confirmed tool.
 
-## Open questions
-
-- Should `query_history` be opt-in per connection? Queries may contain sensitive values.
-
 ## Changelog
 
 - 2026-12-14 — first version (@mongrove-maintainers)
@@ -470,3 +472,5 @@ Decisions where this file was silent or could not be followed:
   stdio launcher (Node mode) over a local socket, Settings › MCP server, client approval,
   pause, limits, status bar item, confirmations in the app, activity in the query history,
   `query_history` tool and the schema resource (@manuxio)
+- 2026-12-17 — `query_history` is opt-in per connection: a *Query history* switch in
+  Settings › MCP server, off by default; existing configurations read as off (@manuxio)

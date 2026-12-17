@@ -56,7 +56,9 @@ export function combineAccess(
     color: config.appearance.color,
     level,
     databases: { mode: settings.databases.mode, names: [...settings.databases.names] },
-    confirmWrites: settings.confirmWrites
+    confirmWrites: settings.confirmWrites,
+    // Settings saved before the switch existed have no field: off.
+    queryHistory: settings.queryHistory === true
   }
 }
 

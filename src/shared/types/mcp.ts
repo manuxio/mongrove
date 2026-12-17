@@ -29,6 +29,12 @@ export interface McpConnectionSettings {
   databases: McpDatabaseScope
   /** Ask the user before every write. Always true on production connections. */
   confirmWrites: boolean
+  /**
+   * Lets MCP clients read the user's recent queries on this connection (`query_history`,
+   * desktop only). Off by default: queries may contain sensitive values. Missing (settings
+   * saved before the switch existed) reads as off.
+   */
+  queryHistory?: boolean
 }
 
 /** Most databases a scope may list. */
@@ -36,7 +42,12 @@ export const MAX_MCP_DATABASES = 500
 
 /** The settings of a connection that was never exposed. */
 export function defaultMcpSettings(): McpConnectionSettings {
-  return { level: 'hidden', databases: { mode: 'selected', names: [] }, confirmWrites: true }
+  return {
+    level: 'hidden',
+    databases: { mode: 'selected', names: [] },
+    confirmWrites: true,
+    queryHistory: false
+  }
 }
 
 /** Whether `database` is exposed by `scope` (see `McpDatabaseScope`). */

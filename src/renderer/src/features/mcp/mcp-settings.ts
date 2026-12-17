@@ -68,6 +68,14 @@ export function withConfirmWrites(
   return normalize({ ...settings, confirmWrites }, environment)
 }
 
+/** Lets `query_history` read the user's queries on the connection (desktop only). */
+export function withQueryHistory(
+  settings: McpConnectionSettings,
+  queryHistory: boolean
+): McpConnectionSettings {
+  return { ...settings, queryHistory }
+}
+
 /** Database names a user may tick by hand (MongoDB's rules, as the server checks them). */
 export function isValidDatabaseName(name: string): boolean {
   return name.length > 0 && name.length <= 64 && !/[/\\. "$\0]/.test(name)

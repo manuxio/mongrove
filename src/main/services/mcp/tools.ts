@@ -757,7 +757,7 @@ const queryHistory = defineTool({
   description:
     "The user's recent queries on a collection in Mongrove, newest first: find filters, " +
     'projections and sorts, and aggregation pipelines, as typed (shell syntax), so they can ' +
-    'be reused. MCP calls are not included.',
+    'be reused. MCP calls are not included. Only on connections where the user turned it on.',
   input: {
     connection: connectionArg,
     database: databaseArg,
@@ -773,6 +773,12 @@ const queryHistory = defineTool({
     }
     const history = ctx.runtime.history
     if (!history) throw new McpToolError('query_history is not available')
+    if (!access.queryHistory) {
+      throw new McpToolError(
+        'query_history is not enabled for this connection: the user can turn it on in ' +
+          "Mongrove's MCP settings"
+      )
+    }
     const entries = history.recent(
       access.connectionId,
       args.database,
