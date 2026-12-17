@@ -68,7 +68,7 @@ import type {
   WindowSession
 } from './types/session'
 import type { AppInfo, Settings, SettingsPatch } from './types/settings'
-import type { AppMenuPopupRequest, TitleBarColorsRequest } from './types/window-chrome'
+import type { TitleBarColorsRequest } from './types/window-chrome'
 import type { UpdateSkipRequest, UpdateStatus } from './types/updates'
 import type {
   DeleteDocumentsRequest,
@@ -382,9 +382,7 @@ export const IPC = {
     /** A window received a dragged tab: main tells the source window to drop it. */
     tabMoved: 'windows:tabMoved',
     /** Desktop only: colours of the caption-button overlay (features/frameless-window.md). */
-    setTitleBarColors: 'windows:setTitleBarColors',
-    /** Desktop only: opens the application menu under the TopBar's menu button. */
-    showAppMenu: 'windows:showAppMenu'
+    setTitleBarColors: 'windows:setTitleBarColors'
   },
   session: {
     /** This window's session to restore (null for a fresh window). */
@@ -764,7 +762,6 @@ export interface InvokeContract {
   [IPC.windows.open]: { request: OpenWindowRequest; response: void }
   [IPC.windows.tabMoved]: { request: TabMovedRequest; response: void }
   [IPC.windows.setTitleBarColors]: { request: TitleBarColorsRequest; response: void }
-  [IPC.windows.showAppMenu]: { request: AppMenuPopupRequest; response: void }
   [IPC.session.load]: { request: void; response: WindowSession | null }
   [IPC.session.save]: { request: WindowSession; response: void }
   [IPC.session.recentTabs]: { request: RecentTabsRequest; response: RecentConnectionTabs | null }
@@ -1097,8 +1094,6 @@ export interface MongroveApi {
     tabMoved(request: TabMovedRequest): Promise<void>
     /** Desktop only (a no-op in server mode): keeps the caption buttons in the theme. */
     setTitleBarColors(request: TitleBarColorsRequest): Promise<void>
-    /** Desktop only (a no-op in server mode): pops up the application menu. */
-    showAppMenu(request: AppMenuPopupRequest): Promise<void>
     onTabRemoved(callback: (event: TabRemovedEvent) => void): Unsubscribe
   }
   session: {

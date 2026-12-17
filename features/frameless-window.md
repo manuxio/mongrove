@@ -28,21 +28,22 @@ title, in the OS colours (a light bar over a dark app, for example), and took ve
 
 - **Windows and Linux**: minimize, maximize and close are the OS's own buttons, drawn over
   the right end of the top bar. Their background and symbols follow the top bar: light or
-  dark theme, interface text size (bar height) and page zoom. A **menu button** (three lines)
-  at the left of the top bar, before the logo, opens the application menu (File, Edit, View,
-  Window, Help) just under it; its accessible name is "Application menu". The menu's
-  keyboard shortcuts keep working as before.
+  dark theme, interface text size (bar height) and page zoom. There is no visible
+  application menu: everything in it is in the app already (New window in the user menu,
+  Settings and About behind the gear, Copy/Paste and zoom by keyboard), and its native-only
+  items (Electron's About box, full screen, roles like "Paste and match style") added
+  nothing. The menu is still set, hidden, so its keyboard shortcuts keep working.
 - **macOS**: the traffic lights stay, vertically centred in the top bar, which leaves room
-  for them at its left end. The application menu stays in the macOS menu bar; there is no
-  menu button.
+  for them at its left end. The application menu stays in the macOS menu bar (the system
+  always shows one).
 - **Moving the window**: drag any empty part of the top bar (the logo included). Double-click
   maximizes or restores, as with a native title bar (on macOS it follows the system's
   "double-click a window's title bar" setting). Snap layouts and the window border resizing
   keep working on Windows.
 - Buttons, menus and fields in the top bar stay clickable; menus, popovers and dialogs that
   open over the top bar are clickable too.
-- **Server mode** (the app in a browser) is unchanged: the browser draws its own frame; there
-  is no menu button and the top bar is not a drag area.
+- **Server mode** (the app in a browser) is unchanged: the browser draws its own frame; the top
+  bar is not a drag area.
 
 ## Behaviour details
 
@@ -64,22 +65,22 @@ title, in the OS colours (a light bar over a dark app, for example), and took ve
    138 px free (three 46 px Windows buttons). On macOS it keeps 76 px free on the left.
 6. The workspace colour (line, border, tint) is drawn by the app as before; the caption
    buttons use the neutral top bar colour (the tint layer does not reach them).
-7. The application menu is still the application menu (`Menu.setApplicationMenu`), rebuilt
-   on a language change; the menu button pops up the current one.
+7. The application menu is still set (`Menu.setApplicationMenu`), rebuilt on a language
+   change, so its accelerators (Ctrl+Shift+N, Ctrl+, , zoom, and the developer items in
+   development) work; on Windows and Linux it is never shown.
 8. The Alt key does not show a menu bar (there is none to show); Alt-based shortcuts of the
    menu are not available, the accelerators (Ctrl+…) are.
 
 ## Translations
 
-- `layout:topBar.appMenu` — accessible name and tooltip of the menu button ("Application
-  menu" / "Menu dell'applicazione").
+None.
 
 ## Safety
 
 - No data is read or changed.
-- The two new IPC channels validate their arguments in main (colour strings by a strict
-  pattern, numbers by range) and act only on the window that sent them. In server mode they
-  are refused by policy (`denied`) and the web client never calls them.
+- The new IPC channel validates its arguments in main (colour strings by a strict
+  pattern, numbers by range) and acts only on the window that sent it. In server mode it is
+  refused by policy (`denied`) and the web client never calls them.
 
 ## Data and compatibility
 
@@ -91,12 +92,11 @@ title, in the OS colours (a light bar over a dark app, for example), and took ve
 - `src/main/windows/title-bar.ts` (Electron-free): window options per platform, theme colours
   and bar heights, colour parsing, overlay height with the zoom.
 - `WindowManager` applies the options to every window, and implements
-  `setTitleBarColors` (`win.setTitleBarOverlay`, Windows and Linux) and `showAppMenu`
-  (`Menu.getApplicationMenu().popup` under the button, coordinates times the zoom).
-- IPC: `windows:setTitleBarColors` and `windows:showAppMenu` in `ipc-contract.ts`, preload,
+  `setTitleBarColors` (`win.setTitleBarOverlay`, Windows and Linux).
+- IPC: `windows:setTitleBarColors` in `ipc-contract.ts`, preload,
   handlers in `src/main/ipc/windows.ts`; no-ops in `web-api.ts`; `denied` in server mode.
-- Renderer: `app/layout/window-chrome.ts` (which chrome the platform needs, colour reporting,
-  menu popup) and `TopBar.tsx` (`data-title-bar`, menu button); drag regions and paddings in
+- Renderer: `app/layout/window-chrome.ts` (which chrome the platform needs, colour reporting)
+  and `TopBar.tsx` (`data-title-bar`); drag regions and paddings in
   `app/styles.css`. `AppInfo.platform` is kept in the app mode store (desktop only).
 
 ## Tests
@@ -104,7 +104,7 @@ title, in the OS colours (a light bar over a dark app, for example), and took ve
 - Unit: window options per platform, bar heights, colour parsing, overlay height and zoom;
   IPC validation and handlers (sender window only, bad colours and ranges refused); server
   policy (`denied`).
-- Renderer: the top bar is a drag area with the menu button on Windows/Linux, leaves room
+- Renderer: the top bar is a drag area without a menu button on Windows/Linux, leaves room
   for the traffic lights on macOS, and is a plain header in server mode.
 
 ## Alternatives considered
@@ -117,3 +117,5 @@ title, in the OS colours (a light bar over a dark app, for example), and took ve
 ## Changelog
 
 - 2026-12-17 — first version (@manuxio)
+- 2026-12-17 — no menu button: the hidden application menu keeps only its shortcuts on
+  Windows and Linux; `windows:showAppMenu` removed (@manuxio)

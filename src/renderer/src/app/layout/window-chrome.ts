@@ -72,12 +72,3 @@ export function useTitleBarColors(
   }, [header, chrome])
 }
 
-/** Opens the application menu just under `button`. */
-export function showAppMenuUnder(button: HTMLElement): void {
-  const rect = button.getBoundingClientRect()
-  window.api.windows
-    .showAppMenu({ x: Math.max(0, rect.left), y: Math.max(0, rect.bottom) })
-    .catch(() => {
-      // No menu to show (it is rebuilt on a language change): nothing to do.
-    })
-}

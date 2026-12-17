@@ -3,11 +3,11 @@ import { useTranslation } from 'react-i18next'
 import { IconButton } from '../../components/ui/IconButton'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 import { cx } from '../../components/ui/cx'
-import { MenuIcon, MoonIcon, SunIcon } from '../../components/ui/icons'
+import { MoonIcon, SunIcon } from '../../components/ui/icons'
 import { UserMenu } from '../../features/account/UserMenu'
 import { useSettingsDialog } from '../../features/settings/dialog-store'
 import { SettingsIcon } from '../../features/settings/SettingsIcon'
-import { showAppMenuUnder, useTitleBarColors, useWindowChrome } from './window-chrome'
+import { useTitleBarColors, useWindowChrome } from './window-chrome'
 
 interface TopBarProps {
   isDark: boolean
@@ -36,19 +36,9 @@ export function TopBar({ isDark, onToggleTheme, toolbar }: TopBarProps): React.J
       data-title-bar={chrome === 'none' ? undefined : chrome}
       className={cx(
         'flex h-12 shrink-0 items-center gap-4 border-b border-border bg-chrome',
-        chrome === 'overlay' ? 'pr-4 pl-2' : 'px-4'
+        'px-4'
       )}
     >
-      {chrome === 'overlay' && (
-        <IconButton
-          label={t('topBar.appMenu')}
-          aria-haspopup="menu"
-          className="-mr-2"
-          onClick={(event) => showAppMenuUnder(event.currentTarget)}
-        >
-          <MenuIcon className="text-base" />
-        </IconButton>
-      )}
       <BrandLogo variant="horizontal" className="h-8 shrink-0" />
       <div
         role="toolbar"

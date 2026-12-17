@@ -49,7 +49,6 @@ import {
   validateWindowSession
 } from '../../main/ipc/session'
 import {
-  validateAppMenuPopupRequest,
   validateOpenWindowRequest,
   validateTabMovedRequest,
   validateTitleBarColorsRequest
@@ -747,7 +746,6 @@ export function registerServerIpc(
   )
   // The browser draws its own title bar; refused by policy too.
   registrar.handle(IPC.windows.setTitleBarColors, desktopOnly, validateTitleBarColorsRequest)
-  registrar.handle(IPC.windows.showAppMenu, desktopOnly, validateAppMenuPopupRequest)
 
   // session (per user, per browser tab)
   registrar.handle(

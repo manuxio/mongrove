@@ -126,7 +126,7 @@ See `features/server-mode.md`.
 - [x] Installers for Windows, macOS, Linux (see docs/releasing.md)
 - [x] Release workflow: tag → build on the three systems → GitHub Release
 - [x] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
-- [x] Frameless window: the TopBar is the title bar, OS window buttons drawn over it in the theme's colours, application menu from a menu button on Windows/Linux (see features/frameless-window.md)
+- [x] Frameless window: the TopBar is the title bar, OS window buttons drawn over it in the theme's colours, no visible application menu on Windows/Linux (shortcuts only) (see features/frameless-window.md)
 - [x] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues), logo, splash screen and About credits (see features/branding.md)
 
 ## Phase 7 — Insights

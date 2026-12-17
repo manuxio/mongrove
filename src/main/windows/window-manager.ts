@@ -1,9 +1,9 @@
 import { join } from 'node:path'
-import { BrowserWindow, Menu, dialog, nativeTheme, screen, shell } from 'electron'
+import { BrowserWindow, dialog, nativeTheme, screen, shell } from 'electron'
 import type { EventChannel, EventPayload } from '@shared/ipc-contract'
 import type { TabSnapshot, WindowBounds, WindowSession } from '@shared/types/session'
 import type { Settings } from '@shared/types/settings'
-import type { AppMenuPopupRequest, TitleBarColorsRequest } from '@shared/types/window-chrome'
+import type { TitleBarColorsRequest } from '@shared/types/window-chrome'
 import { mainT } from '../i18n'
 import type { SessionService } from '../services/session/session-service'
 import { tabIdOf } from '../services/session/session-validation'
@@ -83,7 +83,7 @@ export class WindowManager {
   }
 
   /**
-   * Startup, second instance, macOS activate, File › New window: with no window open the saved
+   * Startup, second instance, macOS activate, File â€º New window: with no window open the saved
    * windows are restored (a fresh window if there are none); otherwise a new, empty window
    * opens next to the focused one. Returns the window to focus.
    */
@@ -104,14 +104,6 @@ export class WindowManager {
     win.setTitleBarOverlay(titleBarOverlay(colors, win.webContents.getZoomFactor()))
   }
 
-  /** Pops up the application menu under the TopBar's menu button (point in CSS pixels). */
-  showAppMenu(windowId: number, point: AppMenuPopupRequest): void {
-    const win = this.windows.get(windowId)
-    const menu = Menu.getApplicationMenu()
-    if (!win || win.isDestroyed() || !menu) return
-    const zoom = win.webContents.getZoomFactor()
-    menu.popup({ window: win, x: Math.round(point.x * zoom), y: Math.round(point.y * zoom) })
-  }
 
   /** Opens one window. */
   open(request: OpenWindowOptions): BrowserWindow {

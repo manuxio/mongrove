@@ -14,8 +14,3 @@ export interface TitleBarColorsRequest {
   height: number
 }
 
-/** Where to open the application menu, in CSS pixels from the window content's top-left. */
-export interface AppMenuPopupRequest {
-  x: number
-  y: number
-}

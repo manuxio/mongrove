@@ -29,15 +29,12 @@ describe('TopBar as the window title bar', () => {
     appMode = { mode: 'desktop' }
   })
 
-  it('is a drag region with the menu button on Windows and Linux', () => {
+  it('is a drag region without a menu button on Windows and Linux', () => {
     for (const platform of ['win32', 'linux']) {
       appMode = { mode: 'desktop', platform }
       const html = render()
       expect(html).toContain('data-title-bar="overlay"')
-      expect(html).toContain('aria-label="topBar.appMenu"')
-      expect(html).toContain('aria-haspopup="menu"')
-      // The menu button comes before the logo.
-      expect(html.indexOf('topBar.appMenu')).toBeLessThan(html.indexOf('brand.logoAlt'))
+      expect(html).not.toContain('topBar.appMenu')
     }
   })
 

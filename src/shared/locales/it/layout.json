@@ -4,7 +4,6 @@
     "logoAlt": "Mongrove"
   },
   "topBar": {
-    "appMenu": "Menu dell'applicazione",
     "toolbarLabel": "Barra degli strumenti principale",
     "switchToLight": "Passa al tema chiaro",
     "switchToDark": "Passa al tema scuro",
