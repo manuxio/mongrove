@@ -5,18 +5,31 @@
  *
  * Every step posts to `/auth/login` (or `/auth/account`) with a hidden `do` field. Between
  * steps a pending state is kept in memory (5 minutes) under a random id in an HttpOnly,
- * SameSite=Lax cookie scoped to `/auth/`; it never carries the password. Steps that succeed
- * redirect (303) to the page's GET, which shows the current step.
+ * SameSite=Lax cookie scoped to `/auth/` (`__Secure-` prefixed with Secure cookies); it never
+ * carries the password. Steps that succeed redirect (303) to the page's GET, which shows the
+ * current step.
+ *
+ * Order of the steps: password, then the second factor (authenticator or recovery code),
+ * then a forced password change; accounts without an authenticator change the temporary
+ * password and then set one up. A locked password step always continues to the code page:
+ * only the right password with a right code completes it, and the page does not tell which
+ * one was wrong.
  */
 import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import type { LanguageCode } from '@shared/locales/languages'
-import { BodyTooLargeError, cookieOf, readBody } from '../../http/request'
+import {
+  BodyTooLargeError,
+  clientAddress,
+  cookieOf,
+  readBody,
+  type TrustedProxies
+} from '../../http/request'
 import { PAGE_CSP, setSecurityHeaders } from '../../http/security-headers'
 import type { AuthIdentity, AuthProvider, AuthRequest, SignInResult } from '../auth-provider'
 import { sendAuthPage } from '../auth-page'
-import { SESSION_COOKIE, type SessionStore } from '../session-store'
+import type { SessionStore } from '../session-store'
 import {
   SIGN_IN_PARAM,
   STEP_FIELD,
@@ -40,11 +53,16 @@ import {
   passwordProblem,
   type PasswordHash
 } from './passwords'
-import { AttemptWindow, clientAddress, type AttemptLimiter } from './rate-limit'
+import { AttemptWindow, type AttemptLimiter } from './rate-limit'
 import { SetupCode, type SetupCodeOptions, type SetupCodeSource } from './setup-code'
 import { generateTotpSecret, otpauthUri, verifyTotp } from './totp'
 
 export const PENDING_COOKIE = 'mongrove_pending'
+/**
+ * The pending cookie with Secure cookies. `__Secure-`, not `__Host-`: the cookie is scoped to
+ * `/auth/`, and `__Host-` requires `Path=/`.
+ */
+export const SECURE_PENDING_COOKIE = '__Secure-mongrove_pending'
 export const PENDING_TTL_MS = 5 * 60 * 1000
 /** Wrong codes that end a pending sign-in. */
 export const PENDING_MAX_WRONG_CODES = 3
@@ -63,6 +81,15 @@ interface Pending {
   next: string
   expiresAt: number
   wrongCodes: number
+  /**
+   * Sign-in: the password was right. False only after a locked password step with a wrong
+   * password: the code step then always fails, without saying why.
+   */
+  passwordOk?: boolean
+  /** Sign-in: the password step was locked (the code page explains how to get in). */
+  locked?: boolean
+  /** Sign-in: the second factor was verified (a forced password change may follow). */
+  secondFactorDone?: boolean
   /** The authenticator being set up. */
   secret?: Buffer
   /** Setup: the step of the first code (saved at the end). */
@@ -83,7 +110,8 @@ export interface LocalAuthProviderOptions {
   admin: string
   publicUrl: string
   cookieSecure: boolean
-  trustProxy: boolean
+  /** Proxies whose `X-Forwarded-For` is trusted for the client's address; null = none. */
+  trustedProxies: TrustedProxies | null
   log: (message: string) => void
   now?: () => number
   /** Attempts per client address and window (default 30 in 10 minutes; tests raise it). */
@@ -94,6 +122,12 @@ export interface LocalAuthProviderOptions {
    */
   limiter?: (limit?: { max: number; windowMs: number }) => AttemptLimiter
   setupCode?: (options: SetupCodeOptions) => SetupCodeSource
+}
+
+/** An attempt counted for a client address (`takeAttempt`). */
+interface Attempt {
+  key: string
+  at: number
 }
 
 export class LocalAuthProvider implements AuthProvider {
@@ -199,30 +233,44 @@ export class LocalAuthProvider implements AuthProvider {
     const typed = form.get('username') ?? ''
     const username = usernameFrom(typed)
     const values = typed.length <= 64 ? typed.trim() : ''
-    if (!(await this.takeAttempt(request))) {
+    const attempt = await this.takeAttempt(request)
+    if (!attempt) {
       this.sendSignIn(response, language, next, 429, 'locked', values)
       return null
     }
     const password = (form.get('password') ?? '').slice(0, MAX_PASSWORD_LENGTH)
     // An impossible username is still checked (against the dummy hash) for constant timing.
     const result = await this.store.checkPassword(username ?? '', password)
+    if (!result.ok && result.reason === 'locked') {
+      // Only a second factor gets past a locked password step, whatever the password was.
+      const pending = this.create(response, {
+        purpose: 'signIn',
+        username: username ?? '',
+        step: 'code',
+        next
+      })
+      pending.passwordOk = result.passwordOk
+      pending.locked = true
+      redirect(response, loginAction(next))
+      return null
+    }
     if (!result.ok) {
-      const status = { invalid: 401, locked: 429, disabled: 403, expired: 403 }[result.reason]
+      const status = { invalid: 401, disabled: 403, expired: 403 }[result.reason]
       this.sendSignIn(response, language, next, status, result.reason, values)
       return null
     }
+    await this.giveBack(attempt)
     const user = result.user
-    const step: PendingStep = user.mustChangePassword
-      ? 'changePassword'
-      : user.totpSecret === null
-        ? 'enroll'
-        : 'code'
+    // The second factor first; a forced password change comes after it.
+    const step: PendingStep =
+      user.totpSecret !== null ? 'code' : user.mustChangePassword ? 'changePassword' : 'enroll'
     const pending = this.create(response, {
       purpose: 'signIn',
       username: user.username,
       step,
       next
     })
+    pending.passwordOk = true
     if (step === 'enroll') pending.secret = generateTotpSecret()
     redirect(response, loginAction(next))
     return null
@@ -237,17 +285,18 @@ export class LocalAuthProvider implements AuthProvider {
       redirect(response, loginAction(next))
       return null
     }
-    if (!(await this.takeAttempt(request))) {
+    const attempt = await this.takeAttempt(request)
+    if (!attempt) {
       this.sendSetup(response, language, next, 429, 'locked')
       return null
     }
     if (!this.setupCode.active) this.setupCode.start()
     const check = await this.setupCode.check(form.get('setupCode') ?? '')
     if (check !== 'ok') {
-      const error = check === 'replaced' ? 'setupCodeReplaced' : 'wrongSetupCode'
-      this.sendSetup(response, language, next, 401, error)
+      this.sendSetup(response, language, next, 401, 'wrongSetupCode')
       return null
     }
+    await this.giveBack(attempt)
     const problem = newPasswordProblem(form, this.options.admin)
     if (problem) {
       this.sendSetup(response, language, next, 400, problem)
@@ -272,23 +321,47 @@ export class LocalAuthProvider implements AuthProvider {
   ): Promise<SignInResult | null> {
     const pending = this.requirePending(request, response, language, next, ['signIn'], 'code')
     if (!pending) return null
-    if (!(await this.takeAttempt(request))) {
+    const attempt = await this.takeAttempt(request)
+    if (!attempt) {
       this.showStep(response, language, pending, 429, 'locked')
       return null
     }
     const recovery = form.get(STEP_FIELD) === 'recovery'
-    const result = recovery
-      ? await this.store.useRecoveryCode(pending.username, form.get('recoveryCode') ?? '')
-      : await this.store.checkCode(pending.username, form.get('code') ?? '')
+    const result =
+      pending.passwordOk !== true
+        ? // A wrong password behind a locked step: the same work and answer as a wrong code.
+          await this.store.failNothing()
+        : recovery
+          ? await this.store.useRecoveryCode(pending.username, form.get('recoveryCode') ?? '')
+          : await this.store.checkCode(pending.username, form.get('code') ?? '')
     if (result === 'locked') {
       this.drop(request, response)
       this.sendSignIn(response, language, pending.next, 429, 'locked')
       return null
     }
-    if (result === 'invalid') return this.wrongCode(request, response, language, pending)
+    if (result === 'invalid') {
+      if (pending.locked) {
+        // Locked: one try per password, so a mistyped password is not mistaken for a code.
+        this.drop(request, response)
+        this.sendSignIn(response, language, pending.next, 401, 'lockedUseCode')
+        return null
+      }
+      return this.wrongCode(request, response, language, pending)
+    }
+    await this.giveBack(attempt)
     if (recovery) {
       const left = this.store.get(pending.username)?.recoveryCodes.length ?? 0
       this.options.log(`[auth] ${pending.username} signed in with a recovery code (${left} left)`)
+    }
+    pending.secondFactorDone = true
+    const user = this.store.get(pending.username)
+    // A temporary password (reset by an admin): changed now, after the second factor.
+    if (user?.mustChangePassword === true && !user.disabled) {
+      pending.step = 'changePassword'
+      pending.wrongCodes = 0
+      this.refresh(pending)
+      redirect(response, loginAction(pending.next))
+      return null
     }
     return this.finish(request, response, language, pending)
   }
@@ -296,7 +369,7 @@ export class LocalAuthProvider implements AuthProvider {
   private async changePassword(
     { request, response, language, next }: AuthRequest,
     form: URLSearchParams
-  ): Promise<null> {
+  ): Promise<SignInResult | null> {
     const pending = this.requirePending(
       request,
       response,
@@ -313,6 +386,8 @@ export class LocalAuthProvider implements AuthProvider {
     }
     await this.store.setPassword(pending.username, form.get('password') ?? '')
     await this.options.sessions.endSessionsOf(pending.username)
+    // The second factor was checked before the change: done.
+    if (pending.secondFactorDone === true) return this.finish(request, response, language, pending)
     const user = this.store.get(pending.username)
     if (user?.totpSecret === null) {
       pending.step = 'enroll'
@@ -338,12 +413,19 @@ export class LocalAuthProvider implements AuthProvider {
       'enroll'
     )
     if (!pending?.secret) return null
-    if (!(await this.takeAttempt(request))) {
+    const attempt = await this.takeAttempt(request)
+    if (!attempt) {
       this.showStep(response, language, pending, 429, 'locked')
+      return null
+    }
+    if (pending.purpose !== 'setup' && this.store.isCodeLocked(pending.username)) {
+      this.drop(request, response)
+      this.sendSignIn(response, language, pending.next, 429, 'locked')
       return null
     }
     const step = verifyTotp(pending.secret, form.get('code') ?? '', this.now())
     if (step === null) return this.wrongCode(request, response, language, pending)
+    await this.giveBack(attempt)
     const codes = generateRecoveryCodes()
     if (pending.purpose === 'setup') {
       pending.usedStep = step
@@ -434,8 +516,8 @@ export class LocalAuthProvider implements AuthProvider {
     // Enrollment codes are checked against the pending secret: count them for the account.
     const locked =
       pending.step === 'enroll' && pending.purpose !== 'setup'
-        ? await this.store.recordFailure(pending.username)
-        : this.store.isLocked(pending.username)
+        ? await this.store.recordCodeFailure(pending.username)
+        : this.store.isCodeLocked(pending.username)
     if (locked || pending.wrongCodes >= PENDING_MAX_WRONG_CODES) {
       this.drop(request, response)
       const error = locked ? 'locked' : 'wrongCode'
@@ -457,7 +539,7 @@ export class LocalAuthProvider implements AuthProvider {
     response: ServerResponse,
     language: LanguageCode
   ): Promise<void> {
-    const session = await this.options.sessions.touch(cookieOf(request, SESSION_COOKIE))
+    const session = await this.options.sessions.touch(this.options.sessions.idOf(request))
     if (!session) return redirect(response, SERVER_HTTP.login)
     const sub = session.user.sub
     const user = this.store.get(sub)
@@ -513,12 +595,12 @@ export class LocalAuthProvider implements AuthProvider {
         this.drop(request, response)
         return page(400, { error: { form: 'authenticator', code: 'pendingExpired' } })
       }
-      if (!(await this.takeAttempt(request)))
-        return this.showStep(response, language, mine, 429, 'locked')
+      const attempt = await this.takeAttempt(request)
+      if (!attempt) return this.showStep(response, language, mine, 429, 'locked')
       const used = verifyTotp(mine.secret, form.get('code') ?? '', this.now())
       if (used === null) {
         mine.wrongCodes++
-        const locked = await this.store.recordFailure(sub)
+        const locked = await this.store.recordCodeFailure(sub)
         if (locked || mine.wrongCodes >= PENDING_MAX_WRONG_CODES) {
           this.drop(request, response)
           return page(locked ? 429 : 401, {
@@ -527,6 +609,7 @@ export class LocalAuthProvider implements AuthProvider {
         }
         return this.showStep(response, language, mine, 401, 'wrongCode')
       }
+      await this.giveBack(attempt)
       const codes = generateRecoveryCodes()
       await this.store.setAuthenticator(sub, mine.secret, used, codes)
       await this.options.sessions.endSessionsOf(sub, session.id)
@@ -548,8 +631,8 @@ export class LocalAuthProvider implements AuthProvider {
             ? 'recovery'
             : null
     if (formName === null) return page(400, { error: { form: 'password', code: 'pendingExpired' } })
-    if (!(await this.takeAttempt(request)))
-      return page(429, { error: { form: formName, code: 'locked' } })
+    const attempt = await this.takeAttempt(request)
+    if (!attempt) return page(429, { error: { form: formName, code: 'locked' } })
 
     // Every change asks for the current password; the authenticator ones also for a code.
     const current = await this.store.checkPassword(
@@ -566,6 +649,7 @@ export class LocalAuthProvider implements AuthProvider {
       if (problem) return page(400, { error: { form: formName, code: problem } })
       await this.store.setPassword(sub, form.get('password') ?? '')
       await this.store.recordSuccess(sub)
+      await this.giveBack(attempt)
       await this.options.sessions.endSessionsOf(sub, session.id)
       this.options.log(`[auth] ${sub} changed their password`)
       return redirect(response, `${SERVER_HTTP.account}?done=passwordChanged`)
@@ -577,6 +661,7 @@ export class LocalAuthProvider implements AuthProvider {
       return page(code === 'locked' ? 429 : 401, { error: { form: formName, code } })
     }
     await this.store.recordSuccess(sub)
+    await this.giveBack(attempt)
     this.drop(request, response)
     const pendingChange = this.create(response, {
       purpose: 'account',
@@ -613,7 +698,12 @@ export class LocalAuthProvider implements AuthProvider {
         return sendHtml(
           response,
           status,
-          renderCodePage({ language, next: pending.next, username: pending.username, ...withError })
+          renderCodePage({
+            language,
+            next: pending.next,
+            username: pending.username,
+            ...(error ? { error } : pending.locked ? { error: 'lockedUseCode' as const } : {})
+          })
         )
       case 'changePassword':
         return sendHtml(
@@ -714,7 +804,7 @@ export class LocalAuthProvider implements AuthProvider {
     request: IncomingMessage,
     purposes: readonly Pending['purpose'][]
   ): Pending | undefined {
-    const id = cookieOf(request, PENDING_COOKIE)
+    const id = cookieOf(request, this.pendingCookieName)
     if (id === undefined || !PENDING_ID_PATTERN.test(id)) return undefined
     const pending = this.pending.get(id)
     if (!pending) return undefined
@@ -742,7 +832,7 @@ export class LocalAuthProvider implements AuthProvider {
 
   /** Ends the request's pending state and clears its cookie. */
   private drop(request: IncomingMessage, response: ServerResponse): void {
-    const id = cookieOf(request, PENDING_COOKIE)
+    const id = cookieOf(request, this.pendingCookieName)
     if (id === undefined) return
     this.pending.delete(id)
     appendCookie(response, this.pendingCookie('', 0))
@@ -761,9 +851,13 @@ export class LocalAuthProvider implements AuthProvider {
     }
   }
 
+  private get pendingCookieName(): string {
+    return this.options.cookieSecure ? SECURE_PENDING_COOKIE : PENDING_COOKIE
+  }
+
   private pendingCookie(value: string, maxAgeSeconds: number): string {
     const parts = [
-      `${PENDING_COOKIE}=${value}`,
+      `${this.pendingCookieName}=${value}`,
       'Path=/auth/',
       'HttpOnly',
       'SameSite=Lax',
@@ -775,8 +869,18 @@ export class LocalAuthProvider implements AuthProvider {
 
   // ---- helpers
 
-  private async takeAttempt(request: IncomingMessage): Promise<boolean> {
-    return this.attempts.take(clientAddress(request, this.options.trustProxy), this.now())
+  /** Counts an attempt of the client's address; null when it made too many. */
+  private async takeAttempt(request: IncomingMessage): Promise<Attempt | null> {
+    const attempt = {
+      key: clientAddress(request, this.options.trustedProxies),
+      at: this.now()
+    }
+    return (await this.attempts.take(attempt.key, attempt.at)) ? attempt : null
+  }
+
+  /** The attempt succeeded: only failures count towards the address cap. */
+  private async giveBack(attempt: Attempt): Promise<void> {
+    await this.attempts.release(attempt.key, attempt.at)
   }
 
   private async readForm(request: IncomingMessage): Promise<URLSearchParams | null> {

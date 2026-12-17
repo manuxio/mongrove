@@ -37,6 +37,12 @@ export const PAGE_CSP = [
   "frame-ancestors 'none'"
 ].join('; ')
 
+/**
+ * `Strict-Transport-Security` of a server reached over HTTPS: one year, this host only (no
+ * `includeSubDomains`, which would affect other services of the domain).
+ */
+export const HSTS_HEADER = 'max-age=31536000'
+
 /** Headers on every response. */
 export function setSecurityHeaders(response: ServerResponse, csp: string): void {
   response.setHeader('Content-Security-Policy', csp)

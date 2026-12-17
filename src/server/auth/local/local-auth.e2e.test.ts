@@ -20,6 +20,7 @@ const ORIGIN = 'http://localhost:8080'
 const FAST = { N: 2 ** 10, r: 8, p: 1 }
 const ADMIN_PASSWORD = 'the first admin password'
 const DAVE_PASSWORD = 'dave chose this one'
+const FINN_PASSWORD = 'finn chose this one'
 
 interface Reply {
   status: number
@@ -146,7 +147,7 @@ beforeAll(async () => {
     admin: 'admin',
     publicUrl: ORIGIN,
     cookieSecure: false,
-    trustProxy: false,
+    trustedProxies: null,
     log: (line) => logs.push(line),
     addressLimit: { max: 1000, windowMs: 60_000 }
   })
@@ -167,6 +168,7 @@ describe('local sign-in, end to end', () => {
   const dave = new Browser()
   let daveSecret: Buffer
   let daveCodes: string[]
+  let finnCodes: string[] = []
 
   it('logs the setup code and shows the administrator setup', async () => {
     const code = provider.setupCode.current()
@@ -326,7 +328,7 @@ describe('local sign-in, end to end', () => {
     expect((await new Browser().post({ do: 'code', code: '123456' })).status).toBe(400)
   })
 
-  it('ends a pending sign-in after 3 wrong codes and locks after 5 failures', async () => {
+  it('ends a pending sign-in after 3 wrong codes and locks the codes after 5 failures', async () => {
     const browser = new Browser()
     await browser.post({ do: 'signIn', username: 'dave', password: DAVE_PASSWORD })
     expect((await browser.post({ do: 'code', code: '000000' })).status).toBe(401)
@@ -337,28 +339,117 @@ describe('local sign-in, end to end', () => {
     expect(browser.cookies.has('mongrove_pending')).toBe(false)
 
     // The reused recovery code of the previous test was the first failure: this is the fifth.
-    expect(app.localUsers?.get('dave')?.failedAttempts).toBe(4)
+    expect(app.localUsers?.get('dave')).toMatchObject({ codeFailedAttempts: 4, failedAttempts: 0 })
     await browser.post({ do: 'signIn', username: 'dave', password: DAVE_PASSWORD })
     const locked = await browser.post({ do: 'code', code: '000000' })
     expect(locked.status).toBe(429)
     expect(locked.body).toContain('Too many attempts, try again later.')
-    const right = await new Browser().post({
-      do: 'signIn',
-      username: 'dave',
-      password: DAVE_PASSWORD
-    })
-    expect(right.status).toBe(429)
+    // The password still works; the codes are locked, even a right one.
+    const right = new Browser()
+    expect(
+      (await right.post({ do: 'signIn', username: 'dave', password: DAVE_PASSWORD })).status
+    ).toBe(303)
+    expect((await right.post({ do: 'code', code: nextCode(daveSecret) })).status).toBe(429)
+    expect(right.sessionId).toBeUndefined()
 
     const client = await adminClient()
     const users = await client.call<KnownUser[]>(IPC.admin.listUsers)
     expect(users.find((u) => u.sub === 'dave')?.local?.locked).toBe(true)
   })
 
+  it('lets the right password and code in while the password step is locked', async () => {
+    const client = await adminClient()
+    const created = await client.call<CreateLocalUserResponse>(IPC.admin.createLocalUser, {
+      sub: 'finn'
+    })
+    const finn = new Browser()
+    await finn.post({ do: 'signIn', username: 'finn', password: created.temporaryPassword })
+    await finn.post({ do: 'changePassword', password: FINN_PASSWORD, confirm: FINN_PASSWORD })
+    const { secret, codes } = await enroll(finn)
+    finnCodes = codes
+    await finn.post({ do: 'recoverySaved' })
+    expect(finn.sessionId).toBeDefined()
+
+    // Somebody fails five times: the password step locks.
+    for (let i = 0; i < 5; i++) {
+      await new Browser().post({ do: 'signIn', username: 'finn', password: 'not the password' })
+    }
+    expect(app.localUsers?.isLocked('finn')).toBe(true)
+
+    // Locked: any password leads to the code page, which explains the lock.
+    const guesser = new Browser()
+    expect(
+      (await guesser.post({ do: 'signIn', username: 'finn', password: 'another guess!' })).status
+    ).toBe(303)
+    expect((await guesser.get()).body).toContain('Too many failed attempts on this account')
+    const refused = await guesser.post({ do: 'code', code: nextCode(secret) })
+    expect(refused.status).toBe(401)
+    expect(refused.body).toContain('Too many failed attempts on this account')
+    expect(guesser.sessionId).toBeUndefined()
+
+    // The user: right password and right code.
+    const user = new Browser()
+    expect(
+      (await user.post({ do: 'signIn', username: 'finn', password: FINN_PASSWORD })).status
+    ).toBe(303)
+    const signedIn = await user.post({ do: 'code', code: nextCode(secret) })
+    expect(signedIn.status).toBe(303)
+    expect(signedIn.headers.location).toBe('/')
+    expect(user.sessionId).toBeDefined()
+    expect(app.localUsers?.isLocked('finn')).toBe(false)
+  })
+
+  it('asks for the code before a forced password change', async () => {
+    const client = await adminClient()
+    const { temporaryPassword } = await client.call<{ temporaryPassword: string }>(
+      IPC.admin.resetLocalPassword,
+      { sub: 'finn' }
+    )
+    const finn = new Browser()
+    expect(
+      (await finn.post({ do: 'signIn', username: 'finn', password: temporaryPassword })).status
+    ).toBe(303)
+    const page = (await finn.get()).body
+    expect(page).toContain('name="code"')
+    expect(page).not.toContain('name="confirm"')
+    // The change step cannot be reached before the code.
+    const early = await finn.post({
+      do: 'changePassword',
+      password: 'finn chose another one',
+      confirm: 'finn chose another one'
+    })
+    expect(early.status).toBe(400)
+    await finn.post({ do: 'signIn', username: 'finn', password: temporaryPassword })
+    // (The authenticator's codes of this time window are used up: a recovery code.)
+    const recovery = await finn.post({ do: 'recovery', recoveryCode: finnCodes[0] ?? '' })
+    expect(recovery.status).toBe(303)
+    expect((await finn.get()).body).toContain('name="confirm"')
+    const changed = await finn.post({
+      do: 'changePassword',
+      password: 'finn chose another one',
+      confirm: 'finn chose another one'
+    })
+    expect(changed.status).toBe(303)
+    expect(changed.headers.location).toBe('/')
+    expect(finn.sessionId).toBeDefined()
+    expect(app.localUsers?.get('finn')?.mustChangePassword).toBe(false)
+  })
+
   it('refuses a disabled user and ends their sessions', async () => {
     const client = await adminClient()
     expect(app.sessions.sessionsOf('dave').length).toBeGreaterThan(0)
+    const pat = await app.credentials.createToken('dave', {
+      name: 'laptop',
+      expiresInDays: 30,
+      readOnly: false,
+      connectionIds: null
+    })
+    expect(app.credentials.authenticate(pat.value, `${ORIGIN}/mcp`)?.sub).toBe('dave')
     await client.call(IPC.admin.setLocalUserDisabled, { sub: 'dave', disabled: true })
     expect(app.sessions.sessionsOf('dave')).toHaveLength(0)
+    // Their MCP tokens are revoked, and no access remains.
+    expect(app.credentials.authenticate(pat.value, `${ORIGIN}/mcp`)).toBeNull()
+    expect(app.credentials.listTokens('dave')).toEqual([])
 
     const erin = await client.call<CreateLocalUserResponse>(IPC.admin.createLocalUser, {
       sub: 'erin'
@@ -435,6 +526,13 @@ describe('local sign-in, end to end', () => {
   })
 
   it('resets the first administrator at start with MONGROVE_LOCAL_ADMIN_RESET', async () => {
+    const pat = await app.credentials.createToken('admin', {
+      name: 'cli',
+      expiresInDays: 30,
+      readOnly: false,
+      connectionIds: null
+    })
+    await app.credentials.flush()
     const warnings: string[] = []
     const restarted = await createServerApp(
       testConfig(dir, {
@@ -453,8 +551,10 @@ describe('local sign-in, end to end', () => {
         totpSecret: null,
         recoveryCodes: []
       })
-      // Other users keep their accounts.
+      // Other users keep their accounts; the administrator's MCP tokens are revoked.
       expect(restarted.localUsers?.isSetUp('dave')).toBe(true)
+      expect(restarted.credentials.listTokens('admin')).toEqual([])
+      expect(restarted.credentials.authenticate(pat.value, `${ORIGIN}/mcp`)).toBeNull()
       const lines: string[] = []
       const resetProvider = createAuthProvider(restarted, (line) => lines.push(line))
       resetProvider.prepare?.()

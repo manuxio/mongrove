@@ -14,12 +14,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import { languageFromAcceptLanguage } from '../../auth/language'
-import { SESSION_COOKIE, type SessionStore } from '../../auth/session-store'
+import type { SessionStore } from '../../auth/session-store'
 import type { ServerConfig } from '../../config'
 import {
   BodyTooLargeError,
   RETURN_TO_PARAM,
-  cookieOf,
   isSameOrigin,
   readBody,
   safeNextPath
@@ -404,9 +403,9 @@ async function handleAuthorizeGet(
       })
     )
   }
-  const session = await ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await ctx.sessions.touch(ctx.sessions.idOf(request))
   if (!session) {
-    const target = safeNextPath(`${url.pathname}${url.search}`)
+    const target = safeNextPath(`${url.pathname}${url.search}`, ctx.config.publicOrigin)
     if (target === '/') return sendOAuthErrorPage(response, 400, language, 'invalidRequest')
     return redirect(
       response,
@@ -455,7 +454,7 @@ async function handleAuthorizePost(
   } catch {
     return sendOAuthErrorPage(response, 400, language, 'invalidRequest')
   }
-  const session = await ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await ctx.sessions.touch(ctx.sessions.idOf(request))
   const requestId = form.get('request') ?? ''
   const params = session
     ? ctx.credentials.takePendingAuthorization(requestId, session.id)

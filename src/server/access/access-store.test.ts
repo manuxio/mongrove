@@ -16,6 +16,28 @@ afterEach(async () => {
 })
 
 describe('AccessStore', () => {
+  it('gives an inactive (disabled) user no access and no SmartShell', async () => {
+    const store = new AccessStore(dir, admins)
+    await store.load()
+    await store.addUser('bob')
+    await store.setAssignment('bob', 'c1', 'readwrite')
+    await store.setShellGrant({ kind: 'user', sub: 'bob' }, true)
+    const disabled = new Set<string>()
+    store.setUserCheck((sub) => !disabled.has(sub))
+    expect(store.accessFor('bob', 'c1')).toBe('readwrite')
+    expect(store.canUseShell('bob')).toBe(true)
+    const changes: string[][] = []
+    store.onChange((subs) => changes.push([...subs]))
+    disabled.add('bob')
+    store.usersChanged(['bob'])
+    expect(store.accessFor('bob', 'c1')).toBeNull()
+    expect(store.canUseShell('bob')).toBe(false)
+    expect(changes).toEqual([['bob']])
+    expect(store.hasUser('bob')).toBe(true)
+    expect(store.hasUser('alice')).toBe(true)
+    expect(store.hasUser('nobody')).toBe(false)
+  })
+
   it('persists users and assignments across reloads', async () => {
     const store = new AccessStore(dir, admins)
     await store.load()

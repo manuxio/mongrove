@@ -1,10 +1,8 @@
 /**
  * Rate limiting of local sign-in (features/local-auth.md, "Rate limiting"): a per-username
  * lockout (5 failures lock for 15 minutes, doubling up to 24 hours on repeated locks) and a
- * per-client-address cap (30 attempts in 10 minutes).
+ * per-client-address cap (30 attempts in 10 minutes; attempts that succeed are given back).
  */
-import type { IncomingMessage } from 'node:http'
-
 export const MAX_FAILED_ATTEMPTS = 5
 export const BASE_LOCK_MS = 15 * 60 * 1000
 export const MAX_LOCK_MS = 24 * 60 * 60 * 1000
@@ -51,6 +49,8 @@ export function afterFailure(state: LockoutState, now: number): LockoutState {
 export interface AttemptLimiter {
   /** Records an attempt; false when the key already made too many in the window. */
   take(key: string, now: number): boolean | Promise<boolean>
+  /** Gives back the attempt taken at `at` (it succeeded: only failures count). */
+  release(key: string, at: number): void | Promise<void>
 }
 
 /**
@@ -108,27 +108,15 @@ export class AttemptWindow implements AttemptLimiter {
     return true
   }
 
+  release(key: string, at: number): void {
+    const times = this.attempts.get(key)
+    const index = times?.indexOf(at) ?? -1
+    if (times && index >= 0) times.splice(index, 1)
+  }
+
   private prune(now: number): void {
     for (const [key, times] of this.attempts) {
       if (times.every((at) => at <= now - this.windowMs)) this.attempts.delete(key)
     }
   }
-}
-
-/**
- * The client's address. Behind a trusted proxy, the last `X-Forwarded-For` entry (the one
- * the proxy appended; earlier entries are client-controlled); otherwise the socket's.
- */
-export function clientAddress(request: IncomingMessage, trustProxy: boolean): string {
-  if (trustProxy) {
-    const header = request.headers['x-forwarded-for']
-    const raw = Array.isArray(header) ? header.join(',') : header
-    const last = raw
-      ?.split(',')
-      .map((part) => part.trim())
-      .filter((part) => part !== '')
-      .pop()
-    if (last) return last
-  }
-  return request.socket.remoteAddress ?? 'unknown'
 }

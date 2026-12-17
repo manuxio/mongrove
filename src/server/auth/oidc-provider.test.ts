@@ -4,6 +4,7 @@
  * settings, logout and the MCP authorization flow with OIDC sign-in.
  */
 import { randomBytes } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { OidcConfig, ServerConfig } from '../config'
 import { startHttpServer, type RunningServer } from '../http/server'
@@ -11,6 +12,7 @@ import { s256 } from '../mcp/auth/tokens'
 import { createTestApp, type TestApp } from '../test-support'
 import { FakeOidcProvider, type FakeOidcOptions } from './fake-oidc-provider'
 import { DEFAULT_OIDC_GROUPS } from './oidc-groups'
+import { MAX_OIDC_TRANSACTIONS_PER_ADDRESS, OidcAuthProvider } from './oidc-provider'
 
 const ORIGIN = 'http://localhost:8080'
 
@@ -147,6 +149,40 @@ function sessionOf(browser: Browser): ReturnType<TestApp['app']['sessions']['get
 }
 
 describe('OIDC sign-in', () => {
+  it('keeps a bounded number of pending sign-ins per client address', async () => {
+    const { test } = await setup()
+    const config = test.app.config.oidc
+    if (!config) throw new Error('no OIDC config')
+    const provider = new OidcAuthProvider({
+      config,
+      cookieSecure: true,
+      log: () => undefined
+    })
+    const start = async (address: string): Promise<string> => {
+      const headers: Record<string, string | string[]> = {}
+      const response = {
+        statusCode: 0,
+        setHeader: (name: string, value: string | string[]) => {
+          headers[name.toLowerCase()] = value
+        },
+        end: () => undefined
+      } as unknown as ServerResponse
+      const request = {
+        url: '/auth/login',
+        headers: {},
+        socket: { remoteAddress: address }
+      } as unknown as IncomingMessage
+      await provider.start({ request, response, language: 'en', next: '/' })
+      return String(headers['set-cookie'])
+    }
+    const cookie = await start('192.0.2.1')
+    // Secure cookies: the binding cookie is __Secure- prefixed (it is scoped to /auth).
+    expect(cookie).toMatch(/^__Secure-mongrove_oidc=[A-Za-z0-9_-]{43}; Path=\/auth;/)
+    for (let i = 0; i < 3 * MAX_OIDC_TRANSACTIONS_PER_ADDRESS; i++) await start('198.51.100.9')
+    // The flood only pushed out its own sign-ins.
+    expect(provider.pendingCount).toBe(MAX_OIDC_TRANSACTIONS_PER_ADDRESS + 1)
+  })
+
   it('signs in with authorization code + PKCE, state and nonce, and maps the profile', async () => {
     const { idp } = await setup()
     idp.autoApprove = 'u-alice'

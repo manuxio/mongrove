@@ -1,7 +1,23 @@
 import { randomBytes } from 'node:crypto'
+import type { IncomingMessage } from 'node:http'
 import type { CurrentUser } from '@shared/types/auth'
+import { cookieOf } from '../http/request'
 
+/** The session cookie over plain HTTP (`MONGROVE_COOKIE_SECURE=false`). */
 export const SESSION_COOKIE = 'mongrove_sid'
+/**
+ * The session cookie with Secure cookies: the `__Host-` prefix makes browsers accept it only
+ * from this origin over HTTPS, with `Path=/` and no `Domain`, so a sibling subdomain cannot
+ * plant one. A cookie of the other name is ignored (the user signs in again).
+ */
+export const SECURE_SESSION_COOKIE = '__Host-mongrove_sid'
+/** With a backend, a cached session is checked again at most this often (default 5 s). */
+export const SESSION_RECHECK_MS = 5 * 1000
+
+/** The name of the session cookie. */
+export function sessionCookieName(secure: boolean): string {
+  return secure ? SECURE_SESSION_COOKIE : SESSION_COOKIE
+}
 export const SESSION_IDLE_MS = 8 * 60 * 60 * 1000
 export const SESSION_ABSOLUTE_MS = 24 * 60 * 60 * 1000
 const SWEEP_INTERVAL_MS = 60 * 1000
@@ -69,6 +85,13 @@ export interface SessionStoreOptions {
   onLoad?: (session: Session) => void
   /** With a backend, activity is written at most this often per session (default 1 min). */
   touchWriteMs?: number
+  /**
+   * With a backend, how often a cached session is checked again on use (default 5 s), so a
+   * sign-out or a revocation on another replica applies quickly.
+   */
+  recheckMs?: number
+  /** Secure cookies: the session cookie is `__Host-mongrove_sid`. */
+  cookieSecure?: boolean
 }
 
 const TOUCH_WRITE_MS = 60 * 1000
@@ -94,6 +117,11 @@ export class SessionStore {
   private readonly backend: SessionBackend | undefined
   private readonly onLoad: ((session: Session) => void) | undefined
   private readonly touchWriteMs: number
+  private readonly recheckMs: number
+  /** Session id → when the backend last confirmed it exists. */
+  private readonly checked = new Map<string, number>()
+  /** The name of the session cookie. */
+  readonly cookieName: string
   private sweeper: ReturnType<typeof setInterval> | undefined
   private sweeping: Promise<void> | undefined
 
@@ -104,6 +132,13 @@ export class SessionStore {
     this.backend = options.backend
     this.onLoad = options.onLoad
     this.touchWriteMs = options.touchWriteMs ?? TOUCH_WRITE_MS
+    this.recheckMs = options.recheckMs ?? SESSION_RECHECK_MS
+    this.cookieName = sessionCookieName(options.cookieSecure === true)
+  }
+
+  /** The session id in the request's cookie (not checked). */
+  idOf(request: IncomingMessage): string | undefined {
+    return cookieOf(request, this.cookieName)
   }
 
   /** True when sessions are shared with other replicas. */
@@ -150,6 +185,7 @@ export class SessionStore {
     if (this.backend) {
       await this.backend.save(session, this.expiresAt(session))
       this.written.set(id, at)
+      this.checked.set(id, at)
     }
     this.sessions.set(id, session)
     return session
@@ -167,8 +203,22 @@ export class SessionStore {
         this.onLoad?.(loaded)
         this.sessions.set(id, loaded)
         this.written.set(id, loaded.lastSeenAt)
+        this.checked.set(id, this.now())
         session = loaded
       }
+    } else if (
+      session &&
+      this.backend &&
+      this.now() - (this.checked.get(id) ?? 0) >= this.recheckMs
+    ) {
+      // Cached: still there? (Signed out, or revoked, on another replica.)
+      this.checked.set(id, this.now())
+      const lastSeenAt = (await this.backend.existing([id])).get(id)
+      if (lastSeenAt === undefined) {
+        this.endLocally(session, this.isExpired(session) ? 'expired' : 'signedOut')
+        return undefined
+      }
+      if (lastSeenAt > session.lastSeenAt) session.lastSeenAt = lastSeenAt
     }
     if (!session) return undefined
     if (this.isExpired(session) && this.backend) await this.refreshActivity([session])
@@ -298,6 +348,7 @@ export class SessionStore {
   private endLocally(session: Session, reason: SessionEndReason): boolean {
     if (!this.sessions.delete(session.id)) return false
     this.written.delete(session.id)
+    this.checked.delete(session.id)
     for (const listener of [...this.listeners]) {
       try {
         listener(session, reason)

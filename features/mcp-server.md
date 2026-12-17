@@ -208,7 +208,10 @@ Two kinds of token are accepted.
    - **Revocation.** Revocable by the user, and by admins in **Administration › MCP**, which
      lists every token of every user (never the value).
 
-When a user is removed, every OAuth grant and personal token of theirs is revoked.
+When a user is removed, every OAuth grant and personal token of theirs is revoked, and
+their sessions end. Disabling a local account, or resetting its password, revokes them
+too; and every bearer token and token request of a user who no longer exists or is
+disabled is refused, even before the revocation.
 
 ### Permissions
 
@@ -343,7 +346,11 @@ Details that differ from the sections above:
   of the UI (`document-service.ts`): MCP writes have their own confirmation flow.
 - **OAuth details**: access tokens last 1 hour, refresh tokens 30 days and rotate on every
   use; codes last 5 minutes and are single-use (reusing one drops what it issued);
-  presenting an already-used refresh token removes the whole grant. Without a `resource`
+  presenting an already-used refresh token removes the whole grant. A grant works for at
+  most 90 days after the user last authorized the client (consent, or a new authorization
+  while signed in): then refreshing fails and the client must send the user through sign-in
+  again, so access derived from an old sign-in (such as OIDC groups) does not live on
+  through refresh tokens. Without a `resource`
   parameter, tokens are bound to `<MONGROVE_PUBLIC_URL>/mcp`. Redirect URIs must match
   exactly, except the port of loopback `http` redirects (RFC 8252); `https`, loopback `http`
   and private-use schemes are accepted. Redirects carry `iss` (RFC 9207). Registration is
@@ -474,3 +481,6 @@ Decisions where this file was silent or could not be followed:
   `query_history` tool and the schema resource (@manuxio)
 - 2026-12-17 — `query_history` is opt-in per connection: a *Query history* switch in
   Settings › MCP server, off by default; existing configurations read as off (@manuxio)
+- 2026-12-17 — credentials of removed or disabled users are refused on every request, and
+  revoked when a local account is disabled or its password reset; OAuth grants expire
+  90 days after the user last authorized the client (`authorizedAt`) (@manuxio)

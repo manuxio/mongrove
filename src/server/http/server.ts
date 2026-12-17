@@ -11,7 +11,7 @@ import { languageFromAcceptLanguage } from '../auth/language'
 import { LocalAuthProvider, appendCookie } from '../auth/local/local-provider'
 import { MockAuthProvider } from '../auth/mock-provider'
 import { OidcAuthProvider } from '../auth/oidc-provider'
-import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from '../auth/session-store'
+import { SESSION_ABSOLUTE_MS } from '../auth/session-store'
 import { combineAccess } from '../../main/services/mcp/access'
 import { AUTHORIZE_PATH } from '../mcp/auth/consent-page'
 import { MCP_PATH, handleOAuthRequest, type OAuthContext } from '../mcp/auth/oauth-routes'
@@ -22,8 +22,14 @@ import {
   handleGridFsRoute,
   type GridFsRouteDeps
 } from '../gridfs/gridfs-routes'
-import { RETURN_TO_PARAM, cookieOf, isSameOrigin, requestOrigin, safeNextPath } from './request'
-import { PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
+import {
+  RETURN_TO_PARAM,
+  isSameOrigin,
+  requestOrigin,
+  safeNextPath,
+  trustedProxiesOf
+} from './request'
+import { HSTS_HEADER, PAGE_CSP, appCsp, setSecurityHeaders } from './security-headers'
 import { resolveStaticFile, sendStaticFile } from './static-files'
 
 export interface HttpServerOptions {
@@ -53,6 +59,7 @@ export function createAuthProvider(
       return new OidcAuthProvider({
         config: app.config.oidc,
         cookieSecure: app.config.cookieSecure,
+        trustedProxies: trustedProxiesOf(app.config),
         log
       })
     }
@@ -66,7 +73,7 @@ export function createAuthProvider(
         admin: app.config.local.admin,
         publicUrl: app.config.publicUrl,
         cookieSecure: app.config.cookieSecure,
-        trustProxy: app.config.trustProxy,
+        trustedProxies: trustedProxiesOf(app.config),
         log,
         // Several replicas: one attempt counter and one setup code for all of them.
         ...(app.state.limiter ? { limiter: app.state.limiter } : {}),
@@ -78,7 +85,7 @@ export function createAuthProvider(
 
 function sessionCookie(app: ServerApp, value: string, maxAgeSeconds: number): string {
   const parts = [
-    `${SESSION_COOKIE}=${value}`,
+    `${app.sessions.cookieName}=${value}`,
     'Path=/',
     'HttpOnly',
     'SameSite=Lax',
@@ -182,6 +189,8 @@ export function createRequestHandler(
     log
   }
   let warnedOrigin = false
+  // HTTPS only: browsers keep using HTTPS for this host (features/server-mode.md).
+  const hsts = app.config.cookieSecure || app.config.publicOrigin.startsWith('https:')
 
   const refuseCrossOrigin = (request: IncomingMessage, response: ServerResponse): void => {
     if (!warnedOrigin) {
@@ -206,7 +215,7 @@ export function createRequestHandler(
     await app.access.recordSignIn(identity)
     const user = app.userFor(identity)
     // A new id on every sign-in (no session fixation); the previous session ends.
-    await app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
+    await app.sessions.destroy(app.sessions.idOf(request), 'signedOut')
     // Back from the identity provider's pages (or the multi-step local sign-in) to the MCP
     // authorization: ask for consent.
     const consentAfterSignIn = provider.name !== 'mock' && next.split('?')[0] === AUTHORIZE_PATH
@@ -226,6 +235,7 @@ export function createRequestHandler(
   }
 
   return async (request, response) => {
+    if (hsts) response.setHeader('Strict-Transport-Security', HSTS_HEADER)
     const url = new URL(request.url ?? '/', 'http://localhost')
     const path = url.pathname
     const method = request.method ?? 'GET'
@@ -243,7 +253,7 @@ export function createRequestHandler(
     }
 
     const language = languageFromAcceptLanguage(request.headers['accept-language'])
-    const next = safeNextPath(url.searchParams.get(RETURN_TO_PARAM))
+    const next = safeNextPath(url.searchParams.get(RETURN_TO_PARAM), app.config.publicOrigin)
 
     if (path === SERVER_HTTP.login) {
       if (method === 'GET' || method === 'HEAD') {
@@ -297,7 +307,7 @@ export function createRequestHandler(
       if (!isSameOrigin(request, app.config.allowedOrigins)) {
         return refuseCrossOrigin(request, response)
       }
-      const sessionId = cookieOf(request, SESSION_COOKIE)
+      const sessionId = app.sessions.idOf(request)
       const idToken = (await app.sessions.get(sessionId))?.idToken
       await app.sessions.destroy(sessionId, 'signedOut')
       response.setHeader('Set-Cookie', sessionCookie(app, '', 0))
@@ -344,13 +354,13 @@ export function createRequestHandler(
     if (!file && (path.startsWith('/assets/') || extname(path) !== '')) {
       return sendText(response, 404, 'Not Found')
     }
-    if (!(await app.sessions.touch(cookieOf(request, SESSION_COOKIE)))) {
+    if (!(await app.sessions.touch(app.sessions.idOf(request)))) {
       const target = `${path}${url.search}`
       return redirect(
         response,
         target === '/'
           ? SERVER_HTTP.login
-          : `${SERVER_HTTP.login}?${RETURN_TO_PARAM}=${encodeURIComponent(safeNextPath(target))}`,
+          : `${SERVER_HTTP.login}?${RETURN_TO_PARAM}=${encodeURIComponent(safeNextPath(target, app.config.publicOrigin))}`,
         302
       )
     }

@@ -8,6 +8,11 @@
  * the state database instead, and every change runs under a cross-replica lock after taking
  * the latest version, so lockout counters and the TOTP replay protection hold across
  * replicas.
+ *
+ * Two lockouts per account (features/local-auth.md, "Rate limiting"): wrong passwords lock
+ * the password step, wrong authenticator or recovery codes lock the second factor. A locked
+ * password step still lets the right password and a right code in (only the guessing path is
+ * locked), so nobody can keep a user out by failing on purpose.
  */
 import { randomBytes } from 'node:crypto'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
@@ -20,7 +25,9 @@ import {
   generateTemporaryPassword,
   hashPassword,
   hashRecoveryCode,
+  hmacRecoveryCode,
   isPasswordHash,
+  isRecoveryCodeHash,
   verifyPassword,
   type PasswordHash,
   type ScryptParams
@@ -40,7 +47,14 @@ export const LOCAL_USERS_FILE_VERSION = 1
 /** Temporary passwords work for 7 days. */
 export const TEMPORARY_PASSWORD_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
-const NO_LOCKOUT_FIELDS = { failedAttempts: 0, lockedUntil: null, lockouts: 0 } as const
+const NO_LOCKOUT_FIELDS = {
+  failedAttempts: 0,
+  lockedUntil: null,
+  lockouts: 0,
+  codeFailedAttempts: 0,
+  codeLockedUntil: null,
+  codeLockouts: 0
+} as const
 
 export interface LocalUserRecord {
   username: string
@@ -55,13 +69,20 @@ export interface LocalUserRecord {
   totpSecret: string | null
   /** The last TOTP step used (replay protection). */
   lastTotpStep: number | null
-  /** SHA-256 hashes (hex) of the unused recovery codes. */
+  /**
+   * Hashes of the unused recovery codes: `hmac:` + HMAC-SHA-256 (hex) with a key derived from
+   * the server key; older ones are plain SHA-256 (hex) and keep working until used.
+   */
   recoveryCodes: string[]
   disabled: boolean
   failedAttempts: number
   lockedUntil: string | null
   /** Locks since the last successful sign-in (each one doubles the next). */
   lockouts: number
+  /** Wrong authenticator or recovery codes (a separate lockout of the second factor). */
+  codeFailedAttempts: number
+  codeLockedUntil: string | null
+  codeLockouts: number
   createdAt: string
   updatedAt: string
 }
@@ -73,7 +94,12 @@ interface LocalUsersFile {
 
 export type PasswordCheck =
   | { ok: true; user: LocalUserRecord }
-  | { ok: false; reason: 'invalid' | 'locked' | 'disabled' | 'expired' }
+  | { ok: false; reason: 'invalid' | 'disabled' | 'expired' }
+  /**
+   * The password step is locked. `passwordOk`: the password was nevertheless right (and not
+   * expired); never shown, only a right second factor can make use of it.
+   */
+  | { ok: false; reason: 'locked'; passwordOk: boolean }
 
 export type CodeCheck = 'ok' | 'invalid' | 'locked'
 
@@ -85,6 +111,17 @@ export interface LocalUserStoreOptions {
   documents?: DocumentBackend
   /** Lockouts of unknown usernames (default: in memory). */
   lockouts?: UnknownLockouts
+  /**
+   * Key of the recovery code HMAC (derived from the server key). Default: a random key of
+   * this process (tests).
+   */
+  recoveryCodeKey?: Buffer
+}
+
+/** What `admitPasswordAttempt` recorded: the lockout before and after the attempt. */
+interface Admitted {
+  before: LockoutState
+  after: LockoutState
 }
 
 export class LocalAccountError extends Error {
@@ -118,14 +155,15 @@ function parseRecord(raw: unknown): LocalUserRecord | null {
         ? o['lastTotpStep']
         : null,
     recoveryCodes: Array.isArray(o['recoveryCodes'])
-      ? (o['recoveryCodes'] as unknown[]).filter(
-          (code): code is string => typeof code === 'string' && /^[0-9a-f]{64}$/.test(code)
-        )
+      ? (o['recoveryCodes'] as unknown[]).filter((code): code is string => isRecoveryCodeHash(code))
       : [],
     disabled: o['disabled'] === true,
     failedAttempts: count(o['failedAttempts']),
     lockedUntil: isoOrNull(o['lockedUntil']),
     lockouts: count(o['lockouts']),
+    codeFailedAttempts: count(o['codeFailedAttempts']),
+    codeLockedUntil: isoOrNull(o['codeLockedUntil']),
+    codeLockouts: count(o['codeLockouts']),
     createdAt: isoOrNull(o['createdAt']) ?? now,
     updatedAt: isoOrNull(o['updatedAt']) ?? now
   }
@@ -143,6 +181,7 @@ export class LocalUserStore {
   private readonly documents: DocumentBackend | undefined
   /** A hash to check unknown usernames against (same cost as real ones). */
   private dummyHash: Promise<PasswordHash> | undefined
+  private readonly recoveryCodeKey: Buffer
 
   constructor(
     private readonly dataDir: string,
@@ -153,6 +192,7 @@ export class LocalUserStore {
     this.scrypt = options.scrypt ?? DEFAULT_SCRYPT
     this.documents = options.documents
     this.unknownLockouts = options.lockouts ?? new MemoryLockouts()
+    this.recoveryCodeKey = Buffer.from(options.recoveryCodeKey ?? randomBytes(32))
   }
 
   get path(): string {
@@ -264,7 +304,8 @@ export class LocalUserStore {
       mustChangePassword: user.mustChangePassword,
       hasAuthenticator: user.totpSecret !== null,
       disabled: user.disabled,
-      locked: isLocked(this.lockoutOf(user), this.now())
+      locked:
+        isLocked(this.lockoutOf(user), this.now()) || isLocked(this.codeLockoutOf(user), this.now())
     }
   }
 
@@ -387,12 +428,19 @@ export class LocalUserStore {
     return this.update(username, {
       totpSecret: this.encryptor.encryptBytes(secret).toString('base64'),
       lastTotpStep: usedStep,
-      recoveryCodes: recoveryCodes.map(hashRecoveryCode)
+      recoveryCodes: recoveryCodes.map((code) => this.hashCode(code))
     })
   }
 
   setRecoveryCodes(username: string, recoveryCodes: readonly string[]): Promise<void> {
-    return this.update(username, { recoveryCodes: recoveryCodes.map(hashRecoveryCode) })
+    return this.update(username, {
+      recoveryCodes: recoveryCodes.map((code) => this.hashCode(code))
+    })
+  }
+
+  /** What is stored for a recovery code: its HMAC with the server-derived key. */
+  private hashCode(code: string): string {
+    return hmacRecoveryCode(code, this.recoveryCodeKey)
   }
 
   /** Completes the first administrator's setup: everything is saved at once. */
@@ -417,7 +465,7 @@ export class LocalUserStore {
       temporaryExpiresAt: null,
       totpSecret: this.encryptor.encryptBytes(setup.secret).toString('base64'),
       lastTotpStep: setup.usedStep,
-      recoveryCodes: setup.recoveryCodes.map(hashRecoveryCode),
+      recoveryCodes: setup.recoveryCodes.map((code) => this.hashCode(code)),
       disabled: false,
       ...NO_LOCKOUT_FIELDS,
       createdAt: existing?.createdAt ?? at,
@@ -432,6 +480,10 @@ export class LocalUserStore {
    * Checks a password. Unknown usernames (and accounts without a password) are checked
    * against a dummy hash, so the timing does not tell them apart; failures count towards
    * the lockout. "disabled" and "expired" are only told after a right password.
+   *
+   * The attempt is counted before the (slow) hash check and given back when the password is
+   * right, so parallel guesses cannot pass the lockout. While the password step is locked,
+   * the password is still checked but only reported through `passwordOk`.
    */
   async checkPassword(username: string, password: string): Promise<PasswordCheck> {
     await this.refresh()
@@ -439,40 +491,117 @@ export class LocalUserStore {
     if (!user || user.passwordHash === null) {
       this.dummyHash ??= hashPassword(randomBytes(16).toString('hex'), this.scrypt)
       await verifyPassword(password, await this.dummyHash)
-      return this.failUnknown(username)
+      const result = await this.failUnknown(username)
+      return result.reason === 'locked'
+        ? { ok: false, reason: 'locked', passwordOk: false }
+        : { ok: false, reason: 'invalid' }
     }
-    if (isLocked(this.lockoutOf(user), this.now())) return { ok: false, reason: 'locked' }
+    const admitted = await this.admitPasswordAttempt(username)
+    if (!admitted) {
+      const right = await verifyPassword(password, user.passwordHash)
+      return { ok: false, reason: 'locked', passwordOk: right && !this.isExpired(user) }
+    }
     const right = await verifyPassword(password, user.passwordHash)
     if (!right) {
-      const locked = await this.recordFailure(username)
-      return { ok: false, reason: locked ? 'locked' : 'invalid' }
+      return isLocked(admitted.after, this.now())
+        ? { ok: false, reason: 'locked', passwordOk: false }
+        : { ok: false, reason: 'invalid' }
     }
-    if (user.disabled) return { ok: false, reason: 'disabled' }
-    if (
+    await this.forgivePasswordAttempt(username, admitted)
+    const current = this.users.get(username) ?? user
+    if (current.disabled) return { ok: false, reason: 'disabled' }
+    if (this.isExpired(current)) return { ok: false, reason: 'expired' }
+    return { ok: true, user: current }
+  }
+
+  /** A temporary password past its expiry. */
+  private isExpired(user: LocalUserRecord): boolean {
+    return (
       user.mustChangePassword &&
       user.temporaryExpiresAt !== null &&
       Date.parse(user.temporaryExpiresAt) <= this.now()
-    ) {
-      return { ok: false, reason: 'expired' }
-    }
-    return { ok: true, user }
+    )
   }
 
-  /** True when the account is locked now (e.g. to stop a pending sign-in). */
+  /**
+   * Counts a password attempt as a failure before it is checked (atomically, across
+   * replicas). Null when the password step is locked: the attempt is not admitted.
+   */
+  private admitPasswordAttempt(username: string): Promise<Admitted | null> {
+    return this.atomically(async () => {
+      const user = this.users.get(username)
+      if (!user) return null
+      const before = this.lockoutOf(user)
+      if (isLocked(before, this.now())) return null
+      const after = afterFailure(before, this.now())
+      await this.setLockout(username, after)
+      return { before, after }
+    })
+  }
+
+  /** The password was right: the failure counted by `admitPasswordAttempt` is taken back. */
+  private forgivePasswordAttempt(username: string, admitted: Admitted): Promise<void> {
+    return this.atomically(async () => {
+      const user = this.users.get(username)
+      if (!user) return
+      const current = this.lockoutOf(user)
+      if (
+        admitted.after.lockedUntil !== null &&
+        current.lockedUntil === admitted.after.lockedUntil
+      ) {
+        // This attempt locked the account: the lock goes.
+        await this.setLockout(username, { ...admitted.before, lockedUntil: null })
+      } else if (!isLocked(current, this.now()) && current.failedAttempts > 0) {
+        await this.setLockout(username, { ...current, failedAttempts: current.failedAttempts - 1 })
+      }
+    })
+  }
+
+  private setLockout(username: string, state: LockoutState): Promise<void> {
+    return this.update(username, {
+      failedAttempts: state.failedAttempts,
+      lockedUntil: state.lockedUntil === null ? null : new Date(state.lockedUntil).toISOString(),
+      lockouts: state.lockouts
+    })
+  }
+
+  /** True when the password step or the second factor of the account is locked now. */
   isLocked(username: string): boolean {
     const user = this.users.get(username)
-    const state = user ? this.lockoutOf(user) : this.unknownLockouts.peek(username)
-    return state !== undefined && isLocked(state, this.now())
+    if (!user) {
+      const state = this.unknownLockouts.peek(username)
+      return state !== undefined && isLocked(state, this.now())
+    }
+    return isLocked(this.lockoutOf(user), this.now()) || this.isCodeLocked(username)
   }
 
-  /** Checks an authenticator code (not reusable: its step is recorded). */
+  /** True when the second factor of the account is locked now (too many wrong codes). */
+  isCodeLocked(username: string): boolean {
+    const user = this.users.get(username)
+    return user !== undefined && isLocked(this.codeLockoutOf(user), this.now())
+  }
+
+  /**
+   * The same work as a wrong code of an account (a state write), without changing anything:
+   * a locked sign-in whose password was wrong answers in the same time as one whose
+   * password was right.
+   */
+  async failNothing(): Promise<'invalid'> {
+    await this.atomically(() => this.persist())
+    return 'invalid'
+  }
+
+  /**
+   * Checks an authenticator code (not reusable: its step is recorded). Only the lockout of
+   * the second factor applies: the caller already checked the password.
+   */
   checkCode(username: string, code: string): Promise<CodeCheck> {
     return this.atomically(async () => {
       const user = this.users.get(username)
       if (!user || user.totpSecret === null) return 'invalid'
-      if (isLocked(this.lockoutOf(user), this.now())) return 'locked'
+      if (isLocked(this.codeLockoutOf(user), this.now())) return 'locked'
       const step = verifyTotp(this.secretOf(user), code, this.now(), user.lastTotpStep)
-      if (step === null) return (await this.recordFailure(username)) ? 'locked' : 'invalid'
+      if (step === null) return (await this.recordCodeFailure(username)) ? 'locked' : 'invalid'
       await this.update(username, { lastTotpStep: step })
       return 'ok'
     })
@@ -483,10 +612,12 @@ export class LocalUserStore {
     return this.atomically(async () => {
       const user = this.users.get(username)
       if (!user) return 'invalid'
-      if (isLocked(this.lockoutOf(user), this.now())) return 'locked'
-      const hash = hashRecoveryCode(code)
-      if (!user.recoveryCodes.includes(hash)) {
-        return (await this.recordFailure(username)) ? 'locked' : 'invalid'
+      if (isLocked(this.codeLockoutOf(user), this.now())) return 'locked'
+      // New codes are HMACs; codes saved by older versions are plain SHA-256.
+      const candidates = [this.hashCode(code), hashRecoveryCode(code)]
+      const hash = user.recoveryCodes.find((stored) => candidates.includes(stored))
+      if (hash === undefined) {
+        return (await this.recordCodeFailure(username)) ? 'locked' : 'invalid'
       }
       await this.update(username, {
         recoveryCodes: user.recoveryCodes.filter((stored) => stored !== hash)
@@ -495,16 +626,20 @@ export class LocalUserStore {
     })
   }
 
-  /** Counts a failure (a wrong code of a pending sign-in, for example). True if now locked. */
-  recordFailure(username: string): Promise<boolean> {
+  /**
+   * Counts a wrong second factor (authenticator or recovery code, including the first code
+   * of a new authenticator). True if the second factor is now locked.
+   */
+  recordCodeFailure(username: string): Promise<boolean> {
     return this.atomically(async () => {
       const user = this.users.get(username)
       if (!user) return (await this.failUnknown(username)).reason === 'locked'
-      const next = afterFailure(this.lockoutOf(user), this.now())
+      const next = afterFailure(this.codeLockoutOf(user), this.now())
       await this.update(username, {
-        failedAttempts: next.failedAttempts,
-        lockedUntil: next.lockedUntil === null ? null : new Date(next.lockedUntil).toISOString(),
-        lockouts: next.lockouts
+        codeFailedAttempts: next.failedAttempts,
+        codeLockedUntil:
+          next.lockedUntil === null ? null : new Date(next.lockedUntil).toISOString(),
+        codeLockouts: next.lockouts
       })
       return isLocked(next, this.now())
     })
@@ -515,7 +650,14 @@ export class LocalUserStore {
     return this.atomically(async () => {
       const user = this.users.get(username)
       if (!user) return
-      if (user.failedAttempts === 0 && user.lockedUntil === null && user.lockouts === 0) return
+      const clear =
+        user.failedAttempts === 0 &&
+        user.lockedUntil === null &&
+        user.lockouts === 0 &&
+        user.codeFailedAttempts === 0 &&
+        user.codeLockedUntil === null &&
+        user.codeLockouts === 0
+      if (clear) return
       await this.update(username, { ...NO_LOCKOUT_FIELDS })
     })
   }
@@ -531,6 +673,8 @@ export class LocalUserStore {
   ): Promise<{ ok: false; reason: 'invalid' | 'locked' }> {
     const now = this.now()
     const state = (await this.unknownLockouts.get(username)) ?? NO_LOCKOUT
+    // A real account's failure writes its state: the same work here (same timing).
+    await this.failNothing()
     if (isLocked(state, now)) return { ok: false, reason: 'locked' }
     const next = afterFailure(state, now)
     await this.unknownLockouts.set(username, next, now)
@@ -542,6 +686,14 @@ export class LocalUserStore {
       failedAttempts: user.failedAttempts,
       lockedUntil: user.lockedUntil === null ? null : Date.parse(user.lockedUntil),
       lockouts: user.lockouts
+    }
+  }
+
+  private codeLockoutOf(user: LocalUserRecord): LockoutState {
+    return {
+      failedAttempts: user.codeFailedAttempts,
+      lockedUntil: user.codeLockedUntil === null ? null : Date.parse(user.codeLockedUntil),
+      lockouts: user.codeLockouts
     }
   }
 
