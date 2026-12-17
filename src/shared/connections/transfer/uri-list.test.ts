@@ -52,7 +52,7 @@ describe('parseUriList', () => {
       'http://not-mongo.example.com',
       'mongodb://bad.example.com:99999',
       'not a uri at all',
-      'mongodb://user@host.example.com/?authMechanism=GSSAPI'
+      'mongodb://user@host.example.com/?authMechanism=MONGODB-CR'
     ].join('\n')
     const { entries, problems } = parseUriList(text)
     expect(entries).toHaveLength(1)
@@ -141,7 +141,9 @@ describe('buildConnectionUri', () => {
     expect(buildConnectionUri(c)).toBe(
       'mongodb://u@localhost:27017/?directConnection=true&authSource=admin&tls=true'
     )
-    expect(buildConnectionUri(c, 'p@ss:w/rd')).toContain('u:p%40ss%3Aw%2Frd@localhost')
+    expect(buildConnectionUri(c, { password: 'p@ss:w/rd' })).toContain(
+      'u:p%40ss%3Aw%2Frd@localhost'
+    )
   })
 
   it('round-trips through the parser', () => {
@@ -169,7 +171,7 @@ describe('buildConnectionUri', () => {
   it('never contains a secret unless a password is passed', () => {
     const c = config({ auth: { mechanism: 'DEFAULT', username: 'u' } })
     expect(buildUriList([c])).not.toContain(':secret')
-    expect(buildUriList([c], () => 'secret')).toContain('u:secret@')
+    expect(buildUriList([c], () => ({ password: 'secret' }))).toContain('u:secret@')
   })
 })
 

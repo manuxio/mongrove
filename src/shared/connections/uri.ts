@@ -5,6 +5,7 @@
  */
 import {
   READ_PREFERENCE_MODES,
+  type AuthConfig,
   type AuthMechanism,
   type ConnectionConfig,
   type ConnectionSecrets,
@@ -13,6 +14,13 @@ import {
 } from '../types/connection'
 import { DEFAULT_MONGO_PORT, defaultConnectionFields } from './defaults'
 import { formatHostList } from './hosts'
+import {
+  AUTH_MECHANISMS,
+  OIDC_ENVIRONMENTS,
+  isPasswordMechanism,
+  normalizeAuth,
+  usesPassword
+} from './auth-mechanisms'
 
 /** Error codes (namespace `errors`) returned by `parseConnectionUri`. */
 export const URI_ERROR_CODES = {
@@ -163,10 +171,57 @@ function optionalBoolean(options: Map<string, string>, key: string): boolean | u
 function parseMechanism(value: string | undefined, hasUser: boolean): AuthMechanism {
   if (value === undefined || value === '') return hasUser ? 'DEFAULT' : 'none'
   const upper = value.toUpperCase()
-  if (upper === 'DEFAULT' || upper === 'SCRAM-SHA-256' || upper === 'SCRAM-SHA-1') {
-    return hasUser ? upper : 'none'
+  const mechanism = AUTH_MECHANISMS.find((m) => m !== 'none' && m === upper)
+  if (!mechanism) throw new UriError(URI_ERROR_CODES.unsupportedAuthMechanism)
+  // DEFAULT and SCRAM without a user name mean "no authentication".
+  if (isPasswordMechanism(mechanism) && !hasUser) return 'none'
+  return mechanism
+}
+
+/**
+ * `authMechanismProperties` (`KEY:value,KEY:value`, already percent-decoded) as a map with
+ * upper-case keys. A value may contain ":" (the first one separates key and value).
+ */
+function parseMechanismProperties(value: string | undefined): Map<string, string> {
+  const props = new Map<string, string>()
+  if (!value) return props
+  for (const pair of value.split(',')) {
+    const colon = pair.indexOf(':')
+    if (colon <= 0) throw new UriError(URI_ERROR_CODES.invalidOption)
+    props.set(pair.slice(0, colon).trim().toUpperCase(), pair.slice(colon + 1).trim())
   }
-  throw new UriError(URI_ERROR_CODES.unsupportedAuthMechanism)
+  return props
+}
+
+/** Kerberos, AWS and OIDC settings from the mechanism properties. */
+function applyMechanismProperties(auth: AuthConfig, props: Map<string, string>): void {
+  if (auth.mechanism === 'GSSAPI') {
+    const kerberos: NonNullable<AuthConfig['kerberos']> = {}
+    const serviceName = props.get('SERVICE_NAME')
+    const serviceRealm = props.get('SERVICE_REALM')
+    if (serviceName) kerberos.serviceName = serviceName
+    if (serviceRealm) kerberos.serviceRealm = serviceRealm
+    const canonicalize = props.get('CANONICALIZE_HOST_NAME')?.toLowerCase()
+    if (canonicalize === 'true' || canonicalize === 'forwardandreverse') {
+      kerberos.canonicalizeHostName = 'forwardAndReverse'
+    } else if (canonicalize === 'forward') {
+      kerberos.canonicalizeHostName = 'forward'
+    } else if (canonicalize !== undefined && canonicalize !== 'false' && canonicalize !== 'none') {
+      throw new UriError(URI_ERROR_CODES.invalidOption)
+    }
+    auth.kerberos = kerberos
+  } else if (auth.mechanism === 'MONGODB-OIDC') {
+    const environment = props.get('ENVIRONMENT')?.toLowerCase()
+    if (environment === undefined || environment === '') {
+      auth.oidc = { flow: 'browser' }
+    } else {
+      const env = OIDC_ENVIRONMENTS.find((e) => e === environment)
+      if (!env) throw new UriError(URI_ERROR_CODES.invalidOption)
+      auth.oidc = { flow: 'machine', environment: env }
+      const resource = props.get('TOKEN_RESOURCE')
+      if (resource) auth.oidc.tokenResource = resource
+    }
+  }
 }
 
 function parseReadPreference(value: string | undefined): ReadPreferenceMode {
@@ -251,12 +306,19 @@ function parseOrThrow(uri: string): ParseUriResult {
 
   // Authentication.
   const mechanism = parseMechanism(options.get('authmechanism'), username !== undefined)
-  config.auth = { mechanism }
-  if (mechanism !== 'none' && username !== undefined) {
-    config.auth.username = username
-    const authSource = options.get('authsource') || parts.database
-    if (authSource) config.auth.authSource = authSource
+  const props = parseMechanismProperties(options.get('authmechanismproperties'))
+  const auth: AuthConfig = { mechanism }
+  if (mechanism === 'MONGODB-AWS') {
+    // An access key in the user info; otherwise the AWS environment.
+    auth.aws = { source: username !== undefined ? 'accessKey' : 'environment' }
   }
+  applyMechanismProperties(auth, props)
+  if (username !== undefined) auth.username = username
+  if (isPasswordMechanism(mechanism)) {
+    const authSource = options.get('authsource') || parts.database
+    if (authSource) auth.authSource = authSource
+  }
+  config.auth = normalizeAuth(auth)
 
   // TLS.
   const tls = optionalBoolean(options, 'tls')
@@ -266,7 +328,8 @@ function parseOrThrow(uri: string): ParseUriResult {
   }
   const insecure = optionalBoolean(options, 'tlsinsecure') ?? false
   config.tls = {
-    enabled: tls ?? ssl ?? parts.srv,
+    // X.509 cannot work without TLS: on unless the string turns it off.
+    enabled: tls ?? ssl ?? (parts.srv || mechanism === 'MONGODB-X509'),
     allowInvalidCertificates:
       insecure || (optionalBoolean(options, 'tlsallowinvalidcertificates') ?? false),
     allowInvalidHostnames:
@@ -307,20 +370,29 @@ function parseOrThrow(uri: string): ParseUriResult {
   }
 
   const secrets: ConnectionSecrets = {}
-  if (password !== undefined && password !== '' && mechanism !== 'none') {
+  if (password !== undefined && password !== '' && usesPassword(config.auth)) {
     secrets.password = password
+  }
+  const sessionToken = props.get('AWS_SESSION_TOKEN')
+  if (sessionToken && config.auth.aws?.source === 'accessKey') {
+    secrets.awsSessionToken = sessionToken
   }
   const tlsPassword = options.get('tlscertificatekeyfilepassword')
   if (tlsPassword) secrets.tlsKeyPassphrase = tlsPassword
 
-  // Keep the URI free of the key file password too.
+  // Keep the URI free of the key file password too; the mechanism properties (which may
+  // hold a session token) are in `config.auth` now.
   if (config.uri && tlsPassword !== undefined) {
-    config.uri = removeOption(config.uri, 'tlscertificatekeyfilepassword')
+    config.uri = removeUriOption(config.uri, 'tlscertificatekeyfilepassword')
+  }
+  if (config.uri && options.has('authmechanismproperties')) {
+    config.uri = removeUriOption(config.uri, 'authmechanismproperties')
   }
   return { ok: true, config, secrets }
 }
 
-function removeOption(uri: string, lowerKey: string): string {
+/** The URI without the option `lowerKey` (compared case-insensitively). */
+export function removeUriOption(uri: string, lowerKey: string): string {
   const q = uri.indexOf('?')
   if (q === -1) return uri
   const kept = uri
