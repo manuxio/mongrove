@@ -56,8 +56,9 @@ title, in the OS colours (a light bar over a dark app, for example), and took ve
    wrong colours before the page loads.
 3. The renderer then reports the top bar's computed background, text colour and height
    (inside its bottom border, so the border line runs under the buttons too) on load, on
-   every theme, accent or text-size change and on every window resize (page zoom); identical
-   values are not sent again.
+   every theme, accent or text-size change, when a dialog opens or closes (the colours are
+   then the bar's seen through the dialog overlay, so the buttons dim with the window) and on
+   every window resize (page zoom); identical values are not sent again.
 4. Main accepts only opaque colours written as `#rgb`, `#rrggbb`, `rgb(r, g, b)` or
    `rgba(r, g, b, 1)` and a height of 16-160 CSS pixels; it multiplies the height by the
    page zoom. Requests from anything other than an app window are refused.
@@ -122,3 +123,5 @@ None.
   Windows and Linux; `windows:showAppMenu` removed (@manuxio)
 - 2026-12-17 — dialogs stay below the top bar (`--mg-safe-top`): a tall dialog no longer
   slides under the caption buttons (@manuxio)
+- 2026-12-17 — the caption buttons dim with the rest of the window while a dialog is open
+  (the overlay colour is composited into the reported colours) (@manuxio)
