@@ -43,6 +43,28 @@ export const PAGE_CSP = [
  */
 export const HSTS_HEADER = 'max-age=31536000'
 
+/**
+ * `Permissions-Policy`: browser features the app never uses are turned off for every
+ * frame; the clipboard (copy and paste of documents) stays allowed for the app itself.
+ */
+export const PERMISSIONS_POLICY = [
+  'accelerometer=()',
+  'camera=()',
+  'display-capture=()',
+  'geolocation=()',
+  'gyroscope=()',
+  'hid=()',
+  'magnetometer=()',
+  'microphone=()',
+  'midi=()',
+  'payment=()',
+  'serial=()',
+  'usb=()',
+  'xr-spatial-tracking=()',
+  'clipboard-read=(self)',
+  'clipboard-write=(self)'
+].join(', ')
+
 /** Headers on every response. */
 export function setSecurityHeaders(response: ServerResponse, csp: string): void {
   response.setHeader('Content-Security-Policy', csp)
@@ -53,4 +75,5 @@ export function setSecurityHeaders(response: ServerResponse, csp: string): void 
   response.setHeader('X-Frame-Options', 'DENY')
   response.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
   response.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
+  response.setHeader('Permissions-Policy', PERMISSIONS_POLICY)
 }

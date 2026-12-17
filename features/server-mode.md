@@ -786,3 +786,5 @@ These complete the sections above; the renderer relies on them.
   schema analyses and bulk changes (batched changes re-check write access); read-only
   users may not use `$where` / `$function` / `$accumulator`; `MONGROVE_MAX_TIME_MS`
   ceiling (@manuxio)
+- 2026-12-17 — `Permissions-Policy` header: camera, microphone, geolocation and other unused
+  browser features off; clipboard allowed for the app (@manuxio)
