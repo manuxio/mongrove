@@ -338,3 +338,5 @@ cut-cell mark is `…`.
 - 2026-12-16 — Excel (`.xlsx`) export: typed cells, header, sheet split and cell limit
 - 2026-12-16 — Compression choice (none / gzip / zip) for every format, ZIP64 in the zip
   writer, import of a file inside a zip
+- 2026-12-17 — cancelling a zip or Excel export no longer leaves an unhandled stream error behind
+  (compressed chunks still queued were written to the closed file) (@manuxio)
