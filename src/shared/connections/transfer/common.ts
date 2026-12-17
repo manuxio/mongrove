@@ -3,6 +3,7 @@
  * main, in the server and in tests.
  */
 import type { ConnectionConfig, ConnectionSecrets } from '../../types/connection'
+import { requiresPassword } from '../auth-mechanisms'
 import type { ImportFormat, ImportProblem, ImportWarning } from '../../types/connection-transfer'
 
 /** Error codes (namespace `errors`) of import and export. */
@@ -66,7 +67,7 @@ export function missingSecretWarnings(
   secrets: ConnectionSecrets
 ): ImportWarning[] {
   const warnings: ImportWarning[] = []
-  if (config.auth.mechanism !== 'none' && config.auth.username && !secrets.password) {
+  if (requiresPassword(config.auth) && !secrets.password) {
     warnings.push({ code: 'passwordMissing' })
   }
   if (config.ssh.enabled && config.ssh.auth === 'password' && !secrets.sshPassword) {

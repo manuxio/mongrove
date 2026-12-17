@@ -1,5 +1,6 @@
 import type { EjsonPayload } from '../bson-serialize'
 import type { ReadPreferenceMode } from './connection'
+import type { ExplainPlan, ExplainVerbosity } from './explain'
 import type { CollectionRef } from './explorer'
 
 /**
@@ -58,6 +59,8 @@ export interface CountResponse {
 
 export interface ExplainRequest extends CollectionRef, QueryOptions {
   query: QueryText
+  /** Default `executionStats`; `allPlansExecution` adds trial stats of rejected plans. */
+  verbosity?: ExplainVerbosity
 }
 
 /** Summary shown above the raw explain output (§4). */
@@ -75,7 +78,9 @@ export interface ExplainSummary {
 
 export interface ExplainResponse {
   summary: ExplainSummary
-  /** Full explain("executionStats") output, canonical EJSON. */
+  /** Winning plan as a tree of stages, for the visual plan (features/visual-explain.md). */
+  plan: ExplainPlan
+  /** Full explain output, canonical EJSON. */
   raw: EjsonPayload
 }
 

@@ -2,7 +2,12 @@
  * Pure helpers for the connection dialog: validation and preparation of the config and the
  * secrets patch sent with a save or a test. No React, so they are unit-tested in Node.
  */
-import { parseConnectionUri, stripUriCredentials } from '@shared/connections/uri'
+import {
+  normalizeAuth,
+  oidcNeedsTokenResource,
+  requiresUsername
+} from '@shared/connections/auth-mechanisms'
+import { parseConnectionUri, removeUriOption, stripUriCredentials } from '@shared/connections/uri'
 import type {
   ConnectionConfig,
   ConnectionSecrets,
@@ -20,6 +25,8 @@ export type FieldKey =
   | 'replicaSetName'
   | 'uri'
   | 'username'
+  | 'x509Certificate'
+  | 'oidcTokenResource'
   | 'sshHost'
   | 'sshPort'
   | 'sshUsername'
@@ -35,7 +42,9 @@ export const DIALOG_TABS: readonly DialogTab[] = ['general', 'auth', 'tls', 'ssh
 
 /** The dialog tab that shows a field. */
 export function tabOfField(field: FieldKey): DialogTab {
-  if (field === 'username') return 'auth'
+  if (field === 'username' || field === 'x509Certificate' || field === 'oidcTokenResource') {
+    return 'auth'
+  }
   if (field.startsWith('ssh')) return 'ssh'
   if (field === 'maxTimeMS') return 'advanced'
   return 'general'
@@ -71,8 +80,20 @@ export function validateConnection(config: ConnectionConfig): ValidationErrors {
     else if (!parseConnectionUri(uri).ok) errors.uri = 'validation.uriInvalid'
   }
 
-  if (config.auth.mechanism !== 'none' && !config.auth.username?.trim()) {
+  const { auth } = config
+  if (requiresUsername(auth) && !auth.username?.trim()) {
     errors.username = 'validation.usernameRequired'
+  }
+  if (auth.mechanism === 'MONGODB-X509' && (!config.tls.enabled || !config.tls.certificateFile)) {
+    errors.x509Certificate = 'validation.x509CertificateRequired'
+  }
+  if (
+    auth.mechanism === 'MONGODB-OIDC' &&
+    auth.oidc?.flow === 'machine' &&
+    oidcNeedsTokenResource(auth.oidc.environment) &&
+    !auth.oidc.tokenResource?.trim()
+  ) {
+    errors.oidcTokenResource = 'validation.tokenResourceRequired'
   }
 
   if (config.ssh.enabled) {
@@ -127,11 +148,7 @@ export function prepareForSave(
     group: trimOptional(config.group),
     hosts: config.hosts.map((hp) => ({ host: hp.host.trim(), port: hp.port })),
     replicaSetName: trimOptional(config.replicaSetName),
-    auth: {
-      ...config.auth,
-      username: trimOptional(config.auth.username),
-      authSource: trimOptional(config.auth.authSource)
-    }
+    auth: normalizeAuth(config.auth)
   }
   const patch = { ...secrets }
 
@@ -141,17 +158,18 @@ export function prepareForSave(
     const uri = config.uri?.trim() ?? ''
     next.uri = uri
     const parsed = parseConnectionUri(uri)
-    if (parsed.ok && parsed.config.auth.username !== undefined) {
-      // Move the user info out of the URI: user name into auth, password into secrets.
+    if (parsed.ok && parsed.config.auth.mechanism !== 'none') {
+      // Move the authentication out of the URI: user name and mechanism properties into
+      // auth, password and session token into secrets.
       next.auth = parsed.config.auth
       if (parsed.secrets.password !== undefined) patch.password = parsed.secrets.password
-      next.uri = stripUriCredentials(uri) ?? uri
+      if (parsed.secrets.awsSessionToken !== undefined) {
+        patch.awsSessionToken = parsed.secrets.awsSessionToken
+      }
+      next.uri = removeUriOption(stripUriCredentials(uri) ?? uri, 'authmechanismproperties')
     }
   } else {
     next.uri = undefined
-  }
-  if (next.auth.mechanism === 'none') {
-    next.auth = { mechanism: 'none' }
   }
   return { config: next, secrets: cleanSecretsPatch(patch) }
 }

@@ -1,4 +1,4 @@
-import type { ConnectionSecrets } from '@shared/types/connection'
+import type { ConnectionError, ConnectionSecrets } from '@shared/types/connection'
 import { ClientOptionsError } from './client-options'
 import { SshTunnelError } from './ssh-tunnel'
 
@@ -10,15 +10,13 @@ export const CONNECTION_ERROR_CODES = {
   tls: 'errors:connection.tls',
   tlsFileUnreadable: 'errors:connection.tlsFileUnreadable',
   invalidOptions: 'errors:connection.invalidOptions',
+  mechanismUnavailable: 'errors:connection.mechanismUnavailable',
   notConnected: 'errors:connection.notConnected',
   notFound: 'errors:connection.notFound',
   unknown: 'errors:connection.unknown'
 } as const
 
-export interface ConnectionErrorInfo {
-  code: string
-  message: string
-}
+export type ConnectionErrorInfo = ConnectionError
 
 const URI_PATTERN = /mongodb(?:\+srv)?:\/\/[^\s"'<>]*/gi
 const MAX_MESSAGE = 1000
@@ -74,7 +72,15 @@ export function mapConnectionError(
   error: unknown,
   secrets: ConnectionSecrets = {}
 ): ConnectionErrorInfo {
-  if (error instanceof SshTunnelError || error instanceof ClientOptionsError) {
+  if (error instanceof SshTunnelError) {
+    const info: ConnectionErrorInfo = {
+      code: error.code,
+      message: scrubMessage(error.message, secrets)
+    }
+    if (error.hostKey) info.hostKey = { ...error.hostKey }
+    return info
+  }
+  if (error instanceof ClientOptionsError) {
     return { code: error.code, message: scrubMessage(error.message, secrets) }
   }
   const message = scrubMessage(primaryMessage(error), secrets)
@@ -84,6 +90,10 @@ export function mapConnectionError(
   }
   if (e?.code === 'ENOENT' || e?.code === 'EACCES' || e?.code === 'EISDIR') {
     return { code: CONNECTION_ERROR_CODES.tlsFileUnreadable, message }
+  }
+  // An optional module of the driver (kerberos, the AWS SDK) is not part of this build.
+  if (e?.name === 'MongoMissingDependencyError') {
+    return { code: CONNECTION_ERROR_CODES.mechanismUnavailable, message }
   }
   if (e?.name === 'MongoParseError' || e?.name === 'MongoInvalidArgumentError') {
     return { code: CONNECTION_ERROR_CODES.invalidOptions, message }

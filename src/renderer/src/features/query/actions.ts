@@ -29,6 +29,7 @@ import {
   type QueryTabState
 } from './state'
 import { getQueryTab, updateQueryTab } from './store'
+import { explainVerbosity } from '../explain/display'
 import { randomId } from '@renderer/lib/random-id'
 
 export type ShellFieldName = 'filter' | 'projection' | 'sort'
@@ -220,12 +221,17 @@ export async function runExplain(
     const response = await window.api.query.explain({
       ...target,
       ...requestOptions(getQueryTab(tabId)),
+      verbosity: explainVerbosity(getQueryTab(tabId).explainDisplay),
       operationId,
       query
     })
     const raw = fromIpc<unknown>(response.raw)
     updateQueryTab(tabId, (state) =>
-      completeExplain(state, operationId, { summary: response.summary, raw })
+      completeExplain(state, operationId, {
+        summary: response.summary,
+        plan: response.plan,
+        raw
+      })
     )
   } catch (error) {
     updateQueryTab(tabId, (state) =>

@@ -8,9 +8,12 @@ import type {
   ConnectionTestResult,
   TopologyKind
 } from '@shared/types/connection'
+import { usesAmbientIdentity, usesOidcBrowser } from '@shared/connections/auth-mechanisms'
 import { IpcRequestError } from '../../ipc/errors'
+import { applyAuthCallbacks } from './auth-callbacks'
 import {
   buildClientOptions,
+  ClientOptionsError,
   type ClientSettings,
   loadSeparateTlsKey,
   materializeTlsFiles,
@@ -19,6 +22,8 @@ import {
 import type { ClientProvider } from './client-provider'
 import { CONNECTION_ERROR_CODES, mapConnectionError, scrubMessage } from './connection-errors'
 import type { ConnectionStore } from './connection-store'
+import type { OidcBrowserProvider } from './oidc-browser'
+import type { KnownHostsStore } from './known-hosts-store'
 import { openSshTunnel, type SshTunnel, type SshTunnelOptions } from './ssh-tunnel'
 
 /** What the manager needs from the secret store. */
@@ -29,6 +34,8 @@ export interface SecretsReader {
 export interface ConnectionManagerDeps {
   store: ConnectionStore
   secrets: SecretsReader
+  /** Trusted SSH host keys: every tunnel checks the server's key against it. */
+  knownHosts: Pick<KnownHostsStore, 'check'>
   now?: () => Date
   /** Injectable for tests. */
   openTunnel?: (options: SshTunnelOptions) => Promise<SshTunnel>
@@ -39,7 +46,18 @@ export interface ConnectionManagerDeps {
    * when missing (desktop), paths are read from the local disk as before.
    */
   readFile?: (path: string) => Promise<Buffer>
+  /**
+   * OIDC browser sign-in (desktop app only). Missing in server mode, where connections that
+   * use it fail with `errors:connection.oidcBrowserUnavailable`.
+   */
+  oidcBrowser?: OidcBrowserProvider
 }
+
+/** Error codes of the authentication setup that are not driver errors. */
+export const AUTH_SETUP_ERROR_CODES = {
+  oidcBrowserUnavailable: 'errors:connection.oidcBrowserUnavailable',
+  shellAuthUnsupported: 'errors:shell.authMechanismUnsupported'
+} as const
 
 export type StatusListener = (status: ConnectionStatus) => void
 
@@ -115,12 +133,30 @@ export class ConnectionManager implements ClientProvider {
       throw new IpcRequestError(CONNECTION_ERROR_CODES.notConnected, 'Connection is not open')
     }
     const config = this.deps.store.require(connectionId)
+    // The worker has a clean environment and no file access: it cannot use an identity of
+    // this computer, and must never receive one of the server in server mode.
+    if (usesAmbientIdentity(config.auth)) {
+      throw new IpcRequestError(
+        AUTH_SETUP_ERROR_CODES.shellAuthUnsupported,
+        'The shell cannot use this authentication method'
+      )
+    }
     const secrets = this.deps.secrets.get(connectionId)
     const settings = buildClientOptions(
       config,
       secrets,
       entry.tunnel ? { host: entry.tunnel.localHost, port: entry.tunnel.localPort } : undefined
     )
+    if (usesOidcBrowser(config.auth)) {
+      const token = this.deps.oidcBrowser?.accessToken(connectionId)
+      if (token === undefined) {
+        throw new IpcRequestError(
+          AUTH_SETUP_ERROR_CODES.shellAuthUnsupported,
+          'No OIDC access token for the shell'
+        )
+      }
+      settings.callbacks = { ...settings.callbacks, oidcAccessToken: token }
+    }
     await materializeTlsFiles(config, settings.options, this.deps.readFile ?? readLocalFile)
     settings.options.appName = appName
     return settings
@@ -325,7 +361,8 @@ export class ConnectionManager implements ClientProvider {
           port: config.ssh.port,
           username: config.ssh.username,
           auth: config.ssh.auth,
-          target: tunnelTarget(config)
+          target: tunnelTarget(config),
+          verifyHostKey: (key) => this.deps.knownHosts.check(config.ssh.host, config.ssh.port, key)
         }
         if (config.ssh.auth === 'password') {
           if (secrets.sshPassword !== undefined) tunnelOptions.password = secrets.sshPassword
@@ -336,11 +373,24 @@ export class ConnectionManager implements ClientProvider {
         }
         tunnel = await this.openTunnel(tunnelOptions)
       }
-      const { uri, options } = buildClientOptions(
+      const { uri, options, callbacks } = buildClientOptions(
         config,
         secrets,
         tunnel ? { host: tunnel.localHost, port: tunnel.localPort } : undefined
       )
+      applyAuthCallbacks(options, callbacks)
+      if (usesOidcBrowser(config.auth)) {
+        if (!this.deps.oidcBrowser) {
+          throw new ClientOptionsError(
+            AUTH_SETUP_ERROR_CODES.oidcBrowserUnavailable,
+            'OIDC browser sign-in is only available in the desktop app'
+          )
+        }
+        options.authMechanismProperties = {
+          ...options.authMechanismProperties,
+          OIDC_HUMAN_CALLBACK: this.deps.oidcBrowser.callbackFor(config.id)
+        }
+      }
       if (this.deps.readFile) await materializeTlsFiles(config, options, this.deps.readFile)
       else await loadSeparateTlsKey(config, options)
       client = this.createClient(uri, options)
@@ -361,8 +411,10 @@ export class ConnectionManager implements ClientProvider {
 
   private emit(status: ConnectionStatus): void {
     const copy = { ...status }
-    if (copy.error)
-      copy.error = { code: copy.error.code, message: scrubMessage(copy.error.message) }
+    if (copy.error) {
+      const { code, message, hostKey } = copy.error
+      copy.error = { code, message: scrubMessage(message), ...(hostKey ? { hostKey } : {}) }
+    }
     for (const listener of [...this.listeners]) {
       try {
         listener({ ...copy })

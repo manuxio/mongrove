@@ -1,3 +1,4 @@
+import { requiresPassword } from '@shared/connections/auth-mechanisms'
 import type { SavedConnection } from '@shared/types/connection'
 
 export interface MissingSecrets {
@@ -11,7 +12,7 @@ export interface MissingSecrets {
  */
 export function missingSecrets({ config, secrets }: SavedConnection): MissingSecrets {
   return {
-    password: config.auth.mechanism !== 'none' && !!config.auth.username && !secrets.password,
+    password: requiresPassword(config.auth) && !secrets.password,
     sshPassword: config.ssh.enabled && config.ssh.auth === 'password' && !secrets.sshPassword
   }
 }

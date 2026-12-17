@@ -93,3 +93,76 @@ describe('prepareForSave', () => {
     expect(config.auth).toEqual({ mechanism: 'none' })
   })
 })
+
+describe('authentication mechanisms in the dialog', () => {
+  it('requires what each mechanism needs', () => {
+    expect(validateConnection(base({ auth: { mechanism: 'MONGODB-X509' } }))).toEqual({
+      x509Certificate: 'validation.x509CertificateRequired'
+    })
+    expect(
+      validateConnection(
+        base({
+          auth: { mechanism: 'MONGODB-X509' },
+          tls: {
+            enabled: true,
+            certificateFile: '/c.pem',
+            allowInvalidCertificates: false,
+            allowInvalidHostnames: false
+          }
+        })
+      )
+    ).toEqual({})
+    expect(validateConnection(base({ auth: { mechanism: 'GSSAPI' } }))).toEqual({
+      username: 'validation.usernameRequired'
+    })
+    expect(
+      validateConnection(
+        base({ auth: { mechanism: 'MONGODB-AWS', aws: { source: 'environment' } } })
+      )
+    ).toEqual({})
+    expect(
+      validateConnection(
+        base({
+          auth: { mechanism: 'MONGODB-OIDC', oidc: { flow: 'machine', environment: 'azure' } }
+        })
+      )
+    ).toEqual({ oidcTokenResource: 'validation.tokenResourceRequired' })
+    expect(tabOfField('x509Certificate')).toBe('auth')
+    expect(tabOfField('oidcTokenResource')).toBe('auth')
+  })
+
+  it('moves a mechanism and its properties out of a URI', () => {
+    const { config, secrets } = prepareForSave(
+      base({
+        kind: 'uri',
+        uri: 'mongodb+srv://AKID:sk@cluster.example.net/?authMechanism=MONGODB-AWS&authMechanismProperties=AWS_SESSION_TOKEN:tok'
+      }),
+      {}
+    )
+    expect(config.uri).toBe('mongodb+srv://cluster.example.net/?authMechanism=MONGODB-AWS')
+    expect(config.auth).toEqual({
+      mechanism: 'MONGODB-AWS',
+      aws: { source: 'accessKey' },
+      username: 'AKID'
+    })
+    expect(secrets).toEqual({ password: 'sk', awsSessionToken: 'tok' })
+  })
+
+  it('keeps only the settings of the chosen mechanism', () => {
+    const { config } = prepareForSave(
+      base({
+        auth: {
+          mechanism: 'MONGODB-OIDC',
+          username: 'stale',
+          authSource: 'admin',
+          oidc: { flow: 'machine', environment: 'k8s', tokenResource: 'x' }
+        }
+      }),
+      {}
+    )
+    expect(config.auth).toEqual({
+      mechanism: 'MONGODB-OIDC',
+      oidc: { flow: 'machine', environment: 'k8s' }
+    })
+  })
+})

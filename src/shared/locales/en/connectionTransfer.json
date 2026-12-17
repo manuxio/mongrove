@@ -95,6 +95,7 @@
     "sshPassword": "SSH password for {user}",
     "connectWithout": "Connect without",
     "cancel": "Cancel",
-    "saveAndConnect": "Save and connect"
+    "saveAndConnect": "Save and connect",
+    "awsSecretKey": "Secret access key for {user}"
   }
 }

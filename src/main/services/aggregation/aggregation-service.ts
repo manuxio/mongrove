@@ -26,6 +26,7 @@ import type {
 } from '@shared/types/aggregation'
 import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
+import { buildExplainPlan } from '../query/explain-plan'
 import { summarizeExplain } from '../query/explain-summary'
 import { toQueryError } from '../query/mongo-errors'
 import { operationComment } from '../query/query-service'
@@ -163,14 +164,19 @@ export class AggregationService {
     })
   }
 
-  /** explain("executionStats") of the pipeline. */
+  /** explain of the pipeline (`executionStats` by default), with the visual plan. */
   async explain(request: AggregateExplainRequest): Promise<AggregateExplainResponse> {
     const pipeline = readPipeline(request.stages)
     return this.run(request, async (collection, common) => {
       const cursor = collection.aggregate(pipeline, common)
       try {
-        const raw = await cursor.explain('executionStats')
-        return { summary: summarizeExplain(raw), raw: toIpc(raw) }
+        const verbosity = request.verbosity ?? 'executionStats'
+        const raw = await cursor.explain(verbosity)
+        return {
+          summary: summarizeExplain(raw),
+          plan: buildExplainPlan(raw, verbosity),
+          raw: toIpc(raw)
+        }
       } finally {
         await cursor.close().catch(() => undefined)
       }

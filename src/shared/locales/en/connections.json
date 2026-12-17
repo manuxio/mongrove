@@ -59,7 +59,13 @@
     "joined": "{a} · {b}",
     "group": "Group",
     "lastConnected": "Last connected",
-    "never": "Never"
+    "never": "Never",
+    "awsSources": {
+      "environment": "credentials from the environment",
+      "accessKey": "access key {key}"
+    },
+    "oidcBrowser": "browser sign-in",
+    "oidcEnvironment": "workload identity ({environment})"
   },
   "actions": {
     "delete": "Delete…",
@@ -174,12 +180,74 @@
       "none": "None",
       "DEFAULT": "Default (negotiated)",
       "SCRAM-SHA-256": "SCRAM-SHA-256",
-      "SCRAM-SHA-1": "SCRAM-SHA-1"
+      "SCRAM-SHA-1": "SCRAM-SHA-1",
+      "MONGODB-X509": "X.509 certificate",
+      "PLAIN": "LDAP (PLAIN)",
+      "GSSAPI": "Kerberos (GSSAPI)",
+      "MONGODB-AWS": "AWS IAM",
+      "MONGODB-OIDC": "OIDC"
     },
     "username": "Username",
     "password": "Password",
     "authSource": "Authentication database",
-    "authSourceHint": "Leave empty to use “{default}”."
+    "authSourceHint": "Leave empty to use “{default}”.",
+    "externalSource": "Authenticates against the “$external” database.",
+    "x509": {
+      "username": "Certificate subject (optional)",
+      "usernameHint": "Leave empty to use the subject of the client certificate.",
+      "certificateHint": "The client certificate and key are the same as in the TLS tab. Choosing a certificate here turns TLS on."
+    },
+    "kerberos": {
+      "principal": "Principal",
+      "password": "Password (optional)",
+      "passwordHint": "Leave empty to use the Kerberos ticket of this computer.",
+      "passwordHintServer": "Leave empty to use the Kerberos ticket of the server Mongrove runs on.",
+      "serviceName": "Service name",
+      "serviceNameHint": "Leave empty to use “{default}”.",
+      "serviceRealm": "Service realm",
+      "canonicalize": "Canonicalize host name",
+      "canonicalizeModes": {
+        "none": "No",
+        "forward": "Forward lookup",
+        "forwardAndReverse": "Forward and reverse lookup"
+      }
+    },
+    "aws": {
+      "source": "Credentials",
+      "sources": {
+        "environment": "From the environment",
+        "accessKey": "Access key"
+      },
+      "environmentHint": "Uses the AWS credentials of this computer: environment variables, shared credentials file, or the instance or task role.",
+      "environmentHintServer": "Uses the AWS credentials of the server Mongrove runs on: environment variables, shared credentials file, or the instance or task role.",
+      "accessKeyId": "Access key ID",
+      "secretAccessKey": "Secret access key",
+      "sessionToken": "Session token (optional)"
+    },
+    "oidc": {
+      "flow": "Sign-in",
+      "flows": {
+        "machine": "Workload identity",
+        "browser": "Browser sign-in"
+      },
+      "environment": "Environment",
+      "environments": {
+        "azure": "Azure",
+        "gcp": "Google Cloud",
+        "k8s": "Kubernetes"
+      },
+      "environmentHint": "Uses the identity of the computer Mongrove runs on, provided by the environment.",
+      "environmentHintServer": "Uses the identity of the server Mongrove runs on, provided by the environment. Browser sign-in is available only in the desktop app.",
+      "tokenResource": "Token resource",
+      "tokenResourceHint": "The audience of the token, for example the application ID URI.",
+      "clientId": "Managed identity client ID (optional)",
+      "clientIdHint": "Leave empty to use the system-assigned identity.",
+      "username": "Principal (optional)",
+      "usernameHint": "Suggested to the identity provider when you sign in.",
+      "browserHint": "When you connect, your browser opens the sign-in page of the server's identity provider. Tokens are kept in memory until Mongrove is closed.",
+      "trustedEndpoint": "Trust this server's identity provider",
+      "trustedEndpointHint": "Needed for hosts outside the driver's list of known hosts. Turn it on only for servers you trust: the server chooses the page your browser opens."
+    }
   },
   "secret": {
     "storedPlaceholder": "•••• stored",
@@ -246,7 +314,9 @@
     "uriInvalid": "This connection string is not valid.",
     "usernameRequired": "Enter a username.",
     "keyFileRequired": "Choose a private key file.",
-    "timeoutInvalid": "Enter a whole number of milliseconds (0 or more)."
+    "timeoutInvalid": "Enter a whole number of milliseconds (0 or more).",
+    "x509CertificateRequired": "X.509 needs TLS with a client certificate.",
+    "tokenResourceRequired": "Enter the token resource."
   },
   "test": {
     "running": "Testing…",
@@ -274,5 +344,36 @@
     "readOnlyTooltip": "You have read-only access to this connection",
     "lostTitle": "You no longer have access to this connection",
     "lostMessage": "An administrator removed your access. Close this tab, or ask for access again."
+  },
+  "hostKey": {
+    "unknownTitle": "Trust this SSH host?",
+    "unknownMessage": "This is the first connection through the SSH host {address}. Mongrove cannot tell yet whether this is the right server.",
+    "verifyHint": "Compare the fingerprint with the one the server's administrator gives you (for example the output of ssh-keygen -lf on the server's public host key) before trusting it.",
+    "changedTitle": "Warning: the SSH host key has changed",
+    "changedWarning": "The SSH host {address} presented a different key than the one you trusted. The connection was refused.",
+    "changedExplanation": "Someone may be intercepting the connection (a man-in-the-middle attack). It is also possible that the server was reinstalled or its key was replaced. Do not continue unless the server's administrator has confirmed the new fingerprint.",
+    "confirmReplace": "I have checked the new fingerprint with the server's administrator and want to replace the trusted key.",
+    "key": "Key",
+    "trustedKey": "Trusted key",
+    "presentedKey": "Key presented now",
+    "trustAndConnect": "Trust and connect",
+    "trustAndTest": "Trust and test",
+    "replaceAndConnect": "Replace key and connect",
+    "replaceAndTest": "Replace key and test",
+    "cancel": "Cancel",
+    "close": "Close",
+    "askAdmin": "Only an administrator can trust SSH host keys. Ask an administrator to connect once and check this key.",
+    "trustFailed": "The key could not be trusted."
+  },
+  "hostKeys": {
+    "title": "Trusted SSH host keys",
+    "loading": "Loading trusted keys…",
+    "loadFailed": "The trusted keys could not be loaded.",
+    "empty": "No SSH host key is trusted yet. You are asked to trust a key on the first connection through an SSH host.",
+    "added": "Trusted on {date}",
+    "remove": "Remove",
+    "removeLabel": "Remove the trusted key of {address}",
+    "removeTitle": "Remove the trusted key?",
+    "removeMessage": "The next connection through {address} will ask again to trust its key."
   }
 }
