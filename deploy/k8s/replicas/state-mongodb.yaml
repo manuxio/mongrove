@@ -55,10 +55,18 @@ spec:
           envFrom:
             - secretRef:
                 name: mongrove-state-secret
+          # The image's mongodb user (uid 999): the entrypoint runs without root, so it does
+          # not need to change owners or switch users. Writable: /data/db and /tmp only.
           securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+            seccompProfile:
+              type: RuntimeDefault
           readinessProbe:
             exec:
               command: [mongosh, --quiet, --eval, 'db.adminCommand({ ping: 1 })']
@@ -73,6 +81,12 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data/db
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
   volumeClaimTemplates:
     - metadata:
         name: data

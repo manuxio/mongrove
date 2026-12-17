@@ -6,16 +6,19 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 > **Sign-in:** use an OpenID Connect provider (`MONGROVE_AUTH=oidc`, see
 > [Sign-in with OpenID Connect](#sign-in-with-openid-connect)) or local accounts with
 > password and authenticator codes (`MONGROVE_AUTH=local`, see
-> [Sign-in with local accounts](#sign-in-with-local-accounts)) in production. The simulated sign-in
-> (`MONGROVE_AUTH=mock`, used by the examples below) lets anyone who can reach the server
-> sign in as any user: development and demos only, on a trusted network.
+> [Sign-in with local accounts](#sign-in-with-local-accounts), the default of the examples
+> below) in production. The simulated sign-in (`MONGROVE_AUTH=mock`) lets anyone who can
+> reach the server sign in as any user: development and demos only. The server refuses it
+> unless the public URL is a loopback address (`localhost`, `127.0.0.1`, `[::1]`) or
+> `MONGROVE_ALLOW_MOCK=true` is set.
 
 ## Configuration
 
 | Variable | Meaning |
 |---|---|
 | `MONGROVE_SECRET_KEY` | **Required.** 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts connection passwords and uploaded files. Keep a backup: without it they cannot be read. |
-| `MONGROVE_AUTH` | **Required.** `oidc` (an OpenID Connect provider, see below), `local` (local accounts with password and TOTP, see below) or `mock` (simulated sign-in). |
+| `MONGROVE_AUTH` | **Required.** `oidc` (an OpenID Connect provider, see below), `local` (local accounts with password and TOTP, see below) or `mock` (simulated sign-in, only on loopback: see `MONGROVE_ALLOW_MOCK`). |
+| `MONGROVE_ALLOW_MOCK` | `true` lets `MONGROVE_AUTH=mock` start when `MONGROVE_PUBLIC_URL` or an alias of `MONGROVE_EXTRA_ORIGINS` is not a loopback address (demos on a trusted network only: anyone who reaches the server becomes any user, admins included). Default `false`: the server refuses to start. |
 | `MONGROVE_PUBLIC_URL` | The URL users open, e.g. `https://mongrove.example.com` (default `http://localhost:<port>`). Used for Origin checks. |
 | `MONGROVE_EXTRA_ORIGINS` | Other URLs where the same server is reached (comma-separated, no path), e.g. a second host name on the ingress: `https://mongrove.example.org`. They pass the Origin checks and the CSP; sign-in, OAuth issuer and MCP URLs still use `MONGROVE_PUBLIC_URL`. With `MONGROVE_COOKIE_SECURE=true`, every alias must be https. |
 | `MONGROVE_PORT` | HTTP port (default `8080`). |
@@ -153,6 +156,7 @@ Notes:
 ```bash
 npm ci
 npm run build:server          # out/server (Node bundle) + out/web (browser build)
+# Simulated sign-in: accepted because the public URL defaults to http://localhost:8080.
 MONGROVE_SECRET_KEY="$(openssl rand -base64 32)" MONGROVE_AUTH=mock \
 MONGROVE_ADMINS=alice MONGROVE_DATA_DIR=./data npm run start:server
 ```
@@ -168,18 +172,27 @@ cp deploy/mongrove.env.example deploy/mongrove.env
 docker compose -f deploy/docker-compose.yml up --build
 ```
 
-Then open <http://localhost:8080>:
+The port is published on this computer only (`127.0.0.1:8080`). To serve other machines,
+put TLS in front (a reverse proxy), set `MONGROVE_PUBLIC_URL` to that URL and change the
+binding in `docker-compose.yml`.
 
-1. Sign in as **alice** (admin) and open **Administration**.
-2. Add the connections `mongo-ro:27017` and `mongo-rw:27017`.
-3. In **Access**, give **bob** *Read* on `mongo-ro` and **carol** *Read & write* on
-   `mongo-rw`.
-4. Sign in as bob or carol (in a private window) to see only their connections.
+The example signs in with local accounts (`MONGROVE_AUTH=local`, administrator `admin`):
 
-The demo users also carry a simulated groups claim: **bob** is in `devs`, **carol** in
-`dba`, **dave** in no group. Groups seen at sign-in appear in **Administration › Groups**
-as "From sign-in"; create one (for example `devs`) and give it access in **Access** to
-reach every member at once. Add dave to a group there to give him its access too.
+1. Read the setup code in the log:
+   `docker compose -f deploy/docker-compose.yml logs mongrove | grep "setup code"`.
+2. Open <http://localhost:8080/auth/login>, enter the code and set up the administrator
+   (password and authenticator app, see [Sign-in with local accounts](#sign-in-with-local-accounts)).
+3. In **Administration**, add the connections `mongo-ro:27017` and `mongo-rw:27017`.
+4. In **Access › Add user**, create users and give them *Read* on `mongo-ro` or *Read &
+   write* on `mongo-rw`; they see only their connections.
+
+To try the simulated sign-in instead (anyone can sign in as anyone; accepted here because
+the public URL is `http://localhost:8080`), switch the `MONGROVE_AUTH` lines in
+`deploy/mongrove.env` as its comments explain. Its users are **alice** (admin), **bob**,
+**carol** and **dave**; they carry a simulated groups claim: **bob** is in `devs`,
+**carol** in `dba`, **dave** in no group. Groups seen at sign-in appear in
+**Administration › Groups** as "From sign-in"; create one (for example `devs`) and give it
+access in **Access** to reach every member at once.
 
 ## Kubernetes
 
@@ -187,8 +200,14 @@ The manifests in `k8s/` are applied with kustomize:
 
 - `k8s/base/`: Namespace `mongrove`, ConfigMap, PersistentVolumeClaim, Deployment (one
   replica, `Recreate` strategy, probes, non-root, read-only root filesystem with writable
-  `/data` and `/tmp`), Service and Ingress.
-- `k8s/demo/`: optional component with the two demo MongoDB StatefulSets.
+  `/data` and `/tmp`), Service, Ingress and an egress NetworkPolicy (see
+  [Network policies](#network-policies)). Sign-in with local accounts
+  (`MONGROVE_AUTH=local`, first administrator `MONGROVE_LOCAL_ADMIN`).
+- `k8s/demo/`: optional component with the two demo MongoDB StatefulSets (non-root,
+  read-only root filesystem) and a NetworkPolicy that admits only Mongrove's pods.
+- `k8s/with-demo/`: **demo** overlay: the base, the demo component and the simulated
+  sign-in (`with-demo/mock-auth.yaml`, with `MONGROVE_ALLOW_MOCK=true`): anyone who reaches
+  the Ingress can sign in as alice, an admin. Test clusters only.
 - `k8s/replicas/`: overlay with 2 replicas and a shared state database (see
   [Several replicas](#several-replicas)).
 - `k8s/secret.example.yaml`: the Secret with `MONGROVE_SECRET_KEY` (not applied by
@@ -200,19 +219,45 @@ kubectl create namespace mongrove
 kubectl -n mongrove create secret generic mongrove-secret \
   --from-literal=MONGROVE_SECRET_KEY="$(openssl rand -base64 32)"
 
-# 2. Edit the image (k8s/base/kustomization.yaml), the host (k8s/base/ingress.yaml) and
-#    MONGROVE_PUBLIC_URL, admins and users (k8s/base/configmap.yaml).
+# 2. Edit the image and its version (k8s/base/kustomization.yaml: a fixed tag, never
+#    "latest"), the host (k8s/base/ingress.yaml), MONGROVE_PUBLIC_URL and
+#    MONGROVE_LOCAL_ADMIN (k8s/base/configmap.yaml), and narrow the egress NetworkPolicy
+#    (k8s/base/networkpolicy.yaml).
 
 # 3. Apply
 kubectl apply -k deploy/k8s              # Mongrove only
-kubectl apply -k deploy/k8s/with-demo    # plus mongo-ro and mongo-rw
+kubectl apply -k deploy/k8s/with-demo    # demo: plus mongo-ro, mongo-rw and mock sign-in
+
+# 4. Set up the administrator with the setup code from the log (local accounts)
+kubectl -n mongrove logs deploy/mongrove | grep "setup code"
 ```
 
 With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
 `mongo-rw.mongrove.svc:27017`.
 
+### Network policies
+
+They take effect where the cluster's network plugin enforces NetworkPolicies (Calico,
+Cilium, the k3s default, …); elsewhere they are ignored.
+
+- **Mongrove's egress** (`k8s/base/networkpolicy.yaml`, `mongrove-egress`). Mongrove
+  connects to the MongoDB servers, SSH hosts and identity provider its admins configure,
+  and **SmartShell workers run in the same pod and share its network**: whatever Mongrove
+  can reach, code run by a user granted SmartShell can reach too. The default allows DNS,
+  the cluster's pods and any address except the link-local ranges (`169.254.0.0/16`,
+  `fe80::/10`), where cloud metadata services give out the node's credentials. **Narrow
+  it** for production: replace the `ipBlock` and `namespaceSelector` rules with the CIDRs
+  and ports of your MongoDB servers, SSH hosts, OpenID Connect provider and state
+  database.
+- **Demo databases** (`k8s/demo/networkpolicy.yaml`): only Mongrove's pods reach
+  `mongo-ro` and `mongo-rw` (they have no password).
+- **State database** of the `k8s/replicas/` overlay: only Mongrove's pods reach it.
+
 ### Notes
 
+- **Image.** The `Dockerfile` pins its Node base image by digest (Dependabot proposes the
+  new digest every week) and installs the pending Debian security updates when it builds:
+  rebuild and redeploy regularly, under a new version tag.
 - **One replica with the base.** Sessions live in memory and the state in the data
   folder. For more replicas use the `k8s/replicas/` overlay (next section).
 - **WebSockets.** The interface uses one long-lived WebSocket (`/api/ws`): the Ingress must

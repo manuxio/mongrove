@@ -1,9 +1,9 @@
 # Mongrove server mode on Kubernetes (features/server-mode.md, deploy/README.md).
 #   1. Create the secret (see secret.example.yaml)
 #   2. Set the image (base/kustomization.yaml), the host (base/ingress.yaml) and
-#      MONGROVE_PUBLIC_URL / admins / users (base/configmap.yaml)
+#      MONGROVE_PUBLIC_URL / MONGROVE_LOCAL_ADMIN (base/configmap.yaml)
 #   3. kubectl apply -k deploy/k8s             (Mongrove only)
-#      kubectl apply -k deploy/k8s/with-demo   (plus the demo MongoDB servers)
+#      kubectl apply -k deploy/k8s/with-demo   (demo: plus the demo MongoDB servers and the simulated sign-in)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

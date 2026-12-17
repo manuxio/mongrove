@@ -228,3 +228,5 @@ admin protected).
   unknown usernames are locked in memory like real ones; per-address limiting uses the
   socket address, or the last `X-Forwarded-For` hop with `MONGROVE_TRUST_PROXY=true`; QR
   code with `qrcode-generator` (@manuxio)
+- 2026-12-17 — the deployment examples (`deploy/k8s/base`, `deploy/mongrove.env.example`) default
+  to `MONGROVE_AUTH=local` with `MONGROVE_LOCAL_ADMIN: admin` as the placeholder (@manuxio)

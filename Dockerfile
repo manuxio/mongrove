@@ -1,7 +1,12 @@
 # Mongrove server mode (features/server-mode.md). Build: docker build -t mongrove .
-# Run:   docker run -p 8080:8080 -v mongrove-data:/data --env-file deploy/mongrove.env mongrove
+# Run:   docker run -p 127.0.0.1:8080:8080 -v mongrove-data:/data --env-file deploy/mongrove.env mongrove
+#
+# The base image is pinned by digest (reproducible builds, no silent change of the base);
+# Dependabot (.github/dependabot.yml, "docker") opens a pull request when a new digest is
+# published (both FROM lines). Debian 13 (trixie): fewer outdated system packages than
+# bookworm.
 
-FROM node:24-slim AS build
+FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS build
 WORKDIR /app
 # Electron and the test MongoDB binary are dev tools: never downloaded in the image build.
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
@@ -15,7 +20,12 @@ RUN npm run build:server \
  && npm prune --omit=dev --no-audit \
  && npm cache clean --force
 
-FROM node:24-slim AS runtime
+FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS runtime
+# Security fixes of the Debian packages published after the base image was built.
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     MONGROVE_PORT=8080 \
     MONGROVE_DATA_DIR=/data

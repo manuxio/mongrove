@@ -13,6 +13,16 @@ spec:
       maxSurge: 1
   template:
     spec:
+      # Same as the base (a strategic merge keeps it anyway): repeated so that this file
+      # also passes configuration scanners that read it on its own.
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       affinity:
         podAntiAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -24,6 +34,11 @@ spec:
                     app.kubernetes.io/name: mongrove
       containers:
         - name: mongrove
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           # MONGROVE_STATE_MONGODB_URI comes from mongrove-secret (envFrom in the base).
           env:
             - name: MONGROVE_STATE_DATABASE
