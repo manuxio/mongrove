@@ -64,8 +64,9 @@ For the desktop app, build an installer from source ([docs/releasing.md](docs/re
 - [Field autocompletion](features/field-autocompletion.md) from sampled documents
 - [Aggregation editor](features/aggregation-editor.md): reorder, disable and preview each stage
 - [SmartShell](features/smartshell.md), built on mongosh
-- Explain summary and [index suggestions](features/index-suggestions.md)
-- [Charts](features/query-charts.md) on query results
+- [Visual explain](features/visual-explain.md) that flags slow stages, and [index suggestions](features/index-suggestions.md)
+- [Charts](features/query-charts.md) on query and aggregation results, with [auto-refresh](features/auto-refresh.md)
+- Document totals are [counted only when you ask](features/manual-count.md), never on their own
 - [Saved queries](features/saved-queries.md) and [history](features/query-history.md)
 - [Query code](features/query-code-languages.md) for Node.js, Python, PHP, C#, Java, Rust, Go, C and C++
 
@@ -78,7 +79,8 @@ For the desktop app, build an installer from source ([docs/releasing.md](docs/re
 
 **Administration**
 
-- [Indexes](features/indexes.md) with usage statistics
+- [Indexes](features/indexes.md) with usage statistics and builds in progress
+- [Database and collection statistics](features/database-statistics.md) and [schema analysis](features/schema-analysis.md) on a sample
 - Create, rename and drop [databases and collections](features/database-management.md); validation rules
 - [Server status](features/server-status.md) and running operations, [profiler](features/profiler.md)
 - MongoDB [users and roles](features/users-and-roles.md)
@@ -86,7 +88,8 @@ For the desktop app, build an installer from source ([docs/releasing.md](docs/re
 
 **Connections**
 
-- Direct, replica set or URI; SCRAM authentication, TLS, SSH tunnels
+- Direct, replica set or URI; TLS; SSH tunnels with [host key verification](features/ssh-host-keys.md)
+- SCRAM, X.509, LDAP, Kerberos, AWS IAM and OIDC [authentication](features/auth-mechanisms.md)
 - [Import](features/connection-import-export.md) of connection lists, including from Studio 3T
 - Environment label, colour and warning bar per connection
 - Read-only by default, unlocked one tab at a time
@@ -126,7 +129,9 @@ OAuth needs HTTPS. Personal tokens and the configuration for other clients are i
   reachable from it should use a MongoDB user with only the roles needed.
 - Back up the data folder together with `MONGROVE_SECRET_KEY`. Without the key the stored
   connection passwords can't be read.
-- Server mode runs as a single replica: sessions and running operations are in memory.
+- Server mode runs as one replica by default. For more, keep its state in a MongoDB
+  database and turn on sticky sessions at the ingress: see
+  [features/server-replicas.md](features/server-replicas.md).
 - It only speaks MongoDB.
 
 ## Development
