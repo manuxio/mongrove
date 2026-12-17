@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer, type AddressInfo, type Server, type Socket } from 'node:net'
 import { Client, type ConnectConfig } from 'ssh2'
 import type { HostPort } from '@shared/types/connection'
+import { SSH_HOST_KEY_ERROR_CODES, type SshHostKeyInfo } from '@shared/types/ssh-host-keys'
 
 export const SSH_ERROR_CODES = {
   authFailed: 'errors:ssh.authFailed',
@@ -11,6 +13,8 @@ export const SSH_ERROR_CODES = {
   timeout: 'errors:ssh.timeout',
   forwardFailed: 'errors:ssh.forwardFailed',
   closed: 'errors:ssh.closed',
+  hostKeyUnknown: SSH_HOST_KEY_ERROR_CODES.unknown,
+  hostKeyMismatch: SSH_HOST_KEY_ERROR_CODES.mismatch,
   unknown: 'errors:ssh.unknown'
 } as const
 
@@ -22,10 +26,39 @@ export class SshTunnelError extends Error {
 
   constructor(
     readonly code: SshErrorCode,
-    message: string
+    message: string,
+    /** With `hostKeyUnknown` / `hostKeyMismatch`: the key the SSH host presented. */
+    readonly hostKey?: SshHostKeyInfo
   ) {
     super(message)
   }
+}
+
+/** The key an SSH server presented during the handshake. */
+export interface PresentedHostKey {
+  keyType: string
+  /** `SHA256:<unpadded base64>`, as OpenSSH prints it. */
+  fingerprint: string
+}
+
+/**
+ * Decides whether a presented host key is accepted: `null` accepts it, an error refuses the
+ * connection with that error (features/ssh-host-keys.md).
+ */
+export type HostKeyVerifier = (key: PresentedHostKey) => SshTunnelError | null
+
+/** Type and SHA-256 fingerprint of a raw SSH public key blob (wire format). */
+export function describeHostKey(key: Buffer): PresentedHostKey {
+  let keyType = 'unknown'
+  if (key.length >= 4) {
+    const length = key.readUInt32BE(0)
+    if (length > 0 && length <= 64 && key.length >= 4 + length) {
+      const type = key.toString('latin1', 4, 4 + length)
+      if (/^[\x21-\x7e]+$/.test(type)) keyType = type
+    }
+  }
+  const digest = createHash('sha256').update(key).digest('base64').replace(/=+$/, '')
+  return { keyType, fingerprint: `SHA256:${digest}` }
 }
 
 export interface SshTunnelOptions {
@@ -44,6 +77,11 @@ export interface SshTunnelOptions {
   keepaliveIntervalMs?: number
   /** Reads the private key file (injectable for tests). */
   readKey?: (path: string) => Promise<Buffer>
+  /**
+   * Checks the SSH server's host key before authenticating. Missing: every key is accepted
+   * (tests of the tunnel itself only; the connection manager always passes one).
+   */
+  verifyHostKey?: HostKeyVerifier
 }
 
 export interface SshTunnel {
@@ -90,7 +128,10 @@ export function mapSshError(error: unknown): SshTunnelError {
   return new SshTunnelError(SSH_ERROR_CODES.unknown, message)
 }
 
-async function connectConfig(options: SshTunnelOptions): Promise<ConnectConfig> {
+async function connectConfig(
+  options: SshTunnelOptions,
+  onHostKeyRejected: (error: SshTunnelError) => void
+): Promise<ConnectConfig> {
   const config: ConnectConfig = {
     host: options.host,
     port: options.port,
@@ -100,6 +141,21 @@ async function connectConfig(options: SshTunnelOptions): Promise<ConnectConfig> 
     keepaliveCountMax: 3,
     // Never fall back to interactive prompts or agents: only the configured method.
     tryKeyboard: false
+  }
+  const verify = options.verifyHostKey
+  if (verify) {
+    // Without `hostHash`, ssh2 passes the raw key blob. Runs before authentication, so no
+    // credential is sent to a host whose key is refused.
+    config.hostVerifier = (key: Buffer): boolean => {
+      let rejection: SshTunnelError | null
+      try {
+        rejection = verify(describeHostKey(key))
+      } catch (error) {
+        rejection = mapSshError(error)
+      }
+      if (rejection) onHostKeyRejected(rejection)
+      return rejection === null
+    }
   }
   if (options.auth === 'password') {
     config.password = options.password ?? ''
@@ -128,14 +184,18 @@ async function connectConfig(options: SshTunnelOptions): Promise<ConnectConfig> 
  * every accepted socket to `target` through the SSH server (`direct-tcpip`).
  */
 export async function openSshTunnel(options: SshTunnelOptions): Promise<SshTunnel> {
-  const config = await connectConfig(options)
+  let hostKeyRejection: SshTunnelError | undefined
+  const config = await connectConfig(options, (error) => {
+    hostKeyRejection = error
+  })
   const client = new Client()
 
   await new Promise<void>((resolve, reject) => {
     const onError = (error: unknown): void => {
       client.removeListener('ready', onReady)
       client.end()
-      reject(mapSshError(error))
+      // A refused host key surfaces as a generic handshake error: report why.
+      reject(hostKeyRejection ?? mapSshError(error))
     }
     const onReady = (): void => {
       client.removeListener('error', onError)

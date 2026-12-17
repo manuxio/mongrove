@@ -3,6 +3,8 @@ import { useShallow } from 'zustand/react/shallow'
 import type { ConnectionStatus, SavedConnection } from '@shared/types/connection'
 import { normalizeSavedConnection } from '@shared/connections/appearance'
 import { IPC_ERROR_CODES, isIpcError } from '@shared/types/ipc'
+import { hostKeyOf } from '@shared/types/ssh-host-keys'
+import { requestHostKeyTrust } from './host-keys/host-key-prompt'
 
 export interface ConnectionsState {
   /** Saved connections, in the order main returns them. */
@@ -85,6 +87,23 @@ function errorStatus(id: string, error: unknown): ConnectionStatus {
   }
 }
 
+/**
+ * Runs a connect attempt; when it fails on an unknown or changed SSH host key, shows the key
+ * (features/ssh-host-keys.md): `onPrompt` applies the failed status meanwhile; once the
+ * user trusted the key, the attempt runs once more.
+ */
+async function withHostKeyTrust(
+  attempt: () => Promise<ConnectionStatus>,
+  onPrompt: (status: ConnectionStatus) => void
+): Promise<ConnectionStatus> {
+  const status = await attempt()
+  const key = hostKeyOf(status.error)
+  if (!key) return status
+  onPrompt(status)
+  if (!(await requestHostKeyTrust(key, 'connect'))) return status
+  return attempt()
+}
+
 let initPromise: Promise<void> | null = null
 
 export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
@@ -137,9 +156,14 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
   connect: async (id, options) => {
     const current = get().statuses[id]
     if (isOpenState(current)) return
-    set((state) => withStatus(state, { connectionId: id, state: 'connecting' }))
     try {
-      const status = await window.api.connections.connect(id)
+      const status = await withHostKeyTrust(
+        () => {
+          set((state) => withStatus(state, { connectionId: id, state: 'connecting' }))
+          return window.api.connections.connect(id)
+        },
+        (failed) => set((state) => withStatus(state, failed))
+      )
       set((state) => withStatus(state, status))
       if (status.state === 'connected' && !options?.silent) {
         connectedListeners.forEach((listener) => listener(id))
@@ -153,9 +177,14 @@ export const useConnectionsStore = create<ConnectionsState>()((set, get) => ({
     const current = get().statuses[id]
     if (current?.state === 'connecting') return
     const wasOpen = current?.state === 'connected'
-    if (!wasOpen) set((state) => withStatus(state, { connectionId: id, state: 'connecting' }))
     try {
-      const status = await window.api.connections.reconnect(id)
+      const status = await withHostKeyTrust(
+        () => {
+          if (!wasOpen) set((state) => withStatus(state, { connectionId: id, state: 'connecting' }))
+          return window.api.connections.reconnect(id)
+        },
+        (failed) => set((state) => withStatus(state, failed))
+      )
       set((state) => withStatus(state, status))
       if (!wasOpen && status.state === 'connected') {
         connectedListeners.forEach((listener) => listener(id))

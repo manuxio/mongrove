@@ -3,6 +3,7 @@ import { SessionEndedNotice } from '../features/account/SessionEndedNotice'
 import { AdminDialog } from '../features/admin/AdminDialog'
 import { PasteDialogHost } from '../features/documents/paste/PasteDialogHost'
 import { ConnectionManager } from '../features/connections/ConnectionManager'
+import { HostKeyDialog } from '../features/connections/host-keys/HostKeyDialog'
 import { McpConfirmDialog } from '../features/mcp/McpConfirmDialog'
 import { McpUserDialog } from '../features/mcp/McpUserDialog'
 import { McpApprovalDialog } from '../features/mcp/desktop/McpApprovalDialog'
@@ -23,6 +24,7 @@ export function App(): React.JSX.Element {
       <AppShell theme={theme} />
       <ConnectionManager />
       <RestoreTabsDialog />
+      <HostKeyDialog />
       <SettingsDialog />
       <AdminDialog />
       <McpUserDialog />

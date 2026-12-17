@@ -35,6 +35,11 @@ import type {
   ImportPreview,
   ConnectionImportPreviewRequest
 } from './types/connection-transfer'
+import type {
+  RemoveHostKeyRequest,
+  TrustHostKeyRequest,
+  TrustedHostKey
+} from './types/ssh-host-keys'
 import type { CollectionRef, DatabaseContents, DatabaseInfo, IndexInfo } from './types/explorer'
 import type { SchemaSample, SchemaSampleRequest } from './types/schema-sample'
 import type {
@@ -322,6 +327,13 @@ export const IPC = {
     /** "Reconnect now" on a lost or failed connection (features/error-states.md). */
     reconnect: 'connections:reconnect',
     statuses: 'connections:statuses'
+  },
+  /** Trusted SSH host keys (features/ssh-host-keys.md). */
+  sshHostKeys: {
+    list: 'sshHostKeys:list',
+    /** Trusts (or, with `replace`, replaces) a key the host presented in a failed attempt. */
+    trust: 'sshHostKeys:trust',
+    remove: 'sshHostKeys:remove'
   },
   /** Connection import and export (features/connection-import-export.md). */
   connectionTransfer: {
@@ -682,6 +694,11 @@ export interface InvokeContract {
   [IPC.connections.reconnect]: { request: ConnectionIdRequest; response: ConnectionStatus }
   [IPC.connections.statuses]: { request: void; response: ConnectionStatus[] }
 
+  [IPC.sshHostKeys.list]: { request: void; response: TrustedHostKey[] }
+  [IPC.sshHostKeys.trust]: { request: TrustHostKeyRequest; response: TrustedHostKey }
+  /** Resolves whether a key was removed. */
+  [IPC.sshHostKeys.remove]: { request: RemoveHostKeyRequest; response: boolean }
+
   [IPC.connectionTransfer.openImportFile]: {
     request: ImportOpenFileRequest
     response: ImportPreview | null
@@ -1003,6 +1020,12 @@ export interface MongroveApi {
     statuses(): Promise<ConnectionStatus[]>
     onChanged(callback: (connections: SavedConnection[]) => void): Unsubscribe
     onStatus(callback: (status: ConnectionStatus) => void): Unsubscribe
+  }
+  /** Trusting and removing keys: server mode, global admins only. */
+  sshHostKeys: {
+    list(): Promise<TrustedHostKey[]>
+    trust(request: TrustHostKeyRequest): Promise<TrustedHostKey>
+    remove(request: RemoveHostKeyRequest): Promise<boolean>
   }
   /** Users who can manage connections only (server mode: global admins). */
   connectionTransfer: {
