@@ -189,7 +189,12 @@ Context menu of the tree and table views and of the editor:
     compare equal, field order matters.
 - **Commit** sends every changed document in one request; each is replaced on its own (not
   a transaction). Documents that fail stay pending with their error shown on their root
-  row; the others are cleared. A summary says how many were saved.
+  row; the others are cleared. A summary in the toolbar says how many were saved. When
+  everything was saved (*1 document saved*) it disappears after 2.5 seconds (like the
+  other "saved" notices) or as soon as another write starts (Add, Edit, Delete, Update… /
+  Delete… by query). A partial outcome (*1 saved, 1 not saved*) stays while documents are
+  still pending; it disappears with the next inline edit, *Discard*, or when no pending
+  document is left.
 - An edited document equal to its original (same bytes) is not written.
 - Pending changes are kept per tab in memory only (not in the session file). Closing a tab
   with pending changes asks *Commit / Discard / Cancel*. Closing or reloading the whole
@@ -280,3 +285,4 @@ translated.
 - 2026-12-16 — closing, reloading or quitting a window with uncommitted changes asks first (@manuxio)
 - 2026-12-16 — moving a tab with uncommitted changes to another window asks to commit or discard them first (@manuxio)
 - 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)
+- 2026-12-17 — the *N documents saved* summary of a commit no longer stays forever: it disappears after 2.5 seconds or at the next write (@manuxio)

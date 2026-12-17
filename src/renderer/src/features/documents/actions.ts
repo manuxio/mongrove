@@ -150,8 +150,22 @@ export function addFieldAfter(
 export function dropPending(tabId: string, keys: readonly string[]): void {
   updateDocumentsTab(tabId, (s) => {
     const pending = removePending(s.pending, keys)
-    return pending === s.pending ? s : { ...s, pending }
+    if (pending === s.pending) return s
+    // No pending document left: the outcome of the last commit is old news.
+    return { ...s, pending, lastCommit: pending.documents.length === 0 ? null : s.lastCommit }
   })
+}
+
+/**
+ * Hides the outcome of the last commit (*1 document saved*): after a while, or when another
+ * operation starts. With `only`, it is hidden only if it is still that outcome.
+ */
+export function clearLastCommit(tabId: string, only?: CommitSummary): void {
+  updateDocumentsTab(tabId, (s) =>
+    s.lastCommit === null || (only !== undefined && s.lastCommit !== only)
+      ? s
+      : { ...s, lastCommit: null }
+  )
 }
 
 export function discardPending(tabId: string): void {
