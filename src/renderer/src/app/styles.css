@@ -203,7 +203,10 @@
  *            it is one gradient with no seams; clicks go through it. --tint-strength is
  *            the layer's opacity at its strongest point (the top-left corner); every
  *            other stop is weaker, so the readability cap holds everywhere. Stops follow
- *            an ease-out curve, so there are no hard edges.
+ *            an ease-out curve, so there are no hard edges. The layer colour is
+ *            --tint-layer (the colour at its highest chroma, see tint.ts); the light theme
+ *            multiplies it over the window (a light tint of the hue, dark text stays
+ *            dark), the dark theme blends it normally.
  */
 :root,
 [data-workspace-color] {
@@ -222,15 +225,17 @@
 
 [data-workspace-color='tint'] {
   --tint-strength: var(--tint-strength-light, 0%);
+  --mg-ws-tint-blend: multiply;
+  --mg-ws-tint: var(--tint-layer, var(--tint));
   /* One gradient for the whole window, from its top-left corner (see the header). */
   --mg-ws-tint-layer: radial-gradient(
     ellipse 95% 140% at 0% 0%,
-    color-mix(in srgb, var(--tint) var(--tint-strength), transparent) 0%,
-    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.84), transparent) 10%,
-    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.6), transparent) 22%,
-    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.36), transparent) 36%,
-    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.17), transparent) 50%,
-    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.06), transparent) 62%,
+    color-mix(in srgb, var(--mg-ws-tint) var(--tint-strength), transparent) 0%,
+    color-mix(in srgb, var(--mg-ws-tint) calc(var(--tint-strength) * 0.84), transparent) 10%,
+    color-mix(in srgb, var(--mg-ws-tint) calc(var(--tint-strength) * 0.6), transparent) 22%,
+    color-mix(in srgb, var(--mg-ws-tint) calc(var(--tint-strength) * 0.36), transparent) 36%,
+    color-mix(in srgb, var(--mg-ws-tint) calc(var(--tint-strength) * 0.17), transparent) 50%,
+    color-mix(in srgb, var(--mg-ws-tint) calc(var(--tint-strength) * 0.06), transparent) 62%,
     transparent 74%
   );
 }
@@ -238,6 +243,7 @@
 .dark[data-workspace-color='tint'],
 .dark [data-workspace-color='tint'] {
   --tint-strength: var(--tint-strength-dark, 0%);
+  --mg-ws-tint-blend: normal;
 }
 
 /* The chrome itself stays neutral; the tint is the layer below. */
@@ -287,6 +293,7 @@
   z-index: 50;
   pointer-events: none;
   background-image: var(--mg-ws-tint-layer);
+  mix-blend-mode: var(--mg-ws-tint-blend, normal);
 }
 
 /*

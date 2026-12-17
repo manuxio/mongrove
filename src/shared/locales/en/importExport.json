@@ -195,7 +195,6 @@
     "keysHint": "Comma-separated, e.g. _id or email, tenant",
     "dropWarning": "{namespace} will be dropped before the import: its documents and indexes are lost.",
     "dropConfirm": "I understand that the collection is dropped",
-    "typeToConfirm": "Type {name} to confirm",
     "onError": "On error",
     "continue": "Continue",
     "stop": "Stop at the first error",

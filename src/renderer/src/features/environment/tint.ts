@@ -1,33 +1,49 @@
 /**
  * Workspace colour (PROJECT.md §13). With the `tint` style one see-through gradient layer
- * covers the whole window; at its strongest point it is the connection colour at
+ * covers the whole window; at its strongest point it is the layer colour at
  * `--tint-strength` opacity (see app/styles.css; every other stop is more transparent).
- * The layer tints text and background alike, so this module composites both to cap the
- * connection's strength so that every text colour stays at >= 4.5:1 on the chrome and on
- * the tab content, in both themes, and builds the CSS variables shared by the real
- * workspace and the preview in the connection manager.
+ *
+ * The layer colour is the connection colour made vivid: the same hue and lightness at the
+ * highest chroma sRGB allows (`vividTint`), so close hues (red and orange) stay apart even
+ * when the tint is faint. In the light theme the layer is blended with `multiply`: what
+ * shows is a light version of the hue (white multiplied towards it), and dark text stays
+ * dark instead of being washed out, so the tint can be stronger at the same contrast. The
+ * dark theme blends normally (multiplying a dark surface would hide the tint).
+ *
+ * The layer tints text and background alike, so this module composites both, as the
+ * browser does, to cap the connection's strength so that every text colour stays at
+ * >= 4.5:1 on the chrome and on the tab content, in both themes, and builds the CSS
+ * variables shared by the real workspace and the preview in the connection manager.
  */
 import type { WorkspaceColorStyle } from '@shared/types/connection'
 
 /** Minimum contrast for normal text (WCAG 2.x AA). */
 export const MIN_CONTRAST = 4.5
 
+/** How the tint layer is composited (CSS `mix-blend-mode` of the layer). */
+export type TintBlend = 'normal' | 'multiply'
+
 /**
- * Theme backgrounds under the layer (chrome panel, tab content surface) and the text
- * colours drawn on them (app/styles.css).
+ * Theme backgrounds under the layer (chrome panel, tab content surface), the text colours
+ * drawn on them (app/styles.css) and the layer's blend mode.
  */
 export const CHROME_THEMES = {
   light: {
     panel: '#fafbfb',
     surface: '#ffffff',
-    texts: ['#1b1f23', '#57606a', '#b42318', '#8a5000', '#1a7346']
+    texts: ['#1b1f23', '#57606a', '#b42318', '#8a5000', '#1a7346'],
+    blend: 'multiply'
   },
   dark: {
     panel: '#14181b',
     surface: '#111417',
-    texts: ['#e6e9ec', '#9aa4ae', '#ff7066', '#f0b45b', '#4cc38a']
+    texts: ['#e6e9ec', '#9aa4ae', '#ff7066', '#f0b45b', '#4cc38a'],
+    blend: 'normal'
   }
-} as const
+} as const satisfies Record<
+  string,
+  { panel: string; surface: string; texts: readonly string[]; blend: TintBlend }
+>
 
 export type ChromeTheme = keyof typeof CHROME_THEMES
 
@@ -86,6 +102,63 @@ export function overlay(tint: Rgb, alpha: number, base: Rgb): Rgb {
   return [0, 1, 2].map((i) => tint[i]! * alpha + base[i]! * (1 - alpha)) as Rgb
 }
 
+/**
+ * `tint` at `alpha` blended with `mix-blend-mode: multiply` over an opaque `base`:
+ * `(1 - alpha) * base + alpha * base * tint`, per channel.
+ */
+export function multiplyOverlay(tint: Rgb, alpha: number, base: Rgb): Rgb {
+  return [0, 1, 2].map((i) => base[i]! * (1 - alpha + alpha * tint[i]!)) as Rgb
+}
+
+function composite(blend: TintBlend, tint: Rgb, alpha: number, base: Rgb): Rgb {
+  return blend === 'multiply' ? multiplyOverlay(tint, alpha, base) : overlay(tint, alpha, base)
+}
+
+function inGamut(lab: Rgb): boolean {
+  const [L, a, b] = lab
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  const linear = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
+  ]
+  return linear.every((v) => v >= -1e-6 && v <= 1 + 1e-6)
+}
+
+const toHex = (rgb: Rgb): string =>
+  '#' +
+  rgb
+    .map((v) =>
+      Math.round(Math.min(1, Math.max(0, v)) * 255)
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')
+
+/**
+ * The colour of the tint layer: `hex` with the same OKLab hue and lightness at the highest
+ * chroma inside sRGB (never less than its own). Already vivid colours are unchanged; greys
+ * stay grey. Null for an invalid colour.
+ */
+export function vividTint(hex: string): string | null {
+  const rgb = parseHex(hex)
+  if (!rgb) return null
+  const [L, a, b] = srgbToOklab(rgb)
+  const chroma = Math.hypot(a, b)
+  if (chroma < 1e-4) return toHex(rgb)
+  const at = (c: number): Rgb => [L, (a / chroma) * c, (b / chroma) * c]
+  let low = chroma
+  let high = 0.5
+  for (let i = 0; i < 32; i++) {
+    const mid = (low + high) / 2
+    if (inGamut(at(mid))) low = mid
+    else high = mid
+  }
+  return toHex(oklabToSrgb(at(low)))
+}
+
 export function relativeLuminance([r, g, b]: Rgb): number {
   return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
 }
@@ -98,13 +171,15 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
 
 /**
  * Lowest contrast between the theme's text colours and its backgrounds (panel, surface),
- * both under the tint layer at `strength` opacity.
+ * both under the tint layer (the vivid colour of `tintHex`, blended as the theme does) at
+ * `strength` opacity.
  */
 export function minChromeContrast(tintHex: string, strength: number, theme: ChromeTheme): number {
-  const tint = parseHex(tintHex)
-  const { panel, surface, texts } = CHROME_THEMES[theme]
+  const vivid = vividTint(tintHex)
+  const tint = vivid === null ? null : parseHex(vivid)
+  const { panel, surface, texts, blend } = CHROME_THEMES[theme]
   if (!tint) return 0
-  const tinted = (hex: string): Rgb => overlay(tint, strength, parseHex(hex) ?? [0, 0, 0])
+  const tinted = (hex: string): Rgb => composite(blend, tint, strength, parseHex(hex) ?? [0, 0, 0])
   return Math.min(
     ...[panel, surface].flatMap((bg) =>
       texts.map((text) => contrastRatio(tinted(text), tinted(bg)))
@@ -125,9 +200,9 @@ export function maxSafeStrength(tintHex: string, theme: ChromeTheme, upToPercent
 
 /**
  * The strength (0..1) to use for a colour in each theme: the requested percentage, lowered
- * when that theme would drop below 4.5:1. Zero for an invalid colour. The light theme has
- * less headroom (its darkest muted/status texts start at 5.65:1 on the plain chrome, the
- * dark theme's at 6.60:1), so it is capped lower.
+ * when that theme would drop below 4.5:1. Zero for an invalid colour. Red is capped the
+ * most in the light theme: the danger text is red too, and multiplying by red darkens its
+ * background more than the text.
  */
 export function tintStrengthsFor(
   tintHex: string,
@@ -157,6 +232,7 @@ export function workspaceColorVars(
     style === 'tint' ? tintStrengthsFor(color, strengthPercent) : { light: 0, dark: 0 }
   return {
     '--tint': color,
+    '--tint-layer': vividTint(color) ?? color,
     '--tint-strength-light': percent(strengths.light),
     '--tint-strength-dark': percent(strengths.dark)
   }

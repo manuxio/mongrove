@@ -102,6 +102,7 @@ Rules:
 | `Field`, `FieldHint`, `FieldError` | label above, hint and error below; gives the control its `id`, `aria-describedby` and a `labelId` for controls that need `aria-labelledby`. |
 | `Input`, `Textarea`, `fieldClass` | the `.mg-field` look (height, border, focus ring, invalid state). |
 | `TextField` | `Field` + `Input`. |
+| `TypedConfirmationField` | every typed confirmation (drop, rename over an existing collection, import with drop, bulk changes, `ConfirmDialog`'s `typedConfirmation`): the translated instruction "Type this to confirm:", then the text to type in a selectable code-styled chip (monospaced, bordered, `bg-surface-muted`), outside the sentence, then a monospaced field named by both (`aria-labelledby`). |
 | `Select`, `NativeSelect` | native select with the field look and a themed chevron. |
 | `SearchField` | search input with magnifier and optional `Kbd`. |
 | `SegmentedControl` | control height, natural width (never stretched), `sm`/`md`. |
@@ -123,7 +124,9 @@ No new keys. Italian leftovers translated: *Read preference* → *Preferenza di 
 
 ## Safety
 
-No change to what needs confirmation. The destructive confirm button keeps the solid red,
+No change to what needs confirmation. The text to type is set apart from the instruction,
+so a name that looks like words (`to`, `delete me`) is never read as part of the sentence;
+it can be selected and copied from the chip. The destructive confirm button keeps the solid red,
 the action that opens the confirmation (Delete…) is a red ghost button, Stop is a red
 outline.
 
@@ -148,16 +151,6 @@ Existing unit tests cover the tokens mirrored in `tint.ts` (contrast of every ch
 the tinted chrome). The visual result was checked with screenshots of every main screen in
 both themes.
 
-## Open questions
-
-- In the light theme a red and an orange workspace tint look almost the same: the tint is
-  capped at 15–21 % to keep every text at 4.5:1 (see
-  `connections-and-querying.md`). A stronger but lighter tint (the colour's hue at the
-  chrome's lightness) would keep the contrast; it changes that feature's spec, so it is left
-  for a decision.
-- The typed confirmation value is not yet set apart from its label (it is part of a
-  translated sentence).
-
 ## Changelog
 
 - 2026-12-15 — first version: design tokens, base components and the rules above; every
@@ -165,3 +158,8 @@ both themes.
 - 2026-12-16 — density tokens (`h-row`, `py-row-y`, switched by `data-density`) and the
   `text-code` token; virtualized rows use `rowHeight()` (`app/density.ts`)
 - 2026-12-16 — `EmptyState` `warning` tone and rich messages, `StatusDot` `lost` state, `WifiOffIcon` (features/error-states.md) (@mongrove-maintainers)
+- 2026-12-17 — workspace tint: vivid layer colour, multiplied in the light theme, so red and
+  orange are told apart (see `connections-and-querying.md`); `TypedConfirmationField` shows
+  the text to type in a code-styled chip outside the translated sentence (keys
+  `ui:confirm.typeLabel`; `ui:confirm.typeToConfirm`, `databaseAdmin:drop.typeToConfirm` and
+  `importExport:import.typeToConfirm` removed) (@manuxio)

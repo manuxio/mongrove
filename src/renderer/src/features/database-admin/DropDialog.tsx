@@ -4,7 +4,7 @@ import type { CollectionRef } from '@shared/types/explorer'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { InlineStatus } from '../../components/ui/InlineStatus'
-import { TextField } from '../../components/ui/TextField'
+import { TypedConfirmationField } from '../../components/ui/TypedConfirmationField'
 import { useSavedConnection } from '../connections/store'
 import { useTypedConfirmation } from './access'
 import {
@@ -110,14 +110,11 @@ export function DropDialog({
         <p className="break-words">{message}</p>
         <p className="break-words text-fg-muted">{t('drop.tabsNote')}</p>
         {typed && (
-          <TextField
-            label={t('drop.typeToConfirm', { name })}
+          <TypedConfirmationField
+            expected={name}
             value={confirmName}
-            onChange={(e) => setConfirmName(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
+            onChange={setConfirmName}
             autoFocus
-            mono
           />
         )}
         {failure && (

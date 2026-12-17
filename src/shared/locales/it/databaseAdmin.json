@@ -49,7 +49,6 @@
     "collectionMessage": "La collection {namespace} verrà eliminata con i suoi documenti e i suoi indici. L'operazione non si può annullare.",
     "viewMessage": "La vista {namespace} verrà eliminata. La collection di origine non cambia.",
     "tabsNote": "Le schede di query aperte su di essa verranno chiuse e le loro modifiche non salvate scartate.",
-    "typeToConfirm": "Digita {name} per confermare",
     "confirm": "Elimina"
   },
   "rename": {

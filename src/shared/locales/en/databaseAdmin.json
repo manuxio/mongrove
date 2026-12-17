@@ -49,7 +49,6 @@
     "collectionMessage": "The collection {namespace}, its documents and its indexes will be deleted. This cannot be undone.",
     "viewMessage": "The view {namespace} will be deleted. Its source collection is not changed.",
     "tabsNote": "Open query tabs on it will be closed, and their unsaved changes discarded.",
-    "typeToConfirm": "Type {name} to confirm",
     "confirm": "Drop"
   },
   "rename": {

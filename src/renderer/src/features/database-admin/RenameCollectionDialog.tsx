@@ -7,6 +7,7 @@ import { Dialog } from '../../components/ui/Dialog'
 import { InlineStatus } from '../../components/ui/InlineStatus'
 import { Switch } from '../../components/ui/Switch'
 import { TextField } from '../../components/ui/TextField'
+import { TypedConfirmationField } from '../../components/ui/TypedConfirmationField'
 import { useTypedConfirmation } from './access'
 import { closeTabsWhere, refreshDatabase, retargetTabs, sameCollection } from './after-change'
 import { useAdminErrorText } from './errors'
@@ -100,13 +101,10 @@ export function RenameCollectionDialog({
           description={t('rename.dropTargetHint')}
         />
         {dropTarget && typed && (
-          <TextField
-            label={t('drop.typeToConfirm', { name: newName })}
+          <TypedConfirmationField
+            expected={newName}
             value={confirmName}
-            onChange={(e) => setConfirmName(e.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            mono
+            onChange={setConfirmName}
           />
         )}
         <p className="break-words text-fg-muted">{t('rename.tabsNote')}</p>
