@@ -47,12 +47,14 @@ cp deploy/mongrove.env.example deploy/mongrove.env
 docker compose -f deploy/docker-compose.yml up --build
 ```
 
-Open <http://localhost:8080>, sign in as **alice**, and add `mongo-ro:27017` and
-`mongo-rw:27017` under **Administration**.
+Read the setup code with `docker compose -f deploy/docker-compose.yml logs mongrove`, open
+<http://localhost:8080/auth/login>, set up the administrator (`admin`, with a password and
+an authenticator app), and add `mongo-ro:27017` and `mongo-rw:27017` under
+**Administration**.
 
-The demo uses `MONGROVE_AUTH=mock`, where anyone can sign in as anyone. For anything else
-use `oidc` or `local`: see [deploy/README.md](deploy/README.md), which also covers
-Kubernetes and the settings for Keycloak, Entra ID, Okta, Auth0 and Google.
+The demo uses local accounts (`MONGROVE_AUTH=local`) and listens on this computer only. See
+[deploy/README.md](deploy/README.md) for the simulated sign-in of quick demos, OpenID
+Connect (Keycloak, Entra ID, Okta, Auth0, Google) and Kubernetes.
 
 For the desktop app, build an installer from source ([docs/releasing.md](docs/releasing.md)).
 

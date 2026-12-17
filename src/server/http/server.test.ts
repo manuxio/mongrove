@@ -377,3 +377,95 @@ describe('WebSocket', () => {
     d.close()
   })
 })
+
+describe('HTTPS deployment', () => {
+  const PUBLIC = 'https://mongrove.example.com'
+  let secure: TestApp
+  let secureServer: RunningServer
+
+  beforeAll(async () => {
+    secure = await createTestApp({
+      publicUrl: PUBLIC,
+      publicOrigin: PUBLIC,
+      allowedOrigins: new Set([PUBLIC]),
+      cookieSecure: true
+    })
+    const web = secure.app.config.staticDir
+    await mkdir(web, { recursive: true })
+    await writeFile(join(web, 'index.html'), '<!doctype html><title>Mongrove</title>')
+    secureServer = await startHttpServer(secure.app, 0, { log: () => undefined })
+  })
+
+  afterAll(async () => {
+    await secureServer.close()
+    await secure.cleanup()
+  })
+
+  function sendSecure(
+    method: string,
+    path: string,
+    options: { headers?: Record<string, string>; body?: string } = {}
+  ): Promise<Response> {
+    return new Promise((resolve, reject) => {
+      const req = httpRequest(
+        {
+          host: '127.0.0.1',
+          port: secureServer.port,
+          method,
+          path,
+          headers: options.headers ?? {}
+        },
+        (res) => {
+          const chunks: Buffer[] = []
+          res.on('data', (chunk: Buffer) => chunks.push(chunk))
+          res.on('end', () =>
+            resolve({
+              status: res.statusCode ?? 0,
+              headers: res.headers,
+              body: Buffer.concat(chunks).toString('utf8')
+            })
+          )
+        }
+      )
+      req.on('error', reject)
+      req.end(options.body)
+    })
+  }
+
+  it('sends HSTS over HTTPS only', async () => {
+    expect((await sendSecure('GET', '/healthz')).headers['strict-transport-security']).toBe(
+      'max-age=31536000'
+    )
+    expect((await send('GET', '/healthz')).headers['strict-transport-security']).toBeUndefined()
+  })
+
+  it('uses a __Host- session cookie and ignores the plain one', async () => {
+    const res = await sendSecure('POST', `/auth/login?returnTo=${encodeURIComponent('/db/x')}`, {
+      headers: { origin: PUBLIC, 'content-type': 'application/x-www-form-urlencoded' },
+      body: 'sub=bob'
+    })
+    expect(res.status).toBe(303)
+    expect(res.headers.location).toBe('/db/x')
+    const cookie = res.headers['set-cookie']?.[0] ?? ''
+    expect(cookie).toMatch(
+      /^__Host-mongrove_sid=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/
+    )
+    const id = (cookie.split(';')[0] ?? '').split('=')[1] ?? ''
+    const signedIn = await sendSecure('GET', '/', {
+      headers: { cookie: `__Host-mongrove_sid=${id}` }
+    })
+    expect(signedIn.status).toBe(200)
+    const plain = await sendSecure('GET', '/', { headers: { cookie: `mongrove_sid=${id}` } })
+    expect(plain.status).toBe(302)
+  })
+
+  it('never redirects to another origin after sign-in', async () => {
+    for (const target of ['/\t/evil.example', '//evil.example', '/\\evil.example']) {
+      const res = await sendSecure('POST', `/auth/login?returnTo=${encodeURIComponent(target)}`, {
+        headers: { origin: PUBLIC, 'content-type': 'application/x-www-form-urlencoded' },
+        body: 'sub=bob'
+      })
+      expect(res.headers.location, JSON.stringify(target)).toBe('/')
+    }
+  })
+})

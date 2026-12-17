@@ -19,7 +19,8 @@ import {
   OIDC_ENVIRONMENTS,
   isPasswordMechanism,
   normalizeAuth,
-  usesPassword
+  usesPassword,
+  usesSessionToken
 } from './auth-mechanisms'
 
 /** Error codes (namespace `errors`) returned by `parseConnectionUri`. */
@@ -31,7 +32,8 @@ export const URI_ERROR_CODES = {
   srvHost: 'errors:uri.srvHost',
   invalidEncoding: 'errors:uri.invalidEncoding',
   invalidOption: 'errors:uri.invalidOption',
-  unsupportedAuthMechanism: 'errors:uri.unsupportedAuthMechanism'
+  unsupportedAuthMechanism: 'errors:uri.unsupportedAuthMechanism',
+  unsupportedOption: 'errors:uri.unsupportedOption'
 } as const
 
 export type UriErrorCode = (typeof URI_ERROR_CODES)[keyof typeof URI_ERROR_CODES]
@@ -40,13 +42,74 @@ export type ParsedUriConfig = Omit<ConnectionConfig, 'id' | 'name' | 'createdAt'
 
 export type ParseUriResult =
   | { ok: true; config: ParsedUriConfig; secrets: ConnectionSecrets }
-  | { ok: false; code: UriErrorCode }
+  /** `detail`: the offending option names (data, not translated), for `unsupportedOption`. */
+  | { ok: false; code: UriErrorCode; detail?: string }
 
 class UriError extends Error {
-  constructor(readonly code: UriErrorCode) {
+  constructor(
+    readonly code: UriErrorCode,
+    readonly detail?: string
+  ) {
     super(code)
   }
 }
+
+/**
+ * Options (lower case) a saved `uri` connection keeps in its connection string: they reach
+ * the driver as written, so only options that read no file, carry no secret, choose no
+ * identity and weaken no check are allowed (pool, timeouts, write and read concern…).
+ */
+export const STORED_URI_OPTIONS: ReadonlySet<string> = new Set([
+  'appname',
+  'compressors',
+  'zlibcompressionlevel',
+  'connecttimeoutms',
+  'sockettimeoutms',
+  'serverselectiontimeoutms',
+  'serverselectiontryonce',
+  'heartbeatfrequencyms',
+  'servermonitoringmode',
+  'localthresholdms',
+  'maxpoolsize',
+  'minpoolsize',
+  'maxidletimems',
+  'maxconnecting',
+  'waitqueuetimeoutms',
+  'timeoutms',
+  'srvmaxhosts',
+  'srvservicename',
+  'replicaset',
+  'directconnection',
+  'loadbalanced',
+  'retrywrites',
+  'retryreads',
+  'w',
+  'wtimeoutms',
+  'journal',
+  'readconcernlevel',
+  'readpreferencetags',
+  'maxstalenessseconds'
+])
+
+/**
+ * Options (lower case) the parser turns into the structured settings (TLS tab, Authentication
+ * tab, read preference) or into secrets. They never stay in a saved connection string, so
+ * the file rules (server mode: uploads only) and the dialog apply to them.
+ */
+export const MAPPED_URI_OPTIONS: ReadonlySet<string> = new Set([
+  'tls',
+  'ssl',
+  'tlsinsecure',
+  'tlsallowinvalidcertificates',
+  'tlsallowinvalidhostnames',
+  'tlscafile',
+  'tlscertificatekeyfile',
+  'tlscertificatekeyfilepassword',
+  'authmechanism',
+  'authmechanismproperties',
+  'authsource',
+  'readpreference'
+])
 
 interface UriParts {
   srv: boolean
@@ -60,6 +123,10 @@ interface UriParts {
   database?: string
   /** Decoded options, lower-cased keys; the last value wins. */
   options: Map<string, string>
+  /** `/db` part of the tail as written (possibly empty). */
+  rawPath: string
+  /** Every `key=value` pair as written, with its decoded lower-case key. */
+  rawPairs: { key: string; raw: string }[]
 }
 
 const SCHEME = /^(mongodb(?:\+srv)?):\/\//i
@@ -93,9 +160,11 @@ function splitUri(input: string): UriParts {
 
   let database: string | undefined
   let query = ''
+  let rawPath = ''
   if (tail.startsWith('/')) {
     const q = tail.indexOf('?')
     const path = q === -1 ? tail.slice(1) : tail.slice(1, q)
+    rawPath = q === -1 ? tail : tail.slice(0, q)
     query = q === -1 ? '' : tail.slice(q + 1)
     if (path !== '') database = decode(path)
   } else if (tail.startsWith('?')) {
@@ -103,15 +172,17 @@ function splitUri(input: string): UriParts {
   }
 
   const options = new Map<string, string>()
+  const rawPairs: { key: string; raw: string }[] = []
   for (const pair of query.split('&')) {
     if (pair === '') continue
     const eq = pair.indexOf('=')
     const key = decode(eq === -1 ? pair : pair.slice(0, eq)).toLowerCase()
     const value = eq === -1 ? '' : decode(pair.slice(eq + 1).replace(/\+/g, ' '))
     options.set(key, value)
+    rawPairs.push({ key, raw: pair })
   }
 
-  const parts: UriParts = { srv, hostList, tail, options }
+  const parts: UriParts = { srv, hostList, tail, options, rawPath, rawPairs }
   if (userInfo !== undefined) parts.userInfo = userInfo
   if (database !== undefined) parts.database = database
   return parts
@@ -281,30 +352,38 @@ export function describeUri(
  */
 export function parseConnectionUri(uri: string): ParseUriResult {
   try {
-    return parseOrThrow(uri)
+    return parseOrThrow(splitUri(uri), false)
   } catch (error) {
-    if (error instanceof UriError) return { ok: false, code: error.code }
+    if (error instanceof UriError) {
+      return error.detail === undefined
+        ? { ok: false, code: error.code }
+        : { ok: false, code: error.code, detail: error.detail }
+    }
     throw error
   }
 }
 
-function parseOrThrow(uri: string): ParseUriResult {
-  const parts = splitUri(uri)
-  const hosts = parseHosts(parts)
+/** Options that are neither kept nor mapped (proxies, revocation lists…): refused. */
+function unsupportedOptions(parts: UriParts): string[] {
+  return [...parts.options.keys()].filter(
+    (key) => !STORED_URI_OPTIONS.has(key) && !MAPPED_URI_OPTIONS.has(key)
+  )
+}
+
+/** Decoded user name and password of the user info, if any. */
+function credentialsOf(parts: UriParts): { username?: string; password?: string } {
+  const result: { username?: string; password?: string } = {}
+  if (parts.userInfo === undefined || parts.userInfo === '') return result
+  const colon = parts.userInfo.indexOf(':')
+  const username = decode(colon === -1 ? parts.userInfo : parts.userInfo.slice(0, colon))
+  if (username !== '') result.username = username
+  if (colon !== -1) result.password = decode(parts.userInfo.slice(colon + 1))
+  return result
+}
+
+/** The authentication settings a connection string asks for, with `username` as the user. */
+function authFromParts(parts: UriParts, username: string | undefined): AuthConfig {
   const { options } = parts
-
-  let username: string | undefined
-  let password: string | undefined
-  if (parts.userInfo !== undefined && parts.userInfo !== '') {
-    const colon = parts.userInfo.indexOf(':')
-    username = decode(colon === -1 ? parts.userInfo : parts.userInfo.slice(0, colon))
-    if (colon !== -1) password = decode(parts.userInfo.slice(colon + 1))
-    if (username === '') username = undefined
-  }
-
-  const config: ParsedUriConfig = { name: hosts[0]?.host ?? '', ...defaultConnectionFields() }
-
-  // Authentication.
   const mechanism = parseMechanism(options.get('authmechanism'), username !== undefined)
   const props = parseMechanismProperties(options.get('authmechanismproperties'))
   const auth: AuthConfig = { mechanism }
@@ -318,7 +397,35 @@ function parseOrThrow(uri: string): ParseUriResult {
     const authSource = options.get('authsource') || parts.database
     if (authSource) auth.authSource = authSource
   }
-  config.auth = normalizeAuth(auth)
+  return normalizeAuth(auth)
+}
+
+/** The connection string a `uri` connection stores: no user info, only `STORED_URI_OPTIONS`. */
+function storedUriOf(parts: UriParts, hostList: string): string {
+  const kept = parts.rawPairs.filter((pair) => STORED_URI_OPTIONS.has(pair.key))
+  const base = `${parts.srv ? 'mongodb+srv' : 'mongodb'}://${hostList}${parts.rawPath}`
+  if (kept.length === 0) return base
+  return `${parts.rawPath === '' ? `${base}/` : base}?${kept.map((pair) => pair.raw).join('&')}`
+}
+
+type ParsedUri = Extract<ParseUriResult, { ok: true }>
+
+function parseOrThrow(parts: UriParts, ignoreUnsupported: boolean): ParsedUri {
+  const hosts = parseHosts(parts)
+  const { options } = parts
+  if (!ignoreUnsupported) {
+    const unsupported = unsupportedOptions(parts)
+    if (unsupported.length > 0) {
+      throw new UriError(URI_ERROR_CODES.unsupportedOption, unsupported.join(', '))
+    }
+  }
+
+  const { username, password } = credentialsOf(parts)
+  const config: ParsedUriConfig = { name: hosts[0]?.host ?? '', ...defaultConnectionFields() }
+
+  // Authentication.
+  config.auth = authFromParts(parts, username)
+  const { mechanism } = config.auth
 
   // TLS.
   const tls = optionalBoolean(options, 'tls')
@@ -351,10 +458,12 @@ function parseOrThrow(uri: string): ParseUriResult {
     throw new UriError(URI_ERROR_CODES.invalidOption)
   }
 
+  // A `uri` connection keeps only the options of STORED_URI_OPTIONS: credentials, TLS,
+  // authentication and read preference are in the structured settings now.
   if (parts.srv) {
     config.kind = 'uri'
     config.hosts = []
-    config.uri = `mongodb+srv://${parts.hostList}${parts.tail}`
+    config.uri = storedUriOf(parts, parts.hostList)
     if (replicaSet) config.replicaSetName = replicaSet
   } else if (directConnection === true || (hosts.length === 1 && !replicaSet)) {
     config.kind = 'direct'
@@ -366,46 +475,159 @@ function parseOrThrow(uri: string): ParseUriResult {
   } else {
     config.kind = 'uri'
     config.hosts = []
-    config.uri = `mongodb://${formatHostList(hosts)}${parts.tail}`
+    config.uri = storedUriOf(parts, formatHostList(hosts))
   }
 
   const secrets: ConnectionSecrets = {}
   if (password !== undefined && password !== '' && usesPassword(config.auth)) {
     secrets.password = password
   }
-  const sessionToken = props.get('AWS_SESSION_TOKEN')
-  if (sessionToken && config.auth.aws?.source === 'accessKey') {
-    secrets.awsSessionToken = sessionToken
-  }
+  const sessionToken = parseMechanismProperties(options.get('authmechanismproperties')).get(
+    'AWS_SESSION_TOKEN'
+  )
+  if (sessionToken && usesSessionToken(config.auth)) secrets.awsSessionToken = sessionToken
   const tlsPassword = options.get('tlscertificatekeyfilepassword')
   if (tlsPassword) secrets.tlsKeyPassphrase = tlsPassword
-
-  // Keep the URI free of the key file password too; the mechanism properties (which may
-  // hold a session token) are in `config.auth` now.
-  if (config.uri && tlsPassword !== undefined) {
-    config.uri = removeUriOption(config.uri, 'tlscertificatekeyfilepassword')
-  }
-  if (config.uri && options.has('authmechanismproperties')) {
-    config.uri = removeUriOption(config.uri, 'authmechanismproperties')
-  }
   return { ok: true, config, secrets }
 }
 
-/** The URI without the option `lowerKey` (compared case-insensitively). */
-export function removeUriOption(uri: string, lowerKey: string): string {
-  const q = uri.indexOf('?')
-  if (q === -1) return uri
-  const kept = uri
-    .slice(q + 1)
-    .split('&')
-    .filter((pair) => {
-      const eq = pair.indexOf('=')
-      const key = eq === -1 ? pair : pair.slice(0, eq)
-      try {
-        return decodeURIComponent(key).toLowerCase() !== lowerKey
-      } catch {
-        return true
+/** Option names of a connection string (decoded, lower case); null if it cannot be read. */
+export function uriOptionNames(uri: string): string[] | null {
+  try {
+    return [...splitUri(uri).options.keys()]
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Options a saved `uri` connection must not carry in its connection string (everything
+ * outside `STORED_URI_OPTIONS`: files, secrets, authentication, TLS checks, proxies…).
+ * Null if the string cannot be read.
+ */
+export function disallowedStoredUriOptions(uri: string): string[] | null {
+  const names = uriOptionNames(uri)
+  return names === null ? null : names.filter((key) => !STORED_URI_OPTIONS.has(key))
+}
+
+/**
+ * The connection string without user info and with only `STORED_URI_OPTIONS` (what a user
+ * who is not an admin may see in server mode). Null if it cannot be read.
+ */
+export function storedUriOnly(uri: string): string | null {
+  try {
+    const parts = splitUri(uri)
+    return storedUriOf(parts, parts.hostList)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The authentication a connection really uses: the structured settings, or what the
+ * connection string asks for when it names a mechanism (saved before connection strings
+ * were limited to `STORED_URI_OPTIONS`). Used by checks such as `usesAmbientIdentity`.
+ */
+export function effectiveAuth(config: Pick<ConnectionConfig, 'kind' | 'uri' | 'auth'>): AuthConfig {
+  if (config.kind !== 'uri' || !config.uri) return config.auth
+  try {
+    const parts = splitUri(config.uri)
+    if (!parts.options.has('authmechanism')) return config.auth
+    const username = credentialsOf(parts).username ?? config.auth.username
+    const auth = authFromParts(parts, username)
+    return auth.mechanism === 'none' ? config.auth : auth
+  } catch {
+    return config.auth
+  }
+}
+
+type UriConfigFields = Pick<ConnectionConfig, 'kind' | 'uri' | 'auth' | 'tls'>
+
+export interface LiftedUriConfig<T extends UriConfigFields> {
+  config: T
+  /** Credentials and secret options found in the string (never stored with it). */
+  secrets: ConnectionSecrets
+  /** Options that have no structured equivalent and are not kept: dropped from the string. */
+  unsupported: string[]
+}
+
+/**
+ * Moves the options of a `uri` connection's string into the structured settings and the
+ * secrets, and keeps only `STORED_URI_OPTIONS` in the string. The result connects like the
+ * string did before (the driver gives the structured options precedence):
+ *
+ * - user info in the string: its authentication wins (user name to `auth`, password to the
+ *   secrets); otherwise `authMechanism` applies when the settings say *none* or *DEFAULT*;
+ * - TLS stays on or off as configured; certificate and host name checks are off if either
+ *   side turns them off; CA and certificate files come from the settings, else the string;
+ * - `tlsCertificateKeyFilePassword` and the AWS session token become secrets;
+ * - `readPreference` and `authSource` follow the settings, which always override them.
+ *
+ * Anything else outside `STORED_URI_OPTIONS` is listed in `unsupported` and dropped. Not a
+ * `uri` connection, or a string that cannot be read: returned unchanged.
+ */
+export function liftUriOptions<T extends UriConfigFields>(config: T): LiftedUriConfig<T> {
+  const unchanged: LiftedUriConfig<T> = { config, secrets: {}, unsupported: [] }
+  if (config.kind !== 'uri' || !config.uri) return unchanged
+  let parts: UriParts
+  try {
+    parts = splitUri(config.uri)
+  } catch {
+    return unchanged
+  }
+  const next = structuredClone(config)
+  next.uri = storedUriOf(parts, parts.hostList)
+  const unsupported = unsupportedOptions(parts)
+  let parsed: ParsedUri
+  try {
+    parsed = parseOrThrow(parts, true)
+  } catch {
+    // Invalid values: nothing can be mapped, every option outside the list is dropped.
+    const dropped = [...parts.options.keys()].filter((key) => !STORED_URI_OPTIONS.has(key))
+    return { config: next, secrets: {}, unsupported: dropped }
+  }
+  const { options } = parts
+  const secrets: ConnectionSecrets = {}
+
+  // Authentication.
+  const credentials = credentialsOf(parts)
+  if (credentials.username !== undefined) {
+    next.auth = parsed.config.auth
+    if (parsed.secrets.password !== undefined) secrets.password = parsed.secrets.password
+  } else if (options.has('authmechanism')) {
+    const current = config.auth
+    if (current.mechanism === 'none') {
+      if (parsed.config.auth.mechanism !== 'none') next.auth = parsed.config.auth
+    } else if (current.mechanism === 'DEFAULT') {
+      const auth = authFromParts(parts, current.username)
+      if (auth.mechanism !== 'none') {
+        if (isPasswordMechanism(auth.mechanism) && current.authSource) {
+          auth.authSource = current.authSource
+        } else if (isPasswordMechanism(auth.mechanism)) {
+          delete auth.authSource
+        }
+        next.auth = normalizeAuth(auth)
       }
-    })
-  return kept.length === 0 ? uri.slice(0, q) : `${uri.slice(0, q)}?${kept.join('&')}`
+    }
+  }
+  const token = parseMechanismProperties(options.get('authmechanismproperties')).get(
+    'AWS_SESSION_TOKEN'
+  )
+  if (token && usesSessionToken(next.auth)) secrets.awsSessionToken = token
+
+  // TLS.
+  const fromUri = parsed.config.tls
+  const tls = { ...next.tls }
+  if (fromUri.allowInvalidCertificates) tls.allowInvalidCertificates = true
+  if (fromUri.allowInvalidHostnames) tls.allowInvalidHostnames = true
+  if (tls.caFile === undefined && fromUri.caFile !== undefined) tls.caFile = fromUri.caFile
+  if (tls.certificateFile === undefined && fromUri.certificateFile !== undefined) {
+    tls.certificateFile = fromUri.certificateFile
+    delete tls.keyFile
+  }
+  next.tls = tls
+  if (parsed.secrets.tlsKeyPassphrase !== undefined) {
+    secrets.tlsKeyPassphrase = parsed.secrets.tlsKeyPassphrase
+  }
+  return { config: next, secrets, unsupported }
 }

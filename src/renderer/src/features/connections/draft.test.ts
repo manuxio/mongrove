@@ -79,10 +79,64 @@ describe('prepareForSave', () => {
       }),
       { tlsKeyPassphrase: undefined, sshPassword: null }
     )
-    expect(config.uri).toBe('mongodb+srv://cluster.example.net/?authSource=admin')
+    expect(config.uri).toBe('mongodb+srv://cluster.example.net/')
     expect(config.auth.username).toBe('bob')
+    expect(config.auth.authSource).toBe('admin')
     expect(config.auth.mechanism).not.toBe('none')
     expect(secrets).toEqual({ password: 's@cret', sshPassword: null })
+  })
+
+  it('moves secret URI options into the secrets even without authentication', () => {
+    const { config, secrets } = prepareForSave(
+      base({
+        kind: 'uri',
+        uri: 'mongodb+srv://cluster.example.net/?tlsCertificateKeyFile=/k/client.pem&tlsCertificateKeyFilePassword=kp&retryWrites=true'
+      }),
+      {}
+    )
+    expect(config.auth).toEqual({ mechanism: 'none' })
+    expect(config.uri).toBe('mongodb+srv://cluster.example.net/?retryWrites=true')
+    expect(config.tls.certificateFile).toBe('/k/client.pem')
+    expect(secrets).toEqual({ tlsKeyPassphrase: 'kp' })
+    expect(JSON.stringify(config)).not.toContain('kp')
+  })
+
+  it('shows TLS checks turned off by the URI in the TLS settings', () => {
+    const { config } = prepareForSave(
+      base({
+        kind: 'uri',
+        uri: 'mongodb://a,b/?tlsInsecure=true&tlsCAFile=/etc/ca.pem',
+        tls: { enabled: true, allowInvalidCertificates: false, allowInvalidHostnames: false }
+      }),
+      {}
+    )
+    expect(config.uri).toBe('mongodb://a,b/')
+    expect(config.tls).toEqual({
+      enabled: true,
+      allowInvalidCertificates: true,
+      allowInvalidHostnames: true,
+      caFile: '/etc/ca.pem'
+    })
+  })
+
+  it('moves an authentication mechanism out of a URI without credentials', () => {
+    const { config } = prepareForSave(
+      base({
+        kind: 'uri',
+        uri: 'mongodb://a,b/?authMechanism=MONGODB-AWS',
+        auth: { mechanism: 'none' }
+      }),
+      {}
+    )
+    expect(config.uri).toBe('mongodb://a,b/')
+    expect(config.auth).toEqual({ mechanism: 'MONGODB-AWS', aws: { source: 'environment' } })
+  })
+
+  it('keeps a URI with unsupported options as typed, and reports it', () => {
+    const uri = 'mongodb://a,b/?proxyHost=evil.example&tlsCAFile=/etc/ca.pem'
+    const { config } = prepareForSave(base({ kind: 'uri', uri }), {})
+    expect(config.uri).toBe(uri)
+    expect(validateConnection(config)).toEqual({ uri: 'validation.uriUnsupportedOption' })
   })
 
   it('drops auth fields when authentication is off', () => {
@@ -139,7 +193,7 @@ describe('authentication mechanisms in the dialog', () => {
       }),
       {}
     )
-    expect(config.uri).toBe('mongodb+srv://cluster.example.net/?authMechanism=MONGODB-AWS')
+    expect(config.uri).toBe('mongodb+srv://cluster.example.net/')
     expect(config.auth).toEqual({
       mechanism: 'MONGODB-AWS',
       aws: { source: 'accessKey' },

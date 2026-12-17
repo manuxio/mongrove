@@ -1,16 +1,20 @@
 /**
  * The one-time setup code of the first local administrator (features/local-auth.md, "First
  * administrator setup"): 12 characters, kept only in memory, printed in the server log at
- * start and every 10 minutes while the setup is pending. Five wrong attempts replace it.
+ * start and every 10 minutes while the setup is pending. Wrong attempts do not replace it
+ * (that would let anybody keep the administrator from setting up): with 32^12 possible codes
+ * and the per-address cap on attempts, guessing is out of reach. Every fifth wrong attempt is
+ * logged.
  */
 import { randomInt, timingSafeEqual } from 'node:crypto'
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const SETUP_CODE_LENGTH = 12
-export const SETUP_CODE_MAX_ATTEMPTS = 5
+/** Every this many wrong codes, a warning is logged. */
+export const SETUP_CODE_WARN_EVERY = 5
 export const SETUP_CODE_LOG_INTERVAL_MS = 10 * 60 * 1000
 
-export type SetupCodeCheck = 'ok' | 'wrong' | 'replaced'
+export type SetupCodeCheck = 'ok' | 'wrong'
 
 export interface SetupCodeOptions {
   /** The configured administrator's username. */
@@ -57,6 +61,13 @@ export interface SetupCodeSource {
   current(): string
 }
 
+/** Logs that the setup code was mistyped `failures` times (the code is not shown). */
+export function warnWrongCodes(options: SetupCodeOptions, failures: number): void {
+  options.log(
+    `[auth] ${failures} wrong setup codes so far for "${options.admin}"; the code stays the same`
+  )
+}
+
 export class SetupCode implements SetupCodeSource {
   private code = ''
   private failures = 0
@@ -92,16 +103,12 @@ export class SetupCode implements SetupCodeSource {
     return Promise.resolve()
   }
 
-  /** Checks a typed code. The fifth wrong one replaces the code (and logs the new one). */
+  /** Checks a typed code (a wrong one never replaces it). */
   check(input: string): SetupCodeCheck {
     if (!this.active) return 'wrong'
     if (setupCodeMatches(input, this.code)) return 'ok'
     this.failures++
-    if (this.failures >= SETUP_CODE_MAX_ATTEMPTS) {
-      this.options.log('[auth] too many wrong setup codes: a new one was generated')
-      this.replace()
-      return 'replaced'
-    }
+    if (this.failures % SETUP_CODE_WARN_EVERY === 0) warnWrongCodes(this.options, this.failures)
     return 'wrong'
   }
 

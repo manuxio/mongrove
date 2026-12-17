@@ -14,16 +14,17 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import { languageFromAcceptLanguage } from '../../auth/language'
-import { AttemptWindow, clientAddress, type AttemptLimiter } from '../../auth/local/rate-limit'
-import { SESSION_COOKIE, type SessionStore } from '../../auth/session-store'
+import { AttemptWindow, type AttemptLimiter } from '../../auth/local/rate-limit'
+import type { SessionStore } from '../../auth/session-store'
 import type { ServerConfig } from '../../config'
 import {
   BodyTooLargeError,
+  clientAddress,
   RETURN_TO_PARAM,
-  cookieOf,
   isSameOrigin,
   readBody,
-  safeNextPath
+  safeNextPath,
+  trustedProxiesOf
 } from '../../http/request'
 import { PAGE_CSP, setSecurityHeaders } from '../../http/security-headers'
 import { AUTHORIZE_PATH, sendConsentPage, sendOAuthErrorPage } from './consent-page'
@@ -207,7 +208,7 @@ async function handleRegister(
   request: IncomingMessage,
   response: ServerResponse
 ): Promise<void> {
-  const address = clientAddress(request, ctx.config.trustProxy)
+  const address = clientAddress(request, trustedProxiesOf(ctx.config))
   if (!(await registrationLimiter(ctx).take(address, Date.now()))) {
     response.setHeader('Retry-After', String(Math.ceil(REGISTRATION_WINDOW_MS / 1000)))
     return sendJson(response, 429, {
@@ -430,9 +431,9 @@ async function handleAuthorizeGet(
       })
     )
   }
-  const session = await ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await ctx.sessions.touch(ctx.sessions.idOf(request))
   if (!session) {
-    const target = safeNextPath(`${url.pathname}${url.search}`)
+    const target = safeNextPath(`${url.pathname}${url.search}`, ctx.config.publicOrigin)
     if (target === '/') return sendOAuthErrorPage(response, 400, language, 'invalidRequest')
     return redirect(
       response,
@@ -484,7 +485,7 @@ async function handleAuthorizePost(
   } catch {
     return sendOAuthErrorPage(response, 400, language, 'invalidRequest')
   }
-  const session = await ctx.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await ctx.sessions.touch(ctx.sessions.idOf(request))
   const requestId = form.get('request') ?? ''
   const params = session
     ? ctx.credentials.takePendingAuthorization(requestId, session.id)

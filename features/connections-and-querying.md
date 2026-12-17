@@ -292,6 +292,21 @@ fills those gaps so the behaviour is documented in one place.
   authentication settings, the password to the encrypted secrets. A `mongodb://` URI with one
   host becomes a *direct* connection, with `replicaSet` a *replica set* connection; other
   URIs (SRV, several hosts without a replica set) are kept as *URI* connections.
+- **URI options**: a saved *URI* connection keeps in its string only options that read no
+  file, carry no secret, choose no identity and weaken no check (`STORED_URI_OPTIONS` in
+  `src/shared/connections/uri.ts`: pool sizes, timeouts, compressors, `replicaSet`,
+  `directConnection`, `loadBalanced`, retryable reads and writes, write and read concern,
+  `readPreferenceTags`, `maxStalenessSeconds`, `srvMaxHosts`, `srvServiceName`, `appName`).
+  TLS options (`tls`, `tlsCAFile`, `tlsCertificateKeyFile`, `tlsInsecure`,
+  `tlsAllowInvalid*`), authentication options (`authMechanism`, `authMechanismProperties`,
+  `authSource`) and `readPreference` move to the TLS, Authentication and Advanced settings,
+  so the dialog shows what is used and the server-mode file rule applies; the key file
+  password and the AWS session token move to the encrypted secrets. Any other option
+  (`proxyHost`, `tlsCRLFile`…) is refused with `errors:uri.unsupportedOption` (dialog:
+  `validation.uriUnsupportedOption`). Main refuses a save whose string still carries an option
+  outside the list, and refuses to connect with one (`errors:connection.uriOptionNotAllowed`).
+  Strings saved by older versions are converted when `connections.json` is loaded (secrets
+  found in them are discarded: enter them again).
 - **Secrets** are stored only when `safeStorage` encryption is available. On Linux the
   `basic_text` backend counts as unavailable. Otherwise saving fails with a clear error;
   nothing is ever written in plain text.
@@ -299,7 +314,13 @@ fills those gaps so the behaviour is documented in one place.
   directly to the first seed host (`directConnection`). SRV URIs over SSH are refused. With
   TLS through a tunnel the certificate is still checked against the real host name. The SSH
   server's host key is checked against the trusted keys, with trust on first use
-  (features/ssh-host-keys.md).
+  (features/ssh-host-keys.md). The local port accepts loopback peers only, at most 512
+  sockets at a time, and is closed with its connection (disconnect, failed connect, end of a
+  test, lost SSH session). **Residual risk:** while the connection is open, any process of the
+  same computer (in server mode, of the server's host or pod) can connect to that port and
+  reach the MongoDB server through the tunnel. It still has to authenticate to MongoDB; the
+  peer cannot be pinned to Mongrove because the SmartShell worker, a separate process, uses
+  the same port.
 - **Saving an open connection** does not reconnect it; the new settings apply on the next
   connect.
 - **Disconnecting** closes the connection's tabs; a connection in error keeps them. The
@@ -442,3 +463,8 @@ packaged renderer with Playwright.
 - 2026-12-17 — SSH host keys are verified (known hosts with trust on first use; errors
   `errors:ssh.hostKeyUnknown` / `hostKeyMismatch` carry the key in `error.hostKey`); the open
   question is resolved (features/ssh-host-keys.md) (@manuxio)
+- 2026-12-17 — security: saved *URI* connection strings keep only an allow list of options;
+  TLS, authentication and read preference options move to the settings and secrets (key file
+  password, AWS session token) to the secret store, other options are refused; checked on
+  save and again on connect; older strings are converted on load. The SSH tunnel port accepts
+  loopback peers only and a bounded number of sockets; residual risk documented (@manuxio)

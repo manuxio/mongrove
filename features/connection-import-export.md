@@ -113,11 +113,16 @@ connections see it; in server mode normal users never know which secrets are sto
   `authMechanismProperties`, `tls`/`ssl`,
   `tlsInsecure`, `tlsAllowInvalidCertificates`, `tlsAllowInvalidHostnames`, `tlsCAFile`,
   `tlsCertificateKeyFile`, `tlsCertificateKeyFilePassword`, `readPreference` and
-  `directConnection` are listed as ignored for direct and replica set connections (a
-  connection-string connection keeps its URI, options included).
+  `directConnection` are listed as ignored for direct and replica set connections. A
+  connection-string connection keeps only the allowed options in its URI; the TLS,
+  authentication and read preference options become settings (so the file rule below applies
+  to `tlsCAFile` and `tlsCertificateKeyFile` too) (features/connections-and-querying.md,
+  "URI options").
+- A URI with an option Mongrove does not support (`proxyHost`, `tlsCRLFile`…) is reported as
+  `errors:uri.unsupportedOption`, with the option names as detail, and not imported.
 - A password in the URI (and `tlsCertificateKeyFilePassword`, and the AWS session token of
   `authMechanismProperties`) is imported as an encrypted secret and never shown again; the
-  stored URI has no password and no `authMechanismProperties` (features/auth-mechanisms.md).
+  stored URI has no password and no secret option (features/auth-mechanisms.md).
 - Invalid lines are reported with their line number and the parser's error; the others are
   still imported.
 - Default name: the first host.
@@ -191,6 +196,10 @@ fields (any of the listed keys):
   internal to Studio 3T); export the connections to a file in Studio 3T first.
 
 ### File paths and server mode
+
+- Connection strings in a Mongrove file written by an older version are converted like saved
+  ones: TLS and authentication options become settings (then the rules below apply), secrets
+  in them are discarded, entries with unsupported options are reported as invalid.
 
 - Desktop: `upload:` refs (from a server export) are removed with a warning.
 - Server mode: only `upload:` refs of files that exist on this server are kept; local paths
@@ -271,3 +280,6 @@ New namespace `connectionTransfer` (dialog texts, warnings) and error codes unde
 
 - 2026-12-16 — first version (@manuxio)
 - 2026-12-17 — connection strings carry every authentication mechanism of features/auth-mechanisms.md: `authMechanismProperties` is kept and parsed, the AWS session token is a secret like the password (written only with **Include passwords**) (@manuxio)
+- 2026-12-17 — security: TLS files, secrets and authentication options in connection strings
+  become settings or secrets, also for connection-string connections; unsupported options
+  (proxies, revocation lists…) are refused with the option names (@manuxio)

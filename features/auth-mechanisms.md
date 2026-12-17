@@ -102,8 +102,11 @@ change with it:
   `TOKEN_RESOURCE`, `AWS_SESSION_TOKEN` (becomes the session token secret). Unknown properties
   are ignored. A user in a MONGODB-AWS string means *Access key* (its password is the secret
   key); no user means *From the environment*. X.509 turns TLS on unless the string says
-  `tls=false`. A stored URI never keeps `authMechanismProperties` (it may hold a token); its
-  values live in the connection's auth settings.
+  `tls=false`. A stored URI never keeps `authMechanism`, `authMechanismProperties` (it may
+  hold a token) or `authSource`: their values live in the connection's auth settings, so the
+  Authentication tab always shows the mechanism in use (features/connections-and-querying.md,
+  "URI options"). Checks such as "uses an identity of this computer" also read the mechanism
+  of a string saved by an older version (`effectiveAuth`).
 - **Export**: `authMechanism` for every mechanism except Default; `authSource=$external`
   for PLAIN only (the driver defaults it for the others); `authMechanismProperties` with
   the Kerberos properties that differ from the defaults and the OIDC workload environment and
@@ -130,7 +133,8 @@ OIDC) and `$external` stay untranslated: they are the names used by MongoDB.
 - Mechanisms that use an identity of the computer act, in server mode, with the server's
   identity. Only global admins create connections there (features/server-mode.md), so this is
   their decision; the dialog says it in the notes. SmartShell never receives such credentials
-  (rule 9).
+  (rule 9). The check covers a mechanism named only in the connection string too, and saved
+  strings cannot name one any more.
 - The browser sign-in lets the server choose the identity provider: the driver's host list
   limits it unless the user explicitly trusts the server.
 
@@ -193,3 +197,6 @@ OIDC) and `$external` stay untranslated: they are the names used by MongoDB.
 
 - 2026-12-17 — first version: X.509, LDAP (PLAIN), Kerberos (GSSAPI), AWS IAM and OIDC
   (workload identities; browser sign-in in the desktop app) (@manuxio)
+- 2026-12-17 — security: `authMechanism` and `authSource` no longer stay in a stored URI (they
+  move to the auth settings, like `authMechanismProperties`); SmartShell's ambient identity
+  check also reads the mechanism of the connection string (@manuxio)

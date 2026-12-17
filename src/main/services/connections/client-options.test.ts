@@ -3,6 +3,7 @@ import type { ConnectionConfig } from '@shared/types/connection'
 import { describe, expect, it } from 'vitest'
 import {
   APP_NAME,
+  CLIENT_OPTIONS_ERROR_CODES,
   ClientOptionsError,
   SERVER_SELECTION_TIMEOUT_MS,
   buildClientOptions,
@@ -18,6 +19,33 @@ function config(patch: Partial<ConnectionConfig> = {}): ConnectionConfig {
 const TUNNEL = { host: '127.0.0.1', port: 50123 }
 
 describe('buildClientOptions', () => {
+  it('refuses a connection string with options outside the allow list', () => {
+    for (const option of [
+      'tlsCAFile=/etc/passwd',
+      'tlsCertificateKeyFile=/etc/key.pem',
+      'tlsCertificateKeyFilePassword=kp',
+      'tlsInsecure=true',
+      'authMechanism=MONGODB-AWS',
+      'authMechanismProperties=ENVIRONMENT:azure',
+      'proxyHost=evil.example'
+    ]) {
+      const build = (): unknown =>
+        buildClientOptions(config({ kind: 'uri', uri: `mongodb://a,b/?w=1&${option}` }), {})
+      expect(build).toThrow(ClientOptionsError)
+      try {
+        build()
+      } catch (error) {
+        expect((error as ClientOptionsError).code).toBe(
+          CLIENT_OPTIONS_ERROR_CODES.uriOptionNotAllowed
+        )
+      }
+    }
+    expect(
+      buildClientOptions(config({ kind: 'uri', uri: 'mongodb://a,b/?w=1&retryWrites=true' }), {})
+        .uri
+    ).toBe('mongodb://a,b/?w=1&retryWrites=true')
+  })
+
   it('direct connection', () => {
     const { uri, options } = buildClientOptions(
       config({ hosts: [{ host: '10.0.0.11', port: 27018 }] }),

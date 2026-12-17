@@ -7,7 +7,7 @@ import {
   oidcNeedsTokenResource,
   requiresUsername
 } from '@shared/connections/auth-mechanisms'
-import { parseConnectionUri, removeUriOption, stripUriCredentials } from '@shared/connections/uri'
+import { URI_ERROR_CODES, liftUriOptions, parseConnectionUri } from '@shared/connections/uri'
 import type {
   ConnectionConfig,
   ConnectionSecrets,
@@ -77,7 +77,15 @@ export function validateConnection(config: ConnectionConfig): ValidationErrors {
     const uri = config.uri?.trim() ?? ''
     if (uri === '') errors.uri = 'validation.uriRequired'
     else if (!/^mongodb(\+srv)?:\/\//i.test(uri)) errors.uri = 'validation.uriScheme'
-    else if (!parseConnectionUri(uri).ok) errors.uri = 'validation.uriInvalid'
+    else {
+      const parsed = parseConnectionUri(uri)
+      if (!parsed.ok) {
+        errors.uri =
+          parsed.code === URI_ERROR_CODES.unsupportedOption
+            ? 'validation.uriUnsupportedOption'
+            : 'validation.uriInvalid'
+      }
+    }
   }
 
   const { auth } = config
@@ -135,14 +143,16 @@ export function secretsToPatch(secrets: ConnectionSecrets): ConnectionSecretsPat
 
 /**
  * The config and secrets to send to main: trimmed values, only the hosts the kind uses and,
- * for a URI that contains credentials, the password moved into the secrets (the stored URI
- * never contains it).
+ * for a URI, its options moved out of the string (`liftUriOptions`): credentials, the key
+ * file password and the AWS session token into the secrets, TLS and authentication options
+ * into their settings. The stored URI keeps only `STORED_URI_OPTIONS`. A URI that cannot be
+ * parsed, or has unsupported options, is kept as typed: `validateConnection` reports it.
  */
 export function prepareForSave(
   config: ConnectionConfig,
   secrets: ConnectionSecretsPatch
 ): { config: ConnectionConfig; secrets: ConnectionSecretsPatch } {
-  const next: ConnectionConfig = {
+  let next: ConnectionConfig = {
     ...config,
     name: config.name.trim(),
     group: trimOptional(config.group),
@@ -157,16 +167,11 @@ export function prepareForSave(
   if (next.kind === 'uri') {
     const uri = config.uri?.trim() ?? ''
     next.uri = uri
-    const parsed = parseConnectionUri(uri)
-    if (parsed.ok && parsed.config.auth.mechanism !== 'none') {
-      // Move the authentication out of the URI: user name and mechanism properties into
-      // auth, password and session token into secrets.
-      next.auth = parsed.config.auth
-      if (parsed.secrets.password !== undefined) patch.password = parsed.secrets.password
-      if (parsed.secrets.awsSessionToken !== undefined) {
-        patch.awsSessionToken = parsed.secrets.awsSessionToken
-      }
-      next.uri = removeUriOption(stripUriCredentials(uri) ?? uri, 'authmechanismproperties')
+    if (parseConnectionUri(uri).ok) {
+      const lifted = liftUriOptions(next)
+      next = lifted.config
+      // What the string says wins over the secrets typed in the tabs.
+      Object.assign(patch, lifted.secrets)
     }
   } else {
     next.uri = undefined

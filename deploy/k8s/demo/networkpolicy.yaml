@@ -1,0 +1,21 @@
+# The demo databases have no password: only Mongrove's pods may reach them (where
+# NetworkPolicies are enforced).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongo-demo
+  namespace: mongrove
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values: [mongo-ro, mongo-rw]
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mongrove
+      ports:
+        - port: 27017

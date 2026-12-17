@@ -1,5 +1,5 @@
 import { UPLOAD_REF_PREFIX, type AccessLevel, type CurrentUser } from '@shared/types/auth'
-import { stripUriCredentials } from '@shared/connections/uri'
+import { storedUriOnly } from '@shared/connections/uri'
 import {
   emptySecretFlags,
   type ConnectionConfig,
@@ -12,6 +12,8 @@ import { invalidRequest } from '../../main/ipc/errors'
  * What a user may see of a connection (features/server-mode.md, "What a normal user sees"):
  * name, environment, colour, hosts and safety settings, but no credentials. Admins get the
  * full configuration (secrets are write-only for them too: only `SecretFlags` travel).
+ * The connection string keeps only `STORED_URI_OPTIONS` (no user info, file paths or
+ * secret-bearing options, even if one was saved before that rule).
  */
 export function connectionViewFor(
   user: CurrentUser,
@@ -22,7 +24,7 @@ export function connectionViewFor(
   if (user.isAdmin) return { config, secrets, access }
   const view = structuredClone(config)
   if (view.uri !== undefined) {
-    const stripped = stripUriCredentials(view.uri)
+    const stripped = storedUriOnly(view.uri)
     if (stripped === null) delete view.uri
     else view.uri = stripped
   }

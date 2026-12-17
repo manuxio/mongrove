@@ -47,7 +47,7 @@ When the configured administrator has no password yet (first start, or after a r
 1. The server logs, at start and every 10 minutes while setup is pending:
    `[auth] first administrator "admin" is not set up: open <public URL>/auth/login and use the
    setup code XXXX-XXXX-XXXX` (12 characters from an unambiguous alphabet). A new code is
-   generated at every start; it is kept only in memory.
+   generated at every start; it is kept only in memory. Wrong codes never replace it.
 2. `/auth/login` shows **Set up the administrator** instead of the sign-in form: the
    username (read-only), the setup code, a new password and its confirmation.
 3. Next page: **Set up the authenticator**: a QR code (`otpauth://totp/...`, issuer
@@ -67,8 +67,9 @@ on a fresh install; after a reset they can, see "Behaviour details").
 3. Signed in: the same session as the other modes (8 h idle, 24 h absolute).
 
 A user whose account needs setup (new user, or reset by an admin) goes from step 1 to the
-missing steps: **Choose a new password** (when signing in with a temporary password), then
-the authenticator setup and recovery codes as above.
+missing steps. With an authenticator (password reset by an admin), the code comes first,
+then **Choose a new password**. Without one (new user, or authenticator reset), **Choose a
+new password**, then the authenticator setup and recovery codes as above.
 
 ### Users created by the administrator
 
@@ -115,24 +116,46 @@ The user menu gets **Account security** (local mode only), a server-rendered pag
   previous, current and next step are accepted; a code (step) already used by that user is
   refused (no replay). The secret is stored encrypted with `MONGROVE_SECRET_KEY`
   (AES-256-GCM, as connection passwords).
-- **Recovery codes**: 10 codes of 10 characters, stored as SHA-256 hashes; each works once;
-  using one is logged.
+- **Recovery codes**: 10 codes of 10 characters, stored as HMAC-SHA-256 with a key derived
+  from `MONGROVE_SECRET_KEY` (so a copy of the accounts file alone does not allow testing
+  guesses offline); each works once; using one is logged. Codes saved as plain SHA-256 by
+  older versions keep working until used or replaced.
 - **Pending sign-in**: between the password and the code, a server-side pending state (in
-  memory, 5 minutes, random id in an `HttpOnly`, `SameSite=Lax` cookie scoped to `/auth/`);
-  it carries the username and the step, never the password. 3 wrong codes end it.
-- **Rate limiting**: per username, 5 failed attempts (password or code) lock the account
-  for 15 minutes (doubling up to 24 h on repeated locks), counted in memory and persisted
-  with the account so a restart does not reset them; per client address, at most 30
-  attempts in 10 minutes. The configured administrator's setup code: 5 wrong attempts
-  per process, then a new code is generated and logged. Messages are generic ("Wrong
-  username or password", "Wrong code"), and a locked account says only "Too many attempts,
-  try again later".
+  memory, 5 minutes, random id in an `HttpOnly`, `SameSite=Lax` cookie scoped to `/auth/`,
+  named `__Secure-mongrove_pending` with Secure cookies); it carries the username and the
+  step, never the password. 3 wrong codes end it.
+- **Rate limiting**: per username, two lockouts, counted in memory and persisted with the
+  account so a restart does not reset them; each locks for 15 minutes after 5 failures
+  (doubling up to 24 h on repeated locks):
+  - *Password step*: wrong passwords. An attempt is counted before the (slow) password check
+    and given back when the password is right, so parallel guesses cannot get past the
+    limit. While it is locked, sign-in still continues to the code page whatever the
+    password, and only the right password **with** a right authenticator or recovery code
+    completes it; the page says the account is locked and how to get in, and a failure does
+    not tell whether the password or the code was wrong. So anybody can slow down guessing,
+    but nobody can keep a user (or the configured administrator) out by failing on purpose.
+    An account without an authenticator stays locked until the lock ends.
+  - *Second factor*: wrong authenticator or recovery codes (only reachable with the right
+    password). While it is locked, no code is accepted.
+
+  A complete sign-in clears both. Per client address, at most 30 failed attempts in
+  10 minutes (attempts that succeed are given back). The client address is the socket's,
+  or behind a trusted proxy the right-most `X-Forwarded-For` address that is not a trusted
+  proxy (`MONGROVE_TRUSTED_PROXIES`: a hop count, default 1, or a list of addresses / CIDR
+  ranges). The configured administrator's setup code is never replaced by wrong attempts
+  (that would let anybody block the setup); with 32^12 possible codes and the per-address
+  cap guessing is out of reach, and every fifth wrong attempt is logged. Messages are
+  generic ("Wrong username or password", "Wrong code"), and a locked account says only
+  "Too many attempts, try again later" or, on the code page, how to sign in anyway.
 - **Sessions after changes**: changing the password, resetting it or the authenticator,
   disabling or removing a user ends all the user's other sessions (the current session is
-  kept when the user changes their own password).
+  kept when the user changes their own password). Disabling a user, or resetting their
+  password, also revokes their MCP tokens and connected clients; a disabled user has no
+  access to any connection, and MCP credentials of a disabled or removed user are refused
+  even before they are revoked.
 - **Reset switch**: with `MONGROVE_LOCAL_ADMIN_RESET=true` the server, at start, deletes the
-  configured administrator's password, TOTP secret and recovery codes, and opens the setup
-  with a new code. Other users keep their accounts and can still sign in. The account,
+  configured administrator's password, TOTP secret and recovery codes, ends their sessions
+  (on every replica), revokes their MCP credentials, and opens the setup with a new code. Other users keep their accounts and can still sign in. The account,
   groups, assignments and connections are untouched.
 - **Changing `MONGROVE_LOCAL_ADMIN`** to another username makes that username the
   configured administrator (setup pending if it has no password); the previous one becomes
@@ -165,7 +188,9 @@ authenticator, disable/enable, confirmations), with Italian. `TOTP`, `otpauth` a
 - New file `<dataDir>/local-users.json` (version 1): per user `username`, `name`, `email`,
   `passwordHash` (with scrypt parameters and salt), `mustChangePassword`,
   `temporaryExpiresAt`, `totpSecret` (encrypted), `lastTotpStep`, `recoveryCodes`
-  (hashes), `disabled`, `failedAttempts`, `lockedUntil`, `createdAt`, `updatedAt`.
+  (hashes), `disabled`, `failedAttempts`, `lockedUntil`, `lockouts`, `codeFailedAttempts`,
+  `codeLockedUntil`, `codeLockouts`, `createdAt`, `updatedAt` (fields missing in older
+  files read as zero / null).
   Written atomically (temporary file + rename), mode 0600.
 - Users created in local mode are also recorded in `access.json` as known users (as after a
   first sign-in), so groups, assignments and SmartShell grants work unchanged.
@@ -228,3 +253,17 @@ admin protected).
   unknown usernames are locked in memory like real ones; per-address limiting uses the
   socket address, or the last `X-Forwarded-For` hop with `MONGROVE_TRUST_PROXY=true`; QR
   code with `qrcode-generator` (@manuxio)
+- 2026-12-17 — security hardening: a password attempt is counted before it is checked (no
+  parallel guesses past the lockout); a locked password step still lets the right password
+  with a right second factor in, and wrong codes have their own lockout
+  (`codeFailedAttempts`, `codeLockedUntil`, `codeLockouts`), so the lockout can no longer
+  keep a user out; the second factor comes before a forced password change; only failed
+  attempts count towards the per-address cap, and `MONGROVE_TRUSTED_PROXIES` picks the
+  right-most untrusted `X-Forwarded-For` address; the setup code is no longer replaced after
+  wrong attempts; recovery codes stored as HMAC with a key derived from the server key (old
+  hashes still accepted); unknown usernames cost the same state write as real ones;
+  disabling a user or resetting their password revokes their MCP credentials, and the reset
+  switch ends the administrator's sessions and revokes theirs; `__Secure-` pending cookie
+  with Secure cookies (@manuxio)
+- 2026-12-17 — the deployment examples (`deploy/k8s/base`, `deploy/mongrove.env.example`) default
+  to `MONGROVE_AUTH=local` with `MONGROVE_LOCAL_ADMIN: admin` as the placeholder (@manuxio)

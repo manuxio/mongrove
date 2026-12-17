@@ -3,7 +3,11 @@ import type { AuthMechanismProperties, MongoClientOptions } from 'mongodb'
 import { EXTERNAL_AUTH_SOURCE, isPasswordMechanism } from '@shared/connections/auth-mechanisms'
 import { DEFAULT_AUTH_SOURCE } from '@shared/connections/defaults'
 import { formatHostList } from '@shared/connections/hosts'
-import { describeUri, stripUriCredentials } from '@shared/connections/uri'
+import {
+  describeUri,
+  disallowedStoredUriOptions,
+  stripUriCredentials
+} from '@shared/connections/uri'
 import type { ConnectionConfig, ConnectionSecrets, HostPort } from '@shared/types/connection'
 import type { AuthCallbackData } from './auth-callbacks'
 
@@ -39,7 +43,8 @@ export const CLIENT_OPTIONS_ERROR_CODES = {
   invalidUri: 'errors:connection.invalidUri',
   srvOverSsh: 'errors:ssh.srvNotSupported',
   noHost: 'errors:connection.noHost',
-  x509NeedsCertificate: 'errors:connection.x509NeedsCertificate'
+  x509NeedsCertificate: 'errors:connection.x509NeedsCertificate',
+  uriOptionNotAllowed: 'errors:connection.uriOptionNotAllowed'
 } as const
 
 /**
@@ -82,6 +87,21 @@ export function buildClientOptions(
     appName: APP_NAME,
     serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS,
     readPreference: config.readPreference
+  }
+
+  // Defense in depth: saved configurations are validated, but a connection string must never
+  // hand the driver files, secrets, an identity or weaker TLS checks the settings do not show.
+  if (config.kind === 'uri') {
+    const disallowed = config.uri ? disallowedStoredUriOptions(config.uri) : null
+    if (disallowed === null) {
+      throw new ClientOptionsError(CLIENT_OPTIONS_ERROR_CODES.invalidUri, 'Invalid URI')
+    }
+    if (disallowed.length > 0) {
+      throw new ClientOptionsError(
+        CLIENT_OPTIONS_ERROR_CODES.uriOptionNotAllowed,
+        `Connection string option not allowed: ${disallowed.join(', ')}`
+      )
+    }
   }
 
   let uri: string

@@ -96,6 +96,26 @@ describe('ConnectionStore', () => {
     warn.mockRestore()
     expect(store.list()).toEqual([make('a', 'A')])
   })
+
+  it('converts connection strings saved before the option allow list', async () => {
+    const legacy: ConnectionConfig = {
+      ...make('u', 'U'),
+      kind: 'uri',
+      hosts: [],
+      uri: 'mongodb+srv://h.example.net/?tls=true&tlsAllowInvalidCertificates=true&tlsCertificateKeyFilePassword=kp&retryWrites=true',
+      tls: { enabled: true, allowInvalidCertificates: false, allowInvalidHostnames: false }
+    }
+    await writeFile(
+      join(dir, CONNECTIONS_FILE),
+      JSON.stringify({ version: 1, connections: [legacy] })
+    )
+    const store = new ConnectionStore(dir)
+    await store.load()
+    const [loaded] = store.list()
+    expect(loaded?.uri).toBe('mongodb+srv://h.example.net/?retryWrites=true')
+    expect(loaded?.tls.allowInvalidCertificates).toBe(true)
+    expect(JSON.stringify(store.list())).not.toContain('kp')
+  })
 })
 
 describe('numberedName', () => {

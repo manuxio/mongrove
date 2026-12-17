@@ -204,6 +204,19 @@ describe.each([
     expect(await limiter.take('10.0.0.2', 5004)).toBe(true)
     expect(await limiter.take('10.0.0.1', 6001)).toBe(true)
   })
+
+  it('gives back one attempt that succeeded', async () => {
+    const limiter = await create()
+    for (const at of [5000, 5001, 5001]) expect(await limiter.take('10.0.0.3', at)).toBe(true)
+    expect(await limiter.take('10.0.0.3', 5002)).toBe(false)
+    await limiter.release('10.0.0.3', 5001)
+    expect(await limiter.take('10.0.0.3', 5003)).toBe(true)
+    expect(await limiter.take('10.0.0.3', 5004)).toBe(false)
+    // Unknown keys and times are ignored.
+    await limiter.release('10.0.0.4', 1)
+    await limiter.release('10.0.0.3', 1)
+    expect(await limiter.take('10.0.0.3', 5005)).toBe(false)
+  })
 })
 
 describe.each([
@@ -252,7 +265,7 @@ describe.each([
       })
   ]
 ])('SetupCodeSource contract (%s)', (_name, create) => {
-  it('accepts the logged code, and replaces it after five wrong ones', async () => {
+  it('accepts the logged code, and keeps it after wrong ones', async () => {
     const lines: string[] = []
     const code = await create((line) => lines.push(line))
     expect(await code.check('anything')).toBe('wrong')
@@ -261,10 +274,12 @@ describe.each([
     const first = code.current()
     expect(lines.some((line) => line.includes(first))).toBe(true)
     expect(await code.check(first.toLowerCase())).toBe('ok')
-    for (let i = 0; i < 4; i++) expect(await code.check('WRONG-WRONG-WRONG')).toBe('wrong')
-    expect(await code.check('WRONG-WRONG-WRONG')).toBe('replaced')
-    expect(await code.check(first)).not.toBe('ok')
+    for (let i = 0; i < 10; i++) expect(await code.check('WRONG-WRONG-WRONG')).toBe('wrong')
+    expect(await code.check(first)).toBe('ok')
+    expect(lines.some((line) => line.includes('10 wrong setup codes'))).toBe(true)
+    expect(lines.filter((line) => line.includes(first))).toHaveLength(1)
     await code.invalidate()
+    expect(await code.check(first)).not.toBe('ok')
     expect(code.active).toBe(false)
   })
 })
@@ -337,7 +352,11 @@ describe.each([
     const password = await store.create('dave', 'Dave')
     expect((await store.checkPassword('dave', password)).ok).toBe(true)
     for (let i = 0; i < 5; i++) await store.checkPassword('dave', 'wrong')
-    expect(await store.checkPassword('dave', password)).toEqual({ ok: false, reason: 'locked' })
+    expect(await store.checkPassword('dave', password)).toEqual({
+      ok: false,
+      reason: 'locked',
+      passwordOk: true
+    })
     const again = open()
     await again.load()
     expect(again.isLocked('dave')).toBe(true)
@@ -405,8 +424,9 @@ describe('Stores shared by two replicas', () => {
     await Promise.all([a.load(), b.load()])
     const password = await a.create('dave', 'Dave')
     for (let i = 0; i < 5; i++) await (i % 2 === 0 ? a : b).checkPassword('dave', 'wrong')
-    expect(await a.checkPassword('dave', password)).toEqual({ ok: false, reason: 'locked' })
-    expect(await b.checkPassword('dave', password)).toEqual({ ok: false, reason: 'locked' })
+    const locked = { ok: false, reason: 'locked', passwordOk: true }
+    expect(await a.checkPassword('dave', password)).toEqual(locked)
+    expect(await b.checkPassword('dave', password)).toEqual(locked)
   })
 
   it('MCP: a code issued on one replica is exchanged once, on another', async () => {

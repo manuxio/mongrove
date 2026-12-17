@@ -29,7 +29,7 @@ export type LocalPageError =
   | 'disabled'
   | 'expired'
   | 'wrongSetupCode'
-  | 'setupCodeReplaced'
+  | 'lockedUseCode'
   | 'mismatch'
   | 'tooShort'
   | 'tooLong'

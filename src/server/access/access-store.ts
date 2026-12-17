@@ -99,6 +99,8 @@ export class AccessStore {
   private index: Map<string, string> | null = null
   private readonly listeners = new Set<AccessListener>()
   private queue: Promise<unknown> = Promise.resolve()
+  /** Whether a user may use anything at all (e.g. a disabled local account may not). */
+  private isUserActive: (sub: string) => boolean = () => true
 
   constructor(
     dataDir: string,
@@ -143,6 +145,28 @@ export class AccessStore {
       if ((before.get(sub) ?? nobody) !== (after.get(sub) ?? nobody)) affected.add(sub)
     }
     return affected
+  }
+
+  /**
+   * Sets the check of whether a user may use anything (exists in the sign-in mode, is not
+   * disabled): an inactive user has no access to any connection and no SmartShell.
+   */
+  setUserCheck(isUserActive: (sub: string) => boolean): void {
+    this.isUserActive = isUserActive
+  }
+
+  /** A known user (signed in once, or added) or a configured admin. */
+  hasUser(sub: string): boolean {
+    return this.users.has(sub) || this.admins.has(sub)
+  }
+
+  /**
+   * Tells listeners that these users' effective access may have changed for a reason this
+   * store does not see (a local account disabled or enabled).
+   */
+  usersChanged(subs: Iterable<string>): void {
+    const affected = new Set(subs)
+    if (affected.size > 0) this.emit(affected)
   }
 
   /** Listed in `MONGROVE_ADMINS`: not editable from the Administration page. */
@@ -197,9 +221,11 @@ export class AccessStore {
 
   /**
    * The user's effective access to a connection: read & write for admins, otherwise the
-   * highest of the user's own assignment and those of their groups; null = none.
+   * highest of the user's own assignment and those of their groups; null = none (always for
+   * an inactive user).
    */
   accessFor(sub: string, connectionId: string): AccessLevel | null {
+    if (!this.isUserActive(sub)) return null
     if (this.isAdmin(sub)) return 'readwrite'
     const groups = new Set(this.groupsOf(sub))
     let access: AccessLevel | null = null
@@ -216,6 +242,7 @@ export class AccessStore {
    * to the user or to one of their effective groups (local or from the last sign-in).
    */
   canUseShell(sub: string): boolean {
+    if (!this.isUserActive(sub)) return false
     if (this.isAdmin(sub)) return true
     if (this.users.get(sub)?.smartShell === true) return true
     return this.groupsOf(sub).some((id) => this.groups.get(id)?.smartShell === true)

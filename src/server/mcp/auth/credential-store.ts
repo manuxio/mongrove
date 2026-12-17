@@ -29,6 +29,12 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export const ACCESS_TOKEN_TTL_MS = 60 * 60 * 1000
 /** Refresh tokens live 30 days (each use rotates them). */
 export const REFRESH_TOKEN_TTL_MS = 30 * DAY_MS
+/**
+ * An OAuth grant works for at most 90 days after the user last authorized the client; then
+ * the client must send them through sign-in and consent again (so access derived from a
+ * stale sign-in, such as old OIDC groups, does not live on through refresh tokens).
+ */
+export const GRANT_MAX_AGE_MS = 90 * DAY_MS
 /** Authorization codes: single use, 5 minutes, memory only. */
 export const AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000
 /** Pending consent requests (the consent page's CSRF token): 10 minutes, memory only. */
@@ -122,6 +128,8 @@ interface StoredGrant {
   sub: string
   clientId: string
   createdAt: string
+  /** When the user last authorized the client (consent or sign-in); absent = `createdAt`. */
+  authorizedAt?: string
   lastUsedAt: string | null
   /**
    * The redirect URI the last code was sent to. A request to another one (e.g. another
@@ -186,6 +194,11 @@ export interface McpCredentialStoreOptions {
    * request may reach another replica than the consent.
    */
   documents?: DocumentBackend
+  /**
+   * Whether a user may still use MCP credentials (exists, not disabled). Checked on every
+   * bearer token and token request; default: everybody.
+   */
+  isUserActive?: (sub: string) => boolean
 }
 
 export type CredentialsListener = (subs: ReadonlySet<string>) => void
@@ -207,6 +220,7 @@ export class McpCredentialStore {
   private readonly store: DocumentBackend
   private readonly now: () => number
   private readonly lastUseWriteDelayMs: number
+  private readonly isUserActive: (sub: string) => boolean
   private clients = new Map<string, OAuthClient>()
   private grants = new Map<string, StoredGrant>()
   private accessTokens = new Map<string, StoredAccessToken>()
@@ -223,6 +237,13 @@ export class McpCredentialStore {
     this.store = options.documents ?? new FileDocumentBackend(dataDir)
     this.now = options.now ?? (() => Date.now())
     this.lastUseWriteDelayMs = options.lastUseWriteDelayMs ?? LAST_USE_WRITE_DELAY_MS
+    this.isUserActive = options.isUserActive ?? (() => true)
+  }
+
+  /** The grant is past `GRANT_MAX_AGE_MS` since the user last authorized the client. */
+  private isGrantStale(grant: StoredGrant): boolean {
+    const authorizedAt = Date.parse(grant.authorizedAt ?? grant.createdAt)
+    return Number.isNaN(authorizedAt) || this.now() - authorizedAt >= GRANT_MAX_AGE_MS
   }
 
   async load(): Promise<void> {
@@ -429,7 +450,7 @@ export class McpCredentialStore {
     await this.mutate([grant.sub], () => this.dropGrant(id))
   }
 
-  /** A removed user: every grant and token of theirs is revoked. */
+  /** A removed or disabled user: every grant and token of theirs is revoked. */
   private async revokeAllForNow(sub: string): Promise<void> {
     await this.mutate([sub], () => {
       for (const grant of [...this.grants.values()]) if (grant.sub === sub) this.dropGrant(grant.id)
@@ -446,8 +467,9 @@ export class McpCredentialStore {
   // Bearer tokens
 
   /**
-   * Who `token` acts as: null when it is unknown, expired, revoked or, for OAuth access
-   * tokens, issued for another resource (audience) than `resource`.
+   * Who `token` acts as: null when it is unknown, expired, revoked, its user is no longer
+   * active (removed, disabled) or, for OAuth access tokens, its grant is too old or it was
+   * issued for another resource (audience) than `resource`.
    */
   authenticate(token: string, resource: string): McpBearer | null {
     if (typeof token !== 'string' || token.length > 512) return null
@@ -458,6 +480,7 @@ export class McpCredentialStore {
       const stored = id === undefined ? undefined : this.tokens.get(id)
       if (!stored || !safeEqual(stored.hash, hash)) return null
       if (Date.parse(stored.expiresAt) <= at) return null
+      if (!this.isUserActive(stored.sub)) return null
       return {
         kind: 'pat',
         sub: stored.sub,
@@ -474,6 +497,7 @@ export class McpCredentialStore {
       const grant = this.grants.get(stored.grantId)
       const client = grant ? this.clients.get(grant.clientId) : undefined
       if (!grant || !client) return null
+      if (this.isGrantStale(grant) || !this.isUserActive(grant.sub)) return null
       return {
         kind: 'oauth',
         sub: grant.sub,
@@ -593,11 +617,18 @@ export class McpCredentialStore {
         sub,
         clientId: params.clientId,
         createdAt: iso(this.now()),
+        authorizedAt: iso(this.now()),
         lastUsedAt: null,
         lastRedirectUri: params.redirectUri
       }
       await this.mutate([sub], () => this.grants.set(created.id, created))
       grant = created
+    } else {
+      // Authorized again (signed in): the grant's maximum age starts over.
+      const renewed = grant
+      await this.mutate([sub], () => {
+        renewed.authorizedAt = iso(this.now())
+      })
     }
     if (grant.lastRedirectUri !== params.redirectUri) {
       const current = grant
@@ -657,7 +688,10 @@ export class McpCredentialStore {
     if (input.resource !== undefined && !sameResource(input.resource, entry.params.resource)) {
       throw new OAuthError('invalid_target', 'resource does not match the authorization request')
     }
-    if (!this.grants.has(entry.grantId)) throw new OAuthError('invalid_grant', 'Access revoked')
+    const grant = this.grants.get(entry.grantId)
+    if (!grant || !this.isUserActive(grant.sub)) {
+      throw new OAuthError('invalid_grant', 'Access revoked')
+    }
     return this.issueTokens(entry.grantId, entry.params.resource)
   }
 
@@ -678,6 +712,12 @@ export class McpCredentialStore {
     }
     if (stored.expiresAt <= this.now())
       throw new OAuthError('invalid_grant', 'Refresh token expired')
+    if (!this.isUserActive(grant.sub)) throw new OAuthError('invalid_grant', 'Access revoked')
+    if (this.isGrantStale(grant)) {
+      // Too long since the user authorized the client: sign in and consent again.
+      await this.mutate([grant.sub], () => this.dropGrantTokens(grant.id))
+      throw new OAuthError('invalid_grant', 'Authorization expired: sign in again')
+    }
     if (input.clientId !== undefined && input.clientId !== grant.clientId) {
       throw new OAuthError('invalid_grant', 'The refresh token was issued to another client')
     }

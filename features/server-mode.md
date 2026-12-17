@@ -282,6 +282,11 @@ ignored, with a warning in the server log that does not contain the values.
 - **Mock provider:**
   - It is enabled only with `MONGROVE_AUTH=mock`. The server logs a warning at start and
     shows the banner described above.
+  - The server refuses to start with it when `MONGROVE_PUBLIC_URL`, or any alias of
+    `MONGROVE_EXTRA_ORIGINS`, is not a loopback address (`localhost`, `127.0.0.1`,
+    `[::1]`), unless `MONGROVE_ALLOW_MOCK=true`: anyone who reaches the server can sign in
+    as an admin. The deployment examples default to `local`; only the demo overlay
+    `deploy/k8s/with-demo` uses `mock` (with `MONGROVE_ALLOW_MOCK=true`).
   - Test users come from `MONGROVE_MOCK_USERS`, a JSON array of
     `{ "sub", "name", "email", "groups" }`. `groups` holds any strings (group ids, GUIDs,
     LDAP DNs such as `"CN=DBA,OU=Groups,DC=example,DC=com"`), so the provider-name mapping
@@ -291,7 +296,17 @@ ignored, with a warning in the server log that does not contain the values.
 - **Sessions:**
   - The same for both providers. Server-side sessions with a random 256-bit id in the cookie `mongrove_sid`. The
     cookie is `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when
-    `MONGROVE_COOKIE_SECURE=true` (the default when `MONGROVE_PUBLIC_URL` is https).
+    `MONGROVE_COOKIE_SECURE=true` (the default when `MONGROVE_PUBLIC_URL` is https). With
+    Secure cookies it is named `__Host-mongrove_sid` (browsers then accept it only from this
+    origin over HTTPS, so a sibling subdomain cannot plant one); a cookie of the other name
+    is ignored, so switching signs users out once.
+  - With Secure cookies or an https public URL every response carries
+    `Strict-Transport-Security: max-age=31536000` (this host only).
+  - With several replicas, a cached session is checked against the state database again at
+    most every 5 seconds when used, so a sign-out or revocation on another replica applies
+    within seconds.
+  - Removing a user (Administration) ends their sessions and revokes their MCP credentials,
+    in every sign-in mode.
   - Idle timeout 8 h, absolute 24 h.
   - Sign out destroys the session and closes its WebSocket.
 - **Admins:** `MONGROVE_ADMINS` is a comma-separated list of `sub` values, and
@@ -323,9 +338,11 @@ ignored, with a warning in the server log that does not contain the values.
   `code_verifier`, S256 challenge) and redirects to the authorization endpoint with
   `response_type=code` and the scopes of `MONGROVE_OIDC_SCOPES` (default
   `openid profile email`; `openid` is required).
-  - The pending sign-in lives in memory for 10 minutes (at most 10,000; the oldest go
-    first), keyed by `state` and bound to the browser by an HttpOnly cookie
-    `mongrove_oidc` (`Path=/auth`, `SameSite=Lax`, `Secure` like the session cookie). The
+  - The pending sign-in lives in memory for 10 minutes (at most 10,000, and at most 20 per
+    client address; the oldest go first, so a flood from one address only pushes out its
+    own), keyed by `state` and bound to the browser by an HttpOnly cookie
+    `mongrove_oidc` (`Path=/auth`, `SameSite=Lax`, `Secure` like the session cookie; named
+    `__Secure-mongrove_oidc` with Secure cookies). The
     cookie value is reused, so sign-ins started in two tabs both complete.
   - `GET /auth/callback` takes the pending sign-in out (it is used once, even on failure),
     checks the binding cookie, then exchanges the code (with the `code_verifier`) and
@@ -451,6 +468,12 @@ ignored, with a warning in the server log that does not contain the values.
   themselves. The shared client closes 5 minutes after its last user disconnects.
 - **Ownership checks:** cursors and running operations belong to the session that started
   them. Cancel works only on your own operations.
+- **Connection strings:** a saved string keeps only the allowed options
+  (features/connections-and-querying.md, "URI options"): `tlsCAFile` or
+  `tlsCertificateKeyFile` in a string become TLS settings, where only uploads are accepted,
+  so a string cannot make the server read one of its own files; proxies and other options are
+  refused, and the check runs again before every connect. Users who are not admins see the
+  string without user info and with only the allowed options.
 - **Secrets:** they are encrypted with AES-256-GCM, using a key from `MONGROVE_SECRET_KEY`
   (32 bytes, base64). Without the key the server refuses to start. The key comes from a
   Kubernetes Secret or a compose env file.
@@ -469,11 +492,13 @@ ignored, with a warning in the server log that does not contain the values.
 | `MONGROVE_AUTH` | `oidc` (OpenID Connect), `local` (local accounts with password and TOTP, see `local-auth.md`) or `mock` (simulated sign-in) |
 | `MONGROVE_LOCAL_ADMIN` | (local, required) Username of the first administrator; always a global admin |
 | `MONGROVE_LOCAL_ADMIN_RESET` | (local) `true` resets the first administrator at every start (setup opens again); default `false` |
+| `MONGROVE_ALLOW_MOCK` | `true` lets `mock` start on a non-loopback public URL or alias (demos on a trusted network); default `false` |
 | `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`); ignored with `local` |
 | `MONGROVE_ADMINS` | Comma-separated admin `sub` values |
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids whose members are admins (default empty) |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` |
 | `MONGROVE_TRUST_PROXY` | `true` when behind an ingress, to read `X-Forwarded-*` |
+| `MONGROVE_TRUSTED_PROXIES` | (with `MONGROVE_TRUST_PROXY=true`) which `X-Forwarded-For` hops are trusted proxies when reading the client address for rate limiting: a hop count (1–10, default 1) or a comma-separated list of addresses and CIDR ranges; the client is the right-most address that is not a trusted proxy |
 | `MONGROVE_OIDC_ISSUER` | (OIDC, required) Issuer URL, https (http only on loopback or with `MONGROVE_OIDC_ALLOW_HTTP`) |
 | `MONGROVE_OIDC_CLIENT_ID` | (OIDC, required) Client id |
 | `MONGROVE_OIDC_CLIENT_SECRET` | (OIDC) Client secret; omit for a public client |
@@ -542,6 +567,12 @@ they are.
   in, sign out, uploads) require POST with a same-origin check.
 - **Security headers:** the same CSP as the desktop app, plus `X-Content-Type-Options`,
   `Referrer-Policy` and `frame-ancestors 'none'`.
+- **Deployment defaults:** the examples in `deploy/` sign in with local accounts, publish
+  the docker-compose port on `127.0.0.1` only, run every container non-root with a
+  read-only root filesystem, and ship NetworkPolicies: Mongrove's egress (everything except
+  the link-local cloud metadata ranges, to be narrowed by operators) and ingress to the
+  demo databases from Mongrove's pods only. The image's base is pinned by digest and gets
+  the Debian security updates at build.
 
 ## Data and compatibility
 
@@ -611,7 +642,11 @@ These complete the sections above; the renderer relies on them.
 
 - **Sign-in redirect:** pages without a session redirect (302) to
   `/auth/login?returnTo=<path+query+hash>`. After sign-in the server redirects (303) to
-  `returnTo` when it is a local path (starts with `/`, not `//`), otherwise to `/`.
+  `returnTo` when it is a local path, otherwise to `/`: the value is resolved against the
+  public URL like a browser would, and must stay on the same origin, contain no control
+  characters or backslashes (browsers drop tabs and newlines, so `/<tab>/evil.example`
+  would become `//evil.example`) and not point at `/auth/` or `/api/`; the normalized
+  path, query and hash are used.
   `POST /auth/logout` (no body, same-origin) redirects to `/auth/login` with the mock
   provider; with OIDC see "OpenID Connect provider" above (`/auth/callback`,
   `/auth/signed-out`).
@@ -731,9 +766,21 @@ These complete the sections above; the renderer relies on them.
   (`MONGROVE_STATE_MONGODB_URI`, `MONGROVE_STATE_DATABASE`, `MONGROVE_STATE_POLL_MS`),
   sticky sessions, `/readyz` checks the state database, `deploy/k8s/replicas/`; removed the
   open question "More than one replica" (see `server-replicas.md`) (@manuxio)
+- 2026-12-17 — security hardening: `__Host-` session cookie and `__Secure-` OIDC binding
+  cookie with Secure cookies, HSTS over HTTPS, `returnTo` resolved against the public URL
+  (no control characters), at most 20 pending OIDC sign-ins per client address,
+  `MONGROVE_TRUSTED_PROXIES`, cached sessions re-checked across replicas every 5 seconds,
+  removing a user ends their sessions (@manuxio)
 - 2026-12-16 — import/export transfers: `/api/transfers/upload` and `/api/transfers/download/<token>`,
   `MONGROVE_MAX_IMPORT_BYTES`, `importExport:*` and `jobs:*` channel policies (see
   `features/import-export.md`) (@manuxio)
+- 2026-12-17 — security: connection strings cannot carry TLS file paths, secrets,
+  authentication or proxy options (mapped to the settings and the upload rule, or refused);
+  the view of non-admins keeps only allowed options (@manuxio)
+- 2026-12-17 — secure deployment defaults: the server refuses `MONGROVE_AUTH=mock` off loopback
+  unless `MONGROVE_ALLOW_MOCK=true`; `deploy/` defaults to local accounts (mock only in the
+  `with-demo` overlay), compose binds `127.0.0.1`, egress and demo NetworkPolicies,
+  hardened demo/state MongoDB pods, fixed image tag, base image pinned by digest (@manuxio)
 - 2026-12-17 — security: operations carry a server-generated nonce comment and cancel kills
   only the caller's own; revocation and disconnect also cancel aggregations, chart reads,
   schema analyses and bulk changes (batched changes re-check write access); read-only

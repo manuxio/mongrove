@@ -320,9 +320,12 @@ function readConnection(found: Found): ParsedEntry | { problem: string; detail?:
     config.kind = 'direct'
     config.hosts = [seeds[0]]
   } else {
-    return {
-      problem: uriParsed && !uriParsed.ok ? uriParsed.code : TRANSFER_ERROR_CODES.noHost
+    if (uriParsed && !uriParsed.ok) {
+      return uriParsed.detail === undefined
+        ? { problem: uriParsed.code }
+        : { problem: uriParsed.code, detail: uriParsed.detail }
     }
+    return { problem: TRANSFER_ERROR_CODES.noHost }
   }
   if (replicaSet !== undefined) config.replicaSetName = replicaSet
   if (config.kind === 'replicaSet' && !config.replicaSetName) {
