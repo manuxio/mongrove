@@ -621,8 +621,8 @@ describe('per-user data and events', () => {
     })
   })
 
-  it('closes the sockets of a session that ends', () => {
-    test.app.sessions.destroy(bob.sessionId, 'signedOut')
+  it('closes the sockets of a session that ends', async () => {
+    await test.app.sessions.destroy(bob.sessionId, 'signedOut')
     expect(bob.socket.frames.at(-1)).toEqual({ type: 'sessionEnded', reason: 'signedOut' })
     expect(bob.socket.closed?.code).toBe(4401)
     expect(carol.socket.closed).toBeUndefined()

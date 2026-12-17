@@ -18,6 +18,25 @@ function errorCode(error: unknown): string | undefined {
 }
 
 /**
+ * Where a service keeps its JSON documents: `JsonStore` (files in a folder), or in server
+ * mode with a shared state database, a MongoDB-backed implementation (src/server/state).
+ * Reads return `fallback` when the document does not exist or cannot be parsed.
+ */
+export interface DocumentStore {
+  read(name: string, fallback?: unknown): Promise<unknown>
+  write(name: string, value: unknown): Promise<void>
+  remove(name: string): Promise<void>
+}
+
+/** A folder for `JsonStore`, or any other `DocumentStore`. */
+export type DocumentLocation = string | DocumentStore
+
+/** The store of a service constructor's `dir` argument. */
+export function documentStoreOf(location: DocumentLocation): DocumentStore {
+  return typeof location === 'string' ? new JsonStore(location) : location
+}
+
+/**
  * Small JSON file store rooted in one directory (in the app, `userData`).
  *
  * - Reads return the parsed JSON as `unknown`: callers validate the shape.
@@ -26,7 +45,7 @@ function errorCode(error: unknown): string | undefined {
  * - No Electron imports, so it is unit-testable. Never store secrets here: secrets go
  *   through `safeStorage`.
  */
-export class JsonStore {
+export class JsonStore implements DocumentStore {
   private readonly queues = new Map<string, Promise<void>>()
 
   constructor(private readonly dir: string) {}

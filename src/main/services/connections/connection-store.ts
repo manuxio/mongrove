@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto'
 import { validateConnectionConfig } from '@shared/connections/validate'
 import type { ConnectionConfig } from '@shared/types/connection'
 import { IpcRequestError } from '../../ipc/errors'
-import { JsonStore } from '../../storage/json-store'
+import {
+  documentStoreOf,
+  type DocumentLocation,
+  type DocumentStore
+} from '../../storage/json-store'
 import { CONNECTION_ERROR_CODES } from './connection-errors'
 
 export const CONNECTIONS_FILE = 'connections.json'
@@ -19,13 +23,13 @@ interface ConnectionsFile {
  * `load()`, so reads are synchronous. Writes are serialised.
  */
 export class ConnectionStore {
-  private readonly store: JsonStore
+  private readonly store: DocumentStore
   private items: ConnectionConfig[] = []
   private readonly listeners = new Set<ConnectionsListener>()
   private queue: Promise<unknown> = Promise.resolve()
 
-  constructor(dir: string) {
-    this.store = new JsonStore(dir)
+  constructor(dir: DocumentLocation) {
+    this.store = documentStoreOf(dir)
   }
 
   /** Reads the file; invalid entries are skipped (and logged without their content). */
@@ -48,6 +52,21 @@ export class ConnectionStore {
     }
     this.items = items
     return this.list()
+  }
+
+  /**
+   * Reads the file again and notifies listeners (server mode: another replica changed it).
+   * Queued after this store's pending writes.
+   */
+  reload(): Promise<void> {
+    const result = this.queue
+      .catch(() => undefined)
+      .then(async () => {
+        await this.load()
+        this.emit()
+      })
+    this.queue = result
+    return result
   }
 
   list(): ConnectionConfig[] {

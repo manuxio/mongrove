@@ -1,5 +1,9 @@
 import { DEFAULT_SETTINGS, type Settings, type SettingsPatch } from '@shared/types/settings'
-import { JsonStore } from '../../storage/json-store'
+import {
+  documentStoreOf,
+  type DocumentLocation,
+  type DocumentStore
+} from '../../storage/json-store'
 import {
   cloneSettings,
   mergeSettings,
@@ -19,20 +23,37 @@ export type SettingsListener = (settings: Settings) => void
  * disk or arrives in a patch, `get()` returns a complete, valid `Settings` object.
  */
 export class SettingsService {
-  private readonly store: JsonStore
+  private readonly store: DocumentStore
   private current: Settings = cloneSettings(DEFAULT_SETTINGS)
   private readonly listeners = new Set<SettingsListener>()
   /** Serialises `set` calls so concurrent patches never overwrite each other. */
   private queue: Promise<unknown> = Promise.resolve()
 
-  constructor(dir: string) {
-    this.store = new JsonStore(dir)
+  constructor(dir: DocumentLocation) {
+    this.store = documentStoreOf(dir)
   }
 
   /** Reads the file from disk (missing or corrupted file → defaults). */
   async load(): Promise<Settings> {
     this.current = sanitizeSettings(await this.store.read(SETTINGS_FILE, {}))
     return this.get()
+  }
+
+  /**
+   * Reads the file again and notifies listeners if the settings changed (server mode:
+   * another replica changed them). Waits for pending writes first.
+   */
+  reload(): Promise<void> {
+    const result = this.queue
+      .catch(() => undefined)
+      .then(async () => {
+        const next = sanitizeSettings(await this.store.read(SETTINGS_FILE, {}))
+        if (settingsEqual(next, this.current)) return
+        this.current = next
+        this.emit()
+      })
+    this.queue = result
+    return result
   }
 
   get(): Settings {

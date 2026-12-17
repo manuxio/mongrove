@@ -50,6 +50,9 @@
     "invalidOption": "The connection string contains an invalid option value.",
     "unsupportedAuthMechanism": "The authentication mechanism in the connection string is not supported."
   },
+  "state": {
+    "conflict": "This was changed at the same time on another server instance. Try again."
+  },
   "ipc": {
     "invalidRequest": "The request was not valid.",
     "forbidden": "This request is not allowed.",

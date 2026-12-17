@@ -12,16 +12,16 @@ function upgradeRequest(origin?: string): IncomingMessage {
 describe('checkUpgrade', () => {
   const app = {
     config: { allowedOrigins: new Set(['https://mongrove.example.com', 'http://mongrove.lan']) },
-    sessions: { touch: () => undefined }
+    sessions: { touch: () => Promise.resolve(undefined) }
   } as unknown as Parameters<typeof checkUpgrade>[0]
 
-  it('accepts the public origin and its aliases, refuses any other', () => {
+  it('accepts the public origin and its aliases, refuses any other', async () => {
     // Allowed origins get past the Origin check (401: no session cookie).
-    expect(checkUpgrade(app, upgradeRequest('https://mongrove.example.com'))).toEqual({
+    expect(await checkUpgrade(app, upgradeRequest('https://mongrove.example.com'))).toEqual({
       status: 401
     })
-    expect(checkUpgrade(app, upgradeRequest('http://mongrove.lan'))).toEqual({ status: 401 })
-    expect(checkUpgrade(app, upgradeRequest('https://evil.example'))).toEqual({ status: 403 })
-    expect(checkUpgrade(app, upgradeRequest())).toEqual({ status: 403 })
+    expect(await checkUpgrade(app, upgradeRequest('http://mongrove.lan'))).toEqual({ status: 401 })
+    expect(await checkUpgrade(app, upgradeRequest('https://evil.example'))).toEqual({ status: 403 })
+    expect(await checkUpgrade(app, upgradeRequest())).toEqual({ status: 403 })
   })
 })

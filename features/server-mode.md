@@ -345,7 +345,8 @@ ignored, with a warning in the server log that does not contain the values.
 - **Groups:** see "Groups from an OpenID Connect provider". The groups are read from the ID
   token and/or UserInfo only, never from the access token (which is meant for the
   provider's APIs, not for Mongrove).
-- **Tokens kept:** the ID token stays with the session, in memory only, as the
+- **Tokens kept:** the ID token stays with the session, in memory only (with a shared
+  state database, stored encrypted with the server key, see `server-replicas.md`), as the
   `id_token_hint` of the provider sign-out. Access and refresh tokens are dropped after
   the sign-in: Mongrove never calls the provider's APIs for the user, and sessions have
   their own lifetime (8 h idle, 24 h absolute), after which the user signs in again
@@ -473,8 +474,11 @@ ignored, with a warning in the server log that does not contain the values.
 
 ### Limits
 
-- One replica only for now. Sessions, cursors and running operations live in memory. The
-  manifests set `replicas: 1` and the `Recreate` strategy.
+- One replica by default: sessions live in memory and the stores in the data folder; the
+  base manifests set `replicas: 1` and the `Recreate` strategy. With a shared state
+  database (`MONGROVE_STATE_MONGODB_URI`) several replicas run behind one ingress with
+  sticky sessions: see `server-replicas.md` and `deploy/k8s/replicas/`. Cursors, running
+  operations and SmartShell workers always stay in the replica that started them.
 
 ## Translations
 
@@ -659,10 +663,6 @@ These complete the sections above; the renderer relies on them.
   without a configured provider; only local membership would duplicate what the provider
   already knows. The union serves both.
 
-## Open questions
-
-- More than one replica: an external session store and sticky routing for WebSockets.
-
 ## Changelog
 
 - 2026-12-15 — first version (@manuxio)
@@ -699,6 +699,10 @@ These complete the sections above; the renderer relies on them.
   `local-auth.md`): `MONGROVE_LOCAL_ADMIN`, `MONGROVE_LOCAL_ADMIN_RESET`, `/auth/account`,
   `admin:createLocalUser` / `resetLocalPassword` / `resetLocalTotp` / `setLocalUserDisabled`,
   `AppInfo.authMode` (@manuxio)
+- 2026-12-17 — several replicas: optional shared state database
+  (`MONGROVE_STATE_MONGODB_URI`, `MONGROVE_STATE_DATABASE`, `MONGROVE_STATE_POLL_MS`),
+  sticky sessions, `/readyz` checks the state database, `deploy/k8s/replicas/`; removed the
+  open question "More than one replica" (see `server-replicas.md`) (@manuxio)
 - 2026-12-16 — import/export transfers: `/api/transfers/upload` and `/api/transfers/download/<token>`,
   `MONGROVE_MAX_IMPORT_BYTES`, `importExport:*` and `jobs:*` channel policies (see
   `features/import-export.md`) (@manuxio)

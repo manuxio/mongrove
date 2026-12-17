@@ -50,6 +50,9 @@
     "invalidOption": "La stringa di connessione contiene un valore di opzione non valido.",
     "unsupportedAuthMechanism": "Il meccanismo di autenticazione nella stringa di connessione non è supportato."
   },
+  "state": {
+    "conflict": "È stato modificato nello stesso momento su un'altra istanza del server. Riprova."
+  },
   "ipc": {
     "invalidRequest": "La richiesta non è valida.",
     "forbidden": "Questa richiesta non è consentita.",

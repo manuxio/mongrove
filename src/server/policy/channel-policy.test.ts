@@ -834,7 +834,7 @@ describe('policy matrix through the ServerRegistrar', () => {
     if (role !== 'anonymous') {
       // As the HTTP sign-in does: admin status and groups come from the access store.
       const user = app.userFor(USERS[role])
-      const session = app.sessions.create(user, USERS[role].groups ?? [])
+      const session = await app.sessions.create(user, USERS[role].groups ?? [])
       context = { user: session.user, sessionId: session.id, socketId: 0 }
     }
     const result = await app.registrar.invoke(channel, REQUESTS[channel], context)

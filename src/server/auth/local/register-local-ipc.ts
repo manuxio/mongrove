@@ -144,7 +144,7 @@ export function registerLocalAuthIpc(registrar: ServerRegistrar, deps: LocalAuth
     async ({ sub }, event) => {
       const caller = requireUser(event).user.sub
       const temporaryPassword = await target(sub, caller).resetPassword(sub)
-      deps.sessions.endSessionsOf(sub)
+      await deps.sessions.endSessionsOf(sub)
       deps.log(`[auth] ${caller} reset the password of ${sub}`)
       return { temporaryPassword }
     },
@@ -156,7 +156,7 @@ export function registerLocalAuthIpc(registrar: ServerRegistrar, deps: LocalAuth
     async ({ sub }, event) => {
       const caller = requireUser(event).user.sub
       await target(sub, caller).resetTotp(sub)
-      deps.sessions.endSessionsOf(sub)
+      await deps.sessions.endSessionsOf(sub)
       deps.log(`[auth] ${caller} reset the authenticator of ${sub}`)
     },
     validateLocalUserRequest
@@ -167,7 +167,7 @@ export function registerLocalAuthIpc(registrar: ServerRegistrar, deps: LocalAuth
     async ({ sub, disabled }, event) => {
       const caller = requireUser(event).user.sub
       await target(sub, caller).setDisabled(sub, disabled)
-      if (disabled) deps.sessions.endSessionsOf(sub)
+      if (disabled) await deps.sessions.endSessionsOf(sub)
       deps.log(`[auth] ${caller} ${disabled ? 'disabled' : 'enabled'} the local account ${sub}`)
     },
     validateSetLocalUserDisabledRequest

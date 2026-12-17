@@ -98,7 +98,7 @@ src/
     auth/                    # AuthProvider: OpenID Connect (openid-client, code + PKCE,
                              # groups claim settings), local accounts (local/: scrypt,
                              # TOTP, recovery codes, setup code) and mock provider;
-                             # sign-in pages, in-memory sessions
+                             # sign-in pages, sessions (in memory, or shared)
     policy/                  # CHANNEL_POLICY: one authorization policy per invoke channel
     ipc/                     # ServerRegistrar (IpcRegistrar) and the server-mode handlers
     access/                  # access.json: known users and assignments
@@ -108,6 +108,8 @@ src/
                              # random names, size limit, 1 h TTL, HTTP routes
     secrets/                 # AES-256-GCM Encryptor
     users/                   # per-user settings, window sessions (browser tabs), recent tabs
+    state/                   # where the state lives: the data folder, or a MongoDB database
+                             # shared by several replicas (features/server-replicas.md)
     mcp/                     # /mcp endpoint (Streamable HTTP), admin switch, write
                              # confirmations in the browser, activity log, mcp:* channels
       auth/                  # OAuth 2.1 authorization server (sign-in delegated to the
@@ -238,3 +240,22 @@ docker-compose / Kubernetes (`features/server-mode.md`). The services in
 In server mode every channel has an authorization policy (public, user, admin,
 connection read, connection write). The policy is enforced on the server before the
 handler runs.
+
+### Server state: data folder or shared database
+
+By default the server keeps its stores as JSON files in its data folder and sessions in
+memory: one replica. With `MONGROVE_STATE_MONGODB_URI` the same stores live in a MongoDB
+database shared by every replica (`src/server/state/`, `features/server-replicas.md`):
+
+- Stores read a `DocumentStore` (files, or one record per file in the `documents`
+  collection, value as JSON text); reads stay in memory and synchronous.
+- Freshness by notification, not by TTL caches: a change stream (replica set) or polling of
+  `updatedAt` (standalone) tells each replica which documents changed; it reloads them and
+  emits the usual events. Writes are revision-checked; the access store, local accounts,
+  MCP credentials and the MCP switch change under a cross-replica lock (a lease in
+  `locks`) after taking the latest version.
+- Sessions, rate-limit counters, the setup code and uploads have their own collections
+  (TTL indexes where they expire).
+- WebSockets, MongoClients, cursors, jobs and transfers stay per replica: the ingress pins
+  browsers with an affinity cookie; after a failover the tab reconnects elsewhere and its
+  open connections are reopened lazily.
