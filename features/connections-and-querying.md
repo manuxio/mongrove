@@ -61,9 +61,9 @@ fills those gaps so the behaviour is documented in one place.
   reorderable by drag, closed with ×, middle-click or Ctrl+W; Ctrl+Tab / Ctrl+Shift+Tab
   cycle through them. A tab opened from the tree runs its query at once, with Sort
   `{ _id: -1 }` (newest documents first); restored or dragged tabs do not run by themselves.
-- **Status bar**: on the right, the active tab's collection and its number of documents
-  (`estimatedDocumentCount`, from the collection's metadata: no scan), read again when the
-  tab shows a new result; nothing is shown for views.
+- **Status bar**: on the right, a *Count documents* button for the active tab's collection;
+  clicking it shows the number of documents (`estimatedDocumentCount`, from the collection's
+  metadata). Never counted on its own (features/manual-count.md).
 - **Warning bar**: under the tab strip, across the main area (it belongs to the active tab), in the colour chosen for it,
   with *Unlock editing in this tab* / *Lock editing*. Unlocking a tab of a production
   connection asks for confirmation. While the bar is shown, the *line* and *border*
@@ -98,8 +98,8 @@ fills those gaps so the behaviour is documented in one place.
 - **Timeout**: the tab's value, else the connection's default, else none (a Settings default
   arrives with the Settings page). A tab value of 0 means no timeout.
 - **Pagination**: each page is read with skip/limit on top of the user's skip/limit; one extra
-  document is read to know whether a next page exists. The total count runs in the
-  background after a find and can be cancelled.
+  document is read to know whether a next page exists. The total is counted only
+  when the user asks (*Count*, *Run count*) and can be cancelled (features/manual-count.md).
 - **Stop** aborts the request in Mongrove and kills the server operation (found by its
   `comment`) when the user has the privilege.
 - **Workspace colour** follows the active tab's connection (switching to a tab of another
@@ -207,3 +207,5 @@ packaged renderer with Playwright.
 - 2026-12-17 — tint: a single see-through layer over the whole window replaces the chrome
   gradient and the content veil, so the gradient no longer restarts at the tab content;
   the strength cap now accounts for text tinted by the layer (@manuxio)
+- 2026-12-17 — document totals are counted only on request: no background count after a
+  find, and the status bar shows *Count documents* (features/manual-count.md) (@manuxio)

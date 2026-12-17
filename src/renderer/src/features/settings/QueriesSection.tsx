@@ -1,5 +1,3 @@
-import { useId } from 'react'
-import { Switch as RadixSwitch } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import {
   PAGE_SIZES,
@@ -25,7 +23,6 @@ interface SectionProps {
 export function QueriesSection({ settings, update }: SectionProps): React.JSX.Element {
   const { t } = useTranslation('settings')
   const { query } = settings
-  const switchTextId = useId()
 
   const timeoutLabel = (ms: number): string => {
     if (ms === 0) return t('query.timeout.none')
@@ -77,24 +74,6 @@ export function QueriesSection({ settings, update }: SectionProps): React.JSX.El
             }))}
             {...a11y}
           />
-        )}
-      </SettingRow>
-      <SettingRow label={t('query.count.label')} hint={t('query.count.hint')}>
-        {({ labelId, hintId }) => (
-          <div className="flex items-center gap-2">
-            <RadixSwitch.Root
-              checked={query.countInBackground}
-              onCheckedChange={(countInBackground) => update({ query: { countInBackground } })}
-              aria-labelledby={`${labelId} ${switchTextId}`}
-              aria-describedby={hintId}
-              className="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-border-strong bg-surface-muted transition-colors data-[state=checked]:border-accent data-[state=checked]:bg-accent"
-            >
-              <RadixSwitch.Thumb className="block size-3.5 translate-x-0.5 rounded-full bg-fg-muted transition-transform data-[state=checked]:translate-x-[1.125rem] data-[state=checked]:bg-accent-fg" />
-            </RadixSwitch.Root>
-            <span id={switchTextId} className="break-words text-fg-muted">
-              {t('query.count.switch')}
-            </span>
-          </div>
         )}
       </SettingRow>
       <SettingRow label={t('query.copyFormat.label')} hint={t('query.copyFormat.hint')}>

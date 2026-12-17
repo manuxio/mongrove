@@ -69,7 +69,7 @@ The UI mockups are in [`docs/mockups/`](docs/mockups/).
 - **Result**
   - Views: **Tree** (Key / Value / Type) and **Table** (columns = top-level fields, expandable sub-documents).
   - Pagination: page size (10/20/50/100/200/500/1000), first/previous/next/last, refresh.
-  - "Documents X to Y" counter (total count computed on request or in the background).
+  - "Documents X to Y" counter (total count computed only on request).
   - Document toolbar:
     - read-only / edit mode lock
     - add document

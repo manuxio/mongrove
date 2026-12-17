@@ -26,6 +26,10 @@
     "ready": "Pronto",
     "connections": "{count, plural, =0 {Nessuna connessione aperta} one {# connessione aperta} other {# connessioni aperte}}",
     "collectionCount": "{collection}: {count, plural, one {# documento} other {# documenti}}",
-    "estimatedTooltip": "Stima dai metadati della collezione"
+    "countDocuments": "Conta documenti",
+    "countTooltip": "Conta i documenti di {collection} (stima dai metadati della collezione)",
+    "counting": "Conteggio di {collection}…",
+    "countAgainTooltip": "Stima dai metadati della collezione. Fai clic per contare di nuovo",
+    "countFailed": "Conteggio non riuscito, riprova"
   }
 }

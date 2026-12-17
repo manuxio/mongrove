@@ -79,8 +79,6 @@ export interface QuerySettings {
   pageSize: PageSize
   /** Default `maxTimeMS` for queries; 0 = none. One of QUERY_TIMEOUTS_MS. */
   defaultTimeoutMs: number
-  /** Count all matching documents in the background after a find. */
-  countInBackground: boolean
   /** Text format of copied documents (features/document-editing.md, "Copy"). */
   copyFormat: CopyFormat
   /** Query history entries kept (features/query-history.md). One of HISTORY_LIMITS. */
@@ -150,7 +148,6 @@ export const DEFAULT_QUERY_SETTINGS: QuerySettings = {
   defaultView: 'tree',
   pageSize: 50,
   defaultTimeoutMs: 60000,
-  countInBackground: true,
   copyFormat: 'shell',
   historyLimit: DEFAULT_HISTORY_LIMIT
 }

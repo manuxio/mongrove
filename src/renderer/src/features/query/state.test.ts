@@ -3,6 +3,7 @@ import type { QueryText } from '@shared/types/query'
 import {
   cancelOperation,
   completeCount,
+  forgetCount,
   completeExplain,
   completeFind,
   createQueryTabState,
@@ -145,6 +146,18 @@ describe('count and explain reducers', () => {
     expect(knownTotal(state)).toBe(2318)
     const other = completeCount(startCount(state, 'c2', { ...query, filter: '{}' }), 'c2', 5, 1)
     expect(knownTotal(other)).toBeNull()
+  })
+
+  it('forgets a known total (Refresh: it may be stale)', () => {
+    let state = completeFind(
+      startFind(createQueryTabState(), 'f', { query, page: 0, pageSize: 50 }),
+      'f',
+      result()
+    )
+    state = completeCount(startCount(state, 'c', query), 'c', 2318, 12)
+    state = forgetCount(state)
+    expect(knownTotal(state)).toBeNull()
+    expect(state.count.status).toBe('idle')
   })
 
   it('ignores superseded counts', () => {

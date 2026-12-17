@@ -106,14 +106,18 @@ describe('sanitizeSettings: newer fields', () => {
           defaultView: 'json',
           pageSize: 25,
           defaultTimeoutMs: 1234,
-          countInBackground: false
+          historyLimit: 5000
         },
         reconnect: { restoreTabs: 'sometimes' }
       })
     ).toEqual({
       ...DEFAULT_SETTINGS,
-      query: { ...DEFAULT_QUERY_SETTINGS, countInBackground: false }
+      query: { ...DEFAULT_QUERY_SETTINGS, historyLimit: 5000 }
     })
+    // A key from older files (the removed background count) is dropped.
+    expect(sanitizeSettings({ query: { countInBackground: true } }).query).toEqual(
+      DEFAULT_QUERY_SETTINGS
+    )
     expect(sanitizeSettings({ query: 'table', reconnect: [1] })).toEqual(DEFAULT_SETTINGS)
     expect(sanitizeSettings({ query: { pageSize: '50' } }).query.pageSize).toBe(50)
     expect(sanitizeSettings({ query: { defaultTimeoutMs: -1 } }).query.defaultTimeoutMs).toBe(
@@ -221,13 +225,13 @@ describe('SettingsService', () => {
     const service = new SettingsService(dir)
     await service.load()
     await service.set({ query: { pageSize: 200 } })
-    await service.set({ query: { countInBackground: false, defaultView: 'oops' } })
+    await service.set({ query: { historyLimit: 5000, defaultView: 'oops' } })
     await service.set({ reconnect: { restoreTabs: 'always' }, accent: 'pink', uiScale: 'large' })
     const expected = {
       ...DEFAULT_SETTINGS,
       accent: 'pink',
       uiScale: 'large',
-      query: { ...DEFAULT_QUERY_SETTINGS, pageSize: 200, countInBackground: false },
+      query: { ...DEFAULT_QUERY_SETTINGS, pageSize: 200, historyLimit: 5000 },
       reconnect: { restoreTabs: 'always' }
     }
     expect(service.get()).toEqual(expected)
