@@ -78,7 +78,12 @@ describe('paste: _id handling', () => {
       {
         index: 0,
         errorCode: DOCUMENT_ERROR_CODES.duplicateKey,
-        errorMessage: expect.any(String) as string
+        errorMessage: expect.any(String) as string,
+        errorDetails: {
+          indexName: '_id_',
+          keyPattern: { _id: { $numberInt: '1' } },
+          keyValue: { _id: { $numberInt: '1' } }
+        }
       }
     ])
     expect(await collection.countDocuments()).toBe(2)

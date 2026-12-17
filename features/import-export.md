@@ -133,6 +133,12 @@ of documents).
 - A **notification** appears at the bottom right when a job finishes (done, failed or
   cancelled), with *Show* (opens the popover) and, in server mode for exports, *Download*.
 - Several jobs can run at the same time; the interface stays responsive.
+- When an import finishes (done, partly failed, failed or cancelled after writing some
+  documents), every open query tab of the imported collection in that window reads its
+  shown page again, as after a bulk change: same query, page and page size; a known total
+  is forgotten and never counted again on its own (features/manual-count.md). A tab with
+  pending inline changes is not reloaded (that would lose them; it is refreshed by hand
+  after *Commit* or *Discard*), nor one whose query is running or that shows nothing yet.
 
 ## Behaviour details
 
@@ -340,3 +346,5 @@ cut-cell mark is `…`.
   writer, import of a file inside a zip
 - 2026-12-17 — cancelling a zip or Excel export no longer leaves an unhandled stream error behind
   (compressed chunks still queued were written to the closed file) (@manuxio)
+- 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)
+- 2026-12-17 — the open query tabs of the imported collection reload when the import finishes (@manuxio)

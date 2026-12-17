@@ -23,7 +23,9 @@ import {
   type JobDocumentError,
   type JobResult
 } from '@shared/types/import-export'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 import { IpcRequestError } from '../../ipc/errors'
+import { DuplicateKeyResolver } from '../query/duplicate-key'
 import { toQueryError } from '../query/mongo-errors'
 import { valueAtPath } from './csv-values'
 import { isFileSystemError, yieldToEventLoop } from './export-job'
@@ -199,13 +201,15 @@ function writeErrorsOf(error: MongoBulkWriteError): WriteErrorLike[] {
 function documentError(
   item: Extract<ReadItem, { kind: 'document' }>,
   message: string,
-  code?: string
+  code?: string,
+  details?: WriteErrorDetails
 ): JobDocumentError {
   return {
     index: item.index,
     ...(item.line !== undefined ? { line: item.line } : {}),
     ...(code ? { code } : {}),
-    message
+    message,
+    ...(details ? { details } : {})
   }
 }
 
@@ -226,6 +230,7 @@ async function writeBatch(
   state: ImportState
 ): Promise<boolean> {
   const ordered = options.stopOnError
+  const resolver = new DuplicateKeyResolver(collection)
   if (options.mode === 'upsert') {
     const operations: AnyBulkWriteOperation<Document>[] = []
     const items: Batch['items'] = []
@@ -272,7 +277,16 @@ async function writeBatch(
       state.modified += partial.modifiedCount
       for (const writeError of writeErrorsOf(error)) {
         const item = items[writeError.index]
-        if (item) state.record(documentError(item, writeError.errmsg ?? error.message))
+        if (item) {
+          state.record(
+            documentError(
+              item,
+              writeError.errmsg ?? error.message,
+              undefined,
+              await resolver.details(writeError)
+            )
+          )
+        }
       }
       return !ordered
     }
@@ -287,7 +301,16 @@ async function writeBatch(
     state.inserted += error.result.insertedCount
     for (const writeError of writeErrorsOf(error)) {
       const item = batch.items[writeError.index]
-      if (item) state.record(documentError(item, writeError.errmsg ?? error.message))
+      if (item) {
+        state.record(
+          documentError(
+            item,
+            writeError.errmsg ?? error.message,
+            undefined,
+            await resolver.details(writeError)
+          )
+        )
+      }
     }
     return !ordered
   }

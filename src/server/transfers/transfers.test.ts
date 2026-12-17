@@ -96,7 +96,7 @@ async function invoke<T>(
   channel: InvokeChannel,
   request: unknown
 ): Promise<IpcResult<T>> {
-  const session = test.app.sessions.get(cookies[sub]?.split('=')[1])
+  const session = await test.app.sessions.get(cookies[sub]?.split('=')[1])
   if (!session) throw new Error('no session')
   return (await test.app.registrar.invoke(channel, request, {
     user: session.user,

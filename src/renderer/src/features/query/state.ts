@@ -9,6 +9,7 @@
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import type { ExplainPlan } from '@shared/types/explain'
 import type { ExplainSummary, QueryText } from '@shared/types/query'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 import { createChartSettings, normalizeChartSettings, type ChartSettings } from '../charts/settings'
 import { indexMap, remapTree } from '../auto-refresh/keep-view'
 import { parseAutoRefreshSetting, type AutoRefreshSetting } from '../auto-refresh/setting'
@@ -43,6 +44,8 @@ export const EMPTY_FIELDS: QueryFields = {
 export interface OperationError {
   code: string
   message: string
+  /** A write refused by the server (`$out` / `$merge`, bulk changes): index or rules. */
+  details?: WriteErrorDetails
 }
 
 export interface FindResult {

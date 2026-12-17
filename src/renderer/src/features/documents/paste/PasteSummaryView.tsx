@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
+import { WriteErrorDetails } from '../WriteErrorDetails'
 import type { PasteSummary } from './paste-model'
 
 /** Failures listed in the summary; the rest are counted. */
@@ -50,6 +51,10 @@ export function PasteSummaryView({ summary }: { summary: PasteSummary }): React.
                 index: failure.index + 1,
                 message: reason(failure.errorCode, failure.errorMessage)
               })}
+              <WriteErrorDetails
+                details={failure.errorDetails}
+                className="mt-0.5 mb-1 pl-4 text-fg"
+              />
             </li>
           ))}
           {more > 0 && <li className="text-fg-muted">{t('more', { count: more })}</li>}

@@ -168,6 +168,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Connection import and export](connection-import-export.md) | implemented | connections |
 | [Error and waiting states](error-states.md) | implemented | other |
 | [Local sign-in with two-factor authentication (server mode)](local-auth.md) | implemented | users |
+| [Several server replicas with a shared state database](server-replicas.md) | implemented | other |
 | [Charts from queries and aggregations](query-charts.md) | implemented | results |
 | [Auto-refresh of query, aggregation and chart results](auto-refresh.md) | implemented | results |
 | [Document totals counted only on request](manual-count.md) | implemented | query |

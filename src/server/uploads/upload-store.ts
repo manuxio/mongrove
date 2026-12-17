@@ -52,18 +52,59 @@ function fileError(message: string): Error {
 }
 
 /**
+ * Where the encrypted upload payloads are kept: files in `<dataDir>/uploads`
+ * (`FileUploadBlobs`), or the shared state database (several replicas).
+ */
+export interface UploadBlobs {
+  put(id: string, payload: Buffer): Promise<void>
+  /** The payload, or null if there is none. */
+  get(id: string): Promise<Buffer | null>
+  remove(id: string): Promise<void>
+}
+
+export class FileUploadBlobs implements UploadBlobs {
+  private readonly dir: string
+
+  constructor(dataDir: string) {
+    this.dir = join(dataDir, UPLOADS_DIR)
+  }
+
+  async put(id: string, payload: Buffer): Promise<void> {
+    await mkdir(this.dir, { recursive: true })
+    const path = join(this.dir, id)
+    const temp = `${path}.${process.pid}.tmp`
+    await writeFile(temp, payload, { mode: 0o600 })
+    await rename(temp, path)
+  }
+
+  async get(id: string): Promise<Buffer | null> {
+    try {
+      return await readFile(join(this.dir, id))
+    } catch {
+      return null
+    }
+  }
+
+  async remove(id: string): Promise<void> {
+    await rm(join(this.dir, id), { force: true })
+  }
+}
+
+/**
  * TLS certificates and SSH keys uploaded by admins (they replace local paths in server mode).
- * Each file is stored encrypted (AES-256-GCM) in `<dataDir>/uploads/<id>`, with its kind and
- * name inside the encrypted payload. Content is never logged.
+ * Each file is stored encrypted (AES-256-GCM) in `<dataDir>/uploads/<id>` (or the shared
+ * state database), with its kind and name inside the encrypted payload. Content is never
+ * logged.
  */
 export class UploadStore {
-  private readonly dir: string
+  private readonly blobs: UploadBlobs
 
   constructor(
     dataDir: string,
-    private readonly encryptor: BinaryEncryptor
+    private readonly encryptor: BinaryEncryptor,
+    blobs?: UploadBlobs
   ) {
-    this.dir = join(dataDir, UPLOADS_DIR)
+    this.blobs = blobs ?? new FileUploadBlobs(dataDir)
   }
 
   async save(request: UploadFileRequest): Promise<UploadFileResponse> {
@@ -81,11 +122,7 @@ export class UploadStore {
     const length = Buffer.alloc(4)
     length.writeUInt32BE(header.length)
     const payload = this.encryptor.encryptBytes(Buffer.concat([length, header, content]))
-    await mkdir(this.dir, { recursive: true })
-    const path = join(this.dir, id)
-    const temp = `${path}.${process.pid}.tmp`
-    await writeFile(temp, payload, { mode: 0o600 })
-    await rename(temp, path)
+    await this.blobs.put(id, payload)
     return { ref: `${UPLOAD_REF_PREFIX}${id}` }
   }
 
@@ -102,12 +139,8 @@ export class UploadStore {
   async read(ref: string): Promise<Buffer> {
     const id = uploadIdOf(ref)
     if (id === null) throw fileError('Not an uploaded file')
-    let data: Buffer
-    try {
-      data = await readFile(join(this.dir, id))
-    } catch {
-      throw fileError('Uploaded file not found')
-    }
+    const data = await this.blobs.get(id)
+    if (data === null) throw fileError('Uploaded file not found')
     let plain: Buffer
     try {
       plain = this.encryptor.decryptBytes(data)
@@ -120,6 +153,6 @@ export class UploadStore {
 
   async remove(ref: string): Promise<void> {
     const id = uploadIdOf(ref)
-    if (id !== null) await rm(join(this.dir, id), { force: true })
+    if (id !== null) await this.blobs.remove(id)
   }
 }

@@ -399,6 +399,12 @@ describe('import modes and errors', () => {
       code: IMPORT_EXPORT_ERROR_CODES.invalidJson
     })
     expect(job.result?.errors[1]?.message).toMatch(/duplicate key/)
+    // The index and the duplicated value travel with the error.
+    expect(job.result?.errors[1]?.details).toEqual({
+      indexName: '_id_',
+      keyPattern: { _id: { $numberInt: '1' } },
+      keyValue: { _id: { $numberInt: '1' } }
+    })
 
     const stopped = await importFile(path, unique('stop'), 'ndjson', { stopOnError: true })
     expect(stopped.state).toBe('failed')

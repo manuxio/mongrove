@@ -26,7 +26,38 @@ export function normalizeSetupCode(code: string): string {
   return code.toUpperCase().replace(/[\s-]/g, '')
 }
 
-export class SetupCode {
+/** A new random code (normalized form). */
+export function generateSetupCode(): string {
+  let code = ''
+  for (let i = 0; i < SETUP_CODE_LENGTH; i++) code += ALPHABET[randomInt(ALPHABET.length)]
+  return code
+}
+
+/** XXXX-XXXX-XXXX. */
+export function formatSetupCode(code: string): string {
+  return code.replace(/(.{4})(?=.)/g, '$1-')
+}
+
+/** Constant-time comparison of a typed code with the expected one (normalized). */
+export function setupCodeMatches(input: string, expected: string): boolean {
+  const typed = Buffer.from(normalizeSetupCode(input))
+  const wanted = Buffer.from(expected)
+  return wanted.length > 0 && typed.length === wanted.length && timingSafeEqual(typed, wanted)
+}
+
+/** The first administrator's setup code: in memory (`SetupCode`) or shared between replicas. */
+export interface SetupCodeSource {
+  readonly active: boolean
+  start(): void
+  /** Stops the log timer (the code may be used again after a restart). */
+  stop(): void
+  /** The setup completed: the code stops working everywhere. */
+  invalidate(): Promise<void>
+  check(input: string): SetupCodeCheck | Promise<SetupCodeCheck>
+  current(): string
+}
+
+export class SetupCode implements SetupCodeSource {
   private code = ''
   private failures = 0
   private timer: ReturnType<typeof setInterval> | undefined
@@ -56,12 +87,15 @@ export class SetupCode {
     this.failures = 0
   }
 
+  invalidate(): Promise<void> {
+    this.stop()
+    return Promise.resolve()
+  }
+
   /** Checks a typed code. The fifth wrong one replaces the code (and logs the new one). */
   check(input: string): SetupCodeCheck {
     if (!this.active) return 'wrong'
-    const typed = Buffer.from(normalizeSetupCode(input))
-    const expected = Buffer.from(this.code)
-    if (typed.length === expected.length && timingSafeEqual(typed, expected)) return 'ok'
+    if (setupCodeMatches(input, this.code)) return 'ok'
     this.failures++
     if (this.failures >= SETUP_CODE_MAX_ATTEMPTS) {
       this.options.log('[auth] too many wrong setup codes: a new one was generated')
@@ -73,13 +107,11 @@ export class SetupCode {
 
   /** The current code formatted as XXXX-XXXX-XXXX (tests; the log line). */
   current(): string {
-    return this.code.replace(/(.{4})(?=.)/g, '$1-')
+    return formatSetupCode(this.code)
   }
 
   private replace(): void {
-    let code = ''
-    for (let i = 0; i < SETUP_CODE_LENGTH; i++) code += ALPHABET[randomInt(ALPHABET.length)]
-    this.code = code
+    this.code = generateSetupCode()
     this.failures = 0
     this.announce()
   }

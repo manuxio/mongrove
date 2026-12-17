@@ -84,6 +84,18 @@ export interface LocalAuthConfig {
   reset: boolean
 }
 
+/**
+ * The shared state database (features/server-replicas.md): `MONGROVE_STATE_MONGODB_URI`
+ * (or `_FILE`), `MONGROVE_STATE_DATABASE`, `MONGROVE_STATE_POLL_MS`.
+ */
+export interface StateConfig {
+  /** The connection string. Contains credentials: never log it. */
+  uri: string
+  database: string
+  /** Polling interval of the change feed without a replica set, in ms. */
+  pollMs: number
+}
+
 export interface ServerConfig {
   port: number
   /** `MONGROVE_PUBLIC_URL` without a trailing slash. */
@@ -118,6 +130,8 @@ export interface ServerConfig {
    * absent = `DEFAULT_MAX_IMPORT_BYTES`.
    */
   maxImportBytes?: number
+  /** Present with a shared state database (several replicas); absent = the data folder. */
+  state?: StateConfig
 }
 
 export class ConfigError extends Error {
@@ -474,9 +488,67 @@ function parseLocal(env: Env, problems: string[]): LocalAuthConfig {
   return { admin: raw, reset }
 }
 
+export const DEFAULT_STATE_DATABASE = 'mongrove_state'
+export const DEFAULT_STATE_POLL_MS = 2000
+const STATE_DATABASE_PATTERN = /^[A-Za-z0-9_-]{1,63}$/
+
+/** The shared state database settings, or undefined without `MONGROVE_STATE_MONGODB_URI`. */
+export function parseState(
+  env: Env,
+  problems: string[],
+  readFile: (path: string) => string
+): StateConfig | undefined {
+  // The URI contains credentials: error messages never contain it.
+  const raw = env['MONGROVE_STATE_MONGODB_URI']?.trim()
+  const file = env['MONGROVE_STATE_MONGODB_URI_FILE']?.trim()
+  let uri: string | undefined
+  if (raw && file) {
+    problems.push(
+      'Set either MONGROVE_STATE_MONGODB_URI or MONGROVE_STATE_MONGODB_URI_FILE, not both'
+    )
+    return undefined
+  }
+  if (raw) uri = raw
+  else if (file) {
+    try {
+      uri = readFile(file).trim()
+    } catch {
+      problems.push(`MONGROVE_STATE_MONGODB_URI_FILE: cannot read the file ${file}`)
+      return undefined
+    }
+    if (uri === '') {
+      problems.push(`MONGROVE_STATE_MONGODB_URI_FILE: the file ${file} is empty`)
+      return undefined
+    }
+  }
+  if (uri === undefined) return undefined
+  if (!/^mongodb(\+srv)?:\/\/\S+$/.test(uri)) {
+    problems.push(
+      'MONGROVE_STATE_MONGODB_URI must be a mongodb:// or mongodb+srv:// connection string'
+    )
+  }
+  const database = env['MONGROVE_STATE_DATABASE']?.trim() || DEFAULT_STATE_DATABASE
+  if (!STATE_DATABASE_PATTERN.test(database)) {
+    problems.push(
+      'MONGROVE_STATE_DATABASE must be 1 to 63 letters, digits, "_" or "-" (default mongrove_state)'
+    )
+  }
+  const pollRaw = env['MONGROVE_STATE_POLL_MS']?.trim()
+  let pollMs = DEFAULT_STATE_POLL_MS
+  if (pollRaw) {
+    const value = Number(pollRaw)
+    if (!Number.isSafeInteger(value) || value < 100 || value > 60_000) {
+      problems.push('MONGROVE_STATE_POLL_MS must be an integer from 100 to 60000 (milliseconds)')
+    } else {
+      pollMs = value
+    }
+  }
+  return { uri, database, pollMs }
+}
+
 export interface ConfigDefaults {
   staticDir: string
-  /** Reads `MONGROVE_OIDC_CLIENT_SECRET_FILE` (tests replace it). */
+  /** Reads `MONGROVE_OIDC_CLIENT_SECRET_FILE` and `MONGROVE_STATE_MONGODB_URI_FILE` (tests). */
   readFile?: (path: string) => string
 }
 
@@ -500,15 +572,9 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
     auth = authRaw as AuthProviderName
   }
 
-  const oidc =
-    auth === 'oidc'
-      ? parseOidc(
-          env,
-          publicUrl,
-          problems,
-          defaults.readFile ?? ((path) => readFileSync(path, 'utf8'))
-        )
-      : undefined
+  const readFile = defaults.readFile ?? ((path: string) => readFileSync(path, 'utf8'))
+  const oidc = auth === 'oidc' ? parseOidc(env, publicUrl, problems, readFile) : undefined
+  const state = parseState(env, problems, readFile)
   const local = auth === 'local' ? parseLocal(env, problems) : undefined
   // Local accounts ignore MONGROVE_MOCK_USERS (and MONGROVE_OIDC_*).
   const mockUsers = auth === 'local' ? [] : parseMockUsers(env['MONGROVE_MOCK_USERS'], problems)
@@ -575,6 +641,7 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
     trustProxy,
     mcp,
     staticDir,
-    maxImportBytes
+    maxImportBytes,
+    ...(state ? { state } : {})
   }
 }

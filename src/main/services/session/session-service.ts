@@ -4,7 +4,11 @@ import type {
   WindowBounds,
   WindowSession
 } from '@shared/types/session'
-import { JsonStore } from '../../storage/json-store'
+import {
+  documentStoreOf,
+  type DocumentLocation,
+  type DocumentStore
+} from '../../storage/json-store'
 import {
   capRecentTabs,
   emptySession,
@@ -44,7 +48,7 @@ interface Entry {
  * immediately (on quit). Electron-free, so it is unit-testable.
  */
 export class SessionService {
-  private readonly store: JsonStore
+  private readonly store: DocumentStore
   private readonly writeDelayMs: number
   private readonly log: (message: string, error: unknown) => void
   /** Insertion order = window order in the file. */
@@ -57,8 +61,8 @@ export class SessionService {
   private frozen = false
   private lastWrite: Promise<void> = Promise.resolve()
 
-  constructor(dir: string, options: SessionServiceOptions = {}) {
-    this.store = new JsonStore(dir)
+  constructor(dir: DocumentLocation, options: SessionServiceOptions = {}) {
+    this.store = documentStoreOf(dir)
     this.writeDelayMs = options.writeDelayMs ?? SESSION_WRITE_DELAY_MS
     this.log = options.log ?? ((message, error) => console.error(message, error))
   }

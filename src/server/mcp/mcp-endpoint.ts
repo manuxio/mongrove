@@ -118,6 +118,8 @@ export function createMcpEndpoint(
         challenge()
       )
     }
+    // Several replicas: a token issued on another one is known at once.
+    await deps.credentials.sync()
     const bearer = deps.credentials.authenticate(token, resource)
     if (!bearer) {
       return sendJson(

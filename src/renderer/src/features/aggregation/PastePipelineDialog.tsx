@@ -1,9 +1,15 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { parsePipelineText } from '@shared/aggregation/pipeline'
 import { Button } from '@renderer/components/ui/Button'
 import { CodeEditor } from '@renderer/components/ui/CodeEditor'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from '@renderer/components/ui/Dialog'
+import {
+  useCloseGuard,
+  useDiscardChanges,
+  useRegisterCloseGuard,
+  type CloseGuard
+} from '@renderer/components/ui/DiscardChanges'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { useParseErrorText } from '../query/ShellField'
 import { stagesFromTexts, type StageState } from './state'
@@ -23,22 +29,31 @@ export interface PastePipelineDialogProps {
  */
 export function PastePipelineDialog(props: PastePipelineDialogProps): React.JSX.Element {
   const { t } = useTranslation('aggregation')
+  // Closing with a pasted pipeline asks first (features/aggregation-editor.md).
+  const { guardRef, onOpenChange } = useCloseGuard(props.onOpenChange)
   return (
     <Dialog
       open={props.open}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={onOpenChange}
       title={t('paste.title')}
       size="lg"
       layout="custom"
     >
-      {props.open && <PasteForm {...props} />}
+      {props.open && <PasteForm {...props} closeGuardRef={guardRef} />}
     </Dialog>
   )
 }
 
-function PasteForm({ onOpenChange, onPaste }: PastePipelineDialogProps): React.JSX.Element {
+function PasteForm({
+  onOpenChange,
+  onPaste,
+  closeGuardRef
+}: PastePipelineDialogProps & { closeGuardRef: RefObject<CloseGuard | null> }): React.JSX.Element {
   const { t } = useTranslation('aggregation')
   const [text, setText] = useState('')
+  const close = useCallback(() => onOpenChange(false), [onOpenChange])
+  const discard = useDiscardChanges({ dirty: text.trim() !== '', close })
+  useRegisterCloseGuard(closeGuardRef, discard.guard)
   const errorText = useParseErrorText()
   const result = useMemo(() => (text.trim() === '' ? null : parsePipelineText(text)), [text])
   const message = result && !result.ok ? errorText(result) : null
@@ -76,7 +91,7 @@ function PasteForm({ onOpenChange, onPaste }: PastePipelineDialogProps): React.J
         </div>
       </DialogBody>
       <DialogFooter>
-        <Button variant="subtle" onClick={() => onOpenChange(false)}>
+        <Button variant="subtle" onClick={discard.requestClose}>
           {t('paste.cancel')}
         </Button>
         <Button disabled={!result?.ok} onClick={() => apply('append')}>
@@ -86,6 +101,7 @@ function PasteForm({ onOpenChange, onPaste }: PastePipelineDialogProps): React.J
           {t('paste.replace')}
         </Button>
       </DialogFooter>
+      {discard.confirmDialog}
     </DialogForm>
   )
 }

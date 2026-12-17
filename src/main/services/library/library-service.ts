@@ -23,7 +23,11 @@ import {
   type SetDefaultQueryRequest
 } from '@shared/types/library'
 import { MAX_SHELL_CODE_LENGTH } from '@shared/types/shell'
-import { JsonStore } from '../../storage/json-store'
+import {
+  documentStoreOf,
+  type DocumentLocation,
+  type DocumentStore
+} from '../../storage/json-store'
 import { isValidTimestamp, sanitizeQueryText } from '../history/history-validation'
 import { isPlainObject } from '../settings/settings-validation'
 
@@ -192,7 +196,7 @@ const sameCollection = (
  * `<dir>/saved-queries.json` and shared by every window (server mode: one per user).
  */
 export class LibraryService {
-  private readonly store: JsonStore
+  private readonly store: DocumentStore
   private queries: SavedQuery[] = []
   private defaults: DefaultQuery[] = []
   private pipelines: SavedPipeline[] = []
@@ -203,8 +207,8 @@ export class LibraryService {
   private readonly now: () => Date
   private readonly newId: () => string
 
-  constructor(dir: string, options: LibraryServiceOptions = {}) {
-    this.store = new JsonStore(dir)
+  constructor(dir: DocumentLocation, options: LibraryServiceOptions = {}) {
+    this.store = documentStoreOf(dir)
     this.now = options.now ?? (() => new Date())
     this.newId = options.newId ?? randomUUID
   }

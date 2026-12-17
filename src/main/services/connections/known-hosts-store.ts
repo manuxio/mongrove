@@ -5,7 +5,11 @@ import type {
 } from '@shared/types/ssh-host-keys'
 import { SSH_HOST_KEY_ERROR_CODES } from '@shared/types/ssh-host-keys'
 import { IpcRequestError } from '../../ipc/errors'
-import { JsonStore } from '../../storage/json-store'
+import {
+  documentStoreOf,
+  type DocumentLocation,
+  type DocumentStore
+} from '../../storage/json-store'
 import { SSH_ERROR_CODES, SshTunnelError, type PresentedHostKey } from './ssh-tunnel'
 
 export const KNOWN_HOSTS_FILE = 'known-hosts.json'
@@ -68,20 +72,34 @@ function isTrustedHostKey(value: unknown): value is TrustedHostKey {
  * host actually presented in the last `presentedTtlMs` can be trusted.
  */
 export class KnownHostsStore {
-  private readonly store: JsonStore
+  private readonly store: DocumentStore
   private items: TrustedHostKey[] = []
   private readonly presented = new Map<string, Presented>()
   private queue: Promise<unknown> = Promise.resolve()
   private readonly now: () => Date
   private readonly ttlMs: number
 
-  constructor(dir: string, options: KnownHostsStoreOptions = {}) {
-    this.store = new JsonStore(dir)
+  constructor(dir: DocumentLocation, options: KnownHostsStoreOptions = {}) {
+    this.store = documentStoreOf(dir)
     this.now = options.now ?? (() => new Date())
     this.ttlMs = options.presentedTtlMs ?? PRESENTED_KEY_TTL_MS
   }
 
   /** Reads the file; invalid or duplicate entries are skipped. */
+  /**
+   * Reads the file again (server mode: another replica changed it). Queued after this
+   * store's pending writes.
+   */
+  reload(): Promise<void> {
+    const result = this.queue
+      .catch(() => undefined)
+      .then(async () => {
+        await this.load()
+      })
+    this.queue = result
+    return result
+  }
+
   async load(): Promise<TrustedHostKey[]> {
     const raw = await this.store.read(KNOWN_HOSTS_FILE, null)
     const list = (raw as { hosts?: unknown } | null)?.hosts

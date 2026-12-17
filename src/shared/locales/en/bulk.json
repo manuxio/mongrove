@@ -30,6 +30,11 @@
     "stop": "Stop",
     "runAnyway": "Run anyway"
   },
+  "discard": {
+    "title": "Discard changes?",
+    "message": "The filter and the changes you entered will be lost.",
+    "confirm": "Discard changes"
+  },
   "section": {
     "documents": "Documents",
     "changes": "Changes",

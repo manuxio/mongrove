@@ -121,7 +121,7 @@ export interface TestClient {
  */
 export async function signIn(app: ServerApp, user: CurrentUser): Promise<TestClient> {
   await app.access.recordSignIn(user)
-  const session = app.sessions.create(app.userFor(user), user.groups ?? [])
+  const session = await app.sessions.create(app.userFor(user), user.groups ?? [])
   const socket = new FakeSocket(app.hub.nextId(), session.id, session.user)
   app.hub.add(socket)
   const data = await app.users.get(user.sub)
