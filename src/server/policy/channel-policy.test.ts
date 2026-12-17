@@ -1,4 +1,4 @@
-import { IPC, type InvokeChannel } from '@shared/ipc-contract'
+import { IPC, type InvokeChannel, type InvokeRequest } from '@shared/ipc-contract'
 import type { AccessLevel, CurrentUser } from '@shared/types/auth'
 import { AUTH_ERROR_CODES } from '@shared/types/ipc'
 import { DEFAULT_EXPORT_OPTIONS, DEFAULT_IMPORT_OPTIONS } from '@shared/types/import-export'
@@ -11,6 +11,7 @@ import {
   CHANNEL_POLICY,
   allInvokeChannels,
   authorize,
+  containsServerJavaScript,
   isConnectionPolicy,
   type ChannelPolicy
 } from './channel-policy'
@@ -803,6 +804,59 @@ describe('updates channels', () => {
     for (const channel of [IPC.updates.status, IPC.updates.check, IPC.updates.skip]) {
       expect(CHANNEL_POLICY[channel], channel).toBe('denied')
     }
+  })
+})
+
+describe('server-side JavaScript (features/server-mode.md, "Authorization")', () => {
+  const find = CHANNEL_POLICY[IPC.query.find]
+  const findWith = (filter: string): InvokeRequest<typeof IPC.query.find> => ({
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'o',
+    page: 0,
+    pageSize: 10,
+    query: { ...query, filter }
+  })
+  const read = (): AccessLevel | null => 'read'
+  const readwrite = (): AccessLevel | null => 'readwrite'
+
+  it('refuses $where, $function and $accumulator to read-only users', () => {
+    for (const filter of [
+      "{ $where: 'sleep(100000) || true' }",
+      '{ $expr: { $function: { body: "x", args: [], lang: "js" } } }',
+      '{ "\\u0024where": "1" }',
+      "{ '\\x24where': '1' }",
+      "{ '\\u{24}accumulator': 1 }"
+    ]) {
+      expect(() => authorize(find, USERS.read, findWith(filter), read), filter).toThrow(
+        expect.objectContaining({ code: AUTH_ERROR_CODES.serverJavaScript })
+      )
+      // Users who may write keep them.
+      expect(() => authorize(find, USERS.readwrite, findWith(filter), readwrite)).not.toThrow()
+    }
+    expect(() =>
+      authorize(find, USERS.read, findWith('{ name: "$whereabouts" }'), read)
+    ).not.toThrow()
+    const aggregate = CHANNEL_POLICY[IPC.aggregation.aggregate]
+    const request: InvokeRequest<typeof IPC.aggregation.aggregate> = {
+      connectionId: CONNECTION_ID,
+      database: 'db',
+      collection: 'c',
+      operationId: 'o',
+      page: 0,
+      pageSize: 10,
+      stages: [{ operator: '$group', body: '{ _id: 1, x: { $accumulator: {} } }' }]
+    }
+    expect(() => authorize(aggregate, USERS.read, request, read)).toThrow(
+      expect.objectContaining({ code: AUTH_ERROR_CODES.serverJavaScript })
+    )
+  })
+
+  it('finds operators in keys and nested values', () => {
+    expect(containsServerJavaScript({ a: [{ b: { $where: 1 } }] })).toBe(true)
+    expect(containsServerJavaScript({ a: ['$function'] })).toBe(true)
+    expect(containsServerJavaScript({ a: ['$functions', 'where'] })).toBe(false)
   })
 })
 

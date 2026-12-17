@@ -22,6 +22,11 @@ export const AUTH_ERROR_CODES = {
   forbidden: 'errors:auth.forbidden',
   /** The user has read access only to this connection. */
   readOnlyAccess: 'errors:auth.readOnlyAccess',
+  /**
+   * Server mode: `$where`, `$function` and `$accumulator` run JavaScript on the database
+   * server; users with read-only access to the connection may not use them.
+   */
+  serverJavaScript: 'errors:auth.serverJavaScript',
   /** The session expired while the request was running. */
   sessionExpired: 'errors:auth.sessionExpired'
 } as const

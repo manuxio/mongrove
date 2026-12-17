@@ -79,7 +79,11 @@ export function validateImportedConfig(raw: unknown): ImportedConfig {
     lastConnectedAt: undefined,
     mcp: undefined
   }
-  const config: Partial<ConnectionConfig> = validateConnectionConfig(candidate)
+  // Files written by older versions may keep TLS and authentication options in a connection
+  // string: they move to the settings (and the file rules), secrets in it are discarded.
+  const config: Partial<ConnectionConfig> = validateConnectionConfig(candidate, {
+    legacyUri: 'import'
+  })
   delete config.id
   delete config.createdAt
   delete config.lastConnectedAt

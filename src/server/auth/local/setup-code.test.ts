@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { SETUP_CODE_MAX_ATTEMPTS, SetupCode } from './setup-code'
+import { SetupCode } from './setup-code'
 
 describe('SetupCode', () => {
   afterEach(() => vi.useRealTimers())
@@ -25,18 +25,19 @@ describe('SetupCode', () => {
     expect(code.active).toBe(false)
   })
 
-  it('accepts the code in any case and spacing; the fifth wrong one replaces it', () => {
+  it('accepts the code in any case and spacing; wrong ones never replace it', () => {
     const lines: string[] = []
     const code = new SetupCode({ admin: 'admin', loginUrl: 'x', log: (l) => lines.push(l) })
     code.start()
     const first = code.current()
     expect(code.check(first.toLowerCase().replace(/-/g, ' '))).toBe('ok')
-    for (let i = 1; i < SETUP_CODE_MAX_ATTEMPTS; i++) expect(code.check('WRONG')).toBe('wrong')
-    expect(code.check('WRONG')).toBe('replaced')
-    expect(code.current()).not.toBe(first)
-    expect(code.check(first)).toBe('wrong')
-    expect(code.check(code.current())).toBe('ok')
-    expect(lines.some((l) => l.includes('new one was generated'))).toBe(true)
+    for (let i = 0; i < 12; i++) expect(code.check('WRONG')).toBe('wrong')
+    expect(code.current()).toBe(first)
+    expect(code.check(first)).toBe('ok')
+    // A warning every fifth wrong code, never the code itself.
+    const warnings = lines.filter((l) => l.includes('wrong setup codes'))
+    expect(warnings).toHaveLength(2)
+    expect(warnings.some((l) => l.includes(first))).toBe(false)
     code.stop()
     expect(code.check('anything')).toBe('wrong')
   })

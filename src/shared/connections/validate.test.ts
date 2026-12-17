@@ -380,3 +380,56 @@ describe('validateConnectionConfig: authentication mechanisms', () => {
     expect(validateSecretsPatch({ awsSessionToken: 'tok' })).toEqual({ awsSessionToken: 'tok' })
   })
 })
+
+describe('validateConnectionConfig: connection string options', () => {
+  const withUri = (uri: string, mutate: (c: Record<string, any>) => void = () => undefined) =>
+    variant((c) => {
+      c['kind'] = 'uri'
+      c['uri'] = uri
+      mutate(c)
+    })
+
+  it('accepts the allowed options', () => {
+    const input = withUri('mongodb+srv://h.example.net/app?retryWrites=true&w=majority')
+    expect(validateConnectionConfig(input)).toEqual(input)
+  })
+
+  it('refuses files, secrets, authentication, TLS checks and proxies in the string', () => {
+    for (const option of [
+      'tlsCAFile=/etc/passwd',
+      'tlsCertificateKeyFile=/etc/key.pem',
+      'tlsCertificateKeyFilePassword=kp',
+      'authMechanismProperties=AWS_SESSION_TOKEN:tok',
+      'authMechanism=MONGODB-AWS',
+      'tlsInsecure=true',
+      'tlsAllowInvalidCertificates=true',
+      'proxyHost=evil.example',
+      'tlsCRLFile=/etc/shadow'
+    ]) {
+      invalid(withUri(`mongodb://a,b/?w=1&${option}`), 'uri')
+    }
+  })
+
+  it('converts strings saved by older versions when loading', () => {
+    const input = withUri(
+      'mongodb://a,b/?tls=true&tlsCAFile=/ca.pem&tlsCertificateKeyFilePassword=kp&authMechanism=MONGODB-AWS&proxyHost=p&w=1'
+    )
+    const config = validateConnectionConfig(input, { legacyUri: 'load' })
+    expect(config.uri).toBe('mongodb://a,b/?w=1')
+    expect(config.tls.caFile).toBe('/ca.pem')
+    expect(config.auth).toEqual({ mechanism: 'MONGODB-AWS', aws: { source: 'environment' } })
+    // The secret is never kept, in the string or elsewhere in the configuration.
+    expect(JSON.stringify(config)).not.toContain('kp')
+  })
+
+  it('refuses unsupported options in imported files but maps the others', () => {
+    expect(() =>
+      validateConnectionConfig(withUri('mongodb://a,b/?proxyHost=p'), { legacyUri: 'import' })
+    ).toThrow(ConnectionValidationError)
+    const config = validateConnectionConfig(withUri('mongodb://a,b/?tlsCAFile=/ca.pem'), {
+      legacyUri: 'import'
+    })
+    expect(config.uri).toBe('mongodb://a,b/')
+    expect(config.tls.caFile).toBe('/ca.pem')
+  })
+})

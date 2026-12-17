@@ -4,12 +4,14 @@
  * checked → MongoDB → result within the limits; errors become MCP tool errors with safe
  * English messages; each call is recorded by the audit sink.
  */
+import { createHash } from 'node:crypto'
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { ErrorCode, McpError, type CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { MongoError, MongoServerError, type Db, type MongoClient } from 'mongodb'
 import type { z } from 'zod'
 import {
   MCP_CONFIRM_TIMEOUT_MS,
+  MCP_TRUST_MAX_AFFECTED,
   MCP_TRUST_MS,
   isDatabaseExposed,
   type McpActivityEntry,
@@ -40,14 +42,20 @@ const INSTRUCTIONS =
 const MAX_ARGS_TEXT = 500
 const MAX_TIME_MS_EXPIRED = 50
 
-function summarizeArgs(args: unknown): string {
-  let text: string
+function argsText(args: unknown): string {
   try {
-    text = JSON.stringify(args) ?? ''
+    return JSON.stringify(args) ?? ''
   } catch {
-    text = ''
+    return ''
   }
+}
+
+function summarizeArgs(text: string): string {
   return text.length > MAX_ARGS_TEXT ? `${text.slice(0, MAX_ARGS_TEXT - 1)}…` : text
+}
+
+function sha256(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
 }
 
 function stringArg(args: unknown, key: string): string | null {
@@ -85,8 +93,16 @@ function errorOf(
   return { message: 'internal error', outcome: 'error' }
 }
 
+/** What one call recorded for the audit (the operation the user confirmed). */
+interface CallState {
+  confirmedOperation: string | null
+}
+
 /** The tool context of one runtime. */
-export function createToolContext(runtime: McpRuntime): ToolContext {
+export function createToolContext(
+  runtime: McpRuntime,
+  state: CallState = { confirmedOperation: null }
+): ToolContext {
   const { principal } = runtime
   const access = (connection: string): McpAccess => {
     const byId = principal.effectiveAccess(connection)
@@ -117,12 +133,28 @@ export function createToolContext(runtime: McpRuntime): ToolContext {
       const fresh = principal.effectiveAccess(current.connectionId)
       if (fresh?.level !== 'readwrite') throw new McpToolError(MCP_MESSAGES.readOnly)
       if (!fresh.confirmWrites) return
+      const { operation, trustable, ...rest } = question
+      // Never cut: an operation that cannot be shown in full is refused without asking.
+      if (operation === null) throw new McpToolError(MCP_MESSAGES.operationTooLarge, 'denied')
       const caller = principal.caller
-      const canTrust = fresh.environment !== 'production'
-      if (canTrust && runtime.trust.isTrusted(caller, tool, fresh.connectionId)) return
+      const scope = {
+        tool,
+        connectionId: fresh.connectionId,
+        database: question.database,
+        collection: question.collection
+      }
+      const canTrust =
+        fresh.environment !== 'production' &&
+        trustable &&
+        (question.affected === null || question.affected <= MCP_TRUST_MAX_AFFECTED)
+      if (canTrust && runtime.trust.isTrusted(caller, scope)) {
+        state.confirmedOperation = operation
+        return
+      }
       const result = await runtime.confirm.confirm(
         {
-          ...question,
+          ...rest,
+          operation,
           client: caller.client,
           tool,
           connectionId: fresh.connectionId,
@@ -136,12 +168,13 @@ export function createToolContext(runtime: McpRuntime): ToolContext {
       switch (result.outcome) {
         case 'allowed':
           if (result.trust && canTrust) {
-            runtime.trust.trust(caller, tool, fresh.connectionId, MCP_TRUST_MS)
+            runtime.trust.trust(caller, scope, MCP_TRUST_MS)
           }
           // The answer took time: the access must still allow the write.
           if (principal.effectiveAccess(fresh.connectionId)?.level !== 'readwrite') {
             throw new McpToolError(MCP_MESSAGES.readOnly)
           }
+          state.confirmedOperation = operation
           return
         case 'timeout':
           throw new McpToolError(MCP_MESSAGES.deniedTimeout, 'timeout')
@@ -162,11 +195,17 @@ export async function runTool<S extends z.ZodRawShape>(
 ): Promise<CallToolResult> {
   const now = runtime.now ?? (() => Date.now())
   const started = now()
-  const ctx = createToolContext(runtime)
+  const state: CallState = { confirmedOperation: null }
+  const ctx = createToolContext(runtime, state)
+  const callerNow = runtime.principal.caller
+  const release = runtime.calls
+    ? runtime.calls.tryAcquire(callerNow.limitKey ?? callerNow.trustKey)
+    : () => undefined
   let text: string
   let outcome: McpCallOutcome = 'ok'
   let errorMessage: string | undefined
   try {
+    if (release === null) throw new McpToolError(MCP_MESSAGES.tooManyCalls)
     text = await tool.run(args, ctx)
   } catch (error) {
     const connection = stringArg(args, 'connection')
@@ -181,21 +220,33 @@ export async function runTool<S extends z.ZodRawShape>(
     outcome = failure.outcome
     errorMessage = failure.message
     text = failure.message
+  } finally {
+    release?.()
   }
   const caller = runtime.principal.caller
+  const fullArgs = argsText(args)
   const entry: McpActivityEntry = {
     at: new Date(started).toISOString(),
     sub: caller.sub,
     client: caller.client,
+    clientSelfReported: true,
     tokenKind: caller.tokenKind,
+    credentialId: caller.credentialId ?? null,
+    clientId: caller.clientId ?? null,
     tool: tool.name,
     connectionId: stringArg(args, 'connection'),
     database: stringArg(args, 'database'),
     collection: stringArg(args, 'collection'),
-    args: summarizeArgs(args),
+    args: summarizeArgs(fullArgs),
+    argsHash: sha256(fullArgs),
+    argsLength: fullArgs.length,
     durationMs: Math.max(0, Math.round(now() - started)),
     resultBytes: byteLength(text),
     outcome
+  }
+  if (state.confirmedOperation !== null) {
+    entry.operationHash = sha256(state.confirmedOperation)
+    entry.operationLength = state.confirmedOperation.length
   }
   if (errorMessage !== undefined) entry.error = errorMessage
   try {

@@ -29,7 +29,8 @@ import type { ClientProvider } from '../connections/client-provider'
 import { buildExplainPlan } from '../query/explain-plan'
 import { summarizeExplain } from '../query/explain-summary'
 import { toQueryError } from '../query/mongo-errors'
-import { operationComment } from '../query/query-service'
+import { killCommentedOperations, newOperationComment } from '../query/kill-operations'
+import { capMaxTimeMS } from '../query/time-limit'
 
 export interface AggregationServiceOptions {
   /** Default query timeout from Settings (ms, 0 = none), used when neither tab nor connection set one. */
@@ -39,6 +40,11 @@ export interface AggregationServiceOptions {
    * the connection's `appearance.typedConfirmation` from the provider.
    */
   typedConfirmationRequired?: (connectionId: string) => boolean | Promise<boolean>
+  /**
+   * Server mode: the longest `maxTimeMS` any operation may have (ms). "No limit" and longer
+   * values become this ceiling. Absent or 0 = no ceiling (desktop).
+   */
+  maxTimeMSCeiling?: number
 }
 
 interface RunningOperation {
@@ -106,8 +112,9 @@ export function readPipeline(stages: readonly PipelineStageText[]): Document[] {
  * Runs aggregation pipelines for the aggregation editor (PROJECT.md §5,
  * `features/aggregation-editor.md`): a page of the result, the per-stage previews, the
  * count, explain and — only on its own channel, after the user confirmed it — pipelines that
- * end with `$out` / `$merge`. Every operation carries `comment: "mongrove:<operationId>"` so
- * that `cancel` can find and kill it on the server, like the query tab's operations.
+ * end with `$out` / `$merge`. Every operation carries `comment: "mongrove:<nonce>"` (a random
+ * nonce of the running-operation record) so that `cancel` can find and kill exactly it on
+ * the server, like the query tab's operations.
  */
 export class AggregationService {
   private readonly running = new Map<string, RunningOperation>()
@@ -276,11 +283,14 @@ export class AggregationService {
     const parsed = parseOptions(request)
     const client = this.provider.getClient(request.connectionId)
     const config = this.provider.getConfig(request.connectionId)
-    const maxTimeMS = this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS)
+    const maxTimeMS = capMaxTimeMS(
+      this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS),
+      this.options.maxTimeMSCeiling
+    )
     const controller = new AbortController()
     const entry: RunningOperation = {
       connectionId: request.connectionId,
-      comment: operationComment(request.operationId),
+      comment: newOperationComment(),
       controller
     }
     this.running.set(request.operationId, entry)
@@ -318,30 +328,6 @@ export class AggregationService {
     } catch {
       return
     }
-    const admin = client.db('admin')
-    const comment = operation.comment
-    try {
-      const ops = await admin
-        .aggregate<{ opid: unknown }>([
-          { $currentOp: { localOps: true } },
-          {
-            $match: {
-              $or: [
-                { 'command.comment': comment },
-                { 'command.explain.comment': comment },
-                { 'cursor.originatingCommand.comment': comment },
-                { 'originatingCommand.comment': comment }
-              ]
-            }
-          },
-          { $project: { opid: 1 } }
-        ])
-        .toArray()
-      await Promise.all(
-        ops.map((op) => admin.command({ killOp: 1, op: op.opid }).catch(() => undefined))
-      )
-    } catch {
-      // No privilege to list or kill operations: the client-side abort is all we can do.
-    }
+    await killCommentedOperations(client, operation.comment)
   }
 }

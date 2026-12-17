@@ -234,6 +234,40 @@ describe('SmartShell client settings', () => {
     await manager.closeAll()
   })
 
+  it('derives the mechanism from the connection string too', async () => {
+    const manager = realManager()
+    const id = 'uri-aws'
+    const plainUri = `mongodb://127.0.0.1:${portOf(plain)},127.0.0.1:${portOf(plain)}/`
+    const base: ConnectionConfig = {
+      ...config(id, { mechanism: 'none' }, portOf(plain)),
+      kind: 'uri',
+      hosts: [],
+      uri: plainUri
+    }
+    await store.save(base)
+    expect((await manager.connect(id)).state).toBe('connected')
+    // A string that names an ambient mechanism (saved before the allow list, or by hand).
+    await store.save({ ...base, uri: `${plainUri}?authMechanism=MONGODB-AWS` })
+    const error = await manager.separateClientSettings(id, 'shell').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(IpcRequestError)
+    expect((error as IpcRequestError).code).toBe(AUTH_SETUP_ERROR_CODES.shellAuthUnsupported)
+    await manager.closeAll()
+  })
+
+  it('refuses to connect with options outside the allow list in the string', async () => {
+    const manager = realManager()
+    await store.save({
+      ...config('uri-file', { mechanism: 'none' }, portOf(plain)),
+      kind: 'uri',
+      hosts: [],
+      uri: `mongodb://127.0.0.1:${portOf(plain)},127.0.0.1:${portOf(plain)}/?tls=true&tlsCAFile=/etc/passwd`
+    })
+    const status = await manager.connect('uri-file')
+    expect(status.state).toBe('error')
+    expect(status.error?.code).toBe(CLIENT_OPTIONS_ERROR_CODES.uriOptionNotAllowed)
+    expect(seen).toEqual([])
+  })
+
   it('passes an AWS access key and an OIDC token as plain data', async () => {
     const manager = recordingManager(fakeOidc('access-token'))
     await store.save(

@@ -1,3 +1,4 @@
+import { hkdfSync } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IPC_EVENTS } from '@shared/ipc-contract'
@@ -26,7 +27,7 @@ import { registerLocalAuthIpc } from './auth/local/register-local-ipc'
 import type { ServerConfig } from './config'
 import { SharedConnections } from './connections/shared-connections'
 import type { ChannelPolicyTable } from './policy/channel-policy'
-import { connectionsFor, registerServerIpc } from './ipc/register-server-ipc'
+import { connectionsFor, registerServerIpc, type ServerIpcHandle } from './ipc/register-server-ipc'
 import { ServerRegistrar } from './ipc/server-registrar'
 import {
   CREDENTIALS_FILE,
@@ -46,7 +47,7 @@ import { registerImportExportIpc } from '../main/ipc/import-export'
 import { requireUser } from './ipc/server-registrar'
 import { ImportExportService } from '../main/services/import-export/import-export-service'
 import { JobManager } from '../main/services/import-export/job-manager'
-import { DEFAULT_MAX_IMPORT_BYTES } from './config'
+import { DEFAULT_MAX_IMPORT_BYTES, DEFAULT_MAX_TIME_MS } from './config'
 import { ServerFilePorts } from './transfers/server-file-ports'
 import { TransferStore } from './transfers/transfer-store'
 import { USERS_DIR, UserDataRegistry } from './users/user-data'
@@ -149,12 +150,19 @@ export async function createServerApp(
   const knownHosts = new KnownHostsStore(documents)
   const access = new AccessStore(config.dataDir, config.admins, config.adminGroups, documents)
   const mcpSwitch = new McpSwitch(config.dataDir, config.mcp, documents)
-  const credentials = new McpCredentialStore(config.dataDir, { ...options.credentials, documents })
+  const credentials = new McpCredentialStore(config.dataDir, {
+    isUserActive: (sub) => isUserActive(sub),
+    ...options.credentials,
+    documents
+  })
   // The activity log stays in each replica's data folder.
   const mcpAudit = new McpAuditLog(config.dataDir)
   const localUsers =
     config.auth === 'local'
       ? new LocalUserStore(config.dataDir, encryptor, {
+          recoveryCodeKey: Buffer.from(
+            hkdfSync('sha256', config.secretKey, '', 'mongrove recovery codes', 32)
+          ),
           ...options.localUsers,
           ...(state.shared
             ? { documents, ...(state.lockouts ? { lockouts: state.lockouts } : {}) }
@@ -190,7 +198,21 @@ export async function createServerApp(
   })
   const connections: ConnectionServices = { store, secrets, manager, knownHosts }
   const hub = new SocketHub()
+  /**
+   * Whether a user may use anything (MCP credentials, connections): a local account that
+   * exists, has a password and is not disabled; with the other sign-in modes, a known user.
+   */
+  function isUserActive(sub: string): boolean {
+    if (localUsers) {
+      const account = localUsers.get(sub)
+      return account !== undefined && !account.disabled && account.passwordHash !== null
+    }
+    return access.hasUser(sub)
+  }
+  if (localUsers) access.setUserCheck(isUserActive)
+
   const sessions = new SessionStore({
+    cookieSecure: config.cookieSecure,
     ...options.sessions,
     ...(state.sessions ? { backend: state.sessions } : {}),
     // A session signed in on another replica: its user's rights as this replica knows them.
@@ -200,6 +222,11 @@ export async function createServerApp(
       session.user.canUseShell = access.canUseShell(session.user.sub)
     }
   })
+  if (localUsers && config.local?.reset) {
+    // The reset administrator's sessions (other replicas included) and MCP credentials end.
+    await sessions.endSessionsOf(config.local.admin)
+    await credentials.revokeAllFor(config.local.admin)
+  }
 
   const users = new UserDataRegistry(config.dataDir, {
     ...(state.shared ? { documents } : {}),
@@ -264,7 +291,8 @@ export async function createServerApp(
       const service = users.get(sub).then(
         (data) =>
           new QueryService(shared.providerFor(sub), {
-            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs
+            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs,
+            maxTimeMSCeiling: config.maxTimeMSCeiling ?? DEFAULT_MAX_TIME_MS
           })
       )
       entry = { sub, service }
@@ -284,12 +312,23 @@ export async function createServerApp(
       removed: (sub, jobId) => hub.sendToUser(sub, IPC_EVENTS.jobs.removed, { jobId })
     }
   })
+  // The per-user services of the IPC handlers (aggregation, charts, schema analysis, bulk),
+  // set once they are registered below.
+  let ipc: ServerIpcHandle | undefined = undefined
+  /**
+   * Cancels the running operations of the matching users (on one connection, or all): query
+   * tabs, aggregations, chart reads, schema analyses, bulk changes and import / export jobs.
+   * Used when access is revoked, on disconnect, connection deletion and shutdown.
+   */
   const cancelWhere = async (
     match: (sub: string) => boolean,
     connectionId?: string
   ): Promise<void> => {
+    // Started first: these services abort synchronously, before a revoked client closes.
+    const perUser = ipc?.cancelWhere(match, connectionId)
     const services = [...queries.values()].filter((e) => match(e.sub)).map((e) => e.service)
     for (const service of await Promise.all(services)) await service.cancelAll(connectionId)
+    await perUser
     await jobs.cancelWhere(
       (sub, job) => match(sub) && (connectionId === undefined || job.connectionId === connectionId)
     )
@@ -327,8 +366,9 @@ export async function createServerApp(
     accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId),
     shellOf: (user) => access.canUseShell(user.sub)
   })
-  registerServerIpc(registrar, {
+  ipc = registerServerIpc(registrar, {
     version: SERVER_VERSION,
+    maxTimeMSCeiling: config.maxTimeMSCeiling ?? DEFAULT_MAX_TIME_MS,
     access,
     connections,
     shared,
@@ -341,7 +381,11 @@ export async function createServerApp(
     cancelUserOperations: (sub, connectionId) => cancelWhere((s) => s === sub, connectionId),
     ...(sessions.shared ? { openConnections: openConnectionsOf() } : {}),
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
-    revokeUserCredentials: (sub) => credentials.revokeAllFor(sub),
+    // A removed user: credentials revoked and sessions ended (any sign-in mode).
+    revokeUserCredentials: async (sub) => {
+      await credentials.revokeAllFor(sub)
+      await sessions.endSessionsOf(sub)
+    },
     authMode: config.auth,
     ...(localUsers
       ? {
@@ -360,6 +404,7 @@ export async function createServerApp(
     configuredAdmin: config.local?.admin ?? null,
     access,
     sessions,
+    revokeCredentials: (sub) => credentials.revokeAllFor(sub),
     log
   })
   // GridFS (features/gridfs.md): links bound to the session that created them.
@@ -503,6 +548,10 @@ export async function createServerApp(
       const entry = queries.get(session.id)
       queries.delete(session.id)
       void entry?.service.then((service) => service.cancelAll())
+      // The per-user services (aggregation, charts, schema analysis, bulk) are shared by the
+      // user's sessions on this replica: they stop with the last one.
+      const sub = session.user.sub
+      if (sessions.sessionsOf(sub).length === 0) void ipc?.cancelWhere((s) => s === sub)
     })
   ]
   sessions.startSweeping(state.sweepMs)

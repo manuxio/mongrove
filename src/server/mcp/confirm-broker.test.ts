@@ -21,6 +21,7 @@ const question: McpConfirmQuestion = {
   collection: 'orders',
   operation: 'db.orders.insertMany([])',
   affected: 1,
+  warning: null,
   samples: [],
   reason: null,
   canTrust: true

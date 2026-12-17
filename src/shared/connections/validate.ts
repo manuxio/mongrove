@@ -26,7 +26,7 @@ import {
   defaultMcpSettings,
   type McpConnectionSettings
 } from '../types/mcp'
-import { uriHasPassword, describeUri } from './uri'
+import { describeUri, disallowedStoredUriOptions, liftUriOptions, uriHasPassword } from './uri'
 import {
   AUTH_MECHANISMS,
   AWS_CREDENTIAL_SOURCES,
@@ -357,8 +357,23 @@ export function validateMcpSettings(
   }
 }
 
+export interface ValidateConnectionOptions {
+  /**
+   * How the connection string of a `uri` connection is checked. By default (IPC requests) it
+   * may only contain `STORED_URI_OPTIONS`. Data written before that rule (`load`: the saved
+   * file; `import`: a Mongrove connections file) is first converted with `liftUriOptions`:
+   * TLS and authentication options move to their settings (where the file rules apply), and
+   * secrets found in the string are discarded, never kept. Other options are dropped with
+   * `load` and refused with `import`.
+   */
+  legacyUri?: 'load' | 'import'
+}
+
 /** Validates a full `ConnectionConfig`; throws `ConnectionValidationError` if invalid. */
-export function validateConnectionConfig(raw: unknown): ConnectionConfig {
+export function validateConnectionConfig(
+  raw: unknown,
+  options: ValidateConnectionOptions = {}
+): ConnectionConfig {
   const o = object(raw, 'config')
   const id = str(o['id'], 'id', 128, true)
   if (!ID_PATTERN.test(id)) fail('id', 'has invalid characters')
@@ -405,7 +420,32 @@ export function validateConnectionConfig(raw: unknown): ConnectionConfig {
   if (kind === 'uri') {
     if (config.uri === undefined) fail('uri', 'is required')
     if (!describeUri(config.uri)) fail('uri', 'is not a valid connection string')
-    if (uriHasPassword(config.uri)) fail('uri', 'must not contain a password')
+    if (options.legacyUri !== undefined) {
+      const lifted = liftUriOptions(config)
+      if (options.legacyUri === 'import' && lifted.unsupported.length > 0) {
+        fail('uri', `has unsupported options: ${lifted.unsupported.join(', ')}`)
+      }
+      return checkStoredUri(lifted.config)
+    }
+    return checkStoredUri(config)
+  }
+  return config
+}
+
+/**
+ * A saved connection string has no password and only `STORED_URI_OPTIONS`: no file paths,
+ * secrets, authentication, TLS checks or proxies the structured settings would not show.
+ */
+function checkStoredUri(config: ConnectionConfig): ConnectionConfig {
+  const uri = config.uri ?? ''
+  if (uriHasPassword(uri)) fail('uri', 'must not contain a password')
+  const disallowed = disallowedStoredUriOptions(uri)
+  if (disallowed === null) fail('uri', 'is not a valid connection string')
+  if (disallowed.length > 0) {
+    fail(
+      'uri',
+      `must not contain the options ${disallowed.join(', ')} (use the connection settings)`
+    )
   }
   return config
 }

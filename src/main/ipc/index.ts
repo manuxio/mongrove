@@ -43,7 +43,7 @@ import { DesktopMcpService } from '../services/mcp/desktop/desktop-mcp-service'
 import { DesktopPrompts } from '../services/mcp/desktop/desktop-prompts'
 import { McpDesktopSettingsStore } from '../services/mcp/desktop/desktop-settings'
 import { historyAuditSink, historyPort } from '../services/mcp/desktop/history-bridge'
-import { mcpPipePath } from '../services/mcp/desktop/pipe-server'
+import { loadBridgeSecret, mcpPipePath } from '../services/mcp/desktop/pipe-server'
 import { mcpPromptTarget } from '../windows/mcp-prompt-target'
 import type { McpIpcDependencies } from './mcp'
 import { createInvokeListener, type Broadcaster, type IpcRegistrar } from './handler'
@@ -481,6 +481,7 @@ async function createDesktopMcp(
     audit: historyAuditSink(deps.history, () => store.list()),
     history: historyPort(deps.history),
     pipePath: mcpPipePath(options.userDataDir),
+    pipeSecret: () => loadBridgeSecret(options.userDataDir),
     stdioCommand: options.mcpStdioCommand,
     onChange: (status) => broadcastToAllWindows(IPC_EVENTS.mcp.desktopChanged, status)
   })

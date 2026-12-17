@@ -9,8 +9,15 @@ import yauzl, { type Entry, type ZipFile } from 'yauzl'
 import { IMPORT_EXPORT_ERROR_CODES, formatFromFileName } from '@shared/types/import-export'
 import { IpcRequestError } from '../../ipc/errors'
 
-/** Largest metadata entry read in memory (BSON indexes and options). */
-const MAX_METADATA_BYTES = 16 * 1024 * 1024
+/** Largest metadata entry or file read in memory (BSON indexes and options). */
+export const MAX_METADATA_BYTES = 16 * 1024 * 1024
+/**
+ * Most entries a zip to import may hold: the central directory is read into memory, so an
+ * archive with millions of (tiny) entries is refused before it is walked.
+ */
+export const MAX_ZIP_ENTRIES = 10_000
+/** Most importable entry names returned to the client for the entry picker. */
+export const MAX_LISTED_ENTRIES = 1000
 
 /** Whether a file starts with a zip signature (local header, or an empty archive). */
 export async function isZipFile(path: string): Promise<boolean> {
@@ -42,7 +49,14 @@ export interface OpenZip {
   close(): void
 }
 
-export async function openZip(path: string): Promise<OpenZip> {
+function tooManyEntries(max: number): IpcRequestError {
+  return new IpcRequestError(
+    IMPORT_EXPORT_ERROR_CODES.fileUnreadable,
+    `The zip holds more than ${max} entries`
+  )
+}
+
+export async function openZip(path: string, maxEntries = MAX_ZIP_ENTRIES): Promise<OpenZip> {
   let zip: ZipFile
   try {
     zip = await yauzl.openPromise(path, { lazyEntries: true, autoClose: false })
@@ -52,11 +66,21 @@ export async function openZip(path: string): Promise<OpenZip> {
       error instanceof Error ? error.message : 'Not a zip file'
     )
   }
+  // The count of the end of central directory record: refused before reading any entry.
+  if (zip.entryCount > maxEntries) {
+    zip.close()
+    throw tooManyEntries(maxEntries)
+  }
   const entries: Entry[] = []
   try {
     await new Promise<void>((resolve, reject) => {
       zip.on('entry', (entry: Entry) => {
         entries.push(entry)
+        // The declared count is checked above; this guards against a lying record.
+        if (entries.length > maxEntries) {
+          reject(tooManyEntries(maxEntries))
+          return
+        }
         zip.readEntry()
       })
       zip.once('end', () => resolve())
@@ -65,6 +89,7 @@ export async function openZip(path: string): Promise<OpenZip> {
     })
   } catch (error) {
     zip.close()
+    if (error instanceof IpcRequestError) throw error
     throw new IpcRequestError(
       IMPORT_EXPORT_ERROR_CODES.fileUnreadable,
       error instanceof Error ? error.message : 'Invalid zip file'
@@ -82,9 +107,15 @@ export async function openZip(path: string): Promise<OpenZip> {
   }
 }
 
-/** Names of the importable entries of an open zip. */
-export function importableEntries(zip: OpenZip): string[] {
-  return zip.entries.map((entry) => entry.fileName).filter(isImportableEntry)
+/** Names of the importable entries of an open zip (at most `MAX_LISTED_ENTRIES`). */
+export function importableEntries(zip: OpenZip, max = MAX_LISTED_ENTRIES): string[] {
+  const names: string[] = []
+  for (const entry of zip.entries) {
+    if (!isImportableEntry(entry.fileName)) continue
+    names.push(entry.fileName)
+    if (names.length >= max) break
+  }
+  return names
 }
 
 /**
@@ -132,7 +163,16 @@ export async function readEntryBytes(path: string, name: string): Promise<Buffer
     if (!entry || entry.uncompressedSize > MAX_METADATA_BYTES) return null
     const stream = await zip.zip.openReadStreamPromise(entry)
     const chunks: Buffer[] = []
-    for await (const chunk of stream as AsyncIterable<Buffer>) chunks.push(chunk)
+    let total = 0
+    for await (const chunk of stream as AsyncIterable<Buffer>) {
+      // yauzl checks the declared size too; the bound does not depend on it.
+      total += chunk.length
+      if (total > MAX_METADATA_BYTES) {
+        stream.destroy()
+        return null
+      }
+      chunks.push(chunk)
+    }
     return Buffer.concat(chunks)
   } finally {
     zip.close()

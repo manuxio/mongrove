@@ -2,7 +2,14 @@
  * Password hashing and rules, temporary passwords and recovery codes of local accounts
  * (features/local-auth.md, "Behaviour details"). Only Node's `crypto`.
  */
-import { createHash, randomInt, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import {
+  createHash,
+  createHmac,
+  randomInt,
+  randomBytes,
+  scrypt,
+  timingSafeEqual
+} from 'node:crypto'
 
 /** A scrypt hash with its parameters, so they can be raised later. */
 export interface PasswordHash {
@@ -179,7 +186,27 @@ export function normalizeRecoveryCode(code: string): string {
   return code.toUpperCase().replace(/[\s-]/g, '')
 }
 
-/** SHA-256 (hex) of a normalized recovery code: what is stored. */
+/**
+ * SHA-256 (hex) of a normalized recovery code: what older versions stored. Still accepted,
+ * so their codes keep working; new codes are stored with `hmacRecoveryCode`.
+ */
 export function hashRecoveryCode(code: string): string {
   return createHash('sha256').update(normalizeRecoveryCode(code)).digest('hex')
+}
+
+/** Prefix of a recovery code hash made with `hmacRecoveryCode`. */
+export const RECOVERY_HMAC_PREFIX = 'hmac:'
+
+/**
+ * `hmac:` + HMAC-SHA-256 (hex) of a normalized recovery code, keyed with a key derived from
+ * the server key: a copy of the accounts file alone does not allow testing guesses offline.
+ */
+export function hmacRecoveryCode(code: string, key: Buffer): string {
+  const mac = createHmac('sha256', key).update(normalizeRecoveryCode(code)).digest('hex')
+  return `${RECOVERY_HMAC_PREFIX}${mac}`
+}
+
+/** A stored recovery code hash (HMAC, or the older plain SHA-256). */
+export function isRecoveryCodeHash(value: unknown): value is string {
+  return typeof value === 'string' && /^(hmac:)?[0-9a-f]{64}$/.test(value)
 }

@@ -1,4 +1,3 @@
-import type { IncomingMessage } from 'node:http'
 import { describe, expect, it } from 'vitest'
 import {
   AttemptWindow,
@@ -6,7 +5,6 @@ import {
   MAX_LOCK_MS,
   NO_LOCKOUT,
   afterFailure,
-  clientAddress,
   isLocked,
   lockDurationMs,
   type LockoutState
@@ -37,15 +35,14 @@ describe('AttemptWindow', () => {
     expect(window.take('b', 31)).toBe(true)
     expect(window.take('a', 10 * 60 * 1000 + 1)).toBe(true)
   })
-})
 
-describe('clientAddress', () => {
-  const request = (headers: Record<string, string>): IncomingMessage =>
-    ({ headers, socket: { remoteAddress: '10.0.0.9' } }) as unknown as IncomingMessage
-  it('uses the socket, or the last forwarded hop behind a trusted proxy', () => {
-    const forwarded = request({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' })
-    expect(clientAddress(forwarded, false)).toBe('10.0.0.9')
-    expect(clientAddress(forwarded, true)).toBe('5.6.7.8')
-    expect(clientAddress(request({}), true)).toBe('10.0.0.9')
+  it('gives back the attempts that succeeded', () => {
+    const window = new AttemptWindow(2, 1000)
+    expect(window.take('a', 1)).toBe(true)
+    expect(window.take('a', 2)).toBe(true)
+    expect(window.take('a', 3)).toBe(false)
+    window.release('a', 2)
+    expect(window.take('a', 4)).toBe(true)
+    expect(window.take('a', 5)).toBe(false)
   })
 })

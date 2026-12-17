@@ -6,6 +6,7 @@ kind: Component
 resources:
   - mongo-ro.yaml
   - mongo-rw.yaml
+  - networkpolicy.yaml
 configMapGenerator:
   - name: mongo-demo-seed
     namespace: mongrove

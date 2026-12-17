@@ -3,7 +3,8 @@
  * administrator"): create with a temporary password, reset password, reset authenticator,
  * disable / enable. Global admins only (`CHANNEL_POLICY`); only with `MONGROVE_AUTH=local`.
  * The configured administrator, and the admin on themselves, are refused. Every change ends
- * the user's sessions.
+ * the user's sessions; disabling the account or resetting its password also revokes its MCP
+ * tokens and connected clients.
  */
 import { IPC } from '@shared/ipc-contract'
 import {
@@ -28,6 +29,8 @@ export interface LocalAuthIpcDeps {
   configuredAdmin: string | null
   access: AccessStore
   sessions: SessionStore
+  /** Revokes every MCP token and connected client of a user. */
+  revokeCredentials: (sub: string) => Promise<void>
   log: (message: string) => void
 }
 
@@ -145,6 +148,8 @@ export function registerLocalAuthIpc(registrar: ServerRegistrar, deps: LocalAuth
       const caller = requireUser(event).user.sub
       const temporaryPassword = await target(sub, caller).resetPassword(sub)
       await deps.sessions.endSessionsOf(sub)
+      // The old password may be known to somebody else: what it gave access to goes too.
+      await deps.revokeCredentials(sub)
       deps.log(`[auth] ${caller} reset the password of ${sub}`)
       return { temporaryPassword }
     },
@@ -167,7 +172,12 @@ export function registerLocalAuthIpc(registrar: ServerRegistrar, deps: LocalAuth
     async ({ sub, disabled }, event) => {
       const caller = requireUser(event).user.sub
       await target(sub, caller).setDisabled(sub, disabled)
-      if (disabled) await deps.sessions.endSessionsOf(sub)
+      if (disabled) {
+        await deps.sessions.endSessionsOf(sub)
+        await deps.revokeCredentials(sub)
+      }
+      // Open connections, shells and running operations follow (access:changed).
+      deps.access.usersChanged([sub])
       deps.log(`[auth] ${caller} ${disabled ? 'disabled' : 'enabled'} the local account ${sub}`)
     },
     validateSetLocalUserDisabledRequest

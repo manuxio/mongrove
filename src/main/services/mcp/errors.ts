@@ -29,5 +29,9 @@ export const MCP_MESSAGES = {
     'delete_documents needs a non-empty filter: deleting every document is refused',
   serverJavaScript:
     'server-side JavaScript is not allowed ($where, $function, $accumulator, Code values)',
-  timeout: 'the operation exceeded the time limit (maxTimeMS)'
+  timeout: 'the operation exceeded the time limit (maxTimeMS)',
+  operationTooLarge:
+    'denied: the operation is too large to be shown in full for confirmation; split it into ' +
+    'smaller calls (fewer documents, a shorter filter or update)',
+  tooManyCalls: 'too many MCP calls are running at once: wait for them to finish and try again'
 } as const

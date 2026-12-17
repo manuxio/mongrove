@@ -217,3 +217,6 @@ restarts it).
   `deploy/k8s/replicas/` (@manuxio)
 - 2026-12-17 — trusted SSH host keys (`known-hosts.json`, features/ssh-host-keys.md) are a
   shared document too: migrated, reloaded when another replica changes them (@manuxio)
+- 2026-12-17 — the example state database runs with a read-only root filesystem and an
+  explicit container securityContext; the deployment patch repeats the base's securityContext
+  (@manuxio)

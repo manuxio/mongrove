@@ -12,7 +12,7 @@ function upgradeRequest(origin?: string): IncomingMessage {
 describe('checkUpgrade', () => {
   const app = {
     config: { allowedOrigins: new Set(['https://mongrove.example.com', 'http://mongrove.lan']) },
-    sessions: { touch: () => Promise.resolve(undefined) }
+    sessions: { touch: () => Promise.resolve(undefined), idOf: () => undefined }
   } as unknown as Parameters<typeof checkUpgrade>[0]
 
   it('accepts the public origin and its aliases, refuses any other', async () => {

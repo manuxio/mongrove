@@ -65,6 +65,35 @@ export class MongoAttemptWindow implements AttemptLimiter {
       )
     return record?.allowed === true
   }
+
+  async release(key: string, at: number): Promise<void> {
+    // Removes one occurrence of `at` (attempts in the same millisecond stay).
+    await this.state
+      .collection<AttemptRecord>(STATE_COLLECTIONS.rateLimits)
+      .updateOne({ _id: `address:${key}`, attempts: at }, [
+        {
+          $set: {
+            attempts: {
+              $let: {
+                vars: { index: { $indexOfArray: ['$attempts', { $literal: at }] } },
+                in: {
+                  $concatArrays: [
+                    { $slice: ['$attempts', '$$index'] },
+                    {
+                      $slice: [
+                        '$attempts',
+                        { $add: ['$$index', 1] },
+                        { $max: [1, { $size: '$attempts' }] }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ])
+  }
 }
 
 /** Lockouts of unknown usernames, with a local copy for synchronous checks. */

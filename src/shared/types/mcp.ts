@@ -156,6 +156,16 @@ export interface SetMcpConnectionSettingsRequest {
 export const MCP_CONFIRM_TIMEOUT_MS = 60_000
 /** "Trust for 10 minutes". */
 export const MCP_TRUST_MS = 10 * 60_000
+/**
+ * "Trust for 10 minutes" only covers writes that touch at most this many documents; larger
+ * ones (and every `deleteMany`) are always asked.
+ */
+export const MCP_TRUST_MAX_AFFECTED = 100
+
+/** Something the user must know before allowing a write, shown as a warning. */
+export type McpConfirmWarning =
+  /** A TTL index (`expireAfterSeconds`): the server will delete documents by itself. */
+  { kind: 'ttlIndex'; expireAfterSeconds: number }
 
 /** A write waiting for the user's answer (sent to the user's most recently active tab). */
 export interface McpConfirmRequest {
@@ -172,13 +182,21 @@ export interface McpConfirmRequest {
   collection: string
   /** The exact operation in shell syntax. */
   operation: string
-  /** Documents it would touch, counted just before asking; null when not countable. */
+  /**
+   * Documents it would touch, counted just before asking; null when not countable. For a TTL
+   * index: documents that would expire as soon as it is built.
+   */
   affected: number | null
+  /** A warning to show above the operation (destructive side effects), or null. */
+  warning: McpConfirmWarning | null
   /** A few matching documents in shell syntax (shown on request). */
   samples: string[]
   /** Reason given by the client, if any. */
   reason: string | null
-  /** "Trust for 10 minutes" is offered (never on production). */
+  /**
+   * "Trust for 10 minutes" is offered: never on production, for TTL indexes, for
+   * `deleteMany`, or for writes touching more than `MCP_TRUST_MAX_AFFECTED` documents.
+   */
   canTrust: boolean
   /** ISO-8601 deadline: denied when reached. */
   expiresAt: string
@@ -189,7 +207,10 @@ export type McpConfirmDecision = 'allow' | 'deny'
 export interface McpConfirmAnswer {
   id: string
   decision: McpConfirmDecision
-  /** With `allow`: trust the same tool on the same connection for 10 minutes. */
+  /**
+   * With `allow`: trust the same tool on the same connection, database and collection for
+   * 10 minutes (same client session or credential).
+   */
   trust: boolean
 }
 
@@ -210,14 +231,27 @@ export interface McpActivityEntry {
   /** ISO-8601. */
   at: string
   sub: string | null
+  /** Client name as the client reported it (self-reported: not proof of identity). */
   client: string
+  /** Always true: `client` is what the client says it is (older entries: absent). */
+  clientSelfReported?: boolean
   tokenKind: McpTokenKind
+  /** The token or grant used (server mode); null on the desktop. */
+  credentialId?: string | null
+  /** The OAuth client id (server mode, OAuth); null otherwise. */
+  clientId?: string | null
   tool: string
   connectionId: string | null
   database: string | null
   collection: string | null
   /** Arguments as compact JSON, cut at 500 characters. */
   args: string
+  /** SHA-256 (hex) of the full arguments as compact JSON, and their length in characters. */
+  argsHash?: string
+  argsLength?: number
+  /** SHA-256 (hex) and length of the operation text the user confirmed (write tools). */
+  operationHash?: string
+  operationLength?: number
   durationMs: number
   /** Size of the result sent to the client, in bytes. */
   resultBytes: number

@@ -39,7 +39,8 @@ import {
   toQueryError,
   writeErrorDetails
 } from '../query/mongo-errors'
-import { operationComment } from '../query/query-service'
+import { killCommentedOperations, newOperationComment } from '../query/kill-operations'
+import { capMaxTimeMS } from '../query/time-limit'
 import { backupDestinationError, type BulkBackupTargetFactory } from './backup-target'
 import { previewStages } from './preview-pipeline'
 
@@ -51,6 +52,16 @@ export interface BulkServiceOptions {
   typedConfirmationRequired?: (connectionId: string) => boolean | Promise<boolean>
   /** Destination of `backup` (desktop: granted path; server: download). None = refused. */
   backupTarget?: BulkBackupTargetFactory
+  /**
+   * Server mode: whether the user may still write to the connection. Checked again between
+   * batches, so a batched change stops as soon as write access is revoked.
+   */
+  canWrite?: (connectionId: string) => boolean
+  /**
+   * Server mode: the longest `maxTimeMS` of the reads (preview, count) in ms; "no limit" and
+   * longer values become this ceiling. Absent or 0 = no ceiling (desktop).
+   */
+  maxTimeMSCeiling?: number
 }
 
 interface RunningOperation {
@@ -62,6 +73,7 @@ interface RunningOperation {
 }
 
 interface Context {
+  connectionId: string
   collection: Collection
   comment: string
   signal: AbortSignal
@@ -198,7 +210,8 @@ function fileErrorCode(error: unknown): string | undefined {
  * Update and delete by query for the query tabs (features/bulk-changes.md). The preview
  * counts the matching documents and shows a few of them before and after the change,
  * computed by an aggregation (never by a write). Every operation carries
- * `comment: "mongrove:<operationId>"` so that `cancel` can kill it on the server.
+ * `comment: "mongrove:<nonce>"` (a random nonce of the running-operation record) so that
+ * `cancel` can kill exactly it on the server.
  */
 export class BulkService {
   private readonly running = new Map<string, RunningOperation>()
@@ -469,7 +482,8 @@ export class BulkService {
   }
 
   private timeLimit(maxTimeMS: number | undefined): { maxTimeMS?: number } {
-    return maxTimeMS !== undefined && maxTimeMS > 0 ? { maxTimeMS } : {}
+    const capped = capMaxTimeMS(maxTimeMS ?? 0, this.options.maxTimeMSCeiling)
+    return capped > 0 ? { maxTimeMS: capped } : {}
   }
 
   /**
@@ -481,7 +495,7 @@ export class BulkService {
    * is killed) and resolves with the partial counts.
    */
   private async runBatches(
-    { collection, comment, signal, track }: Context,
+    { connectionId, collection, comment, signal, track }: Context,
     filter: Document,
     batchSize: number,
     write: (batchFilter: Document) => Promise<BatchCounts>
@@ -513,6 +527,8 @@ export class BulkService {
     /** Applies one batch; false when the run was stopped. */
     const apply = async (ids: unknown[]): Promise<boolean> => {
       if (signal.aborted) return false
+      // Access may be revoked while a long change runs: stop before the next batch.
+      if (this.options.canWrite && !this.options.canWrite(connectionId)) return false
       try {
         const counts = await untilAborted(write({ $and: [filter, { _id: { $in: ids } }] }), signal)
         progress.matched += counts.matched
@@ -593,13 +609,14 @@ export class BulkService {
     const controller = new AbortController()
     const entry: RunningOperation = {
       connectionId: request.connectionId,
-      comment: operationComment(request.operationId),
+      comment: newOperationComment(),
       controller
     }
     this.running.set(request.operationId, entry)
     try {
       const collection = client.db(request.database).collection(request.collection)
       return await operation({
+        connectionId: request.connectionId,
         collection,
         comment: entry.comment,
         signal: controller.signal,
@@ -621,28 +638,6 @@ export class BulkService {
     } catch {
       return
     }
-    const admin = client.db('admin')
-    try {
-      const ops = await admin
-        .aggregate<{ opid: unknown }>([
-          { $currentOp: { localOps: true } },
-          {
-            $match: {
-              $or: [
-                { 'command.comment': operation.comment },
-                { 'cursor.originatingCommand.comment': operation.comment },
-                { 'originatingCommand.comment': operation.comment }
-              ]
-            }
-          },
-          { $project: { opid: 1 } }
-        ])
-        .toArray()
-      await Promise.all(
-        ops.map((op) => admin.command({ killOp: 1, op: op.opid }).catch(() => undefined))
-      )
-    } catch {
-      // No privilege to list or kill operations: the client-side abort is all we can do.
-    }
+    await killCommentedOperations(client, operation.comment)
   }
 }

@@ -9,6 +9,7 @@ import type {
   TopologyKind
 } from '@shared/types/connection'
 import { usesAmbientIdentity, usesOidcBrowser } from '@shared/connections/auth-mechanisms'
+import { effectiveAuth } from '@shared/connections/uri'
 import { IpcRequestError } from '../../ipc/errors'
 import { applyAuthCallbacks } from './auth-callbacks'
 import {
@@ -134,8 +135,9 @@ export class ConnectionManager implements ClientProvider {
     }
     const config = this.deps.store.require(connectionId)
     // The worker has a clean environment and no file access: it cannot use an identity of
-    // this computer, and must never receive one of the server in server mode.
-    if (usesAmbientIdentity(config.auth)) {
+    // this computer, and must never receive one of the server in server mode. The mechanism
+    // may also come from the connection string (`effectiveAuth`), not only the settings.
+    if (usesAmbientIdentity(effectiveAuth(config))) {
       throw new IpcRequestError(
         AUTH_SETUP_ERROR_CODES.shellAuthUnsupported,
         'The shell cannot use this authentication method'

@@ -3,6 +3,7 @@
  * user's access, the connection's MCP level and exposed databases, and the token's
  * restrictions. Shared by the desktop principal (the user has everything) and server mode.
  */
+import { randomUUID } from 'node:crypto'
 import type { AccessLevel } from '@shared/types/auth'
 import type { ConnectionConfig } from '@shared/types/connection'
 import { defaultMcpSettings, type McpConnectionSettings, type McpLevel } from '@shared/types/mcp'
@@ -97,7 +98,13 @@ export function createDesktopPrincipal(
   client: string
 ): McpPrincipal {
   return createPrincipal(
-    { sub: null, client, tokenKind: 'desktop', trustKey: `desktop:${client}` },
+    {
+      sub: null,
+      client,
+      tokenKind: 'desktop',
+      // Per principal (one session), never the self-reported name alone.
+      trustKey: `desktop:${randomUUID()}:${client}`
+    },
     configs,
     () => 'readwrite'
   )

@@ -67,17 +67,30 @@ user's safety preferences; it can be the controlled gateway instead.
     environment label and the connection colour as the top border, the exact operation in
     shell syntax, how many documents it would touch (counted just before), a few sample
     documents on request, and the reason the client gave, if any.
+  - The operation is **never cut**. What the write does comes first (the update and its
+    options, e.g. `upsert`), the filter last, each part at most 20,000 characters; an insert
+    shows how many documents and every one of them (at most 100,000 characters). A write
+    that cannot be shown in full is **denied without asking** ("denied: the operation is
+    too large to be shown in full for confirmation…"), so padding cannot hide anything.
+  - A **TTL index** (`create_index` with `expireAfterSeconds`) is treated as destructive: a
+    warning says MongoDB will delete documents by itself, with the number of documents that
+    would expire as soon as it is built (counted just before, when the index has one key).
   - A **visible countdown** (seconds and a shrinking bar). At 0 the call is **denied**,
     nothing is changed and the client receives "denied: no answer within 60 seconds".
   - Buttons: **Deny** (default focus, also Esc) and **Allow once**. Enter does not allow.
-  - Option *Trust for 10 minutes*: the same tool on the same connection is allowed without
-    asking for 10 minutes. Not available on production connections.
+  - Option *Trust for 10 minutes*: the same tool on the same connection, database and
+    collection is allowed without asking for 10 minutes, for the same client session (server
+    mode: the same user and token or OAuth client). Not available on production
+    connections, for TTL indexes, for `deleteMany`, or for writes touching more than 100
+    documents: those are asked every time.
   - Several requests at once are queued; each one gets its own 60 seconds from when it is
     shown.
   - The outcome (allowed, denied, timed out) is saved in the query history.
 - **Activity**: every MCP call appears in the query history with type *MCP*, the client
-  name, the arguments, duration, result size and outcome. The history can be filtered by
-  type *MCP*.
+  name (as the client reports it), the arguments (the first 500 characters, with the
+  SHA-256 and length of the full arguments and of the confirmed operation), duration,
+  result size and outcome. Calls that name no connection (such as `list_connections`) are
+  recorded too, under the connection name *MCP*. The history can be filtered by type *MCP*.
 - **Pause / kill switch**: pausing rejects every call immediately with a clear message,
   without stopping the server.
 
@@ -112,7 +125,7 @@ Read tools (available at *Read* and above):
 | `collection_schema` | Field paths and BSON types from a `$sample` of documents (size configurable, max 1,000). |
 | `find` | filter, projection, sort, skip, limit (default 20, max 500). |
 | `count` | `countDocuments` with filter. |
-| `aggregate` | Pipeline; `$out`, `$merge` and `$function` / `$where` / `$accumulator` rejected. |
+| `aggregate` | Pipeline of allowed stages only (`$match`, `$group`, `$project`, `$lookup`, …; an allowlist, so `$out`, `$merge`, `$currentOp`, `$collStats`, `$indexStats` and unknown stages are refused); `$function` / `$where` / `$accumulator` rejected. |
 | `explain` | `explain("executionStats")` for a find or aggregate. |
 | `list_indexes` | Indexes with options and usage (`$indexStats`). |
 | `server_status` | Summary of `serverStatus`, replica set members and current slow operations. |
@@ -125,7 +138,7 @@ Write tools (only at *Read and write*, each confirmed as above):
 | `insert_documents` | Insert up to 1,000 documents. |
 | `update_documents` | `updateOne` / `updateMany` with filter and update. |
 | `delete_documents` | `deleteOne` / `deleteMany` with filter; an empty filter is always rejected. |
-| `create_index` | Create an index (shows the full command in the confirmation). |
+| `create_index` | Create an index (shows the full command in the confirmation; a TTL index is confirmed as destructive). |
 
 Not exposed: SmartShell / arbitrary JavaScript, users and roles, dropping databases or
 collections, `killOp`, import/export, GridFS file content.
@@ -149,6 +162,12 @@ collections, `killOp`, import/export, GridFS file content.
 - Limits, all configurable in settings: max documents per result, max response size
   (default 256 KB; beyond it the result is cut and says so), `maxTimeMS` (default 30 s),
   binary fields replaced by a placeholder with their length.
+- Results are read from the cursor in batches of at most 100 documents and serialised one
+  by one; reading stops as soon as the response limit is passed, so a large result is
+  never held in memory. `collection_schema` analyses its sample as it arrives and stops
+  after 16 MB of documents.
+- At most 4 tool calls run at once per client session or token (server mode: per token
+  or OAuth grant), and 32 in total; more get "too many MCP calls are running at once".
 - Reads use the connection's read preference (secondaries when configured).
 
 ### Resources
@@ -198,7 +217,13 @@ Two kinds of token are accepted.
        client list and revocation.
    - **Consent and revocation.** The first time a client gets a token for a user, the user
      sees a consent page: client name and the user's own access summary. They allow or deny.
-     Allowed clients are listed in **user menu › MCP › Connected clients** and can be revoked.
+     Later authorizations skip it only for the redirect URI the grant last used: another
+     one (for example another loopback port, which may be another local program) shows the
+     consent page again. Allowed clients are listed in **user menu › MCP › Connected
+     clients** and can be revoked.
+   - **Dynamic registration limits.** At most 10 registrations per client address per hour
+     (`429` after that). Clients nobody granted are forgotten after 24 hours; at 1,000
+     clients registration answers `503` instead of pushing out recent ones.
    - **No token passthrough.** Tokens are never forwarded to MongoDB or any other service.
 2. **Personal access tokens**, for clients without OAuth support:
    - **Creation.** Created in **user menu › MCP › Personal tokens**: name, expiry (max 1 year,
@@ -208,7 +233,10 @@ Two kinds of token are accepted.
    - **Revocation.** Revocable by the user, and by admins in **Administration › MCP**, which
      lists every token of every user (never the value).
 
-When a user is removed, every OAuth grant and personal token of theirs is revoked.
+When a user is removed, every OAuth grant and personal token of theirs is revoked, and
+their sessions end. Disabling a local account, or resetting its password, revokes them
+too; and every bearer token and token request of a user who no longer exists or is
+disabled is refused, even before the revocation.
 
 ### Permissions
 
@@ -229,12 +257,16 @@ most restrictive of these, so access never exceeds what the user has in the web 
 - **Without an open tab:** if the user has no Mongrove tab open, the call is denied
   immediately with "denied: no Mongrove session open to confirm the write".
 - **Production:** writes on production connections are always confirmed.
-- **Trust for 10 minutes:** works per user, client and connection, as in the desktop app.
+- **Trust for 10 minutes:** works per user, token or OAuth client, connection, database and
+  collection, with the same exceptions as in the desktop app.
 
 ### Audit
 
-Every MCP call is recorded with the user, the client and the token kind in the query
-history. Admins can see every user's MCP activity in **Administration › MCP › Activity**.
+Every MCP call is recorded with the user, the client name (marked as reported by the
+client), the token kind, the token or grant id and the OAuth client id, the first 500
+characters of the arguments with the SHA-256 and length of the full arguments, and for
+writes the SHA-256 and length of the operation text the user confirmed. Admins can see every
+user's MCP activity in **Administration › MCP › Activity**.
 
 ### HTTPS
 
@@ -343,7 +375,11 @@ Details that differ from the sections above:
   of the UI (`document-service.ts`): MCP writes have their own confirmation flow.
 - **OAuth details**: access tokens last 1 hour, refresh tokens 30 days and rotate on every
   use; codes last 5 minutes and are single-use (reusing one drops what it issued);
-  presenting an already-used refresh token removes the whole grant. Without a `resource`
+  presenting an already-used refresh token removes the whole grant. A grant works for at
+  most 90 days after the user last authorized the client (consent, or a new authorization
+  while signed in): then refreshing fails and the client must send the user through sign-in
+  again, so access derived from an old sign-in (such as OIDC groups) does not live on
+  through refresh tokens. Without a `resource`
   parameter, tokens are bound to `<MONGROVE_PUBLIC_URL>/mcp`. Redirect URIs must match
   exactly, except the port of loopback `http` redirects (RFC 8252); `https`, loopback `http`
   and private-use schemes are accepted. Redirects carry `iss` (RFC 9207). Registration is
@@ -372,9 +408,14 @@ Details that differ from the sections above:
     bearer token (401 with `WWW-Authenticate`). Stateful sessions (`mcp-session-id`),
     at most 64, closed after 1 hour idle; request bodies up to 4 MB.
   - `pipe-server.ts`: the local socket of the stdio launcher, a named pipe on Windows
-    (`\\.\pipe\mongrove-mcp-<hash of the user data folder>`), else `mcp.sock` in the user
-    data folder (mode 0600). No token: only the user's processes can open it, and the
-    client still has to be approved.
+    (`\\.\pipe\mongrove-mcp-<hash of the user data folder and the launcher secret>`, so
+    other users cannot predict or pre-create it), else `mcp.sock` in the user data folder
+    (mode 0600); when that path is too long, a user-private folder (`$XDG_RUNTIME_DIR`, the
+    per-user temporary folder on macOS, else `~/.mongrove-mcp`, mode 0700), never a shared
+    `/tmp`. The launcher must first send `MONGROVE-MCP-AUTH <secret>` (within 5 seconds):
+    the secret is in `mcp-bridge.key` in the user data folder (mode 0600), and its path
+    reaches the launcher through `MONGROVE_MCP_KEY_FILE` in the client configuration. A
+    wrong or missing secret closes the connection. The client still has to be approved.
   - `session-hub.ts`: every session (HTTP or stdio) goes through a gate that sees each
     message. `initialize` asks the user to approve a new client (by the `clientInfo` name
     and version; the same name is asked once even with several sessions). Denied, or no
@@ -393,16 +434,19 @@ Details that differ from the sections above:
   - `desktop-mcp-service.ts`: starts and stops the listeners, applies settings, reports
     the state (`running`, `error` with *port in use*) to every window.
 - **Launcher**: `src/main/mcp-bridge.ts` (built to `out/main/mcp-bridge.js`, Node
-  built-ins only). Arguments: the socket path, then the arguments that start Mongrove.
+  built-ins only). Arguments: the socket path, then the arguments that start Mongrove;
+  environment: `MONGROVE_MCP_KEY_FILE`, the secret file it sends first.
   If the socket is not there it starts Mongrove with `--mcp-background` (no splash, first
   window minimised, ignored by an already running instance) and retries for 30 seconds.
 - **Client configuration** (generated by the page, ready to copy):
   - Claude Desktop (`claude_desktop_config.json`: `%APPDATA%\Claude\` on Windows,
     `~/Library/Application Support/Claude/` on macOS): `command` = Mongrove's executable,
-    `args` = the launcher script and socket, `env` = `{ "ELECTRON_RUN_AS_NODE": "1" }`.
+    `args` = the launcher script and socket, `env` = `{ "ELECTRON_RUN_AS_NODE": "1",
+    "MONGROVE_MCP_KEY_FILE": "<user data folder>/mcp-bridge.key" }`.
   - Claude Code: `claude mcp add --transport http mongrove http://127.0.0.1:<port>/mcp
     --header "Authorization: Bearer <token>"`, or through stdio
-    `claude mcp add mongrove -e ELECTRON_RUN_AS_NODE=1 -- <executable> <script> <socket>`.
+    `claude mcp add mongrove -e ELECTRON_RUN_AS_NODE=1 -e MONGROVE_MCP_KEY_FILE=<file> --
+    <executable> <script> <socket>`.
   - Other clients: generic JSON with the URL and the `Authorization` header.
 - **Settings › MCP server** (mockup 17): on/off, pause, state, client configurations, the
   token (show, copy, regenerate with confirmation), allowed clients (connected badge, last
@@ -423,11 +467,13 @@ Decisions where this file was silent or could not be followed:
 - The stdio launcher runs in Node mode instead of `Mongrove --mcp-stdio` (Windows has no
   usable stdin in an Electron app); the `mongrove mcp` PATH wrapper is not installed yet.
 - Clients are identified by the name they report in `initialize`; a client that changes
-  its name is asked again.
+  its name is asked again. The name is self-reported, so "Trust for 10 minutes" is tied to
+  the session that gave it, never to the name.
 - Pause is saved, so it lasts across restarts.
 - MCP calls open the connection in the app's connection manager, so an exposed connection
   used by a client appears as open in the sidebar.
-- `list_connections` has no connection and is not saved in the history.
+- `list_connections` has no connection: it is saved in the history under the connection
+  name *MCP* (id `mcp`).
 - There is no tray yet: a Mongrove started by the launcher opens minimised.
 - Changing a connection's environment to production in the connection dialog does not
   lower an existing *Read and write* level; writes on it are always confirmed anyway.
@@ -474,3 +520,19 @@ Decisions where this file was silent or could not be followed:
   `query_history` tool and the schema resource (@manuxio)
 - 2026-12-17 — `query_history` is opt-in per connection: a *Query history* switch in
   Settings › MCP server, off by default; existing configurations read as off (@manuxio)
+- 2026-12-17 — security hardening: confirmations never cut the operation (update and
+  options before the filter, every inserted document; denied without asking when it does
+  not fit); TTL indexes confirmed as destructive with the count of expiring documents;
+  "Trust for 10 minutes" limited to one collection, at most 100 documents, never
+  `deleteMany` or TTL indexes, and tied to the client session; results streamed with a
+  byte limit and concurrent calls capped; audit with hashes of the full arguments and the
+  confirmed operation, credential and OAuth client ids, calls without a connection
+  recorded; more values hidden from messages (TLS and SSH key paths, proxy hosts, the
+  `server_status` error); pipeline stages allowlisted; stdio socket with an unpredictable
+  Windows pipe name, a user-private folder on Linux and a secret handshake
+  (`MONGROVE_MCP_KEY_FILE`: copy the client configuration again); OAuth dynamic
+  registration rate-limited with ungranted clients expiring after 24 hours; consent asked
+  again when the redirect URI changes (@manuxio)
+- 2026-12-17 — credentials of removed or disabled users are refused on every request, and
+  revoked when a local account is disabled or its password reset; OAuth grants expire
+  90 days after the user last authorized the client (`authorizedAt`) (@manuxio)

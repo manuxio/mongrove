@@ -342,6 +342,53 @@ export function authorize<C extends InvokeChannel>(
   if (policy.connection === 'write' && access !== 'readwrite') {
     throw new IpcRequestError(AUTH_ERROR_CODES.readOnlyAccess, 'Read-only access')
   }
+  // Server-side JavaScript is for users who may write (features/server-mode.md,
+  // "Authorization"). SmartShell channels are governed by the shell's own guard.
+  if (access !== 'readwrite' && !policy.shell && containsServerJavaScript(request)) {
+    throw new IpcRequestError(
+      AUTH_ERROR_CODES.serverJavaScript,
+      'Server-side JavaScript needs read and write access'
+    )
+  }
+}
+
+/** MongoDB operators that run JavaScript on the database server. */
+const SERVER_JS_OPERATOR = /\$(?:where|function|accumulator)(?![A-Za-z0-9_$])/
+
+/**
+ * The text as a JavaScript string literal would read it: query texts are parsed with the
+ * shell parser, so `"\u0024where"`, `"\x24where"` or a line continuation could spell an
+ * operator. Numeric escapes are decoded, line continuations and other backslashes removed.
+ */
+function unescapeLiteral(text: string): string {
+  if (!text.includes('\\')) return text
+  return text
+    .replace(/\\\r?\n|\\[\u2028\u2029]/g, '')
+    .replace(/\\u\{([0-9a-fA-F]{1,6})\}/g, (_, hex: string) => codePoint(parseInt(hex, 16)))
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => codePoint(parseInt(hex, 16)))
+    .replace(/\\x([0-9a-fA-F]{2})/g, (_, hex: string) => codePoint(parseInt(hex, 16)))
+    .replace(/\\([0-7]{1,3})/g, (_, octal: string) => codePoint(parseInt(octal, 8)))
+    .replace(/\\/g, '')
+}
+
+function codePoint(value: number): string {
+  return value <= 0x10ffff ? String.fromCodePoint(value) : ''
+}
+
+/**
+ * Whether a request mentions `$where`, `$function` or `$accumulator` anywhere: in a key, or
+ * in a string (query and pipeline texts are shell syntax, checked before parsing). Errs on
+ * the side of refusing: the same word inside a quoted value is refused too.
+ */
+export function containsServerJavaScript(value: unknown, depth = 0): boolean {
+  if (depth > 64) return true
+  if (typeof value === 'string') return SERVER_JS_OPERATOR.test(unescapeLiteral(value))
+  if (typeof value !== 'object' || value === null) return false
+  if (Array.isArray(value)) return value.some((item) => containsServerJavaScript(item, depth + 1))
+  return Object.entries(value as Record<string, unknown>).some(
+    ([key, item]) =>
+      SERVER_JS_OPERATOR.test(unescapeLiteral(key)) || containsServerJavaScript(item, depth + 1)
+  )
 }
 
 /** Every invoke channel of the contract, from the `IPC` name table. */

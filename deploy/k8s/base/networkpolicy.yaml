@@ -1,0 +1,38 @@
+# Egress of Mongrove's pods (enforced where the cluster's network plugin supports
+# NetworkPolicies, e.g. Calico, Cilium, k3s). Mongrove connects to whatever MongoDB servers
+# and SSH hosts its admins configure, and SmartShell workers run user code in the same pod:
+# they share its network. This default allows everything except the link-local range
+# (169.254.0.0/16, fe80::/10), where cloud metadata services hand out node credentials.
+#
+# NARROW IT for production: replace the ipBlock rules with the CIDRs (and ports) of your
+# MongoDB servers, SSH hosts, OpenID Connect provider and state database, e.g.
+#   - to:
+#       - ipBlock: { cidr: 10.20.0.0/16 }
+#     ports:
+#       - { protocol: TCP, port: 27017 }
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mongrove-egress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mongrove
+  policyTypes: [Egress]
+  egress:
+    # DNS, wherever the resolver is (cluster DNS, or a node-local cache on 169.254.20.10).
+    - ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # Pods of the cluster (the demo and state databases, in-cluster MongoDB): some network
+    # plugins do not match pod addresses with ipBlock rules.
+    - to:
+        - namespaceSelector: {}
+    # Anything else except the link-local ranges (cloud metadata services).
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [169.254.0.0/16]
+        - ipBlock:
+            cidr: ::/0
+            except: ['fe80::/10', 'fd00:ec2::254/128']

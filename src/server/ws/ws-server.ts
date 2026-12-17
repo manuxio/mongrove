@@ -11,8 +11,7 @@ import {
 import { AUTH_ERROR_CODES, IPC_ERROR_CODES } from '@shared/types/ipc'
 import type { ServerApp } from '../app'
 import { localeFromAcceptLanguage } from '../auth/language'
-import { SESSION_COOKIE, type Session } from '../auth/session-store'
-import { cookieOf } from '../http/request'
+import type { Session } from '../auth/session-store'
 import type { ClientSocket } from './socket-hub'
 
 export const PING_INTERVAL_MS = 30_000
@@ -48,7 +47,7 @@ export async function checkUpgrade(
   if (url.pathname !== SERVER_WS_PATH) return { status: 404 }
   const origin = request.headers.origin
   if (origin === undefined || !app.config.allowedOrigins.has(origin)) return { status: 403 }
-  const session = await app.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await app.sessions.touch(app.sessions.idOf(request))
   if (!session) return { status: 401 }
   return { session }
 }

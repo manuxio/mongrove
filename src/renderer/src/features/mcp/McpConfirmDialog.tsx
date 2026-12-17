@@ -129,7 +129,7 @@ function ConfirmRequestDialog({
             >
               <PlugIcon />
             </span>
-            <p className="min-w-0 text-fg-muted">
+            <p className="min-w-0 text-fg-muted" title={t('confirm.clientReported')}>
               {t('confirm.subtitle')} <code className="font-mono text-fg">{request.tool}</code>
             </p>
           </div>
@@ -141,14 +141,27 @@ function ConfirmRequestDialog({
             <ChevronRightIcon className="size-3.5 shrink-0 text-fg-muted" />
             <span className="truncate font-mono font-semibold text-fg">{request.collection}</span>
           </div>
+          {request.warning?.kind === 'ttlIndex' && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-control border border-danger/40 bg-danger/10 px-3 py-2 text-danger"
+            >
+              <AlertIcon className="mt-0.5 size-4 shrink-0" />
+              <span className="min-w-0 flex-1">
+                {t('confirm.ttlWarning', { seconds: request.warning.expireAfterSeconds })}
+              </span>
+            </div>
+          )}
           <CodeBlock label={t('confirm.operation')}>{request.operation}</CodeBlock>
           {request.affected !== null && (
             <div className="flex flex-wrap items-center gap-2 rounded-control border border-warning/40 bg-warning/10 px-3 py-2 text-warning">
               <AlertIcon className="size-4 shrink-0" />
               <span className="min-w-0 flex-1">
-                {request.tool === 'insert_documents'
-                  ? t('confirm.inserted', { count: request.affected })
-                  : t('confirm.affected', { count: request.affected })}
+                {request.warning?.kind === 'ttlIndex'
+                  ? t('confirm.expiring', { count: request.affected })
+                  : request.tool === 'insert_documents'
+                    ? t('confirm.inserted', { count: request.affected })
+                    : t('confirm.affected', { count: request.affected })}
               </span>
               {request.samples.length > 0 && (
                 <Button

@@ -18,9 +18,9 @@ import {
 import { FILE_RESPONSE_HEADERS, fileResponse } from '../../main/services/gridfs/media-http'
 import type { ConnectionServices } from '../../main/services/connections'
 import type { AccessStore } from '../access/access-store'
-import { SESSION_COOKIE, type Session, type SessionStore } from '../auth/session-store'
+import type { Session, SessionStore } from '../auth/session-store'
 import type { SharedConnections } from '../connections/shared-connections'
-import { cookieOf, isSameOrigin } from '../http/request'
+import { isSameOrigin } from '../http/request'
 import type { UserDataRegistry } from '../users/user-data'
 import { GRIDFS_ROUTE_PREFIX, gridFsServiceFor } from './register-gridfs-ipc'
 
@@ -79,7 +79,7 @@ export async function handleGridFsRoute(
   if (method === 'POST' && !isSameOrigin(request, deps.allowedOrigins)) {
     return answer(response, 403, 'Forbidden')
   }
-  const session = await deps.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await deps.sessions.touch(deps.sessions.idOf(request))
   if (!session) return answer(response, 401, 'Unauthorized')
   const target = ownedTarget(deps.links, token, session)
   if (!target || (method === 'POST') !== (target.kind === 'upload')) {

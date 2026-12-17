@@ -4,13 +4,19 @@ import type { ChartReadRequest, ChartReadResponse } from '@shared/types/charts'
 import { invalidRequest } from '../../ipc/errors'
 import { parseOptions, readPipeline } from '../aggregation/aggregation-service'
 import type { ClientProvider } from '../connections/client-provider'
-import { killCommentedOperations } from '../query/kill-operations'
+import { killCommentedOperations, newOperationComment } from '../query/kill-operations'
 import { toQueryError } from '../query/mongo-errors'
-import { operationComment, parseQuery } from '../query/query-service'
+import { parseQuery } from '../query/query-service'
+import { capMaxTimeMS } from '../query/time-limit'
 
 export interface ChartDataServiceOptions {
   /** Default query timeout from Settings (ms, 0 = none), used when neither tab nor connection set one. */
   defaultMaxTimeMS?: () => number
+  /**
+   * Server mode: the longest `maxTimeMS` any operation may have (ms). "No limit" and longer
+   * values become this ceiling. Absent or 0 = no ceiling (desktop).
+   */
+  maxTimeMSCeiling?: number
 }
 
 interface RunningOperation {
@@ -45,8 +51,8 @@ export function chartProjection(fields: readonly string[]): Document {
  * Reads the documents of the Chart view (features/query-charts.md): the query's (filter,
  * projection, sort, skip; its limit caps the chart's) or the pipeline's (followed by `$sort`,
  * `$limit` and `$project`), only the fields used, at most `limit`. Read only: `$out` /
- * `$merge` are refused. Every operation carries `comment: "mongrove:<operationId>"` so that
- * `cancel` can kill it on the server.
+ * `$merge` are refused. Every operation carries `comment: "mongrove:<nonce>"` (a random
+ * nonce of the running-operation record) so that `cancel` can kill exactly it on the server.
  */
 export class ChartDataService {
   private readonly running = new Map<string, RunningOperation>()
@@ -143,11 +149,14 @@ export class ChartDataService {
     }
     const client = this.provider.getClient(request.connectionId)
     const config = this.provider.getConfig(request.connectionId)
-    const maxTimeMS = this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS)
+    const maxTimeMS = capMaxTimeMS(
+      this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS),
+      this.options.maxTimeMSCeiling
+    )
     const controller = new AbortController()
     const entry: RunningOperation = {
       connectionId: request.connectionId,
-      comment: operationComment(request.operationId),
+      comment: newOperationComment(),
       controller
     }
     this.running.set(request.operationId, entry)

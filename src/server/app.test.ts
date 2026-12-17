@@ -260,6 +260,51 @@ describe('connections in server mode', () => {
     expect(await again).toMatchObject({ ok: false, error: { code: 'errors:query.cancelled' } })
   })
 
+  it('revoking access cancels the user’s running aggregations, chart reads and analyses', async () => {
+    await carol.call(IPC.connections.connect, { connectionId: 'c1' })
+    const ref = { connectionId: 'c1', database: 'shop', collection: 'orders' }
+    // $where is refused in $match: a JavaScript $function that sleeps per document.
+    const slowStage = {
+      operator: '$match',
+      body: '{ $expr: { $function: { body: "function() { sleep(3000); return true }", args: [], lang: "js" } } }'
+    }
+    const aggregation = carol.invoke(IPC.aggregation.aggregate, {
+      ...ref,
+      operationId: 'agg-1',
+      stages: [slowStage],
+      page: 0,
+      pageSize: 10
+    })
+    const chart = carol.invoke(IPC.charts.read, {
+      ...ref,
+      operationId: 'chart-1',
+      source: { kind: 'aggregate', stages: [slowStage] },
+      limit: 10
+    })
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    const started = Date.now()
+    await alice.call(IPC.admin.setAssignment, { sub: 'carol', connectionId: 'c1', access: null })
+    expect(await aggregation).toMatchObject({
+      ok: false,
+      error: { code: 'errors:query.cancelled' }
+    })
+    expect(await chart).toMatchObject({ ok: false })
+    expect(Date.now() - started).toBeLessThan(2500)
+  })
+
+  it('refuses server-side JavaScript to read-only users only', async () => {
+    await bob.call(IPC.connections.connect, { connectionId: 'c1' })
+    await carol.call(IPC.connections.connect, { connectionId: 'c1' })
+    const filter = '{ $where: "true" }'
+    expect(await bob.invoke(IPC.query.find, findRequest('c1', 'js-1', filter))).toMatchObject({
+      ok: false,
+      error: { code: 'errors:auth.serverJavaScript' }
+    })
+    expect(await carol.invoke(IPC.query.find, findRequest('c1', 'js-2', filter))).toMatchObject({
+      ok: true
+    })
+  })
+
   it('refuses the OIDC browser sign-in, which is desktop only', async () => {
     const request = {
       config: connectionConfig('c4', port, {
@@ -451,6 +496,8 @@ describe('groups', () => {
       { connectionId: 'c2', state: 'disconnected', reason: 'accessRevoked' }
     ])
     expect(dave.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    // Their sessions end too (any sign-in mode).
+    expect(await test.app.sessions.get(dave.sessionId)).toBeUndefined()
   })
 
   it('linking a sign-in value to a group gives its users access live', async () => {

@@ -1,8 +1,11 @@
 # Mongrove in server mode with two demo MongoDB servers.
 #   cp deploy/mongrove.env.example deploy/mongrove.env   # then set MONGROVE_SECRET_KEY
 #   docker compose -f deploy/docker-compose.yml up --build
-# Open http://localhost:8080, sign in as alice (admin) and add the connections
+# Open http://localhost:8080/auth/login, set up the administrator with the setup code from
+# `docker compose -f deploy/docker-compose.yml logs mongrove`, and add the connections
 # mongo-ro:27017 and mongo-rw:27017 (see deploy/README.md).
+# The port is published on this computer only (127.0.0.1). To reach it from other machines,
+# put TLS in front, set MONGROVE_PUBLIC_URL to that URL and change the binding below.
 name: mongrove
 
 services:
@@ -16,7 +19,7 @@ services:
       MONGROVE_PORT: '8080'
       MONGROVE_DATA_DIR: /data
     ports:
-      - '8080:8080'
+      - '127.0.0.1:8080:8080'
     volumes:
       - mongrove-data:/data
     read_only: true

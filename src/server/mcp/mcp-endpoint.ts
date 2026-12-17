@@ -4,6 +4,7 @@ import { createPrincipal, type McpTokenRestriction } from '../../main/services/m
 import { createMcpServer } from '../../main/services/mcp/mcp-server'
 import {
   DEFAULT_MCP_LIMITS,
+  McpCallLimiter,
   type McpCaller,
   type McpLimits,
   type McpRuntime,
@@ -36,6 +37,8 @@ export interface McpEndpointDeps {
   audit: McpAuditLog
   trust: McpTrustStore
   limits?: McpLimits
+  /** Caps concurrent tool calls per credential and in total (default: 4 and 32). */
+  calls?: McpCallLimiter
 }
 
 function sendJson(
@@ -103,6 +106,7 @@ export function createMcpEndpoint(
   })
   /** The client each credential last reported in `initialize` (stateless: later calls don't). */
   const clientNames = new Map<string, string>()
+  const calls = deps.calls ?? new McpCallLimiter()
 
   return async (request, response) => {
     response.setHeader('X-Content-Type-Options', 'nosniff')
@@ -154,7 +158,7 @@ export function createMcpEndpoint(
       'MCP client'
     deps.credentials.recordUse(bearer, client)
 
-    const runtime = runtimeFor(deps, token, resource, bearer, client)
+    const runtime = runtimeFor(deps, token, resource, bearer, client, calls)
     const server = createMcpServer(runtime, deps.version)
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
@@ -175,13 +179,17 @@ function runtimeFor(
   token: string,
   resource: string,
   bearer: McpBearer,
-  client: string
+  client: string,
+  calls: McpCallLimiter
 ): McpRuntime {
   const caller: McpCaller = {
     sub: bearer.sub,
     client,
     tokenKind: bearer.kind,
-    trustKey: `${bearer.sub}\u0000${bearer.kind}:${bearer.clientId ?? bearer.credentialId}`
+    trustKey: `${bearer.sub}\u0000${bearer.kind}:${bearer.clientId ?? bearer.credentialId}`,
+    credentialId: bearer.credentialId,
+    clientId: bearer.clientId ?? null,
+    limitKey: `${bearer.kind}:${bearer.credentialId}`
   }
   const restriction = (): McpTokenRestriction | null => {
     if (!deps.mcpSwitch.enabled) return null
@@ -202,6 +210,7 @@ function runtimeFor(
     confirm: deps.broker,
     audit: deps.audit,
     trust: deps.trust,
-    limits: deps.limits ?? DEFAULT_MCP_LIMITS
+    limits: deps.limits ?? DEFAULT_MCP_LIMITS,
+    calls
   }
 }

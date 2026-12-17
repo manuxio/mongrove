@@ -45,6 +45,41 @@ describe('server-mode connection import and export', () => {
     expect(preview.items[0]?.warnings).toContainEqual({ code: 'fileDropped', detail: 'tls.caFile' })
   })
 
+  it('applies the file rule to TLS files written in a uri connection string', async () => {
+    const alice = await signIn(test.app, ALICE)
+    const preview = await alice.call<ImportPreview>(IPC.connectionTransfer.preview, {
+      text: 'mongodb+srv://h.example.com/?tlsCAFile=%2Fetc%2Fpasswd&tlsCertificateKeyFile=%2Fetc%2Fshadow&w=1'
+    })
+    const config = preview.items[0]?.config
+    expect(config?.kind).toBe('uri')
+    expect(config?.uri).toBe('mongodb+srv://h.example.com/?w=1')
+    expect(config?.tls.caFile).toBeUndefined()
+    expect(config?.tls.certificateFile).toBeUndefined()
+    expect(JSON.stringify(preview)).not.toContain('/etc/')
+  })
+
+  it('refuses a saved connection string that reads server files or carries secrets', async () => {
+    const alice = await signIn(test.app, ALICE)
+    for (const query of [
+      'tlsCAFile=%2Fetc%2Fpasswd',
+      'tlsCertificateKeyFile=%2Fetc%2Fshadow',
+      'tlsCertificateKeyFilePassword=kp',
+      'authMechanism=MONGODB-AWS',
+      'proxyHost=evil.example.com'
+    ]) {
+      expect(
+        await alice.invoke(IPC.connections.save, {
+          config: connectionConfig('u1', 27017, {
+            kind: 'uri',
+            hosts: [],
+            uri: `mongodb+srv://h.example.com/?${query}`
+          }),
+          secrets: {}
+        })
+      ).toMatchObject({ ok: false, error: { code: 'errors:ipc.invalidRequest' } })
+    }
+  })
+
   it('exports as a download, never with passwords', async () => {
     const alice = await signIn(test.app, ALICE)
     await alice.call(IPC.connections.save, {

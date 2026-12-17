@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   ACCESS_TOKEN_TTL_MS,
   CREDENTIALS_FILE,
+  GRANT_MAX_AGE_MS,
   McpCredentialStore,
   OAuthError
 } from './credential-store'
@@ -158,8 +159,15 @@ describe('personal access tokens', () => {
   })
 })
 
-async function oauthTokens(sub: string, now = store): Promise<{ access: string; refresh: string }> {
-  const client = await now.registerClient('Client', ['http://127.0.0.1:5000/cb'])
+async function oauthTokens(
+  sub: string,
+  now = store,
+  clientId?: string
+): Promise<{ access: string; refresh: string; clientId: string }> {
+  const client =
+    clientId === undefined
+      ? await now.registerClient('Client', ['http://127.0.0.1:5000/cb'])
+      : { clientId }
   const params = {
     clientId: client.clientId,
     redirectUri: 'http://127.0.0.1:5000/cb',
@@ -175,7 +183,7 @@ async function oauthTokens(sub: string, now = store): Promise<{ access: string; 
     redirectUri: params.redirectUri,
     codeVerifier: VERIFIER
   })
-  return { access: tokens.accessToken, refresh: tokens.refreshToken }
+  return { access: tokens.accessToken, refresh: tokens.refreshToken, clientId: client.clientId }
 }
 
 describe('OAuth tokens in the store', () => {
@@ -241,6 +249,51 @@ describe('OAuth tokens in the store', () => {
     expect(store.authenticate(other.value, RESOURCE)?.sub).toBe('carol')
   })
 
+  it('refuses every credential of an inactive (removed, disabled) user', async () => {
+    const inactive = new Set<string>()
+    const gated = new McpCredentialStore(dir, {
+      now: () => clock,
+      lastUseWriteDelayMs: 5,
+      isUserActive: (sub) => !inactive.has(sub)
+    })
+    await gated.load()
+    const { access, refresh } = await oauthTokens('bob', gated)
+    const pat = await gated.createToken('bob', {
+      name: 'a',
+      expiresInDays: 90,
+      connectionIds: null,
+      readOnly: false
+    })
+    expect(gated.authenticate(access, RESOURCE)?.sub).toBe('bob')
+    expect(gated.authenticate(pat.value, RESOURCE)?.sub).toBe('bob')
+    inactive.add('bob')
+    expect(gated.authenticate(access, RESOURCE)).toBeNull()
+    expect(gated.authenticate(pat.value, RESOURCE)).toBeNull()
+    expect(await errorCode(gated.refresh({ refreshToken: refresh }))).toBe('invalid_grant')
+    await gated.flush()
+  })
+
+  it('ends a grant 90 days after the user last authorized the client', async () => {
+    const first = await oauthTokens('bob')
+    let refresh = first.refresh
+    // Refreshing keeps working within the 90 days...
+    for (let day = 0; day < 80; day += 20) {
+      clock += 20 * DAY
+      const tokens = await store.refresh({ refreshToken: refresh })
+      refresh = tokens.refreshToken
+      expect(store.authenticate(tokens.accessToken, RESOURCE)?.sub).toBe('bob')
+    }
+    // ...but not past them: the user must sign in and consent again.
+    clock += GRANT_MAX_AGE_MS - 80 * DAY
+    expect(await errorCode(store.refresh({ refreshToken: refresh }))).toBe('invalid_grant')
+    // Authorized again (same client, same grant): another 90 days.
+    const again = await oauthTokens('bob', store, first.clientId)
+    expect(store.listGrants('bob')).toHaveLength(1)
+    expect(store.authenticate(again.access, RESOURCE)?.sub).toBe('bob')
+    clock += 20 * DAY
+    expect((await store.refresh({ refreshToken: again.refresh })).accessToken).toBeTruthy()
+  })
+
   it('keeps one grant per user and client, revocable by its owner', async () => {
     const client = await store.registerClient('Client', ['https://app.example/cb'])
     const params = {
@@ -298,5 +351,25 @@ describe('redirect URIs', () => {
     expect(matchesRedirectUri(registered, 'http://127.0.0.1:6123/cb')).toBe(true)
     expect(matchesRedirectUri(registered, 'http://127.0.0.1:6123/other')).toBe(false)
     expect(matchesRedirectUri(registered, 'http://localhost:5000/cb')).toBe(false)
+  })
+})
+
+describe('dynamic client registration limits', () => {
+  it('expires clients nobody granted after a day, and never pushes out recent ones', async () => {
+    const old = await store.registerClient('Old', ['http://127.0.0.1/cb'])
+    const granted = await store.registerClient('Granted', ['http://127.0.0.1/cb'])
+    await store.issueCode('bob', {
+      clientId: granted.clientId,
+      redirectUri: 'http://127.0.0.1/cb',
+      codeChallenge: s256(VERIFIER),
+      resource: RESOURCE,
+      state: null,
+      scope: 'mcp'
+    })
+    clock += DAY + 1
+    const fresh = await store.registerClient('Fresh', ['http://127.0.0.1/cb'])
+    expect(store.getClient(old.clientId)).toBeUndefined()
+    expect(store.getClient(granted.clientId)).toBeDefined()
+    expect(store.getClient(fresh.clientId)).toBeDefined()
   })
 })

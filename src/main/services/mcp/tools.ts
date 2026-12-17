@@ -3,6 +3,7 @@
  * access and the database scope **before** contacting MongoDB, and returns relaxed EJSON
  * text within the response limit. Write tools also ask for confirmation.
  */
+import { calculateObjectSize } from 'bson'
 import type { CreateIndexesOptions, Db, Document, MongoClient, ReadPreferenceMode } from 'mongodb'
 import { z } from 'zod'
 import { isDatabaseExposed } from '@shared/types/mcp'
@@ -10,18 +11,21 @@ import { summarizeExplain } from '../query/explain-summary'
 import { bsonToNumber } from '../query/bson-number'
 import { MCP_MESSAGES, McpToolError } from './errors'
 import {
-  documentsResult,
+  collectDocuments,
   parseArray,
   parseDocument,
   parseUpdate,
+  serializedDocumentsResult,
   toRelaxedJson,
   valueResult
 } from './ejson'
 import { assertNoServerJavaScript, checkPipeline, isEmptyFilter } from './guards'
-import { analyzeSchema } from './schema'
+import { sanitizeMessage } from './sanitize'
+import { SchemaAccumulator } from './schema'
 import type { McpAccess, McpConfirmQuestion, McpRuntime } from './types'
 import {
   SAMPLE_COUNT,
+  countExpiring,
   createIndex,
   createIndexShell,
   deleteDocuments,
@@ -37,6 +41,11 @@ import { formatShellValue } from '@shared/query/shell-format'
 
 /** Read options that keep BSON numeric types (for schemas). */
 const PRESERVE_TYPES = { promoteValues: false, promoteLongs: false } as const
+
+/** Documents fetched per round trip by find / aggregate (never the whole result at once). */
+const MAX_BATCH_SIZE = 100
+/** Most bytes (BSON) of sampled documents `collection_schema` reads before it stops. */
+export const MAX_SCHEMA_SAMPLE_BYTES = 16 * 1024 * 1024
 
 /** A JSON value or text (Extended JSON, or shell syntax). */
 const jsonObject = z
@@ -67,14 +76,25 @@ export interface ToolContext {
   /** The database, after checking it is exposed (before contacting MongoDB). */
   database(access: McpAccess, name: string): Promise<Db>
   client(access: McpAccess): Promise<MongoClient>
-  /** Asks for confirmation of a write; throws a denial. */
+  /**
+   * Asks for confirmation of a write; throws a denial. `operation` is null when it cannot be
+   * shown in full (the write is then refused if it needs a confirmation). `trustable` false
+   * means "Trust for 10 minutes" is neither offered nor used.
+   */
   confirmWrite(
     tool: string,
     access: McpAccess,
     question: Omit<
       McpConfirmQuestion,
-      'client' | 'tool' | 'connectionId' | 'connectionName' | 'environment' | 'color' | 'canTrust'
-    >
+      | 'client'
+      | 'tool'
+      | 'connectionId'
+      | 'connectionName'
+      | 'environment'
+      | 'color'
+      | 'canTrust'
+      | 'operation'
+    > & { operation: string | null; trustable: boolean }
   ): Promise<void>
   readPreference(access: McpAccess): ReadPreferenceMode
 }
@@ -135,6 +155,24 @@ function limitArg(ctx: ToolContext, value: number | undefined): number {
 
 function maxTimeMS(ctx: ToolContext): number {
   return ctx.runtime.limits.maxTimeMS
+}
+
+function maxBytes(ctx: ToolContext): number {
+  return ctx.runtime.limits.maxResponseBytes
+}
+
+/** The result text of find / aggregate. */
+function documentsText(
+  ctx: ToolContext,
+  collected: Awaited<ReturnType<typeof collectDocuments>>
+): string {
+  const { serialized, hasMore, stoppedAtBytes } = collected
+  return serializedDocumentsResult(
+    serialized,
+    { returned: serialized.length, hasMore },
+    maxBytes(ctx),
+    !stoppedAtBytes
+  ).text
 }
 
 // ---------------------------------------------------------------------------------------
@@ -238,17 +276,28 @@ const collectionSchema = defineTool({
     const access = ctx.access(connection)
     const db = await ctx.database(access, database)
     const size = Math.min(sampleSize ?? 100, ctx.runtime.limits.maxSampleSize)
-    const documents = await db
-      .collection(collection)
-      .aggregate([{ $sample: { size } }], {
-        maxTimeMS: maxTimeMS(ctx),
-        ...PRESERVE_TYPES,
-        readPreference: ctx.readPreference(access)
-      })
-      .toArray()
-    const fields = analyzeSchema(documents)
-    return valueResult({ sampled: documents.length, fields }, ctx.runtime.limits.maxResponseBytes)
-      .text
+    const cursor = db.collection(collection).aggregate([{ $sample: { size } }], {
+      maxTimeMS: maxTimeMS(ctx),
+      ...PRESERVE_TYPES,
+      batchSize: MAX_BATCH_SIZE,
+      readPreference: ctx.readPreference(access)
+    })
+    // Analysed one document at a time; a sample of huge documents stops early.
+    const schema = new SchemaAccumulator()
+    let bytes = 0
+    try {
+      for await (const document of cursor) {
+        schema.add(document)
+        bytes += calculateObjectSize(document)
+        if (bytes > MAX_SCHEMA_SAMPLE_BYTES) break
+      }
+    } finally {
+      await cursor.close().catch(() => undefined)
+    }
+    return valueResult(
+      { sampled: schema.size, fields: schema.result() },
+      ctx.runtime.limits.maxResponseBytes
+    ).text
   }
 })
 
@@ -276,24 +325,16 @@ const find = defineTool({
     assertNoServerJavaScript([filter, projection])
     const limit = limitArg(ctx, args.limit)
     const db = await ctx.database(access, args.database)
-    const documents = await db
-      .collection(args.collection)
-      .find(filter, {
-        ...(Object.keys(projection).length > 0 ? { projection } : {}),
-        ...(Object.keys(sort).length > 0 ? { sort } : {}),
-        skip: args.skip ?? 0,
-        limit: limit + 1,
-        maxTimeMS: maxTimeMS(ctx),
-        readPreference: ctx.readPreference(access)
-      })
-      .toArray()
-    const hasMore = documents.length > limit
-    if (hasMore) documents.length = limit
-    return documentsResult(
-      documents,
-      { returned: documents.length, hasMore },
-      ctx.runtime.limits.maxResponseBytes
-    ).text
+    const cursor = db.collection(args.collection).find(filter, {
+      ...(Object.keys(projection).length > 0 ? { projection } : {}),
+      ...(Object.keys(sort).length > 0 ? { sort } : {}),
+      skip: args.skip ?? 0,
+      limit: limit + 1,
+      batchSize: Math.min(limit + 1, MAX_BATCH_SIZE),
+      maxTimeMS: maxTimeMS(ctx),
+      readPreference: ctx.readPreference(access)
+    })
+    return documentsText(ctx, await collectDocuments(cursor, limit, maxBytes(ctx)))
   }
 })
 
@@ -340,20 +381,12 @@ const aggregate = defineTool({
     checkPipeline(pipeline, args.database)
     const limit = limitArg(ctx, args.limit)
     const db = await ctx.database(access, args.database)
-    const documents = await db
-      .collection(args.collection)
-      .aggregate([...pipeline, { $limit: limit + 1 }], {
-        maxTimeMS: maxTimeMS(ctx),
-        readPreference: ctx.readPreference(access)
-      })
-      .toArray()
-    const hasMore = documents.length > limit
-    if (hasMore) documents.length = limit
-    return documentsResult(
-      documents,
-      { returned: documents.length, hasMore },
-      ctx.runtime.limits.maxResponseBytes
-    ).text
+    const cursor = db.collection(args.collection).aggregate([...pipeline, { $limit: limit + 1 }], {
+      maxTimeMS: maxTimeMS(ctx),
+      batchSize: Math.min(limit + 1, MAX_BATCH_SIZE),
+      readPreference: ctx.readPreference(access)
+    })
+    return documentsText(ctx, await collectDocuments(cursor, limit, maxBytes(ctx)))
   }
 })
 
@@ -490,7 +523,9 @@ const serverStatus = defineTool({
         ? { resident: bsonToNumber(mem['resident']), virtual: bsonToNumber(mem['virtual']) }
         : undefined
     } catch (error) {
-      result['serverStatus'] = `not available: ${(error as Error).message}`
+      // Driver messages may name hosts, users or file paths: hidden like any error.
+      const config = ctx.runtime.clients.config(access.connectionId)
+      result['serverStatus'] = `not available: ${sanitizeMessage((error as Error).message, config)}`
     }
     try {
       const rs = await admin.command({ replSetGetStatus: 1 })
@@ -548,6 +583,13 @@ const serverStatus = defineTool({
 // ---------------------------------------------------------------------------------------
 // Write tools
 
+/** How a write is confirmed, besides its operation and preview. */
+interface ConfirmOptions {
+  /** "Trust for 10 minutes" may cover it (false for TTL indexes and `deleteMany`). */
+  trustable: boolean
+  warning?: McpConfirmQuestion['warning']
+}
+
 /** Asks, then writes. Shared by the four write tools. */
 async function confirmed(
   ctx: ToolContext,
@@ -555,17 +597,20 @@ async function confirmed(
   access: McpAccess,
   database: string,
   collection: string,
-  operation: string,
+  operation: string | null,
   preview: WritePreview,
-  reason: string | undefined
+  reason: string | undefined,
+  options: ConfirmOptions
 ): Promise<void> {
   await ctx.confirmWrite(tool, access, {
     database,
     collection,
     operation,
     affected: preview.affected,
+    warning: options.warning ?? null,
     samples: preview.samples.slice(0, SAMPLE_COUNT).map((doc) => formatShellValue(doc, 2)),
-    reason: reason?.trim() ? reason.trim() : null
+    reason: reason?.trim() ? reason.trim() : null,
+    trustable: options.trustable
   })
 }
 
@@ -605,7 +650,8 @@ const insertDocumentsTool = defineTool({
       args.collection,
       insertShell(args.collection, docs),
       { affected: docs.length, samples: docs.slice(0, SAMPLE_COUNT) },
-      args.reason
+      args.reason,
+      { trustable: true }
     )
     const result = await insertDocuments(db.collection(args.collection), docs)
     return toRelaxedJson(result)
@@ -650,7 +696,8 @@ const updateDocumentsTool = defineTool({
       args.collection,
       updateShell(args.collection, filter, update, many, upsert),
       preview,
-      args.reason
+      args.reason,
+      { trustable: true }
     )
     return toRelaxedJson(await updateDocuments(collection, filter, update, many, upsert))
   }
@@ -688,7 +735,9 @@ const deleteDocumentsTool = defineTool({
       args.collection,
       deleteShell(args.collection, filter, many),
       preview,
-      args.reason
+      args.reason,
+      // A deleteMany is asked every time, even with a trust.
+      { trustable: !many }
     )
     return toRelaxedJson(await deleteDocuments(collection, filter, many))
   }
@@ -696,7 +745,9 @@ const deleteDocumentsTool = defineTool({
 
 const createIndexTool = defineTool({
   name: 'create_index',
-  description: 'Creates an index. The user confirms the full command in Mongrove first.',
+  description:
+    'Creates an index. The user confirms the full command in Mongrove first. A TTL index ' +
+    '(expireAfterSeconds) deletes documents automatically: it is always confirmed.',
   input: {
     connection: connectionArg,
     database: databaseArg,
@@ -735,6 +786,13 @@ const createIndexTool = defineTool({
     }
     assertNoServerJavaScript([keys, options])
     const db = await ctx.database(access, args.database)
+    // A TTL index deletes documents by itself: destructive, never covered by a trust, and
+    // the confirmation says how many documents would expire at once.
+    const ttl = options.expireAfterSeconds
+    const expiring =
+      ttl === undefined
+        ? null
+        : await countExpiring(db.collection(args.collection), keys, options, maxTimeMS(ctx))
     await confirmed(
       ctx,
       'create_index',
@@ -742,8 +800,11 @@ const createIndexTool = defineTool({
       args.database,
       args.collection,
       createIndexShell(args.collection, keys, options),
-      { affected: null, samples: [] },
-      args.reason
+      { affected: expiring, samples: [] },
+      args.reason,
+      ttl === undefined
+        ? { trustable: true }
+        : { trustable: false, warning: { kind: 'ttlIndex', expireAfterSeconds: ttl } }
     )
     return toRelaxedJson(await createIndex(db.collection(args.collection), keys, options))
   }

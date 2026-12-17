@@ -6,6 +6,7 @@ import {
   SSH_ERROR_CODES,
   SshTunnelError,
   describeHostKey,
+  isLoopbackAddress,
   mapSshError,
   openSshTunnel,
   type SshTunnel
@@ -228,6 +229,32 @@ describe('openSshTunnel', () => {
     }
   })
 
+  it('bounds the number of forwarded sockets', async () => {
+    const tunnel = await openSshTunnel({
+      host: '127.0.0.1',
+      port: ssh.port,
+      username: ssh.username,
+      auth: 'password',
+      password: ssh.password,
+      target: { host: '127.0.0.1', port: mongoPort },
+      maxSockets: 1
+    })
+    const first = connect(tunnel.localPort, '127.0.0.1')
+    first.on('error', () => undefined)
+    try {
+      await new Promise<void>((resolve) => first.once('connect', () => resolve()))
+      // Give the server time to count the first socket.
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      const second = connect(tunnel.localPort, '127.0.0.1')
+      second.on('error', () => undefined)
+      await new Promise<void>((resolve) => second.once('close', () => resolve()))
+      expect(first.destroyed).toBe(false)
+    } finally {
+      first.destroy()
+      await tunnel.close()
+    }
+  })
+
   it('reports an unexpected close of the SSH connection', async () => {
     const tunnel = await openSshTunnel({
       host: '127.0.0.1',
@@ -252,6 +279,17 @@ describe('describeHostKey', () => {
     expect(keyType).toBe('ssh-ed25519')
     expect(fingerprint).toMatch(/^SHA256:[A-Za-z0-9+/]{43}$/)
     expect(describeHostKey(Buffer.from([1, 2])).keyType).toBe('unknown')
+  })
+})
+
+describe('isLoopbackAddress', () => {
+  it('accepts only loopback peers', () => {
+    expect(isLoopbackAddress('127.0.0.1')).toBe(true)
+    expect(isLoopbackAddress('::ffff:127.0.0.1')).toBe(true)
+    expect(isLoopbackAddress('::1')).toBe(true)
+    expect(isLoopbackAddress('10.0.0.5')).toBe(false)
+    expect(isLoopbackAddress('::ffff:192.168.1.2')).toBe(false)
+    expect(isLoopbackAddress(undefined)).toBe(false)
   })
 })
 

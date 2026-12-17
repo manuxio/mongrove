@@ -14,6 +14,7 @@
     "unknown": "Connessione non riuscita.",
     "mechanismUnavailable": "Questo metodo di autenticazione non è disponibile in questa build di Mongrove: manca un modulo necessario.",
     "x509NeedsCertificate": "L'autenticazione X.509 richiede il TLS con un certificato client.",
+    "uriOptionNotAllowed": "La stringa di connessione contiene opzioni che una connessione salvata non può usare (file, credenziali, autenticazione o verifiche TLS). Modifica la connessione e impostale nelle sue schede.",
     "oidcBrowserUnavailable": "L'accesso OIDC dal browser è disponibile solo nell'app desktop."
   },
   "ssh": {
@@ -54,7 +55,8 @@
     "srvHost": "Una stringa di connessione mongodb+srv deve avere un solo nome host e nessuna porta.",
     "invalidEncoding": "La stringa di connessione contiene una codifica percentuale non valida.",
     "invalidOption": "La stringa di connessione contiene un valore di opzione non valido.",
-    "unsupportedAuthMechanism": "Il meccanismo di autenticazione nella stringa di connessione non è supportato."
+    "unsupportedAuthMechanism": "Il meccanismo di autenticazione nella stringa di connessione non è supportato.",
+    "unsupportedOption": "La stringa di connessione contiene un'opzione che Mongrove non supporta (per esempio un proxy o un elenco di revoca dei certificati). Rimuovila e riprova."
   },
   "state": {
     "conflict": "È stato modificato nello stesso momento su un'altra istanza del server. Riprova."
@@ -98,7 +100,8 @@
     "unauthenticated": "Non hai effettuato l'accesso. Accedi di nuovo per continuare.",
     "forbidden": "Non hai i permessi per farlo.",
     "readOnlyAccess": "Hai accesso in sola lettura a questa connessione.",
-    "sessionExpired": "La sessione è scaduta. Accedi di nuovo per continuare."
+    "sessionExpired": "La sessione è scaduta. Accedi di nuovo per continuare.",
+    "serverJavaScript": "Il JavaScript lato server ($where, $function, $accumulator) richiede l'accesso in lettura e scrittura a questa connessione."
   },
   "admin": {
     "providerNameTaken": "Questo nome del provider appartiene già a un altro gruppo. Rimuovilo prima da lì.",
