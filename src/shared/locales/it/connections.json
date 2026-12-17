@@ -274,5 +274,36 @@
     "readOnlyTooltip": "Hai accesso in sola lettura a questa connessione",
     "lostTitle": "Non hai più accesso a questa connessione",
     "lostMessage": "Un amministratore ha rimosso il tuo accesso. Chiudi questa scheda o chiedi di nuovo l'accesso."
+  },
+  "hostKey": {
+    "unknownTitle": "Considerare attendibile questo host SSH?",
+    "unknownMessage": "È la prima connessione attraverso l'host SSH {address}. Mongrove non può ancora sapere se è il server giusto.",
+    "verifyHint": "Prima di considerarla attendibile, confronta l'impronta con quella fornita dall'amministratore del server (per esempio l'output di ssh-keygen -lf sulla chiave pubblica dell'host).",
+    "changedTitle": "Attenzione: la chiave dell'host SSH è cambiata",
+    "changedWarning": "L'host SSH {address} ha presentato una chiave diversa da quella considerata attendibile. La connessione è stata rifiutata.",
+    "changedExplanation": "Qualcuno potrebbe intercettare la connessione (attacco man-in-the-middle). È anche possibile che il server sia stato reinstallato o che la sua chiave sia stata sostituita. Non continuare finché l'amministratore del server non ha confermato la nuova impronta.",
+    "confirmReplace": "Ho verificato la nuova impronta con l'amministratore del server e voglio sostituire la chiave attendibile.",
+    "key": "Chiave",
+    "trustedKey": "Chiave attendibile",
+    "presentedKey": "Chiave presentata ora",
+    "trustAndConnect": "Considera attendibile e connetti",
+    "trustAndTest": "Considera attendibile e verifica",
+    "replaceAndConnect": "Sostituisci la chiave e connetti",
+    "replaceAndTest": "Sostituisci la chiave e verifica",
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "askAdmin": "Solo un amministratore può considerare attendibili le chiavi degli host SSH. Chiedi a un amministratore di connettersi una volta e verificare questa chiave.",
+    "trustFailed": "Non è stato possibile considerare attendibile la chiave."
+  },
+  "hostKeys": {
+    "title": "Chiavi degli host SSH attendibili",
+    "loading": "Caricamento delle chiavi attendibili…",
+    "loadFailed": "Non è stato possibile caricare le chiavi attendibili.",
+    "empty": "Nessuna chiave di host SSH è ancora attendibile. Alla prima connessione attraverso un host SSH ti viene chiesto di considerarne attendibile la chiave.",
+    "added": "Attendibile dal {date}",
+    "remove": "Rimuovi",
+    "removeLabel": "Rimuovi la chiave attendibile di {address}",
+    "removeTitle": "Rimuovere la chiave attendibile?",
+    "removeMessage": "Alla prossima connessione attraverso {address} verrà chiesto di nuovo di considerarne attendibile la chiave."
   }
 }

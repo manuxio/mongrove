@@ -22,6 +22,9 @@
     "forwardFailed": "The SSH server could not reach the MongoDB host.",
     "closed": "The SSH connection was closed.",
     "srvNotSupported": "mongodb+srv connection strings cannot be used through an SSH tunnel.",
+    "hostKeyUnknown": "The SSH host key is not trusted yet. Try again to check the key and trust it.",
+    "hostKeyMismatch": "The SSH host key has changed: the connection was refused. Someone may be intercepting the connection (man-in-the-middle), or the server was reinstalled. Try again to see both keys.",
+    "hostKeyNotPresented": "The SSH host has not presented this key recently. Try again to see its current key.",
     "unknown": "The SSH tunnel failed."
   },
   "secrets": {
