@@ -20,7 +20,7 @@ import { randomId } from '@renderer/lib/random-id'
 import { useOperationErrorText } from '../query/use-query-controller'
 import { StopIcon } from '../results/icons'
 import { openShell } from '../shell/open'
-import { confirmBlocker, type ConfirmBlocker } from './bulk-model'
+import { confirmBlocker, needsRunAnyway, type ConfirmBlocker } from './bulk-model'
 import type { BulkScope } from './bulk-store'
 import { ChangesSection } from './ChangesSection'
 import { CodePanel } from './CodePanel'
@@ -187,6 +187,11 @@ function EditorBody({
     typed: state.typed
   })
   const matched = done?.response.matchedCount ?? (count.status === 'done' ? count.count : 0)
+  // Sampled documents the server refuses the change for: confirming asks "Run anyway" first.
+  const refused = done?.response.sampleErrors.length ?? 0
+  const [armedKey, setArmedKey] = useState<string | null>(null)
+  const askRunAnyway = needsRunAnyway(refused, done?.key ?? null, armedKey)
+  const armed = refused > 0 && !askRunAnyway && blocker === null
 
   // The query that will run (filter + update, or filter for a delete), shown live.
   const shellCode = !filterValidation.ok
@@ -206,6 +211,10 @@ function EditorBody({
 
   const confirm = (): void => {
     if (blocker !== null) return
+    if (askRunAnyway) {
+      setArmedKey(done?.key ?? null)
+      return
+    }
     void run.start({
       kind,
       target,
@@ -281,6 +290,14 @@ function EditorBody({
     status = (
       <InlineStatus tone="danger" role="alert">
         {text.detail ? `${text.title} ${text.detail}` : text.title}
+      </InlineStatus>
+    )
+  } else if (armed) {
+    status = (
+      <InlineStatus tone="danger" role="alert">
+        {kind === 'update'
+          ? t('status.runAnywayUpdate', { count: refused })
+          : t('status.runAnywayDelete', { count: refused })}
       </InlineStatus>
     )
   } else if (blocker !== null && blocker !== 'busy') {
@@ -369,9 +386,11 @@ function EditorBody({
                 </Button>
               )}
               <Button type="submit" variant="danger" disabled={blocker !== null}>
-                {kind === 'update'
-                  ? t('editor.confirmUpdate', { count: matched })
-                  : t('editor.confirmDelete', { count: matched })}
+                {armed
+                  ? t('editor.runAnyway')
+                  : kind === 'update'
+                    ? t('editor.confirmUpdate', { count: matched })
+                    : t('editor.confirmDelete', { count: matched })}
               </Button>
             </>
           )}

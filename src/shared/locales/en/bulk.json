@@ -27,7 +27,8 @@
     "confirmDelete": "{count, plural, one {Delete # document} other {Delete # documents}}",
     "cancel": "Cancel",
     "close": "Close",
-    "stop": "Stop"
+    "stop": "Stop",
+    "runAnyway": "Run anyway"
   },
   "section": {
     "documents": "Documents",
@@ -298,7 +299,9 @@
     "typed": "Type the collection name to confirm.",
     "backup": "Writing the backup…",
     "running": "Applying the change…",
-    "progress": "{done, number} of {total, number} documents processed"
+    "progress": "{done, number} of {total, number} documents processed",
+    "runAnywayUpdate": "{count, plural, one {The server refuses the change for # sampled document: the run will fail on it, and the documents already changed stay changed. Run anyway?} other {The server refuses the change for # sampled documents: the run will fail on them, and the documents already changed stay changed. Run anyway?}}",
+    "runAnywayDelete": "{count, plural, one {The server refuses the delete for # sampled document: the run will fail on it, and the documents already deleted stay deleted. Run anyway?} other {The server refuses the delete for # sampled documents: the run will fail on them, and the documents already deleted stay deleted. Run anyway?}}"
   },
   "preview": {
     "idleTitle": "Nothing to preview yet",

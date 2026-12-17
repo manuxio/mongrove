@@ -37,3 +37,16 @@ export function confirmBlocker(input: ConfirmInput): ConfirmBlocker | null {
   if (input.typedName !== null && input.typed !== input.typedName) return 'typed'
   return null
 }
+
+/**
+ * Whether confirming must first ask "Run anyway": the finished preview found sampled
+ * documents the server refuses the change for, and the user has not yet confirmed past them
+ * for this very preview (`armedKey` is the preview key they confirmed for, if any).
+ */
+export function needsRunAnyway(
+  sampleErrors: number,
+  previewKey: string | null,
+  armedKey: string | null
+): boolean {
+  return sampleErrors > 0 && previewKey !== null && armedKey !== previewKey
+}
