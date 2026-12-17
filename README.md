@@ -1,80 +1,157 @@
-# Mongrove
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="build/brand/logo-vertical-dark.svg">
+    <img src="build/brand/logo-vertical-light.svg" alt="Mongrove" width="200">
+  </picture>
+</p>
 
-[![License: Apache-2.0](https://img.shields.io/github/license/manuxio/mongrove)](LICENSE)
-[![Status: in development](https://img.shields.io/badge/status-in%20development-orange)](ROADMAP.md)
-[![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-lightgrey)](#two-ways-to-run-it)
-[![MCP server built-in](https://img.shields.io/badge/MCP-built--in-6E56CF)](features/mcp-server.md)
-[![i18n: en | it](https://img.shields.io/badge/i18n-en%20%7C%20it-blue)](CONTRIBUTING.md#translations)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](CONTRIBUTING.md)
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/manuxio)
+<p align="center">
+  A MongoDB client you self-host for your team, in the browser. Also a desktop app.
+</p>
 
-[![Electron](https://img.shields.io/badge/Electron-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)](https://react.dev/)
-[![MongoDB](https://img.shields.io/badge/MongoDB-47A248?logo=mongodb&logoColor=white)](https://www.mongodb.com/)
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/manuxio/mongrove"></a>
+  <a href="ROADMAP.md"><img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-orange"></a>
+  <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen"></a>
+</p>
 
-Open-source web and desktop client for MongoDB, with a built-in MCP server: a desktop app for
-Windows, macOS and Linux, or a self-hosted web app for your team (Docker / Kubernetes).
+![A query on a collection, with the result as a tree](docs/screenshots/query.png)
 
-The name: Mongo + mangrove, a tree with tangled roots, like the tree view of your data, and green like MongoDB.
+I wanted a MongoDB GUI that I could put on a server and give to colleagues, with each
+person seeing only the databases they are allowed to touch, and without everyone keeping
+their own copy of the production password. The web tools I found were too small for daily
+work, and the desktop ones are single-user. So Mongrove is the same application in two
+forms:
 
-Status: **in development**. Every phase of the [roadmap](ROADMAP.md) is done; no release has been published yet.
+- **Server mode**: a Node server (Docker or Kubernetes) that serves the interface to the
+  browser. An administrator adds the connections; users sign in (OpenID Connect, or local
+  accounts with password and TOTP) and get no access, read, or read and write on each one.
+- **Desktop**: the same interface as an Electron app for Windows, macOS and Linux.
+  Connections and secrets stay on your computer.
 
-![Querying a collection, tree view](docs/mockups/01-query-tree.png)
+Both include an MCP server, so an AI assistant can query the same connections with the
+same permissions as the person using it.
 
-## Two ways to run it
+**Status:** version 0.0.1, no release published yet. The [roadmap](ROADMAP.md) is
+implemented and I use it daily, but few other people have. Try it on test data first.
 
-- **Desktop**: an Electron app for Windows, macOS and Linux; connections and secrets stay on
-  your computer (see [docs/releasing.md](docs/releasing.md) for the installers).
-- **Web (server mode)**: the same interface served by a Node server, for a team in the
-  browser: sign-in with local accounts or OpenID Connect, connections shared by the
-  administrator, per-user permissions. Docker and Kubernetes examples are in
-  [deploy/](deploy/README.md) (see [features/server-mode.md](features/server-mode.md)).
+## Try it
+
+This starts Mongrove in server mode with two demo MongoDB servers:
+
+```bash
+git clone https://github.com/manuxio/mongrove.git
+cd mongrove
+cp deploy/mongrove.env.example deploy/mongrove.env
+# put a key in MONGROVE_SECRET_KEY:  openssl rand -base64 32
+docker compose -f deploy/docker-compose.yml up --build
+```
+
+Open <http://localhost:8080>, sign in as **alice**, and add `mongo-ro:27017` and
+`mongo-rw:27017` under **Administration**.
+
+The demo uses `MONGROVE_AUTH=mock`, where anyone can sign in as anyone. For anything else
+use `oidc` or `local`: see [deploy/README.md](deploy/README.md), which also covers
+Kubernetes and the settings for Keycloak, Entra ID, Okta, Auth0 and Google.
+
+For the desktop app, build an installer from source ([docs/releasing.md](docs/releasing.md)).
 
 ## What it does
 
-- Direct and replica set connections, with authentication, TLS and SSH tunnels
-- Tree of connections, databases, collections, indexes and GridFS buckets
-- Queries with tree and table views, document editing that keeps exact BSON types
-- Stage-by-stage aggregation editor with previews, and SmartShell, built on mongosh
-- Query history always within reach
-- Copy and paste documents from anywhere
-- JSON, CSV and BSON import/export, Excel (.xlsx) export, gzip and zip compression; GridFS browsing with audio playback
-- Users and roles, server status and running operations
-- Protection for production environments: per-connection colour, warning bar, read-only mode
-- Built-in MCP server for AI assistants, with per-connection and per-database permissions and confirmation of every write
-- Multilingual interface (English and Italian to start)
+**Querying**
 
-## Mockups
+- Filter, projection, sort, skip and limit, with results as a tree or a table
+- [Field autocompletion](features/field-autocompletion.md) from sampled documents
+- [Aggregation editor](features/aggregation-editor.md): reorder, disable and preview each stage
+- [SmartShell](features/smartshell.md), built on mongosh
+- [Visual explain](features/visual-explain.md) that flags slow stages, and [index suggestions](features/index-suggestions.md)
+- [Charts](features/query-charts.md) on query and aggregation results, with [auto-refresh](features/auto-refresh.md)
+- Document totals are [counted only when you ask](features/manual-count.md), never on their own
+- [Saved queries](features/saved-queries.md) and [history](features/query-history.md)
+- [Query code](features/query-code-languages.md) for Node.js, Python, PHP, C#, Java, Rust, Go, C and C++
+
+**Editing**
+
+- [Document editor](features/document-editing.md) that keeps BSON types and shows the diff before saving
+- [Bulk update and delete](features/bulk-changes.md) with a preview of the affected documents
+- [Import and export](features/import-export.md): JSON, JSON Lines, CSV, BSON, Excel export, gzip and zip
+- [Paste documents](features/paste-documents.md) from the clipboard
+
+**Administration**
+
+- [Indexes](features/indexes.md) with usage statistics and builds in progress
+- [Database and collection statistics](features/database-statistics.md) and [schema analysis](features/schema-analysis.md) on a sample
+- Create, rename and drop [databases and collections](features/database-management.md); validation rules
+- [Server status](features/server-status.md) and running operations, [profiler](features/profiler.md)
+- MongoDB [users and roles](features/users-and-roles.md)
+- [GridFS](features/gridfs.md) browsing
+
+**Connections**
+
+- Direct, replica set or URI; TLS; SSH tunnels with [host key verification](features/ssh-host-keys.md)
+- SCRAM, X.509, LDAP, Kerberos, AWS IAM and OIDC [authentication](features/auth-mechanisms.md)
+- [Import](features/connection-import-export.md) of connection lists, including from Studio 3T
+- Environment label, colour and warning bar per connection
+- Read-only by default, unlocked one tab at a time
+- Optional typed confirmation for deletes and drops
+
+The full list, one file per feature, is in [features/](features/README.md).
 
 | | |
 |---|---|
-| ![Query, table view](docs/mockups/02-query-table-light.png) | ![Aggregation editor](docs/mockups/03-aggregation.png) |
-| ![SmartShell](docs/mockups/07-smartshell.png) | ![Production connection](docs/mockups/15-production-connection.png) |
-| ![Server status](docs/mockups/06-server-status.png) | ![Users and roles](docs/mockups/05-users-roles.png) |
-| ![MCP settings](docs/mockups/17-mcp-settings.png) | ![MCP write confirmation](docs/mockups/18-mcp-confirm.png) |
+| ![Aggregation editor](docs/screenshots/aggregation.png)<br>Aggregation editor, with the output of each stage | ![Chart](docs/screenshots/chart.png)<br>Chart on a query result |
+| ![Explain](docs/screenshots/explain.png)<br>Explain, with a suggested index | ![Server status](docs/screenshots/server-status.png)<br>Server status on a production connection |
+| ![Access](docs/screenshots/access.png)<br>Access per user and group, in server mode | |
 
-All screens: [docs/mockups/](docs/mockups/).
+Screenshots of the demo data from the compose file above.
 
-## Documents
+## MCP server
 
-- [PROJECT.md](PROJECT.md): features
-- [ARCHITECTURE.md](ARCHITECTURE.md): stack and structure
-- [ROADMAP.md](ROADMAP.md): development phases
-- [features/](features/README.md): one specification per added feature
-- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute
-- [CLAUDE.md](CLAUDE.md): instructions for AI coding agents
+Off by default. An administrator turns it on, picks which connections and databases are
+visible to MCP clients, and whether they are read-only. A client then acts as the user who
+connected it and never gets more than that user has. Writes are held until the user
+confirms them in an open Mongrove tab, and every call is logged.
 
-## Requirements
+```bash
+claude mcp add --transport http mongrove https://mongrove.example.com/mcp
+```
 
-- Desktop: 64-bit Windows, macOS or Linux, within the versions supported by Electron
-- Server mode: Docker, or Node.js 20 or later
-- Building from source: Node.js 20 or later
+OAuth needs HTTPS. Personal tokens and the configuration for other clients are in
+[deploy/README.md](deploy/README.md#mcp-server); the design is in
+[features/mcp-server.md](features/mcp-server.md).
 
-## Support
+## Things to know before running it for real
 
-Mongrove is free and open source. If it saves you time, you can [buy me a coffee](https://buymeacoffee.com/manuxio).
+- Don't expose it to the internet. Put it behind a VPN or an authenticating proxy.
+- Mongrove decides who sees a connection, but the MongoDB user behind that connection is
+  the only hard limit on what can be done with it. This matters most for SmartShell, which
+  runs user code on the server: nobody has it unless an admin grants it, and connections
+  reachable from it should use a MongoDB user with only the roles needed.
+- Back up the data folder together with `MONGROVE_SECRET_KEY`. Without the key the stored
+  connection passwords can't be read.
+- Server mode runs as one replica by default. For more, keep its state in a MongoDB
+  database and turn on sticky sessions at the ingress: see
+  [features/server-replicas.md](features/server-replicas.md).
+- It only speaks MongoDB.
 
-## Licence
+## Development
 
-[Apache License 2.0](LICENSE)
+Node.js 20 or later.
+
+```bash
+npm install
+npm run dev            # desktop app
+npm test               # Vitest, against an in-memory MongoDB
+npm run build:server   # server mode: out/server and out/web
+```
+
+[ARCHITECTURE.md](ARCHITECTURE.md) explains the structure, [PROJECT.md](PROJECT.md) the
+intended behaviour, and [CONTRIBUTING.md](CONTRIBUTING.md) how to send changes.
+[CLAUDE.md](CLAUDE.md) has the rules for AI coding agents.
+
+## Name and licence
+
+Mongo + mangrove: a tree with tangled roots, like the tree view of your data.
+
+[Apache License 2.0](LICENSE). If Mongrove saves you time, you can
+[buy me a coffee](https://buymeacoffee.com/manuxio).
