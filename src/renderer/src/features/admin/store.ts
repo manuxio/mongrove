@@ -64,6 +64,10 @@ export interface AdminState {
    */
   setShellGrant: (subject: AssignmentSubject, granted: boolean) => Promise<void>
   addUser: (request: AddUserRequest) => Promise<KnownUser>
+  /** Adds or replaces a user the server returned (a created local account). */
+  putUser: (user: KnownUser) => void
+  /** Reloads the users quietly (after a local account action). */
+  refreshUsers: () => Promise<void>
   removeUser: (sub: string) => Promise<void>
   /**
    * Creates or edits a group, with its provider names. Optimistic: the list changes now
@@ -216,6 +220,11 @@ export function createAdminStore(api: () => AdminApi = adminApi) {
         }))
         return user
       },
+
+      putUser: (user) =>
+        set((state) => ({ users: [...state.users.filter((u) => u.sub !== user.sub), user] })),
+
+      refreshUsers,
 
       removeUser: async (sub) => {
         await api().removeUser(sub)

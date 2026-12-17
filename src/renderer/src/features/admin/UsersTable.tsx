@@ -9,6 +9,7 @@ import { cx } from '@renderer/components/ui/cx'
 import { useFormat } from '@renderer/lib/i18n'
 import { useCurrentUser } from '@renderer/platform/mode'
 import { GroupBadges } from './GroupBadges'
+import { LocalAccountBadges, LocalUserActions } from './LocalUserActions'
 import { ShellGrantToggle } from './ShellGrantToggle'
 import { SignInDetails } from './SignInDetails'
 import { useAdminStore } from './store'
@@ -88,6 +89,7 @@ export function UsersTable({
                             {user.name || user.sub}
                           </span>
                           {user.isAdmin && <Badge tone="accent">{t('adminLabel')}</Badge>}
+                          {user.local && <LocalAccountBadges local={user.local} />}
                         </span>
                       </td>
                       <td className={`${TD} font-mono text-ui-sm break-all select-text`}>
@@ -123,15 +125,20 @@ export function UsersTable({
                         )}
                       </td>
                       <td className={`${TD} w-10 text-right`}>
-                        {!user.isAdmin && user.sub !== me?.sub && (
-                          <IconButton
-                            size="sm"
-                            label={t('users.remove', { name: user.name || user.sub })}
-                            onClick={() => setRemoving(user)}
-                          >
-                            <CloseIcon />
-                          </IconButton>
-                        )}
+                        <span className="flex items-center justify-end gap-1">
+                          {user.local && !user.local.configured && user.sub !== me?.sub && (
+                            <LocalUserActions user={user} local={user.local} />
+                          )}
+                          {!user.isAdmin && user.sub !== me?.sub && (
+                            <IconButton
+                              size="sm"
+                              label={t('users.remove', { name: user.name || user.sub })}
+                              onClick={() => setRemoving(user)}
+                            >
+                              <CloseIcon />
+                            </IconButton>
+                          )}
+                        </span>
                       </td>
                     </tr>
                     {open && (
@@ -157,7 +164,9 @@ export function UsersTable({
           if (!open) setRemoving(null)
         }}
         title={t('users.removeTitle')}
-        message={t('users.removeMessage', { name: removing?.name || removing?.sub || '' })}
+        message={t(removing?.local ? 'local.removeMessage' : 'users.removeMessage', {
+          name: removing?.name || removing?.sub || ''
+        })}
         confirmLabel={t('users.removeConfirm')}
         danger
         onConfirm={async () => {

@@ -46,6 +46,12 @@ async function main(): Promise<void> {
       )
     }
   }
+  if (config.local) {
+    console.log(
+      `[server] Local sign-in: accounts in ${config.dataDir}/local-users.json, first ` +
+        `administrator "${config.local.admin}"`
+    )
+  }
   if (config.admins.size === 0 && config.adminGroups.size === 0) {
     console.warn(
       '[server] MONGROVE_ADMINS and MONGROVE_ADMIN_GROUPS are empty: nobody can manage connections.'

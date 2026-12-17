@@ -292,3 +292,41 @@ describe('loadConfig', () => {
     })
   })
 })
+
+describe('MONGROVE_AUTH=local', () => {
+  const base = { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'local' }
+
+  it('needs MONGROVE_LOCAL_ADMIN, a valid username', () => {
+    expect(problemsOf(base).join()).toContain('MONGROVE_LOCAL_ADMIN is required')
+    expect(problemsOf({ ...base, MONGROVE_LOCAL_ADMIN: 'not valid!' }).join()).toContain(
+      'MONGROVE_LOCAL_ADMIN must be a username'
+    )
+    expect(
+      problemsOf({ ...base, MONGROVE_LOCAL_ADMIN_RESET: 'maybe', MONGROVE_LOCAL_ADMIN: 'a' })
+    ).toEqual(['MONGROVE_LOCAL_ADMIN_RESET must be "true" or "false"'])
+  })
+
+  it('lowercases the administrator, makes them an admin and ignores the mock users', () => {
+    const config = loadConfig(
+      {
+        ...base,
+        MONGROVE_LOCAL_ADMIN: ' Admin ',
+        MONGROVE_ADMINS: 'ops',
+        MONGROVE_MOCK_USERS: '{not json'
+      },
+      defaults
+    )
+    expect(config.auth).toBe('local')
+    expect(config.local).toEqual({ admin: 'admin', reset: false })
+    expect([...config.admins].sort()).toEqual(['admin', 'ops'])
+    expect(config.mockUsers).toEqual([])
+  })
+
+  it('reads the reset switch', () => {
+    const config = loadConfig(
+      { ...base, MONGROVE_LOCAL_ADMIN: 'admin', MONGROVE_LOCAL_ADMIN_RESET: 'true' },
+      defaults
+    )
+    expect(config.local?.reset).toBe(true)
+  })
+})
