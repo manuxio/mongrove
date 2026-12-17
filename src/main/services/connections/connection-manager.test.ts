@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MongoClient, type MongoClientOptions } from 'mongodb'
@@ -17,6 +17,7 @@ import { toQueryError } from '../query/mongo-errors'
 import { CONNECTION_ERROR_CODES, mapConnectionError, scrubMessage } from './connection-errors'
 import { ConnectionManager, mergeSecrets } from './connection-manager'
 import { ConnectionStore } from './connection-store'
+import { KNOWN_HOSTS_FILE, KnownHostsStore } from './known-hosts-store'
 import { SSH_ERROR_CODES, openSshTunnel, type SshTunnel, type SshTunnelOptions } from './ssh-tunnel'
 import { closedPort, startTestSshServer, type TestSshServer } from './test-ssh-server'
 
@@ -60,6 +61,7 @@ class FakeSecrets {
 let dir: string
 let store: ConnectionStore
 let secrets: FakeSecrets
+let knownHosts: KnownHostsStore
 let manager: ConnectionManager
 let events: ConnectionStatus[]
 let clients: MongoClient[]
@@ -84,9 +86,20 @@ beforeEach(async () => {
   secrets = new FakeSecrets()
   clients = []
   tunnels = []
+  // The test SSH server's key is already trusted (host key checks have their own tests).
+  await writeFile(
+    join(dir, KNOWN_HOSTS_FILE),
+    JSON.stringify({
+      version: 1,
+      hosts: [{ host: '127.0.0.1', port: ssh.port, ...ssh.hostKey, addedAt: '2026-01-01' }]
+    })
+  )
+  knownHosts = new KnownHostsStore(dir)
+  await knownHosts.load()
   manager = new ConnectionManager({
     store,
     secrets,
+    knownHosts,
     now: () => new Date('2026-05-05T05:05:05.000Z'),
     createClient: (uri: string, options: MongoClientOptions) => {
       const client = new MongoClient(uri, { ...options, serverSelectionTimeoutMS: 2000 })
@@ -303,6 +316,7 @@ describe('connection lost (features/error-states.md)', () => {
     const lossManager = new ConnectionManager({
       store,
       secrets,
+      knownHosts,
       createClient: (uri: string, options: MongoClientOptions) =>
         new MongoClient(uri, {
           ...options,
@@ -417,6 +431,95 @@ describe('ConnectionManager.test', () => {
         s.once('error', reject)
       })
     ).rejects.toThrow()
+  })
+})
+
+describe('SSH host keys (features/ssh-host-keys.md)', () => {
+  function tunnelled(id: string): ConnectionConfig {
+    return direct(id, hostOf(standalone.getUri()), {
+      ssh: {
+        enabled: true,
+        host: '127.0.0.1',
+        port: ssh.port,
+        username: ssh.username,
+        auth: 'password'
+      }
+    })
+  }
+
+  it('refuses an unknown host key with its fingerprint, then connects once trusted', async () => {
+    await knownHosts.remove('127.0.0.1', ssh.port)
+    await store.save(tunnelled('hk1'))
+    secrets.data.set('hk1', { sshPassword: ssh.password })
+
+    const refused = await manager.connect('hk1')
+    expect(refused.state).toBe('error')
+    expect(refused.error).toMatchObject({
+      code: SSH_ERROR_CODES.hostKeyUnknown,
+      hostKey: { host: '127.0.0.1', port: ssh.port, ...ssh.hostKey }
+    })
+    expect(refused.error?.hostKey?.knownFingerprint).toBeUndefined()
+    // The status event carries the key too, so other windows can show it.
+    expect(events.at(-1)?.error?.hostKey?.fingerprint).toBe(ssh.hostKey.fingerprint)
+    expect(tunnels).toHaveLength(0)
+    expect(allPayloads()).not.toContain(ssh.password)
+
+    await knownHosts.trust({ host: '127.0.0.1', port: ssh.port, ...ssh.hostKey })
+    expect((await manager.connect('hk1')).state).toBe('connected')
+  })
+
+  it('refuses a changed host key until it is replaced explicitly', async () => {
+    const forged = `SHA256:${'Q'.repeat(43)}`
+    await writeFile(
+      join(dir, KNOWN_HOSTS_FILE),
+      JSON.stringify({
+        version: 1,
+        hosts: [
+          {
+            host: '127.0.0.1',
+            port: ssh.port,
+            keyType: 'ssh-ed25519',
+            fingerprint: forged,
+            addedAt: '2026-01-01'
+          }
+        ]
+      })
+    )
+    await knownHosts.load()
+    await store.save(tunnelled('hk2'))
+    secrets.data.set('hk2', { sshPassword: ssh.password })
+
+    const refused = await manager.connect('hk2')
+    expect(refused.error).toMatchObject({
+      code: SSH_ERROR_CODES.hostKeyMismatch,
+      hostKey: {
+        fingerprint: ssh.hostKey.fingerprint,
+        knownKeyType: 'ssh-ed25519',
+        knownFingerprint: forged
+      }
+    })
+
+    const request = { host: '127.0.0.1', port: ssh.port, ...ssh.hostKey }
+    await expect(knownHosts.trust(request)).rejects.toMatchObject({
+      code: SSH_ERROR_CODES.hostKeyMismatch
+    })
+    expect((await manager.connect('hk2')).error?.code).toBe(SSH_ERROR_CODES.hostKeyMismatch)
+
+    await knownHosts.trust({ ...request, replace: true })
+    expect(knownHosts.get('127.0.0.1', ssh.port)?.fingerprint).toBe(ssh.hostKey.fingerprint)
+    expect((await manager.connect('hk2')).state).toBe('connected')
+  })
+
+  it('applies the same check to Test connection', async () => {
+    await knownHosts.remove('127.0.0.1', ssh.port)
+    const result = await manager.test(tunnelled('hk3'), { sshPassword: ssh.password })
+    expect(result.ok).toBe(false)
+    expect(result.error).toMatchObject({
+      code: SSH_ERROR_CODES.hostKeyUnknown,
+      hostKey: { fingerprint: ssh.hostKey.fingerprint }
+    })
+    await knownHosts.trust({ host: '127.0.0.1', port: ssh.port, ...ssh.hostKey })
+    expect((await manager.test(tunnelled('hk3'), { sshPassword: ssh.password })).ok).toBe(true)
   })
 })
 

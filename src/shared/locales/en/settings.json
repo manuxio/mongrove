@@ -159,5 +159,9 @@
       "copyFailed": "Could not copy the technical details",
       "platformValue": "{os} {version} ({arch})"
     }
+  },
+  "sshHostKeys": {
+    "title": "Trusted SSH host keys",
+    "hint": "Keys of the SSH hosts you trusted. Connections through an SSH host are refused when it presents a different key."
   }
 }

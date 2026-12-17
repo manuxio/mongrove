@@ -344,5 +344,36 @@
     "readOnlyTooltip": "You have read-only access to this connection",
     "lostTitle": "You no longer have access to this connection",
     "lostMessage": "An administrator removed your access. Close this tab, or ask for access again."
+  },
+  "hostKey": {
+    "unknownTitle": "Trust this SSH host?",
+    "unknownMessage": "This is the first connection through the SSH host {address}. Mongrove cannot tell yet whether this is the right server.",
+    "verifyHint": "Compare the fingerprint with the one the server's administrator gives you (for example the output of ssh-keygen -lf on the server's public host key) before trusting it.",
+    "changedTitle": "Warning: the SSH host key has changed",
+    "changedWarning": "The SSH host {address} presented a different key than the one you trusted. The connection was refused.",
+    "changedExplanation": "Someone may be intercepting the connection (a man-in-the-middle attack). It is also possible that the server was reinstalled or its key was replaced. Do not continue unless the server's administrator has confirmed the new fingerprint.",
+    "confirmReplace": "I have checked the new fingerprint with the server's administrator and want to replace the trusted key.",
+    "key": "Key",
+    "trustedKey": "Trusted key",
+    "presentedKey": "Key presented now",
+    "trustAndConnect": "Trust and connect",
+    "trustAndTest": "Trust and test",
+    "replaceAndConnect": "Replace key and connect",
+    "replaceAndTest": "Replace key and test",
+    "cancel": "Cancel",
+    "close": "Close",
+    "askAdmin": "Only an administrator can trust SSH host keys. Ask an administrator to connect once and check this key.",
+    "trustFailed": "The key could not be trusted."
+  },
+  "hostKeys": {
+    "title": "Trusted SSH host keys",
+    "loading": "Loading trusted keys…",
+    "loadFailed": "The trusted keys could not be loaded.",
+    "empty": "No SSH host key is trusted yet. You are asked to trust a key on the first connection through an SSH host.",
+    "added": "Trusted on {date}",
+    "remove": "Remove",
+    "removeLabel": "Remove the trusted key of {address}",
+    "removeTitle": "Remove the trusted key?",
+    "removeMessage": "The next connection through {address} will ask again to trust its key."
   }
 }

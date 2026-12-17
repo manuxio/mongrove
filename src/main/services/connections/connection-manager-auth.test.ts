@@ -12,6 +12,7 @@ import { CLIENT_OPTIONS_ERROR_CODES } from './client-options'
 import { CONNECTION_ERROR_CODES, mapConnectionError } from './connection-errors'
 import { AUTH_SETUP_ERROR_CODES, ConnectionManager } from './connection-manager'
 import { ConnectionStore } from './connection-store'
+import { KnownHostsStore } from './known-hosts-store'
 import type { OidcBrowserProvider } from './oidc-browser'
 
 const ROOT_USER = 'root'
@@ -75,6 +76,7 @@ function fakeOidc(token?: string): OidcBrowserProvider & { callback: OIDCCallbac
 let dir: string
 let store: ConnectionStore
 let secrets: FakeSecrets
+let knownHosts: KnownHostsStore
 let seen: MongoClientOptions[]
 
 beforeEach(async () => {
@@ -82,6 +84,8 @@ beforeEach(async () => {
   store = new ConnectionStore(dir)
   await store.load()
   secrets = new FakeSecrets()
+  knownHosts = new KnownHostsStore(dir)
+  await knownHosts.load()
   seen = []
 })
 
@@ -103,6 +107,7 @@ function realManager(oidcBrowser?: OidcBrowserProvider): ConnectionManager {
   return new ConnectionManager({
     store,
     secrets,
+    knownHosts,
     ...(oidcBrowser ? { oidcBrowser } : {}),
     createClient: (uri, options) => {
       seen.push(options)
@@ -119,6 +124,7 @@ function recordingManager(oidcBrowser?: OidcBrowserProvider): ConnectionManager 
   return new ConnectionManager({
     store,
     secrets,
+    knownHosts,
     ...(oidcBrowser ? { oidcBrowser } : {}),
     createClient: (_uri, options) => {
       seen.push(options)

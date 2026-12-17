@@ -23,6 +23,7 @@ import type { ClientProvider } from './client-provider'
 import { CONNECTION_ERROR_CODES, mapConnectionError, scrubMessage } from './connection-errors'
 import type { ConnectionStore } from './connection-store'
 import type { OidcBrowserProvider } from './oidc-browser'
+import type { KnownHostsStore } from './known-hosts-store'
 import { openSshTunnel, type SshTunnel, type SshTunnelOptions } from './ssh-tunnel'
 
 /** What the manager needs from the secret store. */
@@ -33,6 +34,8 @@ export interface SecretsReader {
 export interface ConnectionManagerDeps {
   store: ConnectionStore
   secrets: SecretsReader
+  /** Trusted SSH host keys: every tunnel checks the server's key against it. */
+  knownHosts: Pick<KnownHostsStore, 'check'>
   now?: () => Date
   /** Injectable for tests. */
   openTunnel?: (options: SshTunnelOptions) => Promise<SshTunnel>
@@ -358,7 +361,8 @@ export class ConnectionManager implements ClientProvider {
           port: config.ssh.port,
           username: config.ssh.username,
           auth: config.ssh.auth,
-          target: tunnelTarget(config)
+          target: tunnelTarget(config),
+          verifyHostKey: (key) => this.deps.knownHosts.check(config.ssh.host, config.ssh.port, key)
         }
         if (config.ssh.auth === 'password') {
           if (secrets.sshPassword !== undefined) tunnelOptions.password = secrets.sshPassword
@@ -407,8 +411,10 @@ export class ConnectionManager implements ClientProvider {
 
   private emit(status: ConnectionStatus): void {
     const copy = { ...status }
-    if (copy.error)
-      copy.error = { code: copy.error.code, message: scrubMessage(copy.error.message) }
+    if (copy.error) {
+      const { code, message, hostKey } = copy.error
+      copy.error = { code, message: scrubMessage(message), ...(hostKey ? { hostKey } : {}) }
+    }
     for (const listener of [...this.listeners]) {
       try {
         listener({ ...copy })
