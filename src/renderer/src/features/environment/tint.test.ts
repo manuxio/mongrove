@@ -31,6 +31,7 @@ describe('chrome tokens', () => {
     const body = block(selector)
     const names = ['fg', 'fg-muted', 'danger', 'warning', 'success']
     expect(token(body, 'panel')).toBe(CHROME_THEMES[theme].panel)
+    expect(token(body, 'surface')).toBe(CHROME_THEMES[theme].surface)
     expect(names.map((n) => token(body, n))).toEqual([...CHROME_THEMES[theme].texts])
   })
 })
@@ -69,39 +70,29 @@ describe('workspace colour styles', () => {
     )
   })
 
-  it('draws the tint as one window gradient that never exceeds the capped strength', () => {
+  it('draws the tint as one see-through layer over the whole window', () => {
     const tint = rule("[data-workspace-color='tint']")
-    expect(tint).toMatch(/--mg-ws-shell-bg: radial-gradient\(/)
-    // The gradient ends on the plain chrome.
-    const gradient = /--mg-ws-shell-bg: (radial-gradient\([^;]*\));/.exec(tint)
-    expect(gradient?.[1]).toMatch(/var\(--mg-panel\) \d+%\s*\)$/)
-    // Every stop mixes at most --tint-strength: scale factors are below 1, and the only
-    // unscaled stop is the top-left corner of the window.
-    const factors = [...tint.matchAll(/var\(--tint-strength\) \* ([\d.]+)\)/g)].map((m) =>
+    const layer = /--mg-ws-tint-layer: (radial-gradient\([^;]*\));/.exec(tint)?.[1] ?? ''
+    // From the window's top-left corner, fading out to nothing.
+    expect(layer).toMatch(/^radial-gradient\(\s*ellipse [^,]* at 0% 0%,/)
+    expect(layer).toMatch(/transparent 74%\s*\)$/)
+    // Every stop is at most --tint-strength opaque: scale factors are below 1, and the only
+    // unscaled stop is the top-left corner.
+    const factors = [...layer.matchAll(/var\(--tint-strength\) \* ([\d.]+)\)/g)].map((m) =>
       Number(m[1])
     )
     expect(factors.length).toBeGreaterThan(4)
     for (const factor of factors) expect(factor).toBeLessThan(1)
-    // One unscaled stop per gradient (chrome and content veil), at the window's corner.
-    expect(tint.match(/var\(--tint\) var\(--tint-strength\),/g)).toHaveLength(2)
-    // The chrome itself stays neutral; with the tint it lets the shell gradient through.
-    expect(css).toMatch(/--mg-chrome: var\(--mg-panel\);/)
-    expect(css).toMatch(/background-image: var\(--mg-ws-shell-bg\)/)
-  })
-
-  it('continues the gradient over the tab content as a see-through veil', () => {
-    const tint = rule("[data-workspace-color='tint']")
-    const veil = /--mg-ws-content-veil: (radial-gradient\([^;]*\));/.exec(tint)?.[1] ?? ''
-    // Same geometry as the chrome's gradient, mixed into transparent instead of the panel.
-    const shell = /--mg-ws-shell-bg: (radial-gradient\([^;]*\));/.exec(tint)?.[1] ?? ''
-    expect(veil.replace(/transparent/g, 'var(--mg-panel)')).toBe(shell)
-    expect(veil).toMatch(/transparent 74%\s*\)$/)
-    const after = rule("[data-workspace-color='tint'] [data-workspace-part='content']::after")
-    expect(after).toMatch(/pointer-events: none/)
-    expect(after).toMatch(/background-image: var\(--mg-ws-content-veil\)/)
-    expect(after).toMatch(
-      /background-size: var\(--mg-ws-veil-w, 100%\) var\(--mg-ws-veil-h, 100%\)/
+    expect(layer.match(/var\(--tint\) var\(--tint-strength\), transparent\)/g)).toHaveLength(1)
+    // Drawn once, above the shell's parts, letting clicks through.
+    const after = rule("[data-workspace-color='tint'][data-workspace-part='shell']::after,")
+    expect(after).toBe('')
+    expect(css).toMatch(
+      /\[data-workspace-part='shell'\]::after \{[^}]*pointer-events: none;[^}]*background-image: var\(--mg-ws-tint-layer\);/
     )
+    // The chrome itself stays neutral: no part draws a gradient of its own.
+    expect(css).toMatch(/--mg-chrome: var\(--mg-panel\);/)
+    expect(css.match(/var\(--mg-ws-tint-layer\)/g)).toHaveLength(1)
   })
 
   it('sets no tint strength for the line and border styles', () => {
@@ -132,15 +123,16 @@ describe('workspace colour styles', () => {
 })
 
 /*
- * Every palette colour must allow a clearly visible tint while every chrome text keeps 4.5:1.
- * Without a tint the lowest contrast is 5.65 (light) and 6.60 (dark).
+ * Every palette colour must allow a clearly visible tint while every text (chrome and tab
+ * content, tinted by the layer too) keeps 4.5:1. Without a tint the lowest contrast is
+ * 5.65 (light) and 6.60 (dark).
  */
 describe.each(CONNECTION_COLORS)('palette colour %s', (color) => {
   const strengths = tintStrengthsFor(color, WORKSPACE_TINT_MAX)
 
   it('allows a clearly visible tint in both themes', () => {
     expect(strengths.light).toBeGreaterThanOrEqual(0.15)
-    expect(strengths.dark).toBeGreaterThanOrEqual(0.25)
+    expect(strengths.dark).toBeGreaterThanOrEqual(0.18)
   })
 
   it.each(['light', 'dark'] as const)('keeps text contrast >= 4.5:1 in the %s theme', (theme) => {

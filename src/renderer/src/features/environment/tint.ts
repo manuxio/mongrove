@@ -1,25 +1,30 @@
 /**
- * Workspace colour (PROJECT.md §13). With the `tint` style the chrome gets soft gradients
- * from the connection colour whose strongest point is
- * `color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel))` (see
- * app/styles.css; every other stop mixes less colour). This module reproduces that mix to
- * cap the connection's strength so that every text colour used on the chrome stays at
- * >= 4.5:1 in both themes, and builds the CSS variables shared by the real workspace and
- * the preview in the connection manager.
+ * Workspace colour (PROJECT.md §13). With the `tint` style one see-through gradient layer
+ * covers the whole window; at its strongest point it is the connection colour at
+ * `--tint-strength` opacity (see app/styles.css; every other stop is more transparent).
+ * The layer tints text and background alike, so this module composites both to cap the
+ * connection's strength so that every text colour stays at >= 4.5:1 on the chrome and on
+ * the tab content, in both themes, and builds the CSS variables shared by the real
+ * workspace and the preview in the connection manager.
  */
 import type { WorkspaceColorStyle } from '@shared/types/connection'
 
 /** Minimum contrast for normal text (WCAG 2.x AA). */
 export const MIN_CONTRAST = 4.5
 
-/** Theme tokens the chrome mixes with and the text colours drawn on it (app/styles.css). */
+/**
+ * Theme backgrounds under the layer (chrome panel, tab content surface) and the text
+ * colours drawn on them (app/styles.css).
+ */
 export const CHROME_THEMES = {
   light: {
     panel: '#fafbfb',
+    surface: '#ffffff',
     texts: ['#1b1f23', '#57606a', '#b42318', '#8a5000', '#1a7346']
   },
   dark: {
     panel: '#14181b',
+    surface: '#111417',
     texts: ['#e6e9ec', '#9aa4ae', '#ff7066', '#f0b45b', '#4cc38a']
   }
 } as const
@@ -76,6 +81,11 @@ export function mixOklab(tint: Rgb, strength: number, base: Rgb): Rgb {
   return oklabToSrgb([0, 1, 2].map((i) => t[i]! * strength + b[i]! * (1 - strength)) as Rgb)
 }
 
+/** `tint` at `alpha` (0..1) composited over `base`, as the browser does (in sRGB). */
+export function overlay(tint: Rgb, alpha: number, base: Rgb): Rgb {
+  return [0, 1, 2].map((i) => tint[i]! * alpha + base[i]! * (1 - alpha)) as Rgb
+}
+
 export function relativeLuminance([r, g, b]: Rgb): number {
   return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b)
 }
@@ -86,14 +96,20 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
 }
 
-/** Lowest contrast between the theme's chrome text colours and the tinted chrome. */
+/**
+ * Lowest contrast between the theme's text colours and its backgrounds (panel, surface),
+ * both under the tint layer at `strength` opacity.
+ */
 export function minChromeContrast(tintHex: string, strength: number, theme: ChromeTheme): number {
   const tint = parseHex(tintHex)
-  const { panel, texts } = CHROME_THEMES[theme]
-  const base = parseHex(panel)
-  if (!tint || !base) return 0
-  const bg = mixOklab(tint, strength, base)
-  return Math.min(...texts.map((hex) => contrastRatio(parseHex(hex) ?? [0, 0, 0], bg)))
+  const { panel, surface, texts } = CHROME_THEMES[theme]
+  if (!tint) return 0
+  const tinted = (hex: string): Rgb => overlay(tint, strength, parseHex(hex) ?? [0, 0, 0])
+  return Math.min(
+    ...[panel, surface].flatMap((bg) =>
+      texts.map((text) => contrastRatio(tinted(text), tinted(bg)))
+    )
+  )
 }
 
 /**
