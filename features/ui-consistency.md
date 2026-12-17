@@ -151,7 +151,7 @@ both themes.
 ## Open questions
 
 - In the light theme a red and an orange workspace tint look almost the same: the tint is
-  capped at 15–16 % to keep every chrome text at 4.5:1 (see
+  capped at 15–21 % to keep every text at 4.5:1 (see
   `connections-and-querying.md`). A stronger but lighter tint (the colour's hue at the
   chrome's lightness) would keep the contrast; it changes that feature's spec, so it is left
   for a decision.

@@ -198,20 +198,18 @@
  * nearest scope wins (the preview is not affected by the real workspace around it).
  *   line   — 3 px line in the colour along the bottom of the top bar;
  *   border — 2 px frame in the colour around the main area (tab strip + tab content);
- *   tint   — one soft radial gradient from the window's top-left corner, drawn on the
- *            shell; the chrome (top bar, sidebar, tab strip, status bar) is transparent
- *            over it, so the colour flows across the parts without seams, while tab
- *            content stays on the plain surface. --tint-strength is the strongest point
- *            (the top-left corner); every other stop is weaker, so the readability cap
- *            holds everywhere. Stops follow an ease-out curve and are interpolated in
- *            oklab, so there are no hard edges.
+ *   tint   — one soft radial gradient from the window's top-left corner, drawn as a single
+ *            see-through layer over the whole window (chrome and tab content alike), so
+ *            it is one gradient with no seams; clicks go through it. --tint-strength is
+ *            the layer's opacity at its strongest point (the top-left corner); every
+ *            other stop is weaker, so the readability cap holds everywhere. Stops follow
+ *            an ease-out curve, so there are no hard edges.
  */
 :root,
 [data-workspace-color] {
   --tint-strength: 0%;
   --mg-ws-line: 0px;
   --mg-ws-frame: 0px;
-  --mg-ws-shell-bg: none;
 }
 
 [data-workspace-color='line'] {
@@ -225,25 +223,14 @@
 [data-workspace-color='tint'] {
   --tint-strength: var(--tint-strength-light, 0%);
   /* One gradient for the whole window, from its top-left corner (see the header). */
-  --mg-ws-shell-bg: radial-gradient(
-    ellipse 95% 140% at 0% 0% in oklab,
-    color-mix(in oklab, var(--tint) var(--tint-strength), var(--mg-panel)) 0%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.84), var(--mg-panel)) 10%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.6), var(--mg-panel)) 22%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.36), var(--mg-panel)) 36%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.17), var(--mg-panel)) 50%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.06), var(--mg-panel)) 62%,
-    var(--mg-panel) 74%
-  );
-  /* The same gradient as a see-through veil over the tab content (see below). */
-  --mg-ws-content-veil: radial-gradient(
-    ellipse 95% 140% at 0% 0% in oklab,
-    color-mix(in oklab, var(--tint) var(--tint-strength), transparent) 0%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.84), transparent) 10%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.6), transparent) 22%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.36), transparent) 36%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.17), transparent) 50%,
-    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.06), transparent) 62%,
+  --mg-ws-tint-layer: radial-gradient(
+    ellipse 95% 140% at 0% 0%,
+    color-mix(in srgb, var(--tint) var(--tint-strength), transparent) 0%,
+    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.84), transparent) 10%,
+    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.6), transparent) 22%,
+    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.36), transparent) 36%,
+    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.17), transparent) 50%,
+    color-mix(in srgb, var(--tint) calc(var(--tint-strength) * 0.06), transparent) 62%,
     transparent 74%
   );
 }
@@ -253,7 +240,7 @@
   --tint-strength: var(--tint-strength-dark, 0%);
 }
 
-/* The chrome itself stays neutral; the tint is drawn by the gradients above. */
+/* The chrome itself stays neutral; the tint is the layer below. */
 :root,
 .dark {
   --mg-chrome: var(--mg-panel);
@@ -282,50 +269,24 @@
 }
 
 /*
- * Tint (unlayered, so it wins over the parts' bg-* utilities): the shell draws the
- * gradient; the chrome lets it through, tab content keeps its surface.
+ * Tint: one see-through layer over the whole window (shell), above its parts, letting
+ * clicks through. Menus, dialogs and tooltips are portalled outside the shell and stay
+ * neutral.
  */
 [data-workspace-color='tint'][data-workspace-part='shell'],
 [data-workspace-color='tint'] [data-workspace-part='shell'] {
-  background-color: var(--mg-panel);
-  background-image: var(--mg-ws-shell-bg);
-}
-
-[data-workspace-color='tint']
-  :is(
-    [data-workspace-part='top-bar'],
-    [data-workspace-part='sidebar'],
-    [data-workspace-part='status-bar'],
-    [data-workspace-part='main']
-  ) {
-  background-color: transparent;
-}
-
-/*
- * Tab content: its panels, editors and grids are opaque, so the gradient continues over them
- * as a veil that lets clicks through. Its geometry is the whole window's (shell), set in px
- * by useShellAlignedVeil, so it joins the chrome's gradient without a seam.
- */
-[data-workspace-color='tint'] [data-workspace-part='content'] {
   position: relative;
   isolation: isolate;
 }
 
-[data-workspace-color='tint'] [data-workspace-part='content']::after {
+[data-workspace-color='tint'][data-workspace-part='shell']::after,
+[data-workspace-color='tint'] [data-workspace-part='shell']::after {
   content: '';
   position: absolute;
   inset: 0;
-  z-index: 30;
+  z-index: 50;
   pointer-events: none;
-  background-image: var(--mg-ws-content-veil);
-  background-repeat: no-repeat;
-  background-size: var(--mg-ws-veil-w, 100%) var(--mg-ws-veil-h, 100%);
-  background-position: var(--mg-ws-veil-x, 0) var(--mg-ws-veil-y, 0);
-}
-
-/* The tab strip keeps its look (recessed or flat) as a veil over the gradient. */
-[data-workspace-color='tint'] [data-workspace-part='tab-strip'] {
-  background-color: color-mix(in oklab, var(--mg-strip-veil, transparent) 35%, transparent);
+  background-image: var(--mg-ws-tint-layer);
 }
 
 /*

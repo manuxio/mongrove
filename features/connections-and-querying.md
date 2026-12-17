@@ -108,21 +108,20 @@ fills those gaps so the behaviour is documented in one place.
     drawn over its border (no layout change, no background change).
   - *Border*: a 2 px frame in the colour around the main area (tab strip and tab content),
     inside the window; a real border, so it never covers scrollbars.
-  - *Tint*: one soft radial gradient from the window's top-left corner, interpolated in
-    oklab with ease-out stops (no hard edges). The chrome (top bar, sidebar, tab strip,
-    status bar) is transparent over it, so the colour flows across the parts without seams;
-    the tab strip keeps its recessed look as a light veil. Over the tab content (whose
-    panels, editors and grids are opaque) the same gradient continues as a see-through veil
-    that lets clicks through, aligned to the window so there is no seam; it is weaker there
-    since the content starts away from the corner. The strength is the strongest point (the top-left corner), lowered per colour
-    and theme so that every chrome text keeps at least 4.5:1 (palette colours cap at
-    15–16 % in the light theme, 29–30 % in the dark theme).
+  - *Tint*: one soft radial gradient from the window's top-left corner with ease-out stops
+    (no hard edges), drawn as a single see-through layer over the whole window, chrome and
+    tab content alike, so it is one gradient without seams; clicks go through it, and
+    menus, dialogs and tooltips (outside the window's layout) stay neutral. The strength is
+    the layer's opacity at its strongest point (the top-left corner), lowered per colour
+    and theme so that every text, which the layer tints too, keeps at least 4.5:1 on the
+    chrome and on the tab content (palette colours cap at 15–21 % in the light theme,
+    19–25 % in the dark theme).
   - Tabs keep their top border in their connection colour in every style.
   - Implementation: `data-workspace-color` and `--tint`, `--tint-strength-light`,
     `--tint-strength-dark` on `<html>`; `app/styles.css` turns them into inherited
     variables read by the parts marked `data-workspace-part` (shell, top-bar, sidebar, main,
-    tab-strip, content, status-bar); `useShellAlignedVeil` gives the content veil the
-    window's geometry. The preview sets the same on its mock window.
+    tab-strip, status-bar); the tint layer is the shell's `::after`. The preview sets the
+    same on its mock window.
 - **Warning bar colour**: *Same as environment* uses production red `#c0392b`, test orange
   `#d35400`, development green `#1e8449`, none grey `#57606a`; *Same as connection colour*
   falls back to the environment's when the connection has no colour. The bar is solid and
@@ -205,3 +204,6 @@ packaged renderer with Playwright.
 - 2026-12-16 — the warning bar wraps the message under the title in narrow windows instead of breaking it letter by letter; server mode says secrets are stored encrypted on the server instead of in the system keychain (@manuxio)
 - 2026-12-16 — tint: one continuous gradient across the window instead of a separate gradient per part (@manuxio)
 - 2026-12-17 — tint: the gradient continues over the tab content as a see-through veil (@manuxio)
+- 2026-12-17 — tint: a single see-through layer over the whole window replaces the chrome
+  gradient and the content veil, so the gradient no longer restarts at the tab content;
+  the strength cap now accounts for text tinted by the layer (@manuxio)
