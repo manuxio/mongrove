@@ -104,6 +104,7 @@ import type {
   SetValidationRequest
 } from './types/database-admin'
 import type {
+  CancelIndexBuildRequest,
   CreateIndexRequest,
   CreateIndexResponse,
   DropIndexRequest,
@@ -442,7 +443,9 @@ export const IPC = {
     list: 'indexes:list',
     create: 'indexes:create',
     drop: 'indexes:drop',
-    setHidden: 'indexes:setHidden'
+    setHidden: 'indexes:setHidden',
+    /** killOp of an index build in progress. */
+    cancelBuild: 'indexes:cancelBuild'
   },
   /** MongoDB users and roles (features/users-and-roles.md). */
   users: {
@@ -812,6 +815,8 @@ export interface InvokeContract {
   /** Requires `confirmName` on connections with typed confirmation. */
   [IPC.indexes.drop]: { request: DropIndexRequest; response: void }
   [IPC.indexes.setHidden]: { request: SetIndexHiddenRequest; response: void }
+  /** Requires `confirmName` on connections with typed confirmation. */
+  [IPC.indexes.cancelBuild]: { request: CancelIndexBuildRequest; response: void }
 
   /** Users of one database, or of all databases (`database: null`). */
   [IPC.users.list]: { request: UsersScope; response: ListUsersResponse }
@@ -1101,6 +1106,7 @@ export interface MongroveApi {
     create(request: CreateIndexRequest): Promise<CreateIndexResponse>
     drop(request: DropIndexRequest): Promise<void>
     setHidden(request: SetIndexHiddenRequest): Promise<void>
+    cancelBuild(request: CancelIndexBuildRequest): Promise<void>
   }
   /** MongoDB users and roles. Passwords go to main only in `create` / `update`. */
   users: {

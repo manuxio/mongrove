@@ -25,6 +25,7 @@ import { registerDatabaseAdminIpc } from '../../main/ipc/database-admin'
 import { IpcRequestError, invalidRequest } from '../../main/ipc/errors'
 import { validateCollectionRef, validateDatabaseRef } from '../../main/ipc/explorer'
 import {
+  validateCancelIndexBuildRequest,
   validateCreateIndexRequest,
   validateDropIndexRequest,
   validateSetIndexHiddenRequest
@@ -918,5 +919,10 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.indexes.setHidden,
     (request, event) => indexes(event).setHidden(request),
     validateSetIndexHiddenRequest
+  )
+  registrar.handle(
+    IPC.indexes.cancelBuild,
+    (request, event) => indexes(event).cancelBuild(request),
+    validateCancelIndexBuildRequest
   )
 }

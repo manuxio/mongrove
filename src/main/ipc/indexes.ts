@@ -2,7 +2,10 @@ import type { EjsonPayload } from '@shared/bson-serialize'
 import { IPC } from '@shared/ipc-contract'
 import {
   MAX_EXPIRE_AFTER_SECONDS,
+  MAX_INDEX_LANGUAGE_LENGTH,
   MAX_INDEX_NAME_LENGTH,
+  MAX_INDEXES_PER_BUILD,
+  type CancelIndexBuildRequest,
   type CreateIndexOptions,
   type CreateIndexRequest,
   type DropIndexRequest,
@@ -58,6 +61,22 @@ function validateCreateOptions(raw: unknown): CreateIndexOptions {
       'partialFilterExpression'
     )
   }
+  for (const field of ['collation', 'weights', 'wildcardProjection'] as const) {
+    if (raw[field] !== undefined) options[field] = documentPayload(raw[field], field)
+  }
+  const language = raw.defaultLanguage
+  if (language !== undefined) {
+    if (
+      typeof language !== 'string' ||
+      language.trim() === '' ||
+      language.length > MAX_INDEX_LANGUAGE_LENGTH
+    ) {
+      throw invalidRequest(
+        `defaultLanguage must be a non-empty string of at most ${MAX_INDEX_LANGUAGE_LENGTH} characters`
+      )
+    }
+    options.defaultLanguage = language
+  }
   return options
 }
 
@@ -70,21 +89,40 @@ export function validateCreateIndexRequest(raw: unknown): CreateIndexRequest {
   }
 }
 
-export function validateDropIndexRequest(raw: unknown): DropIndexRequest {
-  const request = plainObjectRequest(raw)
+function optionalConfirmName(request: Record<string, unknown>): { confirmName?: string } {
   const { confirmName } = request
-  if (
-    confirmName !== undefined &&
-    (typeof confirmName !== 'string' || confirmName.length > MAX_INDEX_NAME_LENGTH)
-  ) {
+  if (confirmName === undefined) return {}
+  if (typeof confirmName !== 'string' || confirmName.length > MAX_INDEX_NAME_LENGTH) {
     throw invalidRequest(
       `confirmName must be a string of at most ${MAX_INDEX_NAME_LENGTH} characters`
     )
   }
+  return { confirmName }
+}
+
+export function validateDropIndexRequest(raw: unknown): DropIndexRequest {
+  const request = plainObjectRequest(raw)
+  const { confirmName } = optionalConfirmName(request)
   return {
     ...validateCollectionRef(request),
     name: requireName(request, 'name', MAX_INDEX_NAME_LENGTH),
     ...(confirmName === undefined ? {} : { confirmName })
+  }
+}
+
+export function validateCancelIndexBuildRequest(raw: unknown): CancelIndexBuildRequest {
+  const request = plainObjectRequest(raw)
+  const names = request.indexes
+  if (!Array.isArray(names) || names.length === 0 || names.length > MAX_INDEXES_PER_BUILD) {
+    throw invalidRequest(`indexes must list 1 to ${MAX_INDEXES_PER_BUILD} index names`)
+  }
+  const indexes = names.map((name: unknown, i) =>
+    requireName({ [`indexes[${i}]`]: name }, `indexes[${i}]`, MAX_INDEX_NAME_LENGTH)
+  )
+  return {
+    ...validateCollectionRef(request),
+    indexes,
+    ...optionalConfirmName(request)
   }
 }
 
@@ -110,5 +148,10 @@ export function registerIndexesIpc(registrar: IpcRegistrar, indexes: IndexServic
     IPC.indexes.setHidden,
     (request) => indexes.setHidden(request),
     validateSetIndexHiddenRequest
+  )
+  registrar.handle(
+    IPC.indexes.cancelBuild,
+    (request) => indexes.cancelBuild(request),
+    validateCancelIndexBuildRequest
   )
 }

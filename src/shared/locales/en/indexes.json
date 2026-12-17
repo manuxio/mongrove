@@ -73,7 +73,20 @@
     "preview": "Command",
     "building": "Building the index…",
     "cancel": "Cancel",
-    "confirm": "Create index"
+    "confirm": "Create index",
+    "advanced": "More options",
+    "collation": "Collation",
+    "collationHint": "Language rules for comparing strings, for example case-insensitive. Queries use the index only with the same collation. Leave empty for none.",
+    "collationPlaceholder": "'{ locale: \"en\", strength: 2 }'",
+    "weights": "Weights",
+    "weightsHint": "Text index: how much each field counts in the score, 1 to {max, number} (1 when not listed). Leave empty for 1 each.",
+    "weightsPlaceholder": "'{ title: 10, body: 1 }'",
+    "defaultLanguage": "Default language",
+    "defaultLanguageHint": "Text index: language for stemming and stop words (english, italian, none, …). Leave empty for english.",
+    "wildcardProjection": "Wildcard projection",
+    "wildcardProjectionHint": "Wildcard index: fields to include (1) or exclude (0). Leave empty for every field.",
+    "wildcardProjectionPlaceholder": "'{ secret: 0 }'",
+    "kindOptionsHint": "Text indexes also have weights and a default language; wildcard indexes ($**) a projection."
   },
   "drop": {
     "title": "Drop index",
@@ -87,7 +100,12 @@
     "ttlInvalid": "Enter a whole number of seconds from 0 to {max, number}.",
     "ttlSingleField": "A TTL index must have exactly one key.",
     "partialEmpty": "The partial filter must have at least one condition.",
-    "sparseAndPartial": "An index cannot be sparse and partial at the same time."
+    "sparseAndPartial": "An index cannot be sparse and partial at the same time.",
+    "collationLocale": "A collation needs a locale, for example locale: \"en\".",
+    "weightsEmpty": "The weights must name at least one field.",
+    "weightInvalid": "The weight of {field} must be a whole number from 1 to {max, number}.",
+    "languageTooLong": "The language can have at most {max, number} characters.",
+    "projectionEmpty": "The projection must name at least one field."
   },
   "errors": {
     "failed": "The operation failed.",
@@ -96,7 +114,8 @@
     "idIndex": "The _id index cannot be dropped or hidden.",
     "notFound": "The index no longer exists.",
     "conflict": "An index with the same name or the same keys already exists with other options.",
-    "buildFailed": "The index could not be built: some documents do not satisfy it."
+    "buildFailed": "The index could not be built: some documents do not satisfy it.",
+    "buildNotFound": "No build in progress for these indexes: it has already ended."
   },
   "suggest": {
     "label": "Index suggestion",
@@ -114,5 +133,16 @@
       "covered": "An existing index already starts with the suggested keys: it may be hidden, or the query planner preferred a scan.",
       "unreadable": "No index to suggest: the query could not be read."
     }
+  },
+  "builds": {
+    "title": "Builds in progress",
+    "names": "{count, plural, one {Index} other {Indexes}} {names}",
+    "progress": "{percent, number, percent} of the documents scanned",
+    "running": "running for {seconds, plural, one {# second} other {# seconds}}",
+    "cancel": "Cancel build…",
+    "cancelLabel": "Cancel the build of {names}",
+    "cancelTitle": "Cancel the index build",
+    "cancelMessage": "Stop building {names} on {namespace}? The {count, plural, one {index is} other {indexes are}} not created and the work done so far is discarded. If the build ends first, nothing is changed.",
+    "cancelConfirm": "Cancel build"
   }
 }

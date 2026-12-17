@@ -321,6 +321,12 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     name: 'a_1',
     hidden: true
   },
+  [IPC.indexes.cancelBuild]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    indexes: ['a_1']
+  },
   [IPC.users.list]: { connectionId: CONNECTION_ID, database: null },
   [IPC.users.get]: { connectionId: CONNECTION_ID, database: 'admin', user: 'u' },
   [IPC.users.create]: {
@@ -685,7 +691,12 @@ describe('indexes channels', () => {
   it('needs read access to list and write access to change indexes', () => {
     const list = CHANNEL_POLICY[IPC.indexes.list]
     expect(isConnectionPolicy(list) && list.connection).toBe('read')
-    for (const channel of [IPC.indexes.create, IPC.indexes.drop, IPC.indexes.setHidden]) {
+    for (const channel of [
+      IPC.indexes.create,
+      IPC.indexes.drop,
+      IPC.indexes.setHidden,
+      IPC.indexes.cancelBuild
+    ]) {
       const policy = CHANNEL_POLICY[channel]
       expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('write')
     }

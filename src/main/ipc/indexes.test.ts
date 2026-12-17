@@ -6,6 +6,7 @@ import { IpcRequestError } from './errors'
 import type { IpcRegistrar } from './handler'
 import {
   registerIndexesIpc,
+  validateCancelIndexBuildRequest,
   validateCreateIndexRequest,
   validateDropIndexRequest,
   validateSetIndexHiddenRequest
@@ -28,6 +29,10 @@ describe('indexes request validation', () => {
           hidden: true,
           expireAfterSeconds: 60,
           partialFilterExpression: filter,
+          collation: { locale: 'en', strength: { $numberInt: '2' } },
+          weights: { title: { $numberInt: '10' } },
+          defaultLanguage: 'italian',
+          wildcardProjection: { secret: { $numberInt: '0' } },
           background: true
         },
         extra: 1
@@ -41,7 +46,11 @@ describe('indexes request validation', () => {
         sparse: false,
         hidden: true,
         expireAfterSeconds: 60,
-        partialFilterExpression: filter
+        partialFilterExpression: filter,
+        collation: { locale: 'en', strength: { $numberInt: '2' } },
+        weights: { title: { $numberInt: '10' } },
+        defaultLanguage: 'italian',
+        wildcardProjection: { secret: { $numberInt: '0' } }
       }
     })
     expect(validateCreateIndexRequest({ ...ref, keys })).toEqual({ ...ref, keys, options: {} })
@@ -50,6 +59,9 @@ describe('indexes request validation', () => {
       name: 'a_1',
       confirmName: 'x'
     })
+    expect(
+      validateCancelIndexBuildRequest({ ...ref, indexes: ['a_1', 'b_1'], confirmName: 'x' })
+    ).toEqual({ ...ref, indexes: ['a_1', 'b_1'], confirmName: 'x' })
     expect(validateSetIndexHiddenRequest({ ...ref, name: 'a_1', hidden: false })).toEqual({
       ...ref,
       name: 'a_1',
@@ -68,7 +80,13 @@ describe('indexes request validation', () => {
       { expireAfterSeconds: -1 },
       { expireAfterSeconds: 1.5 },
       { expireAfterSeconds: MAX_EXPIRE_AFTER_SECONDS + 1 },
-      { partialFilterExpression: [1] }
+      { partialFilterExpression: [1] },
+      { collation: 'en' },
+      { weights: [1] },
+      { wildcardProjection: null },
+      { defaultLanguage: '' },
+      { defaultLanguage: 'x'.repeat(65) },
+      { defaultLanguage: 1 }
     ]) {
       expect(() => validateCreateIndexRequest({ ...ref, keys, options })).toThrow(IpcRequestError)
     }
@@ -79,11 +97,21 @@ describe('indexes request validation', () => {
     expect(() => validateSetIndexHiddenRequest({ ...ref, name: 'a' })).toThrow(IpcRequestError)
     expect(() => validateSetIndexHiddenRequest({ ...ref, hidden: true })).toThrow(IpcRequestError)
     expect(() => validateDropIndexRequest({ name: 'a' })).toThrow(IpcRequestError)
+    for (const indexes of [
+      undefined,
+      [],
+      'a_1',
+      [''],
+      [1],
+      Array.from({ length: 65 }, () => 'a')
+    ]) {
+      expect(() => validateCancelIndexBuildRequest({ ...ref, indexes })).toThrow(IpcRequestError)
+    }
   })
 })
 
 describe('registerIndexesIpc', () => {
-  it('registers the four channels with the service', async () => {
+  it('registers every channel with the service', async () => {
     const handlers = new Map<InvokeChannel, (request: unknown) => unknown>()
     const registrar: IpcRegistrar = {
       handle: (channel, handler) => {
@@ -94,7 +122,8 @@ describe('registerIndexesIpc', () => {
       list: vi.fn().mockResolvedValue({ indexes: [], usageAvailable: true, sizeAvailable: true }),
       create: vi.fn().mockResolvedValue({ name: 'a_1' }),
       drop: vi.fn().mockResolvedValue(undefined),
-      setHidden: vi.fn().mockResolvedValue(undefined)
+      setHidden: vi.fn().mockResolvedValue(undefined),
+      cancelBuild: vi.fn().mockResolvedValue(undefined)
     }
     registerIndexesIpc(registrar, service as unknown as IndexService)
     expect([...handlers.keys()].sort()).toEqual(Object.values(IPC.indexes).sort())
@@ -102,5 +131,7 @@ describe('registerIndexesIpc', () => {
     expect(service.drop).toHaveBeenCalledWith({ ...ref, name: 'a_1' })
     await handlers.get(IPC.indexes.list)?.(ref)
     expect(service.list).toHaveBeenCalledWith(ref)
+    await handlers.get(IPC.indexes.cancelBuild)?.({ ...ref, indexes: ['a_1'] })
+    expect(service.cancelBuild).toHaveBeenCalledWith({ ...ref, indexes: ['a_1'] })
   })
 })

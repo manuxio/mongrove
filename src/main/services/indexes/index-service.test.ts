@@ -71,7 +71,7 @@ describe('list', () => {
     const { indexes, usageAvailable, sizeAvailable } = await service.list(ref())
     expect(usageAvailable).toBe(true)
     expect(sizeAvailable).toBe(true)
-    expect(indexes.map((i) => i.name)).toEqual(['_id_', 'a_unique', 'at_1', 'b_-1'])
+    expect(indexes.map((i): unknown => i.name)).toEqual(['_id_', 'a_unique', 'at_1', 'b_-1'])
 
     const [id, unique, ttl, partial] = indexes
     expect(id?.size).toBeGreaterThan(0)
@@ -97,7 +97,9 @@ describe('list', () => {
     expect(await service.list({ ...ref(), collection: 'does-not-exist' })).toEqual({
       indexes: [],
       usageAvailable: false,
-      sizeAvailable: false
+      sizeAvailable: false,
+      builds: [],
+      buildsAvailable: false
     })
     await env.client.db(DB).createCollection(`${collectionName}_view`, {
       viewOn: collectionName,
@@ -129,6 +131,41 @@ describe('create', () => {
       hidden: true,
       partialFilterExpression: { a: { $gte: 1 } }
     })
+  })
+
+  it('creates text indexes with weights and default language, collation, wildcard projection', async () => {
+    await service.create(
+      createRequest(
+        { title: 'text', body: 'text' },
+        { weights: toIpc({ title: 10 }), defaultLanguage: 'italian', name: 'search' }
+      )
+    )
+    await service.create(
+      createRequest({ b: 1 }, { collation: toIpc({ locale: 'en', strength: 2 }), name: 'b_ci' })
+    )
+    await service.create(
+      createRequest({ '$**': 1 }, { wildcardProjection: toIpc({ secret: 0 }), name: 'wild' })
+    )
+    const byName = new Map((await listed()).map((spec) => [spec.name, spec]))
+    expect(byName.get('search')).toMatchObject({
+      weights: { title: 10, body: 1 },
+      default_language: 'italian'
+    })
+    expect(byName.get('b_ci')?.collation).toMatchObject({ locale: 'en', strength: 2 })
+    expect(byName.get('wild')?.wildcardProjection).toEqual({ secret: 0 })
+    const { indexes } = await service.list(ref())
+    expect(fromIpc(indexes.find((i) => i.name === 'search')!.spec)).toMatchObject({
+      default_language: 'italian'
+    })
+  })
+
+  it('refuses invalid advanced options with the server message', async () => {
+    await expect(
+      service.create(createRequest({ b: 1 }, { collation: toIpc({ strength: 2 }) }))
+    ).rejects.toBeInstanceOf(Error)
+    await expect(
+      service.create(createRequest({ b: 1 }, { collation: toIpc([1]) as never }))
+    ).rejects.toMatchObject({ code: IPC_ERROR_CODES.invalidRequest })
   })
 
   it('creates a TTL index with the default name', async () => {
@@ -232,5 +269,111 @@ describe('setHidden', () => {
     await expect(
       service.setHidden({ ...ref(), name: 'missing', hidden: true })
     ).rejects.toMatchObject({ code: INDEX_ERROR_CODES.notFound })
+  })
+})
+
+/*
+ * Builds in progress: a fail point (test commands enabled) holds the build after it
+ * started, so it can be listed and cancelled deterministically.
+ */
+describe('index builds in progress', () => {
+  let held: TestServer
+  let heldService: IndexService
+  let heldCollection: Collection
+  /** The names of the held collection's indexes. */
+  const heldNames = async (): Promise<unknown[]> =>
+    ((await heldCollection.listIndexes().toArray()) as Document[]).map((i): unknown => i.name)
+  const heldRef = { connectionId: TEST_CONNECTION_ID, database: 'builds', collection: 'items' }
+
+  const failPoint = (mode: 'alwaysOn' | 'off'): Promise<Document> =>
+    held.client.db('admin').command({ configureFailPoint: 'hangAfterStartingIndexBuild', mode })
+
+  /** Waits until `$currentOp` shows the build. */
+  async function waitForBuild(): Promise<void> {
+    for (let i = 0; i < 100; i++) {
+      if ((await heldService.list(heldRef)).builds.length > 0) return
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    throw new Error('the build never showed up')
+  }
+
+  beforeAll(async () => {
+    held = await startTestServer({ args: ['--setParameter', 'enableTestCommands=1'] })
+    heldService = new IndexService(held.provider)
+    heldCollection = held.client.db('builds').collection('items')
+    await heldCollection.insertMany(Array.from({ length: 200 }, (_, i) => ({ i, t: `w${i}` })))
+  })
+
+  afterAll(async () => {
+    await held.stop()
+  })
+
+  beforeEach(() => {
+    held.provider.config = {
+      ...held.provider.config,
+      appearance: { ...held.provider.config.appearance, typedConfirmation: false }
+    }
+  })
+
+  it('lists a build in progress and cancels it without leaving the index', async () => {
+    await failPoint('alwaysOn')
+    const building = heldCollection
+      .createIndexes([
+        { key: { i: 1 }, name: 'i_1' },
+        { key: { t: 1 }, name: 't_1' }
+      ])
+      .then(
+        () => 'created',
+        (error: unknown) => error
+      )
+    try {
+      await waitForBuild()
+      const { builds, buildsAvailable, indexes } = await heldService.list(heldRef)
+      expect(buildsAvailable).toBe(true)
+      // The coordinator and the client's command are one build.
+      expect(builds).toHaveLength(1)
+      expect(builds[0]?.indexes.sort()).toEqual(['i_1', 't_1'])
+      expect(builds[0]?.keys.map((key) => fromIpc(key))).toEqual([
+        { i: new Int32(1) },
+        { t: new Int32(1) }
+      ])
+      // Listed (on servers that list unfinished indexes) as building.
+      for (const index of indexes.filter((i) => i.name !== '_id_')) {
+        expect(index.building).toBe(true)
+      }
+
+      // Part of a build is not a build: nothing is killed.
+      await expect(heldService.cancelBuild({ ...heldRef, indexes: ['i_1'] })).rejects.toMatchObject(
+        { code: INDEX_ERROR_CODES.buildNotFound }
+      )
+
+      await heldService.cancelBuild({ ...heldRef, indexes: ['t_1', 'i_1'] })
+      const outcome = await building
+      expect(outcome).not.toBe('created')
+      expect(await heldNames()).toEqual(['_id_'])
+      expect((await heldService.list(heldRef)).builds).toEqual([])
+    } finally {
+      await failPoint('off')
+      await building
+    }
+  })
+
+  it('needs the typed confirmation and reports a build that already ended', async () => {
+    held.provider.config = {
+      ...held.provider.config,
+      appearance: { ...held.provider.config.appearance, typedConfirmation: true }
+    }
+    await expect(
+      heldService.cancelBuild({ ...heldRef, indexes: ['x_1'], confirmName: 'wrong' })
+    ).rejects.toMatchObject({ code: INDEX_ERROR_CODES.confirmationRequired })
+    // A finished build is never dropped: the index stays.
+    await heldCollection.createIndex({ i: -1 }, { name: 'done' })
+    await expect(
+      heldService.cancelBuild({ ...heldRef, indexes: ['done'], confirmName: 'items' })
+    ).rejects.toMatchObject({ code: INDEX_ERROR_CODES.buildNotFound })
+    expect(await heldNames()).toContain('done')
+    await expect(
+      heldService.cancelBuild({ ...heldRef, indexes: ['_id_'], confirmName: 'items' })
+    ).rejects.toMatchObject({ code: INDEX_ERROR_CODES.idIndex })
   })
 })

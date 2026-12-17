@@ -59,8 +59,11 @@ export interface TestServer {
   stop(): Promise<void>
 }
 
-export async function startTestServer(): Promise<TestServer> {
-  const server = await MongoMemoryServer.create()
+/** `args`: extra mongod arguments, e.g. `--setParameter enableTestCommands=1` for fail points. */
+export async function startTestServer(options: { args?: string[] } = {}): Promise<TestServer> {
+  const server = await MongoMemoryServer.create(
+    options.args ? { instance: { args: options.args } } : undefined
+  )
   const client = await MongoClient.connect(server.getUri())
   const provider = new FakeClientProvider(client)
   return {

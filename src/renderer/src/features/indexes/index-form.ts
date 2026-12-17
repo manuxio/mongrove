@@ -10,6 +10,7 @@ import type { CollectionRef } from '@shared/types/explorer'
 import type { ParseErrorPosition } from '@shared/types/query'
 import {
   MAX_EXPIRE_AFTER_SECONDS,
+  MAX_INDEX_LANGUAGE_LENGTH,
   MAX_INDEX_NAME_LENGTH,
   type CreateIndexRequest
 } from '@shared/types/indexes'
@@ -26,6 +27,14 @@ export interface IndexFormValues {
   ttl: string
   /** Partial filter in shell syntax; empty for none. */
   partialFilter: string
+  /** Collation document in shell syntax, e.g. `{ locale: "en", strength: 2 }`; empty for none. */
+  collation: string
+  /** Text indexes: field weights in shell syntax; empty for the default (1 each). */
+  weights: string
+  /** Text indexes: default language (`english`, `none`, …); empty for the server default. */
+  defaultLanguage: string
+  /** Wildcard indexes: projection in shell syntax, e.g. `{ secret: 0 }`; empty for all fields. */
+  wildcardProjection: string
 }
 
 export const EMPTY_INDEX_FORM: IndexFormValues = {
@@ -35,8 +44,15 @@ export const EMPTY_INDEX_FORM: IndexFormValues = {
   sparse: false,
   hidden: false,
   ttl: '',
-  partialFilter: ''
+  partialFilter: '',
+  collation: '',
+  weights: '',
+  defaultLanguage: '',
+  wildcardProjection: ''
 }
+
+/** Largest text index weight accepted by the server. */
+export const MAX_TEXT_WEIGHT = 99_999
 
 /** Index types written as strings in a key document. Not translated (MongoDB names). */
 export const INDEX_KEY_TYPES = ['text', '2d', '2dsphere', 'hashed'] as const
@@ -54,6 +70,10 @@ export interface IndexFormErrors {
   name?: FormProblem
   ttl?: FormProblem
   partialFilter?: FormProblem
+  collation?: FormProblem
+  weights?: FormProblem
+  defaultLanguage?: FormProblem
+  wildcardProjection?: FormProblem
   /** Problems of option combinations. */
   options?: FormProblem
 }
@@ -67,7 +87,19 @@ export interface ValidIndexForm {
     hidden?: true
     expireAfterSeconds?: number
     partialFilterExpression?: Record<string, unknown>
+    collation?: Record<string, unknown>
+    weights?: Record<string, unknown>
+    defaultLanguage?: string
+    wildcardProjection?: Record<string, unknown>
   }
+}
+
+/** What kind of index the keys describe: the options shown depend on it. */
+export interface IndexKeyKinds {
+  /** A `"text"` key: weights and default language apply. */
+  text: boolean
+  /** A wildcard key (`$**` or `path.$**`) that is not text: a projection applies. */
+  wildcard: boolean
 }
 
 export type IndexFormResult =
@@ -114,6 +146,57 @@ function parseKeys(text: string): { value: Record<string, unknown> } | FormProbl
   return parsed
 }
 
+/** Index kinds of the typed keys (none while they do not parse). */
+export function indexKeyKinds(keysText: string): IndexKeyKinds {
+  if (keysText.trim() === '') return { text: false, wildcard: false }
+  const parsed = parseShellField(keysText, 'filter')
+  if (!parsed.ok || typeof parsed.value !== 'object' || parsed.value === null) {
+    return { text: false, wildcard: false }
+  }
+  const entries = Object.entries(parsed.value as Record<string, unknown>)
+  const text = entries.some(([, value]) => value === 'text')
+  const wildcard = !text && entries.some(([field]) => field === '$**' || field.endsWith('.$**'))
+  return { text, wildcard }
+}
+
+/** An optional document field: undefined when empty, else the document or a problem. */
+function optionalDocument(
+  text: string,
+  emptyCode: string
+): { value: Record<string, unknown> } | FormProblem | undefined {
+  if (text.trim() === '') return undefined
+  const parsed = parseDocument(text)
+  if (!('value' in parsed)) return parsed
+  if (Object.keys(parsed.value).length === 0) return { code: emptyCode }
+  return parsed
+}
+
+function parseWeights(text: string): { value: Record<string, unknown> } | FormProblem | undefined {
+  const parsed = optionalDocument(text, 'indexes:form.weightsEmpty')
+  if (!parsed || !('value' in parsed)) return parsed
+  const bad = Object.entries(parsed.value).find(([, value]) => {
+    if (!isBsonNumber(value)) return true
+    const n = numericValue(value)
+    return !Number.isInteger(n) || n < 1 || n > MAX_TEXT_WEIGHT
+  })
+  if (bad) {
+    return { code: 'indexes:form.weightInvalid', values: { field: bad[0], max: MAX_TEXT_WEIGHT } }
+  }
+  return parsed
+}
+
+function parseCollation(
+  text: string
+): { value: Record<string, unknown> } | FormProblem | undefined {
+  const parsed = optionalDocument(text, 'indexes:form.collationLocale')
+  if (!parsed || !('value' in parsed)) return parsed
+  const locale = parsed.value['locale']
+  if (typeof locale !== 'string' || locale.trim() === '') {
+    return { code: 'indexes:form.collationLocale' }
+  }
+  return parsed
+}
+
 function parseTtl(text: string): number | undefined | FormProblem {
   const trimmed = text.trim()
   if (trimmed === '') return undefined
@@ -152,6 +235,25 @@ export function validateIndexForm(values: IndexFormValues): IndexFormResult {
     errors.options = { code: 'indexes:form.sparseAndPartial' }
   }
 
+  const collation = parseCollation(values.collation)
+  if (collation && !('value' in collation)) errors.collation = collation
+
+  // Text and wildcard options only count when the keys make them apply (else ignored).
+  const kinds = indexKeyKinds(values.keys)
+  const weights = kinds.text ? parseWeights(values.weights) : undefined
+  if (weights && !('value' in weights)) errors.weights = weights
+  const language = kinds.text ? values.defaultLanguage.trim() : ''
+  if (language.length > MAX_INDEX_LANGUAGE_LENGTH) {
+    errors.defaultLanguage = {
+      code: 'indexes:form.languageTooLong',
+      values: { max: MAX_INDEX_LANGUAGE_LENGTH }
+    }
+  }
+  const projection = kinds.wildcard
+    ? optionalDocument(values.wildcardProjection, 'indexes:form.projectionEmpty')
+    : undefined
+  if (projection && !('value' in projection)) errors.wildcardProjection = projection
+
   if (Object.keys(errors).length > 0 || !('value' in keys)) return { ok: false, errors }
   const options: ValidIndexForm['options'] = {}
   if (name !== '') options.name = name
@@ -160,12 +262,16 @@ export function validateIndexForm(values: IndexFormValues): IndexFormResult {
   if (values.hidden) options.hidden = true
   if (typeof ttl === 'number') options.expireAfterSeconds = ttl
   if (partial) options.partialFilterExpression = partial
+  if (collation && 'value' in collation) options.collation = collation.value
+  if (weights && 'value' in weights) options.weights = weights.value
+  if (language !== '') options.defaultLanguage = language
+  if (projection && 'value' in projection) options.wildcardProjection = projection.value
   return { ok: true, value: { keys: keys.value, options } }
 }
 
 /** The IPC request for a valid form (keys and filter as canonical EJSON). */
 export function createIndexRequest(ref: CollectionRef, form: ValidIndexForm): CreateIndexRequest {
-  const { partialFilterExpression, ...rest } = form.options
+  const { partialFilterExpression, collation, weights, wildcardProjection, ...rest } = form.options
   return {
     connectionId: ref.connectionId,
     database: ref.database,
@@ -175,7 +281,10 @@ export function createIndexRequest(ref: CollectionRef, form: ValidIndexForm): Cr
       ...rest,
       ...(partialFilterExpression
         ? { partialFilterExpression: toIpc(partialFilterExpression) }
-        : {})
+        : {}),
+      ...(collation ? { collation: toIpc(collation) } : {}),
+      ...(weights ? { weights: toIpc(weights) } : {}),
+      ...(wildcardProjection ? { wildcardProjection: toIpc(wildcardProjection) } : {})
     }
   }
 }
@@ -205,6 +314,18 @@ export function buildCreateIndexShellCode(ref: CollectionRef, values: IndexFormV
   if (ttl !== '') options.push(`expireAfterSeconds: ${/^\d+$/.test(ttl) ? Number(ttl) : ttl}`)
   if (values.partialFilter.trim() !== '') {
     options.push(`partialFilterExpression: ${fieldCode(values.partialFilter)}`)
+  }
+  if (values.collation.trim() !== '') options.push(`collation: ${fieldCode(values.collation)}`)
+  const kinds = indexKeyKinds(values.keys)
+  if (kinds.text && values.weights.trim() !== '') {
+    options.push(`weights: ${fieldCode(values.weights)}`)
+  }
+  const language = values.defaultLanguage.trim()
+  if (kinds.text && language !== '') {
+    options.push(`default_language: ${quoteShellString(language)}`)
+  }
+  if (kinds.wildcard && values.wildcardProjection.trim() !== '') {
+    options.push(`wildcardProjection: ${fieldCode(values.wildcardProjection)}`)
   }
   const args = options.length > 0 ? `${keys}, { ${options.join(', ')} }` : keys
   return `${target}.createIndex(${args})`

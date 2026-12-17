@@ -14,14 +14,15 @@ import { RefreshIcon } from '../results/icons'
 import type { IndexesTab } from '../tabs/types'
 import { CreateIndexDialog } from './CreateIndexDialog'
 import { DropIndexDialog } from './DropIndexDialog'
+import { IndexBuilds } from './IndexBuilds'
 import { IndexError } from './IndexError'
 import { IndexesTable } from './IndexesTable'
 import { refreshTreeIndexes, useIndexes } from './use-indexes'
 
 /**
  * Index management of a collection (features/indexes.md, PROJECT.md §14): the list with
- * options, size and usage; create, drop and hide / unhide while the tab is unlocked.
- * F5 (focus in the tab) reloads the list.
+ * options, size and usage, and the builds in progress; create, drop, hide / unhide and
+ * cancel a build while the tab is unlocked. F5 (focus in the tab) reloads the list.
  */
 export function IndexesTabView({ tab }: { tab: IndexesTab }): React.JSX.Element {
   const { t } = useTranslation('indexes')
@@ -108,6 +109,16 @@ export function IndexesTabView({ tab }: { tab: IndexesTab }): React.JSX.Element 
       </Toolbar>
 
       {actionError && <IndexError error={actionError} />}
+
+      {data && data.builds.length > 0 && (
+        <IndexBuilds
+          builds={data.builds}
+          target={tab}
+          editable={editable}
+          typedConfirmation={connection?.config.appearance.typedConfirmation ?? false}
+          onCancelled={changed}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 flex-col">
         {load.state === 'error' ? (
