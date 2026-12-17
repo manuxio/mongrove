@@ -69,7 +69,9 @@ src/
       database-admin/        # create/rename/drop databases and collections, validation
       bulk/                  # updateMany/deleteMany with a write-free before/after preview
       server-status/         # serverStatus, $currentOp, killOp; profiler level and system.profile
-      schema/                # $sample field paths and types for autocompletion
+      schema/                # $sample field paths and types for autocompletion; schema analysis
+                             # (features/schema-analysis.md): streamed $sample, cancellable
+      stats/                 # database and collection statistics (features/database-statistics.md)
       aggregation/           # pipelines: run, per-stage preview, count, explain, $out/$merge
       library/               # saved queries and pipelines, default queries
       shell/                 # ShellService, worker entry and runtime, read-only guard
@@ -144,6 +146,7 @@ src/
         server-status/       # server status tab (cards, SVG chart, current ops), profiler/ tab
         charts/              # Chart view of query and aggregation tabs (data shaping, ECharts)
         autocomplete/        # field-name completion and unknown-field warnings
+        insights/            # Statistics tabs (stats/) and Schema tab (schema/), shared ECharts chunk
         palette/             # command palette (Ctrl+K)
         library/             # saved queries and pipelines
         aggregation/         # aggregation editor tab

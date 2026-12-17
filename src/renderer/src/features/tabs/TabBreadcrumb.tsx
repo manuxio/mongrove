@@ -55,7 +55,9 @@ export function TabBreadcrumb({ tab }: { tab: Tab }): React.JSX.Element {
                     ? t('serverStatus:breadcrumb')
                     : tab.kind === 'profiler'
                       ? t('serverStatus:profiler.breadcrumb')
-                      : tab.collection}
+                      : tab.kind === 'databaseStats'
+                        ? t('insights:menu.statistics')
+                        : tab.collection}
             </li>
           </>
         )}
