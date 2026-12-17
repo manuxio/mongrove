@@ -82,6 +82,24 @@ export interface SshTunnelOptions {
    * (tests of the tunnel itself only; the connection manager always passes one).
    */
   verifyHostKey?: HostKeyVerifier
+  /**
+   * Most forwarded sockets open at once (default `DEFAULT_MAX_TUNNEL_SOCKETS`): bounds what
+   * another local process could take through the tunnel's port.
+   */
+  maxSockets?: number
+}
+
+/**
+ * Enough for the driver's pool and monitors plus the SmartShell worker's client (through a
+ * tunnel the connection string's own options, such as `maxPoolSize`, are not used).
+ */
+export const DEFAULT_MAX_TUNNEL_SOCKETS = 512
+
+/** True for an IPv4 or IPv6 loopback address (as `socket.remoteAddress` reports it). */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  if (address === undefined) return false
+  const v4 = address.startsWith('::ffff:') ? address.slice(7) : address
+  return /^127(\.\d{1,3}){3}$/.test(v4) || address === '::1'
 }
 
 export interface SshTunnel {
@@ -182,6 +200,12 @@ async function connectConfig(
 /**
  * Opens an SSH connection and a local TCP server on 127.0.0.1 (ephemeral port) that forwards
  * every accepted socket to `target` through the SSH server (`direct-tcpip`).
+ *
+ * The port is reachable by any process of this computer while the tunnel is open (the
+ * MongoDB driver and the SmartShell worker, a separate process, both use it, so the peer
+ * cannot be pinned to this process). Mitigations: loopback only, a bounded number of
+ * sockets, and the tunnel lives exactly as long as its connection (the connection manager
+ * closes it on disconnect, failed connect and after a test). See features/connections-and-querying.md.
  */
 export async function openSshTunnel(options: SshTunnelOptions): Promise<SshTunnel> {
   let hostKeyRejection: SshTunnelError | undefined
@@ -219,6 +243,10 @@ export async function openSshTunnel(options: SshTunnelOptions): Promise<SshTunne
   let closing = false
 
   const server: Server = createServer((socket) => {
+    if (!isLoopbackAddress(socket.remoteAddress)) {
+      socket.destroy()
+      return
+    }
     sockets.add(socket)
     socket.on('close', () => sockets.delete(socket))
     socket.on('error', () => socket.destroy())
@@ -242,6 +270,7 @@ export async function openSshTunnel(options: SshTunnelOptions): Promise<SshTunne
       }
     )
   })
+  server.maxConnections = options.maxSockets ?? DEFAULT_MAX_TUNNEL_SOCKETS
 
   const shutdown = async (): Promise<void> => {
     for (const socket of sockets) socket.destroy()

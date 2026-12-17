@@ -428,6 +428,12 @@ ignored, with a warning in the server log that does not contain the values.
   themselves. The shared client closes 5 minutes after its last user disconnects.
 - **Ownership checks:** cursors and running operations belong to the session that started
   them. Cancel works only on your own operations.
+- **Connection strings:** a saved string keeps only the allowed options
+  (features/connections-and-querying.md, "URI options"): `tlsCAFile` or
+  `tlsCertificateKeyFile` in a string become TLS settings, where only uploads are accepted,
+  so a string cannot make the server read one of its own files; proxies and other options are
+  refused, and the check runs again before every connect. Users who are not admins see the
+  string without user info and with only the allowed options.
 - **Secrets:** they are encrypted with AES-256-GCM, using a key from `MONGROVE_SECRET_KEY`
   (32 bytes, base64). Without the key the server refuses to start. The key comes from a
   Kubernetes Secret or a compose env file.
@@ -710,3 +716,6 @@ These complete the sections above; the renderer relies on them.
 - 2026-12-16 — import/export transfers: `/api/transfers/upload` and `/api/transfers/download/<token>`,
   `MONGROVE_MAX_IMPORT_BYTES`, `importExport:*` and `jobs:*` channel policies (see
   `features/import-export.md`) (@manuxio)
+- 2026-12-17 — security: connection strings cannot carry TLS file paths, secrets,
+  authentication or proxy options (mapped to the settings and the upload rule, or refused);
+  the view of non-admins keeps only allowed options (@manuxio)

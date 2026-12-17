@@ -80,9 +80,13 @@ function splitLine(line: string): { name?: string; uri: string } | null {
 export function parseUriEntry(
   uri: string,
   name?: string
-): { ok: true; entry: ParsedEntry } | { ok: false; code: string } {
+): { ok: true; entry: ParsedEntry } | { ok: false; code: string; detail?: string } {
   const result = parseConnectionUri(uri)
-  if (!result.ok) return { ok: false, code: result.code }
+  if (!result.ok) {
+    return result.detail === undefined
+      ? { ok: false, code: result.code }
+      : { ok: false, code: result.code, detail: result.detail }
+  }
   const config = { ...result.config }
   if (name !== undefined && name !== '') config.name = name.slice(0, 200)
   const secrets: ConnectionSecrets = { ...result.secrets }
@@ -133,7 +137,9 @@ export function parseUriList(text: string): ParsedImport {
     }
     const parsed = parseUriEntry(split.uri, name)
     if (!parsed.ok) {
-      problems.push({ code: parsed.code, line: i + 1 })
+      const problem: ImportProblem = { code: parsed.code, line: i + 1 }
+      if (parsed.detail !== undefined) problem.detail = parsed.detail
+      problems.push(problem)
       return
     }
     if (entries.length >= MAX_IMPORT_CONNECTIONS) {

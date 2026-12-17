@@ -316,7 +316,8 @@
     "keyFileRequired": "Choose a private key file.",
     "timeoutInvalid": "Enter a whole number of milliseconds (0 or more).",
     "x509CertificateRequired": "X.509 needs TLS with a client certificate.",
-    "tokenResourceRequired": "Enter the token resource."
+    "tokenResourceRequired": "Enter the token resource.",
+    "uriUnsupportedOption": "This connection string contains an option Mongrove does not support (for example a proxy or a certificate revocation list). Remove it."
   },
   "test": {
     "running": "Testing…",

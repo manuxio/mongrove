@@ -40,7 +40,9 @@ export class ConnectionStore {
     if (Array.isArray(list)) {
       for (const entry of list) {
         try {
-          const config = validateConnectionConfig(entry)
+          // Connection strings saved before they were limited to STORED_URI_OPTIONS are
+          // converted (TLS and authentication options to the settings, secrets dropped).
+          const config = validateConnectionConfig(entry, { legacyUri: 'load' })
           if (!items.some((c) => c.id === config.id)) items.push(config)
         } catch (error) {
           console.warn(
