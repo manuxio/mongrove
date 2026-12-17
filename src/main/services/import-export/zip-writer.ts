@@ -172,6 +172,9 @@ export class ZipWriter {
         )
     })
     const ended = once(deflate, 'end')
+    // After an abort the entry may never be closed: its failure must not surface as an
+    // unhandled rejection (close() still awaits `ended` and sees it).
+    ended.catch(() => undefined)
 
     return {
       get bytes() {
@@ -278,6 +281,8 @@ export class ZipWriter {
   }
 
   async abort(): Promise<void> {
+    // Stop compressed chunks still queued from being written to the destroyed output.
+    this.error ??= new Error('The zip was aborted')
     await this.output.abort()
   }
 }

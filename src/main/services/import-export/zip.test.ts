@@ -96,6 +96,21 @@ describe('zip writer', () => {
     }
   })
 
+  it('aborts in the middle of an entry without an unhandled rejection', async () => {
+    const path = join(dir, 'aborted.zip')
+    const zip = await ZipWriter.create(path)
+    const entry = await zip.openEntry('big.bin')
+    // Incompressible data keeps compressed chunks queued when the abort comes.
+    const writes = Promise.allSettled(
+      Array.from({ length: 64 }, () => entry.write(randomBytes(64 * 1024)))
+    )
+    await zip.abort()
+    await writes
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(existsSync(path)).toBe(false)
+    await expect(entry.close()).rejects.toThrow()
+  })
+
   it('writes into another sink (Excel workbooks)', async () => {
     const sink = new MemorySink()
     const zip = ZipWriter.into(sink)

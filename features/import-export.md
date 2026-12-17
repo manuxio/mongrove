@@ -344,5 +344,7 @@ cut-cell mark is `…`.
 - 2026-12-16 — Excel (`.xlsx`) export: typed cells, header, sheet split and cell limit
 - 2026-12-16 — Compression choice (none / gzip / zip) for every format, ZIP64 in the zip
   writer, import of a file inside a zip
+- 2026-12-17 — cancelling a zip or Excel export no longer leaves an unhandled stream error behind
+  (compressed chunks still queued were written to the closed file) (@manuxio)
 - 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)
 - 2026-12-17 — the open query tabs of the imported collection reload when the import finishes (@manuxio)
