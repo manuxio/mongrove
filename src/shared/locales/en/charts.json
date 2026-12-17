@@ -1,0 +1,177 @@
+{
+  "tab": "Chart",
+  "palette": {
+    "show": "Show as chart"
+  },
+  "bar": {
+    "refresh": "Refresh",
+    "plotted": "{count, plural, one {# document plotted} other {# documents plotted}}",
+    "skipped": "{count, plural, one {# without a value skipped} other {# without a value skipped}}",
+    "sampled": "sampled",
+    "reading": "Reading…",
+    "stop": "Stop",
+    "resetZoom": "Reset zoom",
+    "table": "Table",
+    "export": "Export",
+    "exportPng": "PNG image",
+    "exportSvg": "SVG image",
+    "exportCsv": "CSV of the chart data",
+    "showSettings": "Show chart settings",
+    "hideSettings": "Hide chart settings"
+  },
+  "settings": {
+    "label": "Chart settings",
+    "data": "Data",
+    "maxDocuments": "Max documents",
+    "maxDocumentsHint": "From 1 to {max}",
+    "sort": "Sort",
+    "sortDefault": "The query's sort",
+    "sortDefaultTime": "X field, newest first",
+    "direction": "Sort direction",
+    "ascending": "Ascending",
+    "descending": "Descending",
+    "chartType": "Chart type",
+    "fields": "Fields",
+    "timeZone": "Time zone",
+    "timeZoneLocal": "Local",
+    "timeZoneUtc": "UTC"
+  },
+  "types": {
+    "timeseries": "Time series",
+    "histogram": "Histogram",
+    "bars": "Bars",
+    "scatter": "Scatter",
+    "heatmap": "Day × hour",
+    "single": "Single value"
+  },
+  "field": {
+    "x": "X (date)",
+    "y": "Y",
+    "xAxis": "X",
+    "yAxis": "Y",
+    "value": "Value",
+    "date": "Date",
+    "cell": "Cell value",
+    "category": "Category",
+    "bucket": "Grouping",
+    "aggregate": "Aggregate",
+    "style": "Style",
+    "splitBy": "Split by",
+    "colorBy": "Color by",
+    "bins": "Bins",
+    "topN": "Show",
+    "sortBy": "Sort by",
+    "orientation": "Orientation",
+    "pick": "Choose or type a field",
+    "count": "Count of documents",
+    "none": "None",
+    "option": "{types} · {count} of {total}",
+    "kindNumber": "Number",
+    "kindOther": "Other"
+  },
+  "bucket": {
+    "none": "None (one point per document)",
+    "auto": "Auto",
+    "minute": "Minute",
+    "hour": "Hour",
+    "day": "Day",
+    "week": "Week",
+    "month": "Month"
+  },
+  "aggregate": {
+    "count": "Count",
+    "sum": "Sum",
+    "avg": "Average",
+    "min": "Minimum",
+    "max": "Maximum",
+    "latest": "Latest"
+  },
+  "style": {
+    "line": "Line",
+    "points": "Points",
+    "linePoints": "Line and points",
+    "area": "Area",
+    "bars": "Bars"
+  },
+  "bins": {
+    "auto": "Auto",
+    "count": "{count, plural, one {# bin} other {# bins}}"
+  },
+  "topN": "Top {count}",
+  "sortBy": {
+    "value": "Value",
+    "label": "Label"
+  },
+  "orientation": {
+    "vertical": "Vertical",
+    "horizontal": "Horizontal"
+  },
+  "states": {
+    "idleTitle": "Run the query to chart its documents",
+    "idleMessage": "The chart reads the documents of the last query run.",
+    "reading": "Reading documents…",
+    "loadingChart": "Drawing the chart…",
+    "stoppedTitle": "Reading stopped",
+    "stoppedMessage": "Press Refresh to read the documents again.",
+    "noDocumentsTitle": "No documents to chart",
+    "noDocumentsMessage": "The query returned no documents.",
+    "nothingTitle": "No values to plot",
+    "nothingMessage": "None of the documents read has a value of the right type in the chosen fields.",
+    "writeTitle": "This pipeline cannot be charted",
+    "writeMessage": "Pipelines that end with $out or $merge write documents instead of returning them."
+  },
+  "missing": {
+    "date": {
+      "title": "No date field to plot",
+      "message": "Choose a field with dates (or ObjectIds, used as their creation time) in the settings."
+    },
+    "number": {
+      "title": "No numeric field to plot",
+      "message": "Choose a field with numbers in the settings."
+    },
+    "category": {
+      "title": "No category field to plot",
+      "message": "Choose a field with strings, booleans, numbers or ObjectIds in the settings."
+    },
+    "numberOrDate": {
+      "title": "No numeric or date field to plot",
+      "message": "Choose a field with numbers or dates in the settings."
+    },
+    "xy": {
+      "title": "Choose two fields to plot",
+      "message": "A scatter needs a numeric or date field for X and for Y."
+    }
+  },
+  "chart": {
+    "label": "{type} chart",
+    "other": "Other",
+    "count": "Count",
+    "documents": "documents",
+    "sampled": "Sampled: not every point is drawn"
+  },
+  "format": {
+    "weekOf": "Week of {date}"
+  },
+  "single": {
+    "count": "Documents",
+    "of": "{aggregate} of {field}",
+    "from": "{count, plural, one {from # document} other {from # documents}}"
+  },
+  "table": {
+    "caption": "Data behind the chart",
+    "x": "X",
+    "series": "Series",
+    "from": "From",
+    "to": "To",
+    "category": "Category",
+    "weekday": "Weekday",
+    "hour": "Hour",
+    "truncated": "Showing the first {shown, number} of {total, number} rows. Export the CSV for all of them."
+  },
+  "document": {
+    "title": "Document",
+    "loading": "Reading the document…",
+    "notFound": "The document is no longer in the collection.",
+    "close": "Close"
+  }
+}

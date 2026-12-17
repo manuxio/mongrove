@@ -84,6 +84,7 @@ import {
   validateBulkUpdateRequest
 } from '../../main/ipc/bulk'
 import { AggregationService } from '../../main/services/aggregation/aggregation-service'
+import { ChartDataService } from '../../main/services/charts/chart-data-service'
 import {
   validateAggregateCountRequest,
   validateAggregateExplainRequest,
@@ -92,6 +93,7 @@ import {
   validateAggregationCancelRequest,
   validateStagePreviewRequest
 } from '../../main/ipc/aggregation'
+import { validateChartCancelRequest, validateChartReadRequest } from '../../main/ipc/charts'
 import { DatabaseAdminService } from '../../main/services/database-admin/database-admin-service'
 import { ExplorerService } from '../../main/services/explorer/explorer-service'
 import { SchemaService } from '../../main/services/schema/schema-service'
@@ -349,6 +351,23 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
           })
       )
       aggregationServices.set(sub, service)
+    }
+    return service
+  }
+  // Chart view: one service per user, so that `charts:cancel` only reaches the user's own
+  // operations. Read access checked by policy (the service refuses $out / $merge).
+  const chartServices = new Map<string, Promise<ChartDataService>>()
+  const charts = (event: InvokeEventLike): Promise<ChartDataService> => {
+    const sub = requireUser(event).user.sub
+    let service = chartServices.get(sub)
+    if (!service) {
+      service = users.get(sub).then(
+        (data) =>
+          new ChartDataService(shared.providerFor(sub), {
+            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs
+          })
+      )
+      chartServices.set(sub, service)
     }
     return service
   }
@@ -756,6 +775,18 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     IPC.aggregation.cancel,
     async ({ operationId }, event) => (await aggregation(event)).cancel(operationId),
     validateAggregationCancelRequest
+  )
+
+  // chart view (read access checked by policy; cancel only the user's own operations)
+  registrar.handle(
+    IPC.charts.read,
+    async (request, event) => (await charts(event)).read(request),
+    validateChartReadRequest
+  )
+  registrar.handle(
+    IPC.charts.cancel,
+    async ({ operationId }, event) => (await charts(event)).cancel(operationId),
+    validateChartCancelRequest
   )
 
   // bulk changes (write access checked by policy; cancel only the user's own operations)

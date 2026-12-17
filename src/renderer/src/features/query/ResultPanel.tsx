@@ -4,6 +4,7 @@ import type { SavedConnection } from '@shared/types/connection'
 import type { QueryTab } from '../tabs/types'
 import { ExportResultButton } from '../import-export/ExportResultButton'
 import type { ExportInit } from '../import-export/export-model'
+import { QueryChart } from '../charts/QueryChart'
 import { ExplainView } from './ExplainView'
 import { QueryCodeView } from './QueryCodeView'
 import { ResultView } from './ResultView'
@@ -14,7 +15,7 @@ const TAB_TRIGGER =
   'inline-flex h-control-sm items-center rounded-control px-3 text-fg-muted hover:text-fg data-[state=active]:bg-hover data-[state=active]:font-medium data-[state=active]:text-fg'
 
 function isResultTab(value: string): value is ResultTab {
-  return value === 'result' || value === 'code' || value === 'explain'
+  return value === 'result' || value === 'chart' || value === 'code' || value === 'explain'
 }
 
 interface ResultPanelProps {
@@ -66,6 +67,9 @@ export function ResultPanel({
           <Tabs.Trigger value="result" className={TAB_TRIGGER}>
             {t('tabs.result')}
           </Tabs.Trigger>
+          <Tabs.Trigger value="chart" className={TAB_TRIGGER}>
+            {t('charts:tab')}
+          </Tabs.Trigger>
           <Tabs.Trigger value="code" className={TAB_TRIGGER}>
             {t('tabs.queryCode')}
           </Tabs.Trigger>
@@ -82,6 +86,9 @@ export function ResultPanel({
       </div>
       <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
         <ResultView controller={controller} tab={tab} connection={connection} readOnly={readOnly} />
+      </Tabs.Content>
+      <Tabs.Content value="chart" className="min-h-0 flex-1 focus-visible:outline-none">
+        <QueryChart tabId={tab.id} controller={controller} />
       </Tabs.Content>
       <Tabs.Content value="code" className="min-h-0 flex-1 focus-visible:outline-none">
         <QueryCodeView target={controller.target} fields={state.fields} />

@@ -1,7 +1,7 @@
 ---
 title: Charts from queries and aggregations
 slug: query-charts
-status: accepted
+status: implemented
 area: results
 authors: ["@manuxio"]
 created: 2026-12-17
@@ -167,3 +167,15 @@ cancel). A rendering smoke test in the Electron driver.
 ## Changelog
 
 - 2026-12-17 — first version (@manuxio)
+- 2026-12-17 — implemented. Details settled during implementation: the chart reads the
+  documents of the last query or pipeline run (an empty state before the first run); the
+  first read of a query reads every field of up to 1,000 documents to discover the fields,
+  later reads project only the fields used (plus `_id`); for a find, the query's projection
+  is replaced by those fields, its skip is kept and its limit caps the chart's; `charts:read`
+  has a companion `charts:cancel`. ECharts draws with the canvas renderer on screen (20,000
+  points stay fluid) and the SVG renderer for the SVG export. Zoom: drag a range on the plot
+  or on the slider below it. Clicking a point opens the document read-only (read again by
+  `_id` in query tabs) rather than the Result view's editor. Weeks start on Monday; *Latest*
+  is the first document in the order read; picking a value field turns *Count* into *Sum*.
+  The Table shows the first 2,000 rows (the CSV has them all). The view takes a
+  `refreshSignal` for auto-refresh (features/auto-refresh.md).

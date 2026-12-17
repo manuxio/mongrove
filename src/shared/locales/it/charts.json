@@ -1,0 +1,177 @@
+{
+  "tab": "Grafico",
+  "palette": {
+    "show": "Mostra come grafico"
+  },
+  "bar": {
+    "refresh": "Aggiorna",
+    "plotted": "{count, plural, one {# documento nel grafico} other {# documenti nel grafico}}",
+    "skipped": "{count, plural, one {# senza valore saltato} other {# senza valore saltati}}",
+    "sampled": "campionato",
+    "reading": "Lettura…",
+    "stop": "Ferma",
+    "resetZoom": "Annulla zoom",
+    "table": "Tabella",
+    "export": "Esporta",
+    "exportPng": "Immagine PNG",
+    "exportSvg": "Immagine SVG",
+    "exportCsv": "CSV dei dati del grafico",
+    "showSettings": "Mostra le impostazioni del grafico",
+    "hideSettings": "Nascondi le impostazioni del grafico"
+  },
+  "settings": {
+    "label": "Impostazioni del grafico",
+    "data": "Dati",
+    "maxDocuments": "Documenti massimi",
+    "maxDocumentsHint": "Da 1 a {max}",
+    "sort": "Ordinamento",
+    "sortDefault": "L'ordinamento della query",
+    "sortDefaultTime": "Campo X, dai più recenti",
+    "direction": "Direzione dell'ordinamento",
+    "ascending": "Crescente",
+    "descending": "Decrescente",
+    "chartType": "Tipo di grafico",
+    "fields": "Campi",
+    "timeZone": "Fuso orario",
+    "timeZoneLocal": "Locale",
+    "timeZoneUtc": "UTC"
+  },
+  "types": {
+    "timeseries": "Serie temporale",
+    "histogram": "Istogramma",
+    "bars": "Barre",
+    "scatter": "Dispersione",
+    "heatmap": "Giorno × ora",
+    "single": "Valore singolo"
+  },
+  "field": {
+    "x": "X (data)",
+    "y": "Y",
+    "xAxis": "X",
+    "yAxis": "Y",
+    "value": "Valore",
+    "date": "Data",
+    "cell": "Valore della cella",
+    "category": "Categoria",
+    "bucket": "Raggruppamento",
+    "aggregate": "Aggregazione",
+    "style": "Stile",
+    "splitBy": "Dividi per",
+    "colorBy": "Colora per",
+    "bins": "Intervalli",
+    "topN": "Mostra",
+    "sortBy": "Ordina per",
+    "orientation": "Orientamento",
+    "pick": "Scegli o scrivi un campo",
+    "count": "Numero di documenti",
+    "none": "Nessuno",
+    "option": "{types} · {count} su {total}",
+    "kindNumber": "Numero",
+    "kindOther": "Altro"
+  },
+  "bucket": {
+    "none": "Nessuno (un punto per documento)",
+    "auto": "Automatico",
+    "minute": "Minuto",
+    "hour": "Ora",
+    "day": "Giorno",
+    "week": "Settimana",
+    "month": "Mese"
+  },
+  "aggregate": {
+    "count": "Conteggio",
+    "sum": "Somma",
+    "avg": "Media",
+    "min": "Minimo",
+    "max": "Massimo",
+    "latest": "Più recente"
+  },
+  "style": {
+    "line": "Linea",
+    "points": "Punti",
+    "linePoints": "Linea e punti",
+    "area": "Area",
+    "bars": "Barre"
+  },
+  "bins": {
+    "auto": "Automatico",
+    "count": "{count, plural, one {# intervallo} other {# intervalli}}"
+  },
+  "topN": "Primi {count}",
+  "sortBy": {
+    "value": "Valore",
+    "label": "Etichetta"
+  },
+  "orientation": {
+    "vertical": "Verticale",
+    "horizontal": "Orizzontale"
+  },
+  "states": {
+    "idleTitle": "Esegui la query per vederne i documenti nel grafico",
+    "idleMessage": "Il grafico legge i documenti dell'ultima query eseguita.",
+    "reading": "Lettura dei documenti…",
+    "loadingChart": "Disegno del grafico…",
+    "stoppedTitle": "Lettura fermata",
+    "stoppedMessage": "Premi Aggiorna per leggere di nuovo i documenti.",
+    "noDocumentsTitle": "Nessun documento da mostrare",
+    "noDocumentsMessage": "La query non ha restituito documenti.",
+    "nothingTitle": "Nessun valore da mostrare",
+    "nothingMessage": "Nessuno dei documenti letti ha un valore del tipo giusto nei campi scelti.",
+    "writeTitle": "Questa pipeline non può diventare un grafico",
+    "writeMessage": "Le pipeline che terminano con $out o $merge scrivono documenti invece di restituirli."
+  },
+  "missing": {
+    "date": {
+      "title": "Nessun campo data da mostrare",
+      "message": "Scegli nelle impostazioni un campo con date (o ObjectId, usati come data di creazione)."
+    },
+    "number": {
+      "title": "Nessun campo numerico da mostrare",
+      "message": "Scegli nelle impostazioni un campo con numeri."
+    },
+    "category": {
+      "title": "Nessun campo categoria da mostrare",
+      "message": "Scegli nelle impostazioni un campo con stringhe, booleani, numeri o ObjectId."
+    },
+    "numberOrDate": {
+      "title": "Nessun campo numerico o data da mostrare",
+      "message": "Scegli nelle impostazioni un campo con numeri o date."
+    },
+    "xy": {
+      "title": "Scegli due campi da mostrare",
+      "message": "Un grafico a dispersione richiede un campo numerico o data per X e per Y."
+    }
+  },
+  "chart": {
+    "label": "Grafico {type}",
+    "other": "Altro",
+    "count": "Conteggio",
+    "documents": "documenti",
+    "sampled": "Campionato: non tutti i punti sono disegnati"
+  },
+  "format": {
+    "weekOf": "Settimana del {date}"
+  },
+  "single": {
+    "count": "Documenti",
+    "of": "{aggregate} di {field}",
+    "from": "{count, plural, one {da # documento} other {da # documenti}}"
+  },
+  "table": {
+    "caption": "Dati del grafico",
+    "x": "X",
+    "series": "Serie",
+    "from": "Da",
+    "to": "A",
+    "category": "Categoria",
+    "weekday": "Giorno",
+    "hour": "Ora",
+    "truncated": "Sono mostrate le prime {shown, number} righe su {total, number}. Esporta il CSV per averle tutte."
+  },
+  "document": {
+    "title": "Documento",
+    "loading": "Lettura del documento…",
+    "notFound": "Il documento non è più nella collezione.",
+    "close": "Chiudi"
+  }
+}

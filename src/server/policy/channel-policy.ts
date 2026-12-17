@@ -145,6 +145,11 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.aggregation.write]: write(byConnectionId),
   [IPC.aggregation.cancel]: 'user',
 
+  // Chart view (features/query-charts.md): the same read access as query:find (the service
+  // refuses $out / $merge); cancel only reaches the user's own operations.
+  [IPC.charts.read]: read(byConnectionId),
+  [IPC.charts.cancel]: 'user',
+
   // Bulk changes (features/bulk-changes.md): the preview, the live count and the backup are
   // part of a write, so they need write access too; cancel and progress only reach the
   // user's own operations (one service per user).

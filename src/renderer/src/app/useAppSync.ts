@@ -5,6 +5,7 @@ import { useConnectionsStore } from '../features/connections/store'
 import { useWorkspaceColor } from '../features/environment/useWorkspaceColor'
 import { startExplorerConnectionSync } from '../features/explorer/store'
 import { useQueryStore } from '../features/query/store'
+import { useChartStore } from '../features/charts/store'
 import { installReconnectOffer, rememberClosingTabs } from '../features/session/reconnect'
 import { startSession } from '../features/session/session'
 import { startTabsConnectionSync, useTabsStore } from '../features/tabs/store'
@@ -34,7 +35,11 @@ export function useAppSync(): void {
       if (state.tabs === previous.tabs) return
       const open = new Set(state.tabs.map((tab) => tab.id))
       for (const tab of previous.tabs) {
-        if (!open.has(tab.id)) useQueryStore.getState().removeTab(tab.id)
+        if (!open.has(tab.id)) {
+          useQueryStore.getState().removeTab(tab.id)
+          // Documents read by the tab's chart (in memory only).
+          useChartStore.getState().removeTab(tab.id)
+        }
       }
     })
     const stopSession = startSession()

@@ -26,8 +26,9 @@ import {
   type TreeUiState,
   type ViewMode
 } from '../query/state'
+import { createChartSettings, normalizeChartSettings, type ChartSettings } from '../charts/settings'
 
-export type ResultTab = 'result' | 'code' | 'explain'
+export type ResultTab = 'result' | 'chart' | 'code' | 'explain'
 export type PreviewSide = 'input' | 'output'
 export type AggregationOperationKind = 'run' | 'count' | 'explain' | 'preview'
 
@@ -112,6 +113,8 @@ export interface AggregationTabState {
   pageSize: number
   viewMode: ViewMode
   resultTab: ResultTab
+  /** Chart view settings (features/query-charts.md), kept with the tab. */
+  chart: ChartSettings
   run: RunState
   count: CountState
   explain: ExplainState
@@ -142,6 +145,7 @@ export function createAggregationTabState(
     pageSize: defaults.pageSize ?? DEFAULT_PAGE_SIZE,
     viewMode: defaults.viewMode ?? 'tree',
     resultTab: 'result',
+    chart: createChartSettings(),
     run: { ...IDLE, request: null, result: null, written: null },
     count: { ...IDLE, stages: null, value: null },
     explain: { ...IDLE, stages: null, result: null },
@@ -479,6 +483,7 @@ export interface AggregationTabSnapshot {
   pageSize: number
   viewMode: ViewMode
   resultTab: ResultTab
+  chart: ChartSettings
 }
 
 const MAX_TEXT_LENGTH = 1_000_000
@@ -495,7 +500,8 @@ export function toAggregationTabSnapshot(state: AggregationTabState): Aggregatio
     previewSide: state.previewSide,
     pageSize: state.pageSize,
     viewMode: state.viewMode,
-    resultTab: state.resultTab
+    resultTab: state.resultTab,
+    chart: state.chart
   }
 }
 
@@ -563,6 +569,12 @@ export function fromAggregationTabSnapshot(value: unknown): AggregationTabState 
     previewSide: oneOf<PreviewSide>(['input', 'output'], value['previewSide'], 'output'),
     pageSize: oneOf(PAGE_SIZES, value['pageSize'], DEFAULT_PAGE_SIZE),
     viewMode: oneOf<ViewMode>(['tree', 'table'], value['viewMode'], base.viewMode),
-    resultTab: oneOf<ResultTab>(['result', 'code', 'explain'], value['resultTab'], 'result')
+    resultTab: oneOf<ResultTab>(
+      ['result', 'chart', 'code', 'explain'],
+      value['resultTab'],
+      'result'
+    ),
+    // Tabs saved before charts have none: the defaults.
+    chart: normalizeChartSettings(value['chart'])
   }
 }

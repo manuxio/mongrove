@@ -211,6 +211,18 @@ describe('snapshots', () => {
     expect(restored.options).toEqual(state.options)
   })
 
+  it('keeps the chart settings, and gives old tabs the default ones', () => {
+    const state = createAggregationTabState()
+    const chart = { ...state.chart, type: 'heatmap' as const, timeZone: 'utc' as const }
+    const snapshot = JSON.parse(
+      JSON.stringify(toAggregationTabSnapshot({ ...state, resultTab: 'chart', chart }))
+    ) as unknown
+    const restored = fromAggregationTabSnapshot(snapshot)
+    expect(restored.chart).toEqual(chart)
+    expect(restored.resultTab).toBe('chart')
+    expect(fromAggregationTabSnapshot({ stages: [] }).chart).toEqual(state.chart)
+  })
+
   it('drops invalid values one by one', () => {
     const restored = fromAggregationTabSnapshot({
       stages: [{ operator: 'nope', body: '{}' }, { operator: '$limit', body: 5 }, 'x'],

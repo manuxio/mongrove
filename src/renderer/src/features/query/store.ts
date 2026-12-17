@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { chartSettingsToJson } from '../charts/settings'
 import { create } from 'zustand'
 import type { JsonValue } from '@shared/bson-serialize'
 import { useSettingsStore } from '../settings/settings-store'
@@ -68,7 +69,7 @@ export function updateQueryTab(
 /** The tab's query state as plain JSON for a session or a dragged tab (no results). */
 export function toSnapshotState(tabId: string): JsonValue {
   const snapshot = toQueryTabSnapshot(getQueryTab(tabId))
-  return { ...snapshot, fields: { ...snapshot.fields } }
+  return { ...snapshot, fields: { ...snapshot.fields }, chart: chartSettingsToJson(snapshot.chart) }
 }
 
 /** Replaces the tab's query state with a (validated) snapshot. Nothing is run. */

@@ -207,6 +207,10 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       write: (request) => invoke(IPC.aggregation.write, request),
       cancel: (operationId) => invoke(IPC.aggregation.cancel, { operationId })
     },
+    charts: {
+      read: (request) => invoke(IPC.charts.read, request),
+      cancel: (operationId) => invoke(IPC.charts.cancel, { operationId })
+    },
     bulk: {
       preview: (request) => invoke(IPC.bulk.preview, request),
       update: (request) => invoke(IPC.bulk.update, request),

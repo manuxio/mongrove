@@ -185,6 +185,7 @@ describe('query tab snapshots', () => {
     }
     const snapshot = JSON.parse(JSON.stringify(toQueryTabSnapshot(state))) as unknown
     expect(Object.keys(snapshot as object).sort()).toEqual([
+      'chart',
       'fields',
       'pageSize',
       'readPreference',
@@ -219,5 +220,17 @@ describe('query tab snapshots', () => {
     expect(restored.viewMode).toBe(defaults.viewMode)
     expect(restored.resultTab).toBe(defaults.resultTab)
     expect(fromQueryTabSnapshot('garbage').fields).toEqual(defaults.fields)
+  })
+
+  it('keeps the chart settings, and gives old tabs the default ones', () => {
+    const state = createQueryTabState()
+    const chart = { ...state.chart, type: 'bars' as const, maxDocuments: 5000 }
+    const snapshot = JSON.parse(
+      JSON.stringify(toQueryTabSnapshot({ ...state, resultTab: 'chart', chart }))
+    ) as unknown
+    const restored = fromQueryTabSnapshot(snapshot)
+    expect(restored.chart).toEqual(chart)
+    expect(restored.resultTab).toBe('chart')
+    expect(fromQueryTabSnapshot({ fields: {} }).chart).toEqual(state.chart)
   })
 })

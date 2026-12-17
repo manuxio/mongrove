@@ -11,6 +11,7 @@
 | UI state | Zustand |
 | Editor | Monaco Editor (`monaco-editor`, bundled ESM API with only the JavaScript tokenizer and the features used; SmartShell only, lazy chunk; editor worker via a Vite `?worker` import) |
 | Tables / trees | TanStack Table + TanStack Virtual |
+| Charts | Apache ECharts (`echarts`), imported modularly (line, bar, scatter, heatmap; canvas renderer on screen, SVG renderer for exports); Chart view only, lazy chunk |
 | Database | official `mongodb` driver (Node) |
 | Shell syntax parsing | `ejson-shell-parser` (mongodb-js) |
 | BSON / EJSON | `bson` |
@@ -139,6 +140,7 @@ src/
         database-admin/      # tree menu items and dialogs for databases/collections
         bulk/                # bulk update/delete dialog
         server-status/       # server status tab (cards, SVG chart, current ops), profiler/ tab
+        charts/              # Chart view of query and aggregation tabs (data shaping, ECharts)
         autocomplete/        # field-name completion and unknown-field warnings
         palette/             # command palette (Ctrl+K)
         library/             # saved queries and pipelines

@@ -10,6 +10,8 @@ import type { BulkService } from '../services/bulk/bulk-service'
 import { registerBulkIpc } from './bulk'
 import type { AggregationService } from '../services/aggregation/aggregation-service'
 import { registerAggregationIpc } from './aggregation'
+import type { ChartDataService } from '../services/charts/chart-data-service'
+import { registerChartsIpc } from './charts'
 import type { ExplorerService } from '../services/explorer/explorer-service'
 import type { QueryService } from '../services/query/query-service'
 import type { SettingsService } from '../services/settings/settings-service'
@@ -58,6 +60,8 @@ export interface IpcDependencies {
   documentService?: DocumentService
   bulkService?: BulkService
   aggregationService?: AggregationService
+  /** Documents of the Chart view (features/query-charts.md). */
+  chartDataService?: ChartDataService
   databaseAdminService?: DatabaseAdminService
   indexService?: IndexService
   /** Server status, current operations and profiler (features/server-status.md). */
@@ -123,6 +127,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
   if (deps.aggregationService) {
     registerAggregationIpc(deps.registrar, deps.aggregationService)
   }
+  if (deps.chartDataService) registerChartsIpc(deps.registrar, deps.chartDataService)
   if (deps.databaseAdminService) {
     registerDatabaseAdminIpc(deps.registrar, deps.databaseAdminService)
   }

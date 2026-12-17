@@ -8,9 +8,10 @@
  */
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import type { ExplainSummary, QueryText } from '@shared/types/query'
+import { createChartSettings, normalizeChartSettings, type ChartSettings } from '../charts/settings'
 
 export type ViewMode = 'tree' | 'table'
-export type ResultTab = 'result' | 'code' | 'explain'
+export type ResultTab = 'result' | 'chart' | 'code' | 'explain'
 export type OperationKind = 'find' | 'count' | 'explain'
 export type OperationStatus = 'idle' | 'running' | 'done' | 'error' | 'cancelled'
 
@@ -104,6 +105,8 @@ export interface QueryTabState {
   pageSize: number
   viewMode: ViewMode
   resultTab: ResultTab
+  /** Chart view settings (features/query-charts.md), kept with the tab. */
+  chart: ChartSettings
   find: FindState
   count: CountState
   explain: ExplainState
@@ -134,6 +137,7 @@ export function createQueryTabState(defaults: QueryTabDefaults = {}): QueryTabSt
     pageSize: defaults.pageSize ?? DEFAULT_PAGE_SIZE,
     viewMode: defaults.viewMode ?? 'tree',
     resultTab: 'result',
+    chart: createChartSettings(),
     find: { ...IDLE, request: null, result: null },
     count: { ...IDLE, query: null, value: null, durationMs: null },
     explain: { ...IDLE, query: null, result: null },
@@ -309,10 +313,11 @@ export interface QueryTabSnapshot {
   pageSize: number
   viewMode: ViewMode
   resultTab: ResultTab
+  chart: ChartSettings
 }
 
 const VIEW_MODES: readonly ViewMode[] = ['tree', 'table']
-const RESULT_TABS: readonly ResultTab[] = ['result', 'code', 'explain']
+const RESULT_TABS: readonly ResultTab[] = ['result', 'chart', 'code', 'explain']
 /** Upper bound for a restored text field (a snapshot comes from disk or another window). */
 const MAX_FIELD_LENGTH = 1_000_000
 
@@ -323,7 +328,8 @@ export function toQueryTabSnapshot(state: QueryTabState): QueryTabSnapshot {
     timeoutMs: state.timeoutMs,
     pageSize: state.pageSize,
     viewMode: state.viewMode,
-    resultTab: state.resultTab
+    resultTab: state.resultTab,
+    chart: state.chart
   }
 }
 
@@ -361,6 +367,8 @@ export function fromQueryTabSnapshot(value: unknown): QueryTabState {
     timeoutMs: textField(value['timeoutMs']),
     pageSize: PAGE_SIZES.find((size) => size === pageSize) ?? DEFAULT_PAGE_SIZE,
     viewMode: oneOf(VIEW_MODES, value['viewMode'], base.viewMode),
-    resultTab: oneOf(RESULT_TABS, value['resultTab'], base.resultTab)
+    resultTab: oneOf(RESULT_TABS, value['resultTab'], base.resultTab),
+    // Tabs saved before charts have none: the defaults.
+    chart: normalizeChartSettings(value['chart'])
   }
 }
