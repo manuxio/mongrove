@@ -1,4 +1,5 @@
 import type { EjsonPayload } from '../bson-serialize'
+import type { ExplainVerbosity } from './explain'
 import type { CollectionRef } from './explorer'
 import type { ExplainResponse, QueryOptions } from './query'
 
@@ -86,7 +87,10 @@ export interface AggregateCountResponse {
 }
 
 /** explain("executionStats") of the pipeline. `$out` / `$merge` are refused. */
-export type AggregateExplainRequest = AggregationRequestBase
+export interface AggregateExplainRequest extends AggregationRequestBase {
+  /** Default `executionStats`; `allPlansExecution` adds trial stats of rejected plans. */
+  verbosity?: ExplainVerbosity
+}
 
 export type AggregateExplainResponse = ExplainResponse
 

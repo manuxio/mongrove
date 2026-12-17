@@ -27,6 +27,7 @@ import {
   type AggregationTabState
 } from './state'
 import { getAggregationTab, updateAggregationTab } from './store'
+import { explainVerbosity } from '../explain/display'
 
 interface RequestOptions {
   readPreference?: ReadPreferenceMode
@@ -201,12 +202,17 @@ export async function runExplain(
     const response = await window.api.aggregation.explain({
       ...target,
       ...requestOptions(getAggregationTab(tabId)),
+      verbosity: explainVerbosity(getAggregationTab(tabId).explainDisplay),
       operationId,
       stages
     })
     const raw = fromIpc<unknown>(response.raw)
     updateAggregationTab(tabId, (state) =>
-      completeExplain(state, operationId, { summary: response.summary, raw })
+      completeExplain(state, operationId, {
+        summary: response.summary,
+        plan: response.plan,
+        raw
+      })
     )
   } catch (error) {
     updateAggregationTab(tabId, (state) =>

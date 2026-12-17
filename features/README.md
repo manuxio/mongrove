@@ -86,4 +86,5 @@ Maintainers update `status` and `since` when they merge and release.
 | [Document totals counted only on request](manual-count.md) | implemented | query |
 | [Database and collection statistics](database-statistics.md) | implemented | explorer |
 | [Schema analysis](schema-analysis.md) | implemented | explorer |
+| [Visual explain](visual-explain.md) | implemented | query |
 | [SSH host key verification](ssh-host-keys.md) | implemented | connections |
