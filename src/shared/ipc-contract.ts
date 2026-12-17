@@ -38,6 +38,13 @@ import type {
 import type { CollectionRef, DatabaseContents, DatabaseInfo, IndexInfo } from './types/explorer'
 import type { SchemaSample, SchemaSampleRequest } from './types/schema-sample'
 import type {
+  SchemaAnalysis,
+  SchemaAnalysisProgress,
+  SchemaAnalysisRequest,
+  SchemaOperationRequest
+} from './types/schema-analysis'
+import type { CollectionStats, DatabaseStats } from './types/stats'
+import type {
   CancelRequest,
   CountRequest,
   CountResponse,
@@ -342,7 +349,17 @@ export const IPC = {
   },
   /** Field names sampled from a collection (autocompletion in the query fields). */
   schema: {
-    sample: 'schema:sample'
+    sample: 'schema:sample',
+    /** Schema analysis of a sample (features/schema-analysis.md). */
+    analyze: 'schema:analyze',
+    /** Documents read so far by a running analysis (polled). */
+    analysisProgress: 'schema:analysisProgress',
+    cancelAnalysis: 'schema:cancelAnalysis'
+  },
+  /** Database and collection statistics (features/database-statistics.md). */
+  stats: {
+    database: 'stats:database',
+    collection: 'stats:collection'
   },
   windows: {
     /** This window's id (BrowserWindow id). */
@@ -705,6 +722,18 @@ export interface InvokeContract {
   [IPC.explorer.estimatedCount]: { request: CollectionRef; response: number | null }
   /** `$sample` of the collection: field paths, BSON type names and counts, never values. */
   [IPC.schema.sample]: { request: SchemaSampleRequest; response: SchemaSample }
+  /** `$sample` (after the optional filter) summarised per field path; cancellable. */
+  [IPC.schema.analyze]: { request: SchemaAnalysisRequest; response: SchemaAnalysis }
+  [IPC.schema.analysisProgress]: {
+    request: SchemaOperationRequest
+    response: SchemaAnalysisProgress | null
+  }
+  /** Stops a running analysis; resolves even if it already finished. */
+  [IPC.schema.cancelAnalysis]: { request: SchemaOperationRequest; response: void }
+  /** `dbStats` and `$collStats` of every collection (metadata only, no scans). */
+  [IPC.stats.database]: { request: DatabaseRef; response: DatabaseStats }
+  /** `$collStats`, `listCollections` options and `listIndexes` of one collection. */
+  [IPC.stats.collection]: { request: CollectionRef; response: CollectionStats }
 
   [IPC.windows.current]: { request: void; response: { windowId: number } }
   [IPC.windows.open]: { request: OpenWindowRequest; response: void }
@@ -1019,6 +1048,13 @@ export interface MongroveApi {
   }
   schema: {
     sample(request: SchemaSampleRequest): Promise<SchemaSample>
+    analyze(request: SchemaAnalysisRequest): Promise<SchemaAnalysis>
+    analysisProgress(operationId: string): Promise<SchemaAnalysisProgress | null>
+    cancelAnalysis(operationId: string): Promise<void>
+  }
+  stats: {
+    database(ref: DatabaseRef): Promise<DatabaseStats>
+    collection(ref: CollectionRef): Promise<CollectionStats>
   }
   windows: {
     current(): Promise<{ windowId: number }>

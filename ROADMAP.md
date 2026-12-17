@@ -126,3 +126,7 @@ See `features/server-mode.md`.
 - [x] Release workflow: tag → build on the three systems → GitHub Release
 - [x] Update check: notify when a new version exists and help download it, no automatic install (see features/update-check.md)
 - [x] Icon (a stylised mangrove, without MongoDB's leaf to avoid trademark issues), logo, splash screen and About credits (see features/branding.md)
+
+## Phase 7 — Insights
+- [x] Database and collection statistics tabs, read only on open or Refresh (see features/database-statistics.md)
+- [x] Schema analysis on a sample, cancellable, with histograms and JSON export (see features/schema-analysis.md)

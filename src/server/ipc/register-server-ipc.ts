@@ -99,7 +99,13 @@ import { validateChartCancelRequest, validateChartReadRequest } from '../../main
 import { DatabaseAdminService } from '../../main/services/database-admin/database-admin-service'
 import { ExplorerService } from '../../main/services/explorer/explorer-service'
 import { SchemaService } from '../../main/services/schema/schema-service'
-import { validateSchemaSampleRequest } from '../../main/ipc/schema'
+import {
+  validateSchemaAnalysisRequest,
+  validateSchemaOperationRequest,
+  validateSchemaSampleRequest
+} from '../../main/ipc/schema'
+import { SchemaAnalysisService } from '../../main/services/schema/schema-analysis-service'
+import { StatsService } from '../../main/services/stats/stats-service'
 import type { QueryService } from '../../main/services/query/query-service'
 import type { ShellService } from '../../main/services/shell/shell-service'
 import { registerShellIpc } from '../../main/ipc/shell'
@@ -378,6 +384,23 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
           })
       )
       chartServices.set(sub, service)
+    }
+    return service
+  }
+  // Schema analysis: one service per user, so that progress and cancel only reach the user's
+  // own analyses. Read access checked by policy.
+  const analysisServices = new Map<string, Promise<SchemaAnalysisService>>()
+  const schemaAnalysis = (event: InvokeEventLike): Promise<SchemaAnalysisService> => {
+    const sub = requireUser(event).user.sub
+    let service = analysisServices.get(sub)
+    if (!service) {
+      service = users.get(sub).then(
+        (data) =>
+          new SchemaAnalysisService(shared.providerFor(sub), {
+            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs
+          })
+      )
+      analysisServices.set(sub, service)
     }
     return service
   }
@@ -800,6 +823,34 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     validateAggregationCancelRequest
   )
 
+  // schema analysis (read access checked by policy; progress / cancel: own operations only)
+  registrar.handle(
+    IPC.schema.analyze,
+    async (request, event) => (await schemaAnalysis(event)).analyze(request),
+    validateSchemaAnalysisRequest
+  )
+  registrar.handle(
+    IPC.schema.analysisProgress,
+    async ({ operationId }, event) => (await schemaAnalysis(event)).progress(operationId),
+    validateSchemaOperationRequest
+  )
+  registrar.handle(
+    IPC.schema.cancelAnalysis,
+    async ({ operationId }, event) => (await schemaAnalysis(event)).cancel(operationId),
+    validateSchemaOperationRequest
+  )
+  // database and collection statistics (read access checked by policy)
+  registrar.handle(
+    IPC.stats.database,
+    (ref, event) => new StatsService(shared.providerFor(requireUser(event).user.sub)).database(ref),
+    validateDatabaseRef
+  )
+  registrar.handle(
+    IPC.stats.collection,
+    (ref, event) =>
+      new StatsService(shared.providerFor(requireUser(event).user.sub)).collection(ref),
+    validateCollectionRef
+  )
   // chart view (read access checked by policy; cancel only the user's own operations)
   registrar.handle(
     IPC.charts.read,

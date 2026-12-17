@@ -100,6 +100,14 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.explorer.estimatedCount]: read(byConnectionId),
   // Read-only $sample; returns field paths and type names only.
   [IPC.schema.sample]: read(byConnectionId),
+  // Schema analysis and statistics (features/schema-analysis.md,
+  // features/database-statistics.md): read access; progress and cancel only reach the user's
+  // own operations (one service per user).
+  [IPC.schema.analyze]: read(byConnectionId),
+  [IPC.schema.analysisProgress]: 'user',
+  [IPC.schema.cancelAnalysis]: 'user',
+  [IPC.stats.database]: read(byConnectionId),
+  [IPC.stats.collection]: read(byConnectionId),
 
   [IPC.windows.current]: 'user',
   [IPC.windows.open]: 'user',
