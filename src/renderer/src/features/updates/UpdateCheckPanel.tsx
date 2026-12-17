@@ -57,6 +57,8 @@ export function UpdateCheckPanel({ className }: { className?: string }): React.J
   }
   const release = status?.release ?? null
   const checking = status?.state === 'checking'
+  // An administrator turned the check off for the machine: nothing can be checked.
+  const locked = status?.disabledByPolicy === true
 
   return (
     <section
@@ -67,14 +69,18 @@ export function UpdateCheckPanel({ className }: { className?: string }): React.J
         <h4 id={headingId} className="m-0 text-ui-sm font-semibold text-fg-muted">
           {t('check.title')}
         </h4>
-        <Button size="sm" onClick={() => void check()} disabled={checking || status === null}>
+        <Button
+          size="sm"
+          onClick={() => void check()}
+          disabled={checking || status === null || locked}
+        >
           {t('check.button')}
         </Button>
       </div>
       {status && (
         <div className="flex flex-col gap-0.5">
-          <InlineStatus tone={tone(status)} role="status">
-            {message(status)}
+          <InlineStatus tone={locked ? 'neutral' : tone(status)} role="status">
+            {locked ? t('check.disabledByPolicy') : message(status)}
           </InlineStatus>
           {release && (
             <div className="flex flex-wrap items-center gap-x-3 pl-5">
@@ -91,7 +97,7 @@ export function UpdateCheckPanel({ className }: { className?: string }): React.J
               </a>
             </div>
           )}
-          {status.lastCheckAt !== null && status.state !== 'checking' && (
+          {status.lastCheckAt !== null && status.state !== 'checking' && !locked && (
             <span className="pl-5 text-ui-sm text-fg-muted">
               {t('check.lastChecked', {
                 when: formatDateTime(new Date(status.lastCheckAt), {
@@ -106,10 +112,11 @@ export function UpdateCheckPanel({ className }: { className?: string }): React.J
       {automatic !== undefined && (
         <div className="mt-1 border-t border-border pt-3">
           <Switch
-            checked={automatic}
+            checked={automatic && !locked}
+            disabled={locked}
             onCheckedChange={(checked) => update({ updates: { checkAutomatically: checked } })}
             label={t('check.automatic')}
-            description={t('check.automaticHint')}
+            description={locked ? t('check.lockedHint') : t('check.automaticHint')}
           />
         </div>
       )}

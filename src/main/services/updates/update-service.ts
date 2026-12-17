@@ -46,6 +46,11 @@ export interface UpdateServiceDeps {
     get(): UpdateSettings
     set(patch: Partial<UpdateSettings>): Promise<unknown>
   }
+  /**
+   * The administrator's machine-wide switch (`update-policy.ts`), resolved once: true = no
+   * check ever runs. Checks wait for it; absent = allowed.
+   */
+  disabledByPolicy?: boolean | Promise<boolean>
   /** Called whenever the status changes. */
   onChange?: (status: UpdateStatus) => void
   now?: () => number
@@ -56,7 +61,8 @@ export interface UpdateServiceDeps {
  * Asks GitHub Releases whether a newer stable version exists (features/update-check.md).
  * It only reports: nothing is downloaded or run. Automatic checks happen at most once a day
  * and only while "Check for updates automatically" is on; `check()` (the Settings button)
- * always runs. Failures become the `failed` state, never exceptions.
+ * always runs, unless an administrator disabled the check for the machine (then nothing
+ * runs). Failures become the `failed` state, never exceptions.
  */
 export class UpdateService {
   private state: UpdateState = 'idle'
@@ -65,9 +71,26 @@ export class UpdateService {
   private inFlight: Promise<UpdateStatus> | null = null
   private timer: ReturnType<typeof setInterval> | null = null
   private readonly now: () => number
+  private disabledByPolicy = false
+  /** Pending while the policy is read (null when it was given as a plain value). */
+  private policyKnown: Promise<void> | null = null
 
   constructor(private readonly deps: UpdateServiceDeps) {
     this.now = deps.now ?? Date.now
+    const policy = deps.disabledByPolicy ?? false
+    if (typeof policy === 'boolean') {
+      this.disabledByPolicy = policy
+    } else {
+      this.policyKnown = policy.then(
+        (disabled) => {
+          if (!disabled) return
+          this.disabledByPolicy = true
+          this.emit()
+        },
+        // A policy that cannot be read is "not set".
+        () => undefined
+      )
+    }
   }
 
   status(): UpdateStatus {
@@ -78,12 +101,14 @@ export class UpdateService {
       lastCheckAt: settings.lastCheckAt,
       release: this.release,
       skipped: this.release !== null && settings.skippedVersion === this.release.version,
-      failure: this.failure
+      failure: this.failure,
+      disabledByPolicy: this.disabledByPolicy
     }
   }
 
   /** Whether an automatic check should run now (setting on, last check a day ago or more). */
   isDue(): boolean {
+    if (this.disabledByPolicy) return false
     const { checkAutomatically, lastCheckAt } = this.deps.settings.get()
     if (!checkAutomatically) return false
     if (lastCheckAt === null) return true
@@ -94,6 +119,7 @@ export class UpdateService {
 
   /** The automatic check: runs only when due. */
   async checkIfDue(): Promise<UpdateStatus> {
+    if (this.policyKnown) await this.policyKnown
     if (!this.isDue()) return this.status()
     return this.check()
   }
@@ -129,6 +155,8 @@ export class UpdateService {
   }
 
   private async runCheck(): Promise<UpdateStatus> {
+    if (this.policyKnown) await this.policyKnown
+    if (this.disabledByPolicy) return this.status()
     this.state = 'checking'
     this.failure = null
     this.emit()

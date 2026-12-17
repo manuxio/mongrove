@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, net, webContents } from 'electron'
+import { readUpdatePolicy, systemUpdatePolicyDeps } from '../services/updates/update-policy'
 import { UpdateService } from '../services/updates/update-service'
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { ShellOutputEvent } from '@shared/types/shell'
@@ -126,6 +127,8 @@ function createDesktopUpdates(settingsService: SettingsService): {
       get: () => settingsService.get().updates,
       set: (patch) => settingsService.set({ updates: patch })
     },
+    // Read once: environment variable, Windows policy registry value, policy.json.
+    disabledByPolicy: readUpdatePolicy(systemUpdatePolicyDeps()).then((policy) => policy.disabled),
     onChange: (status) => broadcastToAllWindows(IPC_EVENTS.updates.changed, status)
   })
   let previous = settingsService.get().updates

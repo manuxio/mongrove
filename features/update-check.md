@@ -39,6 +39,25 @@ decide when a new version is rolled out. Users still need to know that a new ver
 - States: checking, up to date, new version available, check failed (offline, proxy) with a
   short message; a failure is never shown as an error dialog.
 
+### Administrators
+
+An administrator can turn the update check off for every user of a machine. Any one of
+these disables it:
+
+| Source | Value |
+|---|---|
+| Environment variable | `MONGROVE_DISABLE_UPDATE_CHECK` = `1` (also `true`, `yes`, `on`) |
+| Windows policy registry value | `HKLM\Software\Policies\Mongrove`, `DisableUpdateCheck` (DWORD), non-zero (e.g. deployed by Group Policy Preferences) |
+| `policy.json` in the system configuration folder | `{ "disableUpdateCheck": true }` in `%ProgramData%\Mongrove\` (Windows), `/Library/Application Support/Mongrove/` (macOS), `/etc/mongrove/` (Linux) |
+
+- When disabled, Mongrove never contacts GitHub: no automatic check and no manual check.
+- Settings › About shows the status "Disabled by your administrator: Mongrove does not check
+  for updates on this computer", the **Check for updates** button disabled, and *Check for
+  updates automatically* switched off and locked with the hint "Disabled by your
+  administrator". The user's own setting is kept and applies again if the policy is removed.
+- The sources are read once at startup (a change needs a restart). A source that cannot be
+  read (no permission, invalid JSON, `reg.exe` failing) counts as "not set".
+
 ## Behaviour details
 
 - Only stable releases are offered; pre-releases only if the user opts in (later).
@@ -77,7 +96,10 @@ published (not translated).
 
 - Nothing is downloaded or executed by Mongrove; the user downloads the installer with the
   browser and installs it as usual (or the administrator deploys it).
-- Network access for updates can be disabled entirely.
+- Network access for updates can be disabled entirely, by the user or machine-wide by an
+  administrator.
+- The registry is read with the system's `reg.exe` by absolute path
+  (`%SystemRoot%\System32\reg.exe`, with a 5-second timeout), never a `reg` found in `PATH`.
 
 ## Data and compatibility
 
@@ -85,8 +107,7 @@ published (not translated).
   `updates` group of `settings.json` (`checkAutomatically`, default `true`;
   `skippedVersion`, a semantic version or `null`; `lastCheckAt`, epoch milliseconds or
   `null`). Files written by older versions load with the defaults.
-- Administrators may want to disable the check for all users: a machine-wide policy (for
-  example a registry value on Windows or a file next to the executable) is an open question.
+- Machine-wide policy (read only, never written by Mongrove): see "Administrators".
 
 ## Implementation notes
 
@@ -101,6 +122,10 @@ As built:
   settings injected): `status()`, `check()` (concurrent calls share one request),
   `checkIfDue()`, `skip(version)`, `start()` / `stop()` for the hourly timer.
   `asset-choice.ts`: the installer per platform and architecture.
+- `src/main/services/updates/update-policy.ts`: `readUpdatePolicy` (environment, registry,
+  `policy.json`; sources injected for tests). `UpdateService` takes the result as
+  `disabledByPolicy` (a promise: checks wait for it) and reports it in
+  `UpdateStatus.disabledByPolicy`.
 - `src/main/ipc/updates.ts`: `updates:status`, `updates:check`, `updates:skip`; the
   `updates:changed` event goes to every window. Wired in `src/main/ipc/index.ts` with
   `net.fetch`.
@@ -118,7 +143,9 @@ once-a-day throttling, offline handling (mocked fetch).
 
 As built: `src/shared/semver.test.ts`, `src/main/services/updates/asset-choice.test.ts`
 (also checks the artifact name patterns in `electron-builder.yml`),
-`src/main/services/updates/update-service.test.ts` (request headers, 404, drafts and
+`src/main/services/updates/update-policy.test.ts` (each source, `reg query` output,
+`policy.json` parsing, folders), `src/main/services/updates/update-service.test.ts`
+(administrator policy, request headers, 404, drafts and
 pre-releases, offline and unexpected answers, skip rule, throttling and timer, URL checks),
 `src/main/services/settings/settings-updates.test.ts` (the `updates` settings group) and
 the channel policy test (`src/server/policy/channel-policy.test.ts`). Manual: packaged
@@ -130,10 +157,6 @@ screenshots.
 - **electron-updater with automatic install**: convenient for home users, but conflicts with
   managed corporate environments (GPO, software whitelisting, per-machine installs). Rejected.
 
-## Open questions
-
-- A machine-wide setting to disable the check (registry / config file), for administrators.
-
 ## Changelog
 
 - 2026-12-15 — first version: notify and help download, no automatic install (@mongrove-maintainers)
@@ -141,3 +164,6 @@ screenshots.
   status bar notice (What's new, Download, Skip this version), Settings › About button and
   automatic switch, `updates` settings group, denied in server mode. The machine-wide
   administrator policy stays an open question (@mongrove-maintainers)
+- 2026-12-17 — machine-wide switch for administrators: `MONGROVE_DISABLE_UPDATE_CHECK`,
+  the Windows policy value `HKLM\Software\Policies\Mongrove\DisableUpdateCheck` and
+  `policy.json`; Settings shows the switch locked (@manuxio)
