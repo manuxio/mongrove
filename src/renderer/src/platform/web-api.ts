@@ -175,6 +175,9 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
         return Promise.resolve()
       },
       tabMoved: (request) => invoke(IPC.windows.tabMoved, request),
+      // The browser draws its own title bar and has no application menu.
+      setTitleBarColors: () => Promise.resolve(),
+      showAppMenu: () => Promise.resolve(),
       onTabRemoved: (callback) => subscribe(IPC_EVENTS.tabs.removed, callback)
     },
     session: {

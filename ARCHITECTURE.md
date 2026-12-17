@@ -56,7 +56,8 @@ src/
     index.ts                 # window bootstrap, security
     i18n/                    # main-process i18n and app menu
     ipc/                     # one file per domain, registers the handlers
-    windows/                 # WindowManager, single instance, window placement, start-up splash
+    windows/                 # WindowManager, single instance, window placement, start-up splash,
+                             # title bar (hidden native title bar, caption-button overlay)
     services/
       connections/           # ConnectionManager, connection store, client options, SSH tunnel,
                              # known SSH host keys (known-hosts.json)

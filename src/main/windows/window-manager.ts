@@ -1,7 +1,9 @@
 import { join } from 'node:path'
-import { BrowserWindow, dialog, screen, shell } from 'electron'
+import { BrowserWindow, Menu, dialog, nativeTheme, screen, shell } from 'electron'
 import type { EventChannel, EventPayload } from '@shared/ipc-contract'
 import type { TabSnapshot, WindowBounds, WindowSession } from '@shared/types/session'
+import type { Settings } from '@shared/types/settings'
+import type { AppMenuPopupRequest, TitleBarColorsRequest } from '@shared/types/window-chrome'
 import { mainT } from '../i18n'
 import type { SessionService } from '../services/session/session-service'
 import { tabIdOf } from '../services/session/session-validation'
@@ -15,6 +17,7 @@ import {
   restoredBounds,
   type Rect
 } from './bounds'
+import { titleBarOverlay, titleBarWindowOptions, usesTitleBarOverlay } from './title-bar'
 import { keepClosedWindowInSession, shouldRestoreSavedWindows } from './window-rules'
 
 export interface WindowManagerOptions {
@@ -25,6 +28,11 @@ export interface WindowManagerOptions {
   /** Dev server URL, only in development. */
   devServerUrl?: string | undefined
   sessions: SessionService
+  /**
+   * The saved appearance, so a new window's title bar starts in the theme's colours and the
+   * TopBar's height (features/frameless-window.md) before the renderer reports them.
+   */
+  appearance?: () => Pick<Settings, 'theme' | 'uiScale'>
 }
 
 export interface OpenWindowOptions {
@@ -89,6 +97,22 @@ export class WindowManager {
     return this.open({})
   }
 
+  /** Recolours a window's caption-button overlay (Windows and Linux only). */
+  setTitleBarColors(windowId: number, colors: TitleBarColorsRequest): void {
+    const win = this.windows.get(windowId)
+    if (!win || win.isDestroyed() || !usesTitleBarOverlay(process.platform)) return
+    win.setTitleBarOverlay(titleBarOverlay(colors, win.webContents.getZoomFactor()))
+  }
+
+  /** Pops up the application menu under the TopBar's menu button (point in CSS pixels). */
+  showAppMenu(windowId: number, point: AppMenuPopupRequest): void {
+    const win = this.windows.get(windowId)
+    const menu = Menu.getApplicationMenu()
+    if (!win || win.isDestroyed() || !menu) return
+    const zoom = win.webContents.getZoomFactor()
+    menu.popup({ window: win, x: Math.round(point.x * zoom), y: Math.round(point.y * zoom) })
+  }
+
   /** Opens one window. */
   open(request: OpenWindowOptions): BrowserWindow {
     const rect = this.placementFor(request)
@@ -103,6 +127,8 @@ export class WindowManager {
       minWidth: MIN_WINDOW_SIZE.width,
       minHeight: MIN_WINDOW_SIZE.height,
       show: false,
+      // The TopBar is the title bar: the native one is hidden (features/frameless-window.md).
+      ...this.titleBarOptions(),
       webPreferences: {
         preload: this.options.preloadPath,
         contextIsolation: true,
@@ -171,6 +197,14 @@ export class WindowManager {
       void win.loadFile(join(this.options.rendererDir, 'index.html'))
     }
     return win
+  }
+
+  private titleBarOptions(): ReturnType<typeof titleBarWindowOptions> {
+    const appearance = this.options.appearance?.() ?? { theme: 'system', uiScale: 'default' }
+    const dark =
+      appearance.theme === 'dark' ||
+      (appearance.theme === 'system' && nativeTheme.shouldUseDarkColors)
+    return titleBarWindowOptions(process.platform, dark ? 'dark' : 'light', appearance.uiScale)
   }
 
   private placementFor(request: OpenWindowOptions): Rect {

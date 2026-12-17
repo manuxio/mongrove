@@ -127,6 +127,8 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.windows.current]: undefined,
   [IPC.windows.open]: {},
   [IPC.windows.tabMoved]: { sourceWindowId: 1, tabId: 't1' },
+  [IPC.windows.setTitleBarColors]: { color: '#ffffff', symbolColor: '#000000', height: 47 },
+  [IPC.windows.showAppMenu]: { x: 8, y: 40 },
   [IPC.session.load]: undefined,
   [IPC.session.save]: { tabs, activeTabId: 't1', connectionIds: [] },
   [IPC.session.recentTabs]: { connectionId: CONNECTION_ID },
@@ -794,6 +796,14 @@ describe('gridfs channels', () => {
 
   it('denies the desktop-only native-dialog transfers', () => {
     for (const channel of [IPC.gridfs.download, IPC.gridfs.upload, IPC.gridfs.cancelTransfer]) {
+      expect(CHANNEL_POLICY[channel], channel).toBe('denied')
+    }
+  })
+})
+
+describe('desktop window chrome channels', () => {
+  it('denies the title bar colours and the application menu (the browser has its own)', () => {
+    for (const channel of [IPC.windows.setTitleBarColors, IPC.windows.showAppMenu]) {
       expect(CHANNEL_POLICY[channel], channel).toBe('denied')
     }
   })
