@@ -3,7 +3,7 @@
  * in batches with the chosen mode (features/import-export.md, "Import").
  */
 import { createReadStream } from 'node:fs'
-import { open, readFile, stat } from 'node:fs/promises'
+import { open } from 'node:fs/promises'
 import { pipeline, Transform, type Readable } from 'node:stream'
 import { createGunzip, gunzipSync } from 'node:zlib'
 import { BSON, EJSON, type Document } from 'bson'
@@ -136,9 +136,15 @@ export function indexesOfMetadata(raw: Buffer): Document[] {
 
 /** Reads a (possibly gzipped) metadata file and returns its index descriptions. */
 export async function readIndexMetadata(path: string): Promise<Document[]> {
-  // Checked before reading: a huge file never reaches the memory.
-  if ((await stat(path)).size > MAX_METADATA_BYTES) throw new Error('Metadata file too large')
-  return indexesOfMetadata(await readFile(path))
+  // Size checked on the open handle before reading: a huge file never reaches the memory,
+  // and the file that is read is the one that was checked.
+  const handle = await open(path, 'r')
+  try {
+    if ((await handle.stat()).size > MAX_METADATA_BYTES) throw new Error('Metadata file too large')
+    return indexesOfMetadata(await handle.readFile())
+  } finally {
+    await handle.close()
+  }
 }
 
 export interface ImportJobInput {
