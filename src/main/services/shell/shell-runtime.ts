@@ -29,6 +29,7 @@ import {
   guardServiceProvider,
   type GuardState
 } from './read-only-guard'
+import { applyAuthCallbacks } from '../connections/auth-callbacks'
 import type { WorkerInit } from './worker-protocol'
 import { fieldCompletions, fieldContext, fieldPaths, isInternalCompletion } from './completion'
 
@@ -152,6 +153,7 @@ export class ShellRuntime {
       productName: 'Mongrove',
       productDocsLink: 'https://github.com/manuxio/mongrove'
     } as MongoClientOptions & { productName: string; productDocsLink: string }
+    applyAuthCallbacks(options, init.auth)
     const provider = await NodeDriverServiceProvider.connect(init.uri, options, {}, bus)
     const holder = { guard: init.guard }
     const state = new ShellInstanceState(

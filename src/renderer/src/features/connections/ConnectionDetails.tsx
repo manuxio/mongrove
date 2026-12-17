@@ -17,6 +17,34 @@ function useAddressRow(config: ConnectionConfig): { label: string; value: string
   return { label: t('details.host'), value: connectionLabelParts(config).address }
 }
 
+/** "Mechanism · user · detail" for the details row (features/auth-mechanisms.md). */
+function useAuthSummary(config: ConnectionConfig): string {
+  const { t } = useTranslation('connections')
+  const { auth } = config
+  if (auth.mechanism === 'none') return t('details.noAuth')
+  const mechanism = t(`auth.mechanisms.${auth.mechanism}`)
+  let detail: string | undefined
+  if (auth.mechanism === 'MONGODB-AWS') {
+    detail =
+      auth.aws?.source === 'accessKey'
+        ? t('details.awsSources.accessKey', { key: auth.username ?? '' })
+        : t('details.awsSources.environment')
+  } else if (auth.mechanism === 'MONGODB-OIDC') {
+    detail =
+      auth.oidc?.flow === 'machine'
+        ? t('details.oidcEnvironment', {
+            environment: t(`auth.oidc.environments.${auth.oidc.environment ?? 'azure'}`)
+          })
+        : t('details.oidcBrowser')
+  }
+  // The AWS access key id is in the detail, not shown as a user.
+  const withUser =
+    auth.username && auth.mechanism !== 'MONGODB-AWS'
+      ? t('details.authWithUser', { mechanism, user: auth.username })
+      : mechanism
+  return detail ? t('details.joined', { a: withUser, b: detail }) : withUser
+}
+
 /** Read-only summary of a connection (top of the manager's detail pane). */
 export function ConnectionDetails({
   connection
@@ -29,15 +57,7 @@ export function ConnectionDetails({
   const address = useAddressRow(config)
   const accessLevel = accessBadgeLevel(useAccessContext(), connection)
 
-  const auth =
-    config.auth.mechanism === 'none'
-      ? t('details.noAuth')
-      : config.auth.username
-        ? t('details.authWithUser', {
-            mechanism: t(`auth.mechanisms.${config.auth.mechanism}`),
-            user: config.auth.username
-          })
-        : t(`auth.mechanisms.${config.auth.mechanism}`)
+  const auth = useAuthSummary(config)
   const tls = config.tls.enabled ? t('details.tlsOn') : t('details.tlsOff')
   const ssh = config.ssh.enabled
     ? t('details.sshVia', { host: config.ssh.host })

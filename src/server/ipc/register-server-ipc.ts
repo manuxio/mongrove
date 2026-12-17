@@ -71,6 +71,8 @@ import {
   type SetShellGrantRequest
 } from '@shared/types/auth'
 import type { ConnectionConfig, SavedConnection } from '@shared/types/connection'
+import { usesOidcBrowser } from '@shared/connections/auth-mechanisms'
+import { AUTH_SETUP_ERROR_CODES } from '../../main/services/connections/connection-manager'
 import { AUTH_ERROR_CODES } from '@shared/types/ipc'
 import type { AppInfo } from '@shared/types/settings'
 import type { ConnectionServices } from '../../main/services/connections'
@@ -389,8 +391,17 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
         connections.store.require(connectionId).appearance.typedConfirmation
     })
 
-  /** Uploaded files referenced by a configuration must exist. */
+  /**
+   * Uploaded files referenced by a configuration must exist, and the OIDC browser sign-in
+   * (desktop app only, features/auth-mechanisms.md) is refused.
+   */
   const checkUploads = async (config: ConnectionConfig): Promise<void> => {
+    if (usesOidcBrowser(config.auth)) {
+      throw new IpcRequestError(
+        AUTH_SETUP_ERROR_CODES.oidcBrowserUnavailable,
+        'OIDC browser sign-in is only available in the desktop app'
+      )
+    }
     requireUploadRefs(config)
     const refs = [
       config.tls.caFile,

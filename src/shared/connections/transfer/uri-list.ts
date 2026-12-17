@@ -1,6 +1,14 @@
 /**
  * Lists of connection strings, one per line (features/connection-import-export.md).
  */
+import {
+  DEFAULT_KERBEROS_SERVICE,
+  EXTERNAL_AUTH_SOURCE,
+  allowsUsername,
+  isPasswordMechanism,
+  usesPassword,
+  usesSessionToken
+} from '../auth-mechanisms'
 import { DEFAULT_AUTH_SOURCE } from '../defaults'
 import { formatHostList } from '../hosts'
 import { parseConnectionUri, stripUriCredentials } from '../uri'
@@ -22,6 +30,7 @@ const KEPT_OPTIONS = new Set([
   'replicaset',
   'authsource',
   'authmechanism',
+  'authmechanismproperties',
   'tls',
   'ssl',
   'tlsinsecure',
@@ -78,7 +87,11 @@ export function parseUriEntry(
   if (name !== undefined && name !== '') config.name = name.slice(0, 200)
   const secrets: ConnectionSecrets = { ...result.secrets }
   const warnings: ImportWarning[] = []
-  if (secrets.password !== undefined || secrets.tlsKeyPassphrase !== undefined) {
+  if (
+    secrets.password !== undefined ||
+    secrets.tlsKeyPassphrase !== undefined ||
+    secrets.awsSessionToken !== undefined
+  ) {
     warnings.push({ code: 'passwordIncluded' })
   }
   if (config.kind !== 'uri') {
@@ -142,12 +155,40 @@ function isUploadRef(value: string | undefined): boolean {
   return value?.startsWith('upload:') === true
 }
 
+/** Secrets written into an exported connection string (explicit opt-in only). */
+export type ExportCredentials = Pick<ConnectionSecrets, 'password' | 'awsSessionToken'>
+
+/** `authMechanismProperties` of a configuration, without secrets unless given. */
+function mechanismProperties(config: ConnectionConfig, sessionToken?: string): string[] {
+  const { auth } = config
+  const props: string[] = []
+  if (auth.mechanism === 'GSSAPI') {
+    const k = auth.kerberos
+    if (k?.serviceName && k.serviceName !== DEFAULT_KERBEROS_SERVICE) {
+      props.push(`SERVICE_NAME:${k.serviceName}`)
+    }
+    if (k?.serviceRealm) props.push(`SERVICE_REALM:${k.serviceRealm}`)
+    if (k?.canonicalizeHostName && k.canonicalizeHostName !== 'none') {
+      props.push(`CANONICALIZE_HOST_NAME:${k.canonicalizeHostName}`)
+    }
+  } else if (auth.mechanism === 'MONGODB-OIDC' && auth.oidc?.flow === 'machine') {
+    if (auth.oidc.environment) props.push(`ENVIRONMENT:${auth.oidc.environment}`)
+    if (auth.oidc.tokenResource) props.push(`TOKEN_RESOURCE:${auth.oidc.tokenResource}`)
+  } else if (usesSessionToken(auth) && sessionToken) {
+    props.push(`AWS_SESSION_TOKEN:${sessionToken}`)
+  }
+  return props
+}
+
 /**
  * The connection string of a configuration. The user name is always written (it is not a
- * secret); `password` only when given (explicit opt-in). Never key passphrases or SSH
- * secrets; SSH settings cannot be expressed in a URI.
+ * secret); the password (or AWS secret key and session token) only when given (explicit
+ * opt-in). Never key passphrases or SSH secrets; SSH settings cannot be expressed in a URI.
  */
-export function buildConnectionUri(config: ConnectionConfig, password?: string): string {
+export function buildConnectionUri(
+  config: ConnectionConfig,
+  credentials: ExportCredentials = {}
+): string {
   let base: string
   let srv = false
   const options: [string, string][] = []
@@ -166,10 +207,19 @@ export function buildConnectionUri(config: ConnectionConfig, password?: string):
   const schemeEnd = base.indexOf('://') + 3
   if (!base.slice(schemeEnd).includes('/') && !base.includes('?')) base = `${base}/`
 
-  const hasUser = config.auth.mechanism !== 'none' && !!config.auth.username
-  if (hasUser) {
-    options.push(['authSource', config.auth.authSource || DEFAULT_AUTH_SOURCE])
-    if (config.auth.mechanism !== 'DEFAULT') options.push(['authMechanism', config.auth.mechanism])
+  const { auth } = config
+  const user = allowsUsername(auth) ? auth.username : undefined
+  if (isPasswordMechanism(auth.mechanism)) {
+    if (user) {
+      options.push(['authSource', auth.authSource || DEFAULT_AUTH_SOURCE])
+      if (auth.mechanism !== 'DEFAULT') options.push(['authMechanism', auth.mechanism])
+    }
+  } else if (auth.mechanism !== 'none') {
+    // PLAIN needs the source; the other mechanisms default to $external.
+    if (auth.mechanism === 'PLAIN') options.push(['authSource', EXTERNAL_AUTH_SOURCE])
+    options.push(['authMechanism', auth.mechanism])
+    const props = mechanismProperties(config, credentials.awsSessionToken)
+    if (props.length > 0) options.push(['authMechanismProperties', props.join(',')])
   }
   if (config.tls.enabled && !srv) options.push(['tls', 'true'])
   if (!config.tls.enabled && srv) options.push(['tls', 'false'])
@@ -196,9 +246,10 @@ export function buildConnectionUri(config: ConnectionConfig, password?: string):
   let uri = base
   if (added.length > 0) uri += `${base.includes('?') ? '&' : '?'}${added.join('&')}`
 
-  if (hasUser && config.auth.username) {
-    const user = encodeURIComponent(config.auth.username)
-    const info = password ? `${user}:${encodeURIComponent(password)}` : user
+  if (user) {
+    const password = usesPassword(auth) ? credentials.password : undefined
+    const encoded = encodeURIComponent(user)
+    const info = password ? `${encoded}:${encodeURIComponent(password)}` : encoded
     uri = `${uri.slice(0, schemeEnd)}${info}@${uri.slice(schemeEnd)}`
   }
   return uri
@@ -211,16 +262,16 @@ function commentName(name: string): string {
 
 /**
  * The text of a connection-string export: for each connection a `# name` line and its URI.
- * `passwordOf` returns the password to write (credentials opt-in) or undefined.
+ * `credentialsOf` returns the secrets to write (credentials opt-in); none by default.
  */
 export function buildUriList(
   configs: readonly ConnectionConfig[],
-  passwordOf: (config: ConnectionConfig) => string | undefined = () => undefined
+  credentialsOf: (config: ConnectionConfig) => ExportCredentials = () => ({})
 ): string {
   return configs
     .map(
       (config) =>
-        `# ${commentName(config.name)}\n${buildConnectionUri(config, passwordOf(config))}\n`
+        `# ${commentName(config.name)}\n${buildConnectionUri(config, credentialsOf(config))}\n`
     )
     .join('\n')
 }

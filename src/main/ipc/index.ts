@@ -1,10 +1,11 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, net, webContents } from 'electron'
+import { app, BrowserWindow, ipcMain, net, shell, webContents } from 'electron'
 import { UpdateService } from '../services/updates/update-service'
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { ShellOutputEvent } from '@shared/types/shell'
 import type { AppInfo } from '@shared/types/settings'
 import { createConnectionServices, type ConnectionServices } from '../services/connections'
+import { createOidcBrowserProvider } from '../services/connections/oidc-browser'
 import { DatabaseAdminService } from '../services/database-admin/database-admin-service'
 import { DocumentService } from '../services/documents/document-service'
 import { grantedPathBackupTarget } from '../services/bulk/backup-target'
@@ -234,7 +235,12 @@ export async function setupMainProcess(
   const settingsService = new SettingsService(options.userDataDir)
   await settingsService.load()
   // safeStorage is only usable after app 'ready', which callers guarantee.
-  const connections = await createConnectionServices(options.userDataDir, electronEncryptor())
+  const connections = await createConnectionServices(
+    options.userDataDir,
+    electronEncryptor(),
+    // OIDC browser sign-in (features/auth-mechanisms.md): desktop only.
+    createOidcBrowserProvider({ openExternal: (url) => shell.openExternal(url) })
+  )
   const explorerService = new ExplorerService(connections.manager)
   const schemaService = new SchemaService(connections.manager)
   const queryService = new QueryService(connections.manager, {

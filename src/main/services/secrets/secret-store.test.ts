@@ -25,7 +25,8 @@ describe('SecretStore', () => {
       password: true,
       tlsKeyPassphrase: false,
       sshPassword: false,
-      sshPassphrase: true
+      sshPassphrase: true,
+      awsSessionToken: false
     })
 
     const file = await readFile(join(dir, SECRETS_FILE), 'utf8')

@@ -1,3 +1,4 @@
+import { usesPassword, usesSessionToken } from '@shared/connections/auth-mechanisms'
 import {
   ConnectionValidationError,
   validateConnectionConfig,
@@ -93,8 +94,17 @@ export function createConnectionOps(deps: ConnectionOpsDeps): {
       } else {
         delete config.lastConnectedAt
       }
+      // Secrets the mechanism does not use are dropped (features/auth-mechanisms.md).
+      const stored = secrets.flags(config.id)
+      const cleaned = { ...patch }
+      if (!usesPassword(config.auth) && (stored.password || patch.password)) {
+        cleaned.password = null
+      }
+      if (!usesSessionToken(config.auth) && (stored.awsSessionToken || patch.awsSessionToken)) {
+        cleaned.awsSessionToken = null
+      }
       // Secrets first: if encryption is unavailable nothing is saved.
-      await secrets.apply(config.id, patch)
+      await secrets.apply(config.id, cleaned)
       await store.save(config)
       return saved(config.id)
     },

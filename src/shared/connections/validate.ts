@@ -9,7 +9,6 @@ import {
   WORKSPACE_TINT_MAX,
   WORKSPACE_TINT_MIN,
   type AuthConfig,
-  type AuthMechanism,
   type ConnectionConfig,
   type ConnectionKind,
   type ConnectionSecretsPatch,
@@ -28,6 +27,17 @@ import {
   type McpConnectionSettings
 } from '../types/mcp'
 import { uriHasPassword, describeUri } from './uri'
+import {
+  AUTH_MECHANISMS,
+  AWS_CREDENTIAL_SOURCES,
+  KERBEROS_CANONICALIZATIONS,
+  OIDC_ENVIRONMENTS,
+  OIDC_FLOWS,
+  allowsUsername,
+  isPasswordMechanism,
+  oidcNeedsTokenResource,
+  requiresUsername
+} from './auth-mechanisms'
 import { isWorkspaceTintStrength, workspaceColorFromLegacy } from './appearance'
 import { isWarningBarColor } from './warning-bar-color'
 
@@ -44,14 +54,14 @@ export class ConnectionValidationError extends Error {
 }
 
 const KINDS: readonly ConnectionKind[] = ['direct', 'replicaSet', 'uri']
-const MECHANISMS: readonly AuthMechanism[] = ['none', 'DEFAULT', 'SCRAM-SHA-256', 'SCRAM-SHA-1']
 const ENVIRONMENTS: readonly Environment[] = ['production', 'test', 'development', 'none']
 const SSH_AUTH: readonly SshAuthMethod[] = ['password', 'privateKey']
 export const SECRET_NAMES: readonly SecretName[] = [
   'password',
   'tlsKeyPassphrase',
   'sshPassword',
-  'sshPassphrase'
+  'sshPassphrase',
+  'awsSessionToken'
 ]
 
 const MAX_NAME = 200
@@ -132,15 +142,75 @@ function hosts(value: unknown, path: string): HostPort[] {
   })
 }
 
+function kerberos(value: unknown): NonNullable<AuthConfig['kerberos']> | undefined {
+  if (value === undefined || value === null) return undefined
+  const o = object(value, 'auth.kerberos')
+  const result: NonNullable<AuthConfig['kerberos']> = {}
+  const serviceName = optStr(o['serviceName'], 'auth.kerberos.serviceName', MAX_NAME)
+  const serviceRealm = optStr(o['serviceRealm'], 'auth.kerberos.serviceRealm', MAX_NAME)
+  if (serviceName !== undefined) result.serviceName = serviceName.trim()
+  if (serviceRealm !== undefined) result.serviceRealm = serviceRealm.trim()
+  if (o['canonicalizeHostName'] !== undefined && o['canonicalizeHostName'] !== null) {
+    const mode = oneOf(
+      o['canonicalizeHostName'],
+      KERBEROS_CANONICALIZATIONS,
+      'auth.kerberos.canonicalizeHostName'
+    )
+    if (mode !== 'none') result.canonicalizeHostName = mode
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
+
+function oidc(value: unknown): NonNullable<AuthConfig['oidc']> {
+  const o = object(value, 'auth.oidc')
+  const flow = oneOf(o['flow'], OIDC_FLOWS, 'auth.oidc.flow')
+  if (flow === 'browser') {
+    const result: NonNullable<AuthConfig['oidc']> = { flow }
+    if (o['trustedEndpoint'] !== undefined && o['trustedEndpoint'] !== null) {
+      if (bool(o['trustedEndpoint'], 'auth.oidc.trustedEndpoint')) result.trustedEndpoint = true
+    }
+    return result
+  }
+  const environment = oneOf(o['environment'], OIDC_ENVIRONMENTS, 'auth.oidc.environment')
+  const result: NonNullable<AuthConfig['oidc']> = { flow, environment }
+  const tokenResource = optStr(o['tokenResource'], 'auth.oidc.tokenResource', MAX_TEXT)
+  if (oidcNeedsTokenResource(environment)) {
+    if (tokenResource === undefined) fail('auth.oidc.tokenResource', 'is required')
+    result.tokenResource = tokenResource.trim()
+  }
+  return result
+}
+
 function auth(value: unknown): AuthConfig {
   const o = object(value, 'auth')
-  const mechanism = oneOf(o['mechanism'], MECHANISMS, 'auth.mechanism')
+  const mechanism = oneOf(o['mechanism'], AUTH_MECHANISMS, 'auth.mechanism')
   const result: AuthConfig = { mechanism }
+  if (mechanism === 'none') {
+    // Older files may keep a user name with "none": accepted and dropped.
+    optStr(o['username'], 'auth.username', MAX_NAME * 5)
+    return result
+  }
+  if (mechanism === 'MONGODB-AWS') {
+    const aws = o['aws'] === undefined || o['aws'] === null ? {} : object(o['aws'], 'auth.aws')
+    result.aws = {
+      source:
+        aws['source'] === undefined
+          ? 'environment'
+          : oneOf(aws['source'], AWS_CREDENTIAL_SOURCES, 'auth.aws.source')
+    }
+  }
+  if (mechanism === 'MONGODB-OIDC') result.oidc = oidc(o['oidc'] ?? { flow: 'browser' })
+  if (mechanism === 'GSSAPI') {
+    const k = kerberos(o['kerberos'])
+    if (k !== undefined) result.kerberos = k
+  }
   const username = optStr(o['username'], 'auth.username', MAX_NAME * 5)
   const authSource = optStr(o['authSource'], 'auth.authSource', MAX_NAME)
-  if (mechanism !== 'none' && username === undefined) fail('auth.username', 'is required')
-  if (username !== undefined) result.username = username
-  if (authSource !== undefined) result.authSource = authSource.trim()
+  if (requiresUsername(result) && username === undefined) fail('auth.username', 'is required')
+  if (username !== undefined && allowsUsername(result)) result.username = username
+  if (authSource !== undefined && isPasswordMechanism(mechanism)) {
+    result.authSource = authSource.trim()
+  }
   return result
 }
 

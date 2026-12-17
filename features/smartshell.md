@@ -386,3 +386,4 @@ None.
   version 4, shell channels need the permission); implemented
 - 2026-12-17 — the editor's context menu follows the app theme (it had no background and black
   text: Monaco's colour variables do not reach its shadow root) (@manuxio)
+- 2026-12-17 — authentication mechanisms (features/auth-mechanisms.md): the worker gets an AWS access key or the OIDC browser token as data; identities of the computer (AWS environment, Kerberos, OIDC workload) are refused with `errors:shell.authMechanismUnsupported` (@manuxio)
