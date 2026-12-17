@@ -1,0 +1,53 @@
+{
+  "explainVersion": "1",
+  "stages": [
+    {
+      "$cursor": {
+        "queryPlanner": {
+          "namespace": "shop.orders",
+          "winningPlan": { "stage": "COLLSCAN", "direction": "forward" },
+          "rejectedPlans": []
+        },
+        "executionStats": {
+          "executionSuccess": true,
+          "nReturned": 50000,
+          "executionTimeMillis": 900,
+          "totalKeysExamined": 0,
+          "totalDocsExamined": 50000,
+          "executionStages": {
+            "stage": "COLLSCAN",
+            "nReturned": 50000,
+            "executionTimeMillisEstimate": 120,
+            "direction": "forward",
+            "docsExamined": 50000
+          }
+        }
+      },
+      "nReturned": 50000,
+      "executionTimeMillisEstimate": 130
+    },
+    {
+      "$lookup": {
+        "from": "customers",
+        "as": "customer",
+        "localField": "customerName",
+        "foreignField": "name"
+      },
+      "totalDocsExamined": { "$numberLong": "2500000" },
+      "totalKeysExamined": 0,
+      "collectionScans": 50000,
+      "indexesUsed": [],
+      "nReturned": 50000,
+      "executionTimeMillisEstimate": 700
+    },
+    {
+      "$sort": { "sortKey": { "customer.name": 1 } },
+      "totalDataSizeSortedBytesEstimate": 734003200,
+      "usedDisk": true,
+      "spills": 7,
+      "nReturned": 50000,
+      "executionTimeMillisEstimate": 880
+    }
+  ],
+  "ok": 1
+}

@@ -15,6 +15,7 @@ import type {
 } from '@shared/types/query'
 import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
+import { buildExplainPlan } from './explain-plan'
 import { summarizeExplain } from './explain-summary'
 import { toQueryError } from './mongo-errors'
 
@@ -134,7 +135,10 @@ export class QueryService {
     })
   }
 
-  /** explain("executionStats") of the find as typed (user skip/limit, no paging). */
+  /**
+   * explain of the find as typed (user skip/limit, no paging), `executionStats` unless the
+   * request asks for `allPlansExecution`; with the visual plan built from it.
+   */
   async explain(request: ExplainRequest): Promise<ExplainResponse> {
     const parsed = parseQuery(request.query)
     return this.run(request, async (collection, common) => {
@@ -146,8 +150,13 @@ export class QueryService {
         ...(request.query.limit > 0 ? { limit: request.query.limit } : {})
       })
       try {
-        const raw = await cursor.explain('executionStats')
-        return { summary: summarizeExplain(raw), raw: toIpc(raw) }
+        const verbosity = request.verbosity ?? 'executionStats'
+        const raw = await cursor.explain(verbosity)
+        return {
+          summary: summarizeExplain(raw),
+          plan: buildExplainPlan(raw, verbosity),
+          raw: toIpc(raw)
+        }
       } finally {
         await cursor.close().catch(() => undefined)
       }

@@ -1,0 +1,64 @@
+{
+  "explainVersion": "1",
+  "queryPlanner": {
+    "namespace": "t.orders",
+    "parsedQuery": {
+      "_id": {
+        "$eq": {
+          "$oid": "6b23a44c2cac3c21c3baf693"
+        }
+      }
+    },
+    "indexFilterSet": false,
+    "queryHash": "B774D27B",
+    "planCacheShapeHash": "B774D27B",
+    "planCacheKey": "7635556C",
+    "optimizationTimeMillis": {
+      "$numberInt": "0"
+    },
+    "maxIndexedOrSolutionsReached": false,
+    "maxIndexedAndSolutionsReached": false,
+    "maxScansToExplodeReached": false,
+    "prunedSimilarIndexes": false,
+    "winningPlan": {
+      "isCached": false,
+      "stage": "EXPRESS_IXSCAN",
+      "keyPattern": "{ _id: 1 }",
+      "indexName": "_id_"
+    },
+    "rejectedPlans": []
+  },
+  "executionStats": {
+    "executionSuccess": true,
+    "nReturned": {
+      "$numberInt": "1"
+    },
+    "executionTimeMillis": {
+      "$numberInt": "0"
+    },
+    "totalKeysExamined": {
+      "$numberInt": "1"
+    },
+    "totalDocsExamined": {
+      "$numberInt": "1"
+    },
+    "executionStages": {
+      "isCached": false,
+      "stage": "EXPRESS_IXSCAN",
+      "keyPattern": "{ _id: 1 }",
+      "indexName": "_id_",
+      "keysExamined": {
+        "$numberInt": "1"
+      },
+      "docsExamined": {
+        "$numberInt": "1"
+      },
+      "nReturned": {
+        "$numberInt": "1"
+      }
+    }
+  },
+  "ok": {
+    "$numberInt": "1"
+  }
+}

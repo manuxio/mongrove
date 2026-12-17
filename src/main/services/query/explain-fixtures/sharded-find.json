@@ -1,0 +1,116 @@
+{
+  "queryPlanner": {
+    "mongosPlannerVersion": 1,
+    "winningPlan": {
+      "stage": "SHARD_MERGE",
+      "shards": [
+        {
+          "shardName": "shardA",
+          "connectionString": "shardA/host-a:27018",
+          "namespace": "shop.events",
+          "plannerVersion": 1,
+          "winningPlan": {
+            "stage": "SHARDING_FILTER",
+            "inputStage": {
+              "stage": "COLLSCAN",
+              "filter": { "kind": { "$eq": "click" } },
+              "direction": "forward"
+            }
+          },
+          "rejectedPlans": []
+        },
+        {
+          "shardName": "shardB",
+          "connectionString": "shardB/host-b:27018",
+          "namespace": "shop.events",
+          "plannerVersion": 1,
+          "winningPlan": {
+            "stage": "FETCH",
+            "inputStage": {
+              "stage": "SHARDING_FILTER",
+              "inputStage": {
+                "stage": "IXSCAN",
+                "keyPattern": { "kind": 1 },
+                "indexName": "kind_1",
+                "indexBounds": { "kind": ["[\"click\", \"click\"]"] }
+              }
+            }
+          },
+          "rejectedPlans": [
+            {
+              "stage": "SHARDING_FILTER",
+              "inputStage": { "stage": "COLLSCAN", "direction": "forward" }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "executionStats": {
+    "nReturned": 300,
+    "executionTimeMillis": 25,
+    "totalKeysExamined": 100,
+    "totalDocsExamined": 5100,
+    "executionStages": {
+      "stage": "SHARD_MERGE",
+      "nReturned": 300,
+      "executionTimeMillis": 25,
+      "totalKeysExamined": 100,
+      "totalDocsExamined": 5100,
+      "totalChildMillis": { "$numberLong": "30" },
+      "shards": [
+        {
+          "shardName": "shardA",
+          "executionSuccess": true,
+          "nReturned": 200,
+          "executionTimeMillis": 22,
+          "totalKeysExamined": 0,
+          "totalDocsExamined": 5000,
+          "executionStages": {
+            "stage": "SHARDING_FILTER",
+            "nReturned": 200,
+            "executionTimeMillisEstimate": 20,
+            "chunkSkips": 0,
+            "inputStage": {
+              "stage": "COLLSCAN",
+              "filter": { "kind": { "$eq": "click" } },
+              "nReturned": 200,
+              "executionTimeMillisEstimate": 18,
+              "direction": "forward",
+              "docsExamined": 5000
+            }
+          }
+        },
+        {
+          "shardName": "shardB",
+          "executionSuccess": true,
+          "nReturned": 100,
+          "executionTimeMillis": 8,
+          "totalKeysExamined": 100,
+          "totalDocsExamined": 100,
+          "executionStages": {
+            "stage": "FETCH",
+            "nReturned": 100,
+            "executionTimeMillisEstimate": 6,
+            "docsExamined": 100,
+            "inputStage": {
+              "stage": "SHARDING_FILTER",
+              "nReturned": 100,
+              "executionTimeMillisEstimate": 3,
+              "inputStage": {
+                "stage": "IXSCAN",
+                "nReturned": 100,
+                "executionTimeMillisEstimate": 2,
+                "keyPattern": { "kind": 1 },
+                "indexName": "kind_1",
+                "indexBounds": { "kind": ["[\"click\", \"click\"]"] },
+                "keysExamined": 100
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "ok": 1
+}

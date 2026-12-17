@@ -8,6 +8,7 @@ import {
   type AggregationRequestBase,
   type PipelineStageText
 } from '@shared/types/aggregation'
+import type { ExplainPlanNode } from '@shared/types/explain'
 import { IPC_ERROR_CODES } from '@shared/types/ipc'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -148,6 +149,24 @@ describe('AggregationService.count and explain', () => {
     const result = await service.explain(base([match('{ status: "A" }')]))
     expect(result.summary.stages.length).toBeGreaterThan(0)
     expect(result.raw).toBeTypeOf('object')
+    expect(result.plan.verbosity).toBe('executionStats')
+    expect(result.plan.root).not.toBeNull()
+  })
+
+  it('builds the visual plan of a pipeline, with allPlansExecution on request', async () => {
+    const result = await service.explain({
+      ...base([match('{ status: "A" }'), { operator: '$group', body: '{ _id: "$status" }' }]),
+      verbosity: 'allPlansExecution'
+    })
+    expect(result.plan.verbosity).toBe('allPlansExecution')
+    const stages: string[] = []
+    const visit = (node: ExplainPlanNode): void => {
+      stages.push(node.stage)
+      node.children.forEach(visit)
+    }
+    if (result.plan.root) visit(result.plan.root)
+    expect(stages).toContain('COLLSCAN')
+    expect(stages.some((stage) => stage === 'GROUP' || stage === '$group')).toBe(true)
   })
 })
 

@@ -422,6 +422,7 @@ packaged renderer with Playwright.
   the strength cap now accounts for text tinted by the layer (@manuxio)
 - 2026-12-17 — document totals are counted only on request: no background count after a
   find, and the status bar shows *Count documents* (features/manual-count.md) (@manuxio)
+- 2026-12-17 — Explain shows the visual plan (stage cards, problems, rejected plans) with the raw output as a toggle, and can ask for `allPlansExecution` (features/visual-explain.md) (@manuxio)
 - 2026-12-17 — SSH host keys are verified (known hosts with trust on first use; errors
   `errors:ssh.hostKeyUnknown` / `hostKeyMismatch` carry the key in `error.hostKey`); the open
   question is resolved (features/ssh-host-keys.md) (@manuxio)

@@ -171,4 +171,5 @@ Maintainers update `status` and `since` when they merge and release.
 | [Charts from queries and aggregations](query-charts.md) | implemented | results |
 | [Auto-refresh of query, aggregation and chart results](auto-refresh.md) | implemented | results |
 | [Document totals counted only on request](manual-count.md) | implemented | query |
+| [Visual explain](visual-explain.md) | implemented | query |
 | [SSH host key verification](ssh-host-keys.md) | implemented | connections |
