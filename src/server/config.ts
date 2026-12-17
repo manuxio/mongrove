@@ -571,6 +571,21 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
   } else {
     auth = authRaw as AuthProviderName
   }
+  // The simulated sign-in lets anyone sign in as anyone: refused on any address other than
+  // loopback unless explicitly allowed (a demo on a trusted network).
+  const allowMock = parseBoolean(env, 'MONGROVE_ALLOW_MOCK', false, problems)
+  if (authRaw === 'mock' && !allowMock) {
+    const reachable = [publicUrl.origin, ...extraOrigins].filter(
+      (origin) => !LOOPBACK_HOSTS.has(new URL(origin).hostname)
+    )
+    if (reachable.length > 0) {
+      problems.push(
+        `MONGROVE_AUTH=mock lets anyone sign in as any user, and ${reachable.join(', ')} is not ` +
+          'a loopback address: use MONGROVE_AUTH=local or oidc, or set MONGROVE_ALLOW_MOCK=true ' +
+          'for a demo on a trusted network'
+      )
+    }
+  }
 
   const readFile = defaults.readFile ?? ((path: string) => readFileSync(path, 'utf8'))
   const oidc = auth === 'oidc' ? parseOidc(env, publicUrl, problems, readFile) : undefined

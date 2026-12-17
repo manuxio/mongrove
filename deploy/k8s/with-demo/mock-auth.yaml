@@ -1,0 +1,23 @@
+# DEMO ONLY: the simulated sign-in. Anyone who can reach the Ingress can sign in as any of
+# these users, alice included, who is a global admin. Use it on a test cluster that only you
+# can reach, and never with real data; remove this patch (and the line in kustomization.yaml)
+# to keep the local accounts of the base.
+# MONGROVE_ALLOW_MOCK: the server refuses the mock sign-in on a non-loopback public URL
+# without it.
+# "groups" simulates the provider's groups claim, with any values: bob sends devs (a group
+# id), carol an LDAP DN that an admin links to a group in Administration > Groups ("From
+# sign-in"), dave no group.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongrove-config
+  namespace: mongrove
+data:
+  MONGROVE_AUTH: mock
+  MONGROVE_ALLOW_MOCK: 'true'
+  MONGROVE_MOCK_USERS: >-
+    [{"sub":"alice","name":"Alice (admin)","email":"alice@example.com"},
+    {"sub":"bob","name":"Bob","email":"bob@example.com","groups":["devs"]},
+    {"sub":"carol","name":"Carol","email":"carol@example.com","groups":["CN=DBA,OU=Groups,DC=example,DC=com"]},
+    {"sub":"dave","name":"Dave","email":"dave@example.com"}]
+  MONGROVE_ADMINS: alice
