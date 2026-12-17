@@ -1,6 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { fromIpc } from '@shared/bson-serialize'
-import { SHELL_ERROR_CODES, SHELL_NOTICES, type ShellOutputEvent } from '@shared/types/shell'
+import {
+  MAX_SHELL_PRINTED_VALUES_PER_RUN,
+  SHELL_ERROR_CODES,
+  SHELL_NOTICES,
+  type ShellOutputEvent
+} from '@shared/types/shell'
 import { startTestServer, TEST_CONNECTION_ID, type TestServer } from '../query/test-support'
 import { ShellService, type ShellOwner, type ShellServiceDeps } from './shell-service'
 import { runWorker } from './worker-host'
@@ -53,6 +58,70 @@ function inProcessLauncher(): { launch: () => WorkerChannel; killed: number } {
     }
   }
 }
+
+/** A worker that prints past the limits on every run, as code escaping the runtime could. */
+function floodingLauncher(): WorkerChannel {
+  const toMain: ((message: WorkerToMain) => void)[] = []
+  const post = (message: WorkerToMain): void => toMain.forEach((listener) => listener(message))
+  return {
+    send: (message) => {
+      setImmediate(() => {
+        if (message.t === 'init') post({ t: 'ready', runtimeVersion: 'test' })
+        if (message.t !== 'eval') return
+        const value = { type: null, ejson: null, text: 'x', truncated: false }
+        for (let i = 0; i < MAX_SHELL_PRINTED_VALUES_PER_RUN + 50; i++) {
+          post({ t: 'print', id: message.id, values: [value] })
+        }
+        post({
+          t: 'result',
+          id: message.id,
+          response: { ok: true, value: null, database: DB, durationMs: 1 }
+        })
+      })
+    },
+    onMessage: (listener) => toMain.push(listener),
+    onExit: () => undefined,
+    kill: () => undefined
+  }
+}
+
+const SHELL_USER = 'shelluser'
+const SHELL_PASSWORD = 'Sh3ll-Secret-Passw0rd'
+
+/**
+ * Shell code that walks every object reachable from the shell's globals and a few results
+ * (own keys, symbols, prototype getters) and reports whether a string holds the password.
+ */
+const CRAWL_CODE = `(() => {
+  const roots = [db, db.getMongo(), db.items, db.items.find(), db.getMongo().startSession(), rs, sh]
+  try { roots.push(db.items.initializeOrderedBulkOp()) } catch (e) {}
+  const seen = new Set()
+  const queue = roots.map((value) => [value, 'root'])
+  while (queue.length > 0 && seen.size < 20000) {
+    const [value, path] = queue.shift()
+    if (value === null || (typeof value !== 'object' && typeof value !== 'function')) continue
+    if (seen.has(value)) continue
+    seen.add(value)
+    const keys = new Set()
+    let level = value
+    for (let depth = 0; level && depth < 6; depth++) {
+      if (level === Object.prototype || level === Function.prototype) break
+      try { for (const key of Reflect.ownKeys(level)) keys.add(key) } catch (e) {}
+      try { level = Object.getPrototypeOf(level) } catch (e) { level = null }
+    }
+    for (const key of keys) {
+      let item
+      try { item = value[key] } catch (e) { continue }
+      if (typeof item === 'string' && item.includes(${JSON.stringify(SHELL_PASSWORD)})) {
+        return 'found at ' + path + '.' + String(key)
+      }
+      if (item !== null && (typeof item === 'object' || typeof item === 'function')) {
+        queue.push([item, path + '.' + String(key)])
+      }
+    }
+  }
+  return 'clean ' + seen.size
+})()`
 
 let env: TestServer
 let uri: string
@@ -166,8 +235,7 @@ describe('ShellService', () => {
       'db.items.insertOne({ a: 1 })',
       'db.items["delete" + "Many"]({})',
       'db.runCommand({ ["dr" + "op"]: "items" })',
-      'db.items.aggregate([{ $out: "copy" }]).toArray()',
-      'db.getMongo()._serviceProvider.getRawClient()'
+      'db.items.aggregate([{ $out: "copy" }]).toArray()'
     ]) {
       const result = await run(service, sessionId, code)
       expect(result.ok, code).toBe(false)
@@ -286,6 +354,157 @@ describe('ShellService', () => {
       service.start(owner, { connectionId: 'nope', database: DB, locked: false })
     ).rejects.toThrow()
     expect(service.size).toBe(0)
+  })
+
+  it('keeps the driver and the credentials out of reach, read-only or not', async () => {
+    await env.client.db('admin').command({
+      createUser: SHELL_USER,
+      pwd: SHELL_PASSWORD,
+      roles: [{ role: 'root', db: 'admin' }]
+    })
+    try {
+      const service = makeService({
+        clientSettings: (_connectionId, appName) =>
+          Promise.resolve({
+            uri,
+            options: {
+              appName,
+              auth: { username: SHELL_USER, password: SHELL_PASSWORD },
+              authSource: 'admin'
+            }
+          })
+      })
+      for (const locked of [true, false]) {
+        const { sessionId } = await service.start(owner, {
+          connectionId: TEST_CONNECTION_ID,
+          database: DB,
+          locked
+        })
+        // The session is really authenticated with the user.
+        const status = await run(
+          service,
+          sessionId,
+          'db.runCommand({ connectionStatus: 1 }).authInfo.authenticatedUsers[0].user'
+        )
+        expect(status.ok && status.value?.text).toBe(SHELL_USER)
+        for (const [code, expected] of [
+          ['typeof db.getMongo()._serviceProvider.mongoClient', 'undefined'],
+          ['typeof db.getMongo()._serviceProvider.currentClientOptions', 'undefined'],
+          [
+            // shell-api's own wrapper keeps the provider it was given under a symbol.
+            `const sp = db.getMongo()._serviceProvider
+            Object.getOwnPropertySymbols(sp).map((key) => typeof sp[key].mongoClient).join()`,
+            'undefined'
+          ],
+          [
+            `const original = db.getMongo()._serviceProvider[Symbol.for('@@mongosh.originalServiceProvider')]
+            String(Object.getPrototypeOf(original)) + ' ' + Object.getOwnPropertySymbols(original).length`,
+            'null 0'
+          ],
+          ['typeof db.getMongo()._serviceProvider.getRawClient().db', 'undefined'],
+          ['typeof db.items.find()._cursor.client', 'undefined'],
+          ['typeof db.getMongo().startSession()._session.client', 'undefined']
+        ] as const) {
+          const result = await run(service, sessionId, code)
+          expect(result.ok ? result.value?.text : result.error, code).toBe(expected)
+        }
+        // Callbacks given to the driver get shields too.
+        const callback = await run(
+          service,
+          sessionId,
+          `(async () => {
+            let seen = 'not called'
+            try {
+              await db.getMongo().startSession()._session.withTransaction(async (s) => { seen = typeof s.client })
+            } catch (e) {}
+            return seen
+          })()`
+        )
+        expect(
+          callback.ok ? callback.value?.text : callback.error.message,
+          'withTransaction'
+        ).toMatch(/^undefined$/)
+        // A walk over everything reachable from the shell's objects never meets the password.
+        const walk = await run(service, sessionId, CRAWL_CODE)
+        expect(walk.ok ? walk.value?.text : walk.error).toMatch(/^clean \d+$/)
+      }
+    } finally {
+      await env.client.db('admin').command({ dropUser: SHELL_USER })
+    }
+  })
+
+  it('blocks writes through the raw driver while read-only', async () => {
+    const service = makeService()
+    const { sessionId } = await service.start(owner, {
+      connectionId: TEST_CONNECTION_ID,
+      database: DB,
+      locked: true
+    })
+    for (const code of [
+      'db.items.find()._cursor.client.db("shelldb").collection("items").insertOne({ raw: 1 })',
+      'db.getMongo()._serviceProvider.mongoClient.db("shelldb").collection("items").insertOne({ raw: 1 })',
+      'db.getMongo()._serviceProvider.getRawClient().db("shelldb").collection("items").insertOne({ raw: 1 })',
+      'db.getMongo().startSession()._session.client.db("admin").command({ createUser: "evil", pwd: "x", roles: [] })',
+      'Object.getPrototypeOf(db.getMongo()._serviceProvider).constructor.connect("mongodb://x")',
+      'db.getMongo()._serviceProvider[Symbol.for("@@mongosh.originalServiceProvider")].mongoClient.db("shelldb").collection("items").insertOne({ raw: 1 })',
+      'db.items.find()._cursor.constructor'
+    ]) {
+      const result = await run(service, sessionId, code)
+      // Refused (no such member to call), or nothing to show.
+      expect(result.ok ? (result.value?.text ?? 'nothing') : 'failed', code).toMatch(
+        /^(nothing|failed|undefined)$/
+      )
+    }
+    expect(await env.client.db(DB).collection('items').countDocuments({ raw: 1 })).toBe(0)
+    const users = await env.client.db('admin').command({ usersInfo: 'evil' })
+    expect(users['users']).toEqual([])
+  })
+
+  it('stops a run that prints too much', async () => {
+    const service = makeService()
+    const { sessionId } = await service.start(owner, {
+      connectionId: TEST_CONNECTION_ID,
+      database: DB,
+      locked: false
+    })
+    const result = await run(
+      service,
+      sessionId,
+      `for (let i = 0; i < ${MAX_SHELL_PRINTED_VALUES_PER_RUN + 10}; i++) print(i)`
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.error.mongroveCode).toBe(SHELL_ERROR_CODES.outputLimit)
+    const printed = events.filter((event) => event.kind === 'print')
+    expect(printed.flatMap((event) => (event.kind === 'print' ? event.values : []))).toHaveLength(
+      MAX_SHELL_PRINTED_VALUES_PER_RUN
+    )
+    const next = await run(service, sessionId, 'print("again"); 1')
+    expect(next.ok).toBe(true)
+  })
+
+  it('drops the output of a worker that ignores the limits', async () => {
+    const service = new ShellService({
+      launch: floodingLauncher,
+      clientSettings: (_connectionId, appName) => Promise.resolve({ uri, options: { appName } }),
+      batchSize: () => 20,
+      lockedTimeLimitMs: () => 0,
+      allowNewConnections: true,
+      emit: (_key, event) => events.push(event),
+      runtimeVersion: 'test'
+    })
+    services.push(service)
+    const { sessionId } = await service.start(owner, {
+      connectionId: TEST_CONNECTION_ID,
+      database: DB,
+      locked: false
+    })
+    const result = await run(service, sessionId, 'flood')
+    expect(result.ok).toBe(true)
+    const printed = events.filter((event) => event.kind === 'print')
+    expect(printed).toHaveLength(MAX_SHELL_PRINTED_VALUES_PER_RUN)
+    expect(events.filter((event) => event.kind === 'notice')).toEqual([
+      expect.objectContaining({ code: SHELL_NOTICES.outputLimit })
+    ])
   })
 
   it('completes collection names and methods', async () => {

@@ -11,6 +11,7 @@ import {
 /** A cursor that records the time limit set on it. */
 class FakeCursor {
   limits: number[] = []
+  readonly client = { password: 'pw' }
 
   maxTimeMS(value: number): this {
     this.limits.push(value)
@@ -27,10 +28,18 @@ interface Call {
  * A fake service provider: every method records its arguments; the cursor methods return a
  * fake cursor, the others a plain value.
  */
+const SECRET_SYMBOL = Symbol('secret')
+
 class FakeProvider {
   calls: Call[] = []
   cursors: FakeCursor[] = []
   readonly name = 'fake'
+  readonly platform = 'CLI'
+  readonly mongoClient = { options: { tls: true, serverApi: { version: '1' }, password: 'pw' } }
+  readonly currentClientOptions = { auth: { password: 'pw' } }
+  readonly uri = 'mongodb://localhost'
+  readonly _secret = 'pw'
+  readonly [SECRET_SYMBOL] = this.mongoClient
 
   private record(method: string, args: unknown[]): void {
     this.calls.push({ method, args: [...args] })
@@ -125,12 +134,16 @@ class FakeProvider {
 
   getRawClient(): unknown {
     this.record('getRawClient', [])
-    return {}
+    return this.mongoClient
   }
 
-  getNewConnection(...args: unknown[]): unknown {
+  createClientEncryption(): unknown {
+    return this.mongoClient
+  }
+
+  getNewConnection(...args: unknown[]): Promise<FakeProvider> {
     this.record('getNewConnection', args)
-    return {}
+    return Promise.resolve(new FakeProvider())
   }
 
   listDatabases(...args: unknown[]): unknown {
@@ -196,10 +209,9 @@ describe('guardServiceProvider: write methods', () => {
     }
   })
 
-  it('lets reads through and leaves non-function properties alone', () => {
+  it('lets reads through', () => {
     const { fake, sp } = setup(LOCKED)
     expect(sp.listDatabases('admin')).toEqual({ databases: [] })
-    expect(sp.name).toBe('fake')
     expect(fake.calls.map((call) => call.method)).toEqual(['listDatabases'])
   })
 })
@@ -312,21 +324,75 @@ describe('guardServiceProvider: pipelines', () => {
 })
 
 describe('guardServiceProvider: new connections', () => {
-  it('refuses getRawClient when read-only', () => {
-    const { fake, sp } = setup(LOCKED)
-    expect(() => sp.getRawClient()).toThrow(ShellLockedError)
-    expect(fake.calls).toEqual([])
-    const open = setup(OPEN)
-    open.sp.getRawClient()
-    open.sp.getNewConnection('mongodb://x')
-    expect(open.fake.calls).toHaveLength(2)
+  it('never hands out the raw client, only the options shell-api reads', () => {
+    for (const state of [LOCKED, OPEN, { ...OPEN, allowNewConnections: false }]) {
+      const { sp } = setup(state)
+      expect(sp.getRawClient()).toEqual({
+        options: { tls: true, serverApi: { version: '1' } }
+      })
+    }
   })
 
-  it('refuses getNewConnection / getRawClient when new connections are not allowed', () => {
+  it('guards the providers of new connections like the first one', async () => {
+    const { sp, state } = setup(OPEN)
+    const created = await sp.getNewConnection('mongodb://x')
+    expect(created.mongoClient).toBeUndefined()
+    created.insertOne('db', 'c', {})
+    state.current = LOCKED
+    expect(() => created.insertOne('db', 'c', {})).toThrow(ShellLockedError)
+  })
+
+  it('refuses getNewConnection when new connections are not allowed', () => {
     const { fake, sp } = setup({ ...OPEN, allowNewConnections: false })
     expect(() => sp.getNewConnection('mongodb://x')).toThrow(ShellNewConnectionError)
-    expect(() => sp.getRawClient()).toThrow(ShellNewConnectionError)
     expect(fake.calls).toEqual([])
+  })
+})
+
+describe('guardServiceProvider: driver internals', () => {
+  it('hides the client, the client options, underscore members and symbol keys', () => {
+    for (const state of [LOCKED, OPEN]) {
+      const { sp } = setup(state)
+      const raw = sp as unknown as Record<string | symbol, unknown>
+      expect(raw['mongoClient']).toBeUndefined()
+      expect(raw['currentClientOptions']).toBeUndefined()
+      expect(raw['uri']).toBeUndefined()
+      expect(raw['_secret']).toBeUndefined()
+      expect(raw[SECRET_SYMBOL]).toBeUndefined()
+      expect(raw['name']).toBeUndefined()
+      expect(raw['constructor']).toBeUndefined()
+      expect(raw['createClientEncryption']).toBeUndefined()
+      expect('mongoClient' in sp).toBe(false)
+      expect(Reflect.ownKeys(sp)).toEqual(['platform'])
+      expect(Object.getOwnPropertyDescriptor(sp, 'mongoClient')).toBeUndefined()
+      expect(Object.getOwnPropertySymbols(sp)).toEqual([])
+      expect(Object.getPrototypeOf(sp)).toBeNull()
+      expect(raw['platform']).toBe('CLI')
+    }
+  })
+
+  it('refuses changes to the provider', () => {
+    const { sp } = setup(OPEN)
+    expect(() => {
+      ;(sp as unknown as Record<string, unknown>)['insertOne'] = () => 'patched'
+    }).toThrow(TypeError)
+    expect(() => {
+      Object.setPrototypeOf(sp, {})
+    }).toThrow(TypeError)
+  })
+
+  it('shields the driver objects the methods return', () => {
+    const { fake, sp } = setup(OPEN)
+    const cursor = sp.find('db', 'c', {}) as unknown as Record<string, unknown>
+    expect(cursor['client']).toBeUndefined()
+    expect(cursor['limits']).toEqual([])
+    expect(fake.cursors[0]).not.toBe(cursor)
+  })
+
+  it('a prototype method called on the guard cannot reach the client', () => {
+    const { sp } = setup(OPEN)
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with the guard as `this` on purpose
+    expect(Reflect.apply(FakeProvider.prototype.getRawClient, sp, [])).toBeUndefined()
   })
 })
 

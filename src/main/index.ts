@@ -10,6 +10,7 @@ import { setupMainProcess } from './ipc'
 import { registerMediaScheme } from './gridfs/media-protocol'
 import { BRIDGE_KEY_ENV, bridgeKeyPath, mcpPipePath } from './services/mcp/desktop/pipe-server'
 import { openSplash } from './windows/splash'
+import { installWebSecurity } from './windows/web-security'
 import type { WindowManager } from './windows/window-manager'
 
 /** Added by the MCP stdio launcher (main/mcp-bridge.ts) when it starts Mongrove. */
@@ -46,6 +47,8 @@ function start(): void {
   })
 
   void app.whenReady().then(async () => {
+    // Permissions refused by default, no new windows or webviews (before any window opens).
+    installWebSecurity(app.isPackaged ? undefined : process.env['ELECTRON_RENDERER_URL'])
     // Started by the MCP stdio launcher: no splash, and the first window stays minimised.
     const background = process.argv.includes(MCP_BACKGROUND_FLAG)
     // Shown while the services load; closed when the first window appears.

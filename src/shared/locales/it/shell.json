@@ -7,7 +7,8 @@
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
     "restartedByUser": "Shell riavviata: variabili e risultati sono stati cancellati.",
     "restoredSession": "Questa scheda è stata ripristinata: le variabili della sessione precedente non sono state conservate.",
-    "truncated": "Il valore è stato tagliato: supera 1 MB."
+    "truncated": "Il valore è stato tagliato: supera 1 MB.",
+    "outputLimit": "Limite di output raggiunto: il resto dell'output di questa esecuzione non viene mostrato."
   },
   "editor": {
     "label": "Codice della SmartShell",

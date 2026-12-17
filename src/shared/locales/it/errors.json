@@ -130,6 +130,7 @@
     "interrupted": "Interrotto.",
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
     "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate.",
+    "outputLimit": "Interrotto: il codice ha stampato troppo output in una sola esecuzione.",
     "runFailed": "Il codice non è riuscito:",
     "authMechanismUnsupported": "SmartShell non può usare il metodo di autenticazione di questa connessione."
   },

@@ -90,6 +90,10 @@ types, the connection's protections and the history are lost.
   - Like a terminal, the text typed before the first ↑ is kept: ↓ past the newest entry
     brings it back. A run starts the navigation again from the newest entry.
   - A recalled entry replaces the editor text as one undoable edit.
+- Like mongosh, code that handles passwords is not recorded: calls to `createUser`,
+  `updateUser`, `changeUserPassword`, `auth`, `connect`, `Mongo`, and code with a `pwd` field.
+  Connection strings with a password elsewhere in the code are recorded with `****` in place
+  of the password.
 - **Ctrl+R** opens a search over this connection's shell history; Enter puts the entry in
   the editor (undoable), Esc cancels. ↑ / ↓ choose an entry in the list.
 - The History button opens the docked history panel filtered on the tab: it follows the
@@ -127,6 +131,11 @@ types, the connection's protections and the history are lost.
 - **Output limits**:
   - The console keeps the last 5,000 lines; older lines are dropped with a notice.
   - A single printed value is cut at 1 MB.
+  - One run prints at most 10,000 values and 16 million characters of text. Past either limit,
+    `print` (and `printjson`, `console.log`…) throws and the run fails with
+    `errors:shell.outputLimit`. Main counts the same output on its side and, past the limits,
+    stops forwarding it with the notice `shell:notice.outputLimit` (the worker is not
+    trusted).
   - A result tab holds at most one batch (the page size from Settings) at a time.
 - **Script limit**: the same text limit as the query fields.
 - **Session restore and dragged tabs**: the editor text, the database and the output panel
@@ -169,7 +178,22 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
    - Each shell tab gets its own Node worker process, started by main:
      - desktop: Electron `utilityProcess`;
      - server mode: `child_process.fork`.
-   - The process runs with a heap limit (`--max-old-space-size=512`).
+   - The process runs with a heap limit of 512 MB. Running out of memory ends the worker, which
+     is started again (`shell:notice.restarted`).
+   - Code generation from strings (`eval`, `new Function`) is disabled in the worker's own
+     realm, so user code cannot reach the worker's `process` through
+     `db.constructor.constructor("return process")()`. User code itself runs in a `node:vm`
+     context, which the switch does not affect (`eval` inside the shell still works). The async
+     rewriter's support code, which mongosh installs with `eval`, is installed through `vm`.
+   - Desktop: an Electron utility process ignores Node's own flags in `execArgv` (checked with
+     Electron 45: they appear in `process.execArgv` but have no effect), so both the heap limit
+     and the code generation switch are passed as V8 flags (`--js-flags`). Server mode passes
+     them as Node flags.
+   - The worker cannot signal other processes: `process.kill` (and the internal `_kill`)
+     throw, so code that got out of the runtime cannot kill the server, the app or the other
+     workers.
+   - Main validates every message of the worker (shape, types, sizes, known error codes) and
+     drops the others.
    - A crash or an endless loop never freezes the app: Stop and Restart always work.
 2. **No eval elsewhere**: the query fields, stages and options keep the safe shell parser.
    Code goes to the runtime only from the SmartShell editor, after an explicit Run.
@@ -196,6 +220,18 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
    - The connection's credentials are handed to the worker in memory only, at start.
    - They are never written to disk or logs, and never shown in the console:
      `db.getMongo()` prints the URI without the password.
+   - User code cannot reach the driver, read-only or not. The service provider wrapper
+     (`read-only-guard.ts`) shows only the provider's methods and the few values shell-api
+     reads (`platform`, `initialDb`, `bsonLibrary`, `baseCmdOptions`): no symbol keys, no
+     underscore members, no prototype, no client options. `getRawClient()` returns only the
+     TLS and API-version options shell-api reads, never the client; `getNewConnection()`
+     returns a provider guarded the same way; client-side encryption objects are not reachable.
+   - The driver objects that provider methods return (cursors, sessions, change streams, bulk
+     operations…) are wrapped in shields (`driver-shield.ts`) that hide what leads to the
+     `MongoClient`, its options or its connections (`client`, `topology`, `session`,
+     `options`, `s`…), symbol keys, underscore members and the class; callbacks given to the
+     driver (`withTransaction`) receive shields too. So the credentials cannot be read from
+     the shell, and the raw driver cannot be used to get around the read-only guard.
    - SSH connections go through the tunnel that main already keeps.
 6. **Server mode**
    - SmartShell runs user code on the server, so an admin decides who may use it.
@@ -210,6 +246,14 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
    - The worker runs under Node's permission model (`--permission`): no file system access
      outside the runtime's own folder, no child processes, no worker threads, no native
      addons. mongosh's `require`, `load` and file helpers are removed.
+   - The desktop worker cannot use the permission model: an Electron utility process does not
+     apply Node's flags (see rule 1), and starting the worker as a plain Node process instead
+     (`ELECTRON_RUN_AS_NODE`, where the flags do apply) was not adopted for now: the packaged
+     app's code and modules live in the `asar` archive, and how the permission model's read
+     allowlist treats paths inside it is not verified (follow-up). On the
+     desktop the user runs code on their own computer with their own connection, as in a
+     terminal; the mitigations are the disabled code generation, the shields of rule 5 and the
+     process hardening of rule 1.
    - The shell channels also need access to the connection (the channel policy). A user
      with read-only access gets the read-only guard of rule 4, whatever the lock state.
    - Granting SmartShell asks the admin to confirm a warning, explicitly: "SmartShell runs
@@ -325,13 +369,17 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
   - interrupt of an endless loop and of a slow server operation;
   - restart after a crash;
   - the read-only guard refusing writes built at run time;
+  - the driver and the credentials out of reach (a walk over every object reachable from the
+    shell never meets the password), and raw driver writes refused while read-only;
+  - the output limits of a run, in the worker and in main;
   - the time limit on locked tabs (default, overridden by the code, setting "none");
   - output limits.
 - **Destructive-call scanner**: calls found, and ignored in comments and strings.
 - **Server mode**:
   - the SmartShell permission (direct, through a group, admins) and the channel policy;
   - revoking the permission closes open shells;
-  - the worker cannot read a file outside its folder.
+  - the worker cannot read a file outside its folder;
+  - code generation is disabled in the worker, and `process.kill` throws.
 - **End-to-end**:
   - run, results in Tree/Table, Stop;
   - ↑ / ↓ and Ctrl+R;
@@ -359,6 +407,8 @@ None.
 - On the assignment page, flag the connections whose MongoDB user has more privileges than
   the access level assigned in Mongrove (through `connectionStatus` with
   `showPrivileges: true`).
+- Desktop: try the worker as a plain Node process (`ELECTRON_RUN_AS_NODE`) with Node's
+  permission model, once its behaviour with the `asar` archive is checked on packaged builds.
 
 ## Decisions
 
@@ -393,3 +443,9 @@ None.
 - 2026-12-17 — authentication mechanisms (features/auth-mechanisms.md): the worker gets an AWS access key or the OIDC browser token as data; identities of the computer (AWS environment, Kerberos, OIDC workload) are refused with `errors:shell.authMechanismUnsupported` (@manuxio)
 - 2026-12-17 — rule 6: workers share the server pod's network; the egress NetworkPolicy in
   `deploy/k8s/base/` limits it (@manuxio)
+- 2026-12-17 — security hardening: user code can no longer reach the driver or the credentials
+  (provider wrapper allowlist, shields on driver objects, `getRawClient()` stub); code
+  generation from strings disabled in the worker; the desktop heap limit now applies (it was
+  ignored by the utility process); `process.kill` disabled in the worker; output limits per
+  run; worker messages validated in main; history skips code that handles passwords; why the
+  desktop worker has no Node permission model (rules 1, 5, 6) (@manuxio)

@@ -3,6 +3,7 @@
  * goes on (and its output is kept) while another tab is shown.
  */
 import type { HistoryError } from '@shared/types/history'
+import { shellHistoryText } from '@shared/shell/history-redact'
 import {
   SHELL_ERROR_CODES,
   type ShellCompletion,
@@ -118,7 +119,9 @@ export async function runShellCode(
   const state = getShellTab(tabId)
   const session = state.session
   if (!session || !canRun(state) || code.trim() === '') return
-  const target = options.record === false ? null : runTarget(tabId)
+  // Code that handles passwords is not recorded (features/smartshell.md, "History").
+  const historyText = options.record === false ? null : shellHistoryText(code)
+  const target = historyText === null ? null : runTarget(tabId)
   const runId = randomId()
   const started = performance.now()
   updateShellTab(tabId, (s) => startRun(s, runId, code))
@@ -130,7 +133,7 @@ export async function runShellCode(
       void recordHistory({
         type: 'shell',
         ...target,
-        text: code,
+        text: historyText ?? '',
         durationMs: response.durationMs,
         error: response.ok ? null : shellHistoryError(response.error)
       })
@@ -142,7 +145,7 @@ export async function runShellCode(
       void recordHistory({
         type: 'shell',
         ...target,
-        text: code,
+        text: historyText ?? '',
         durationMs: Math.round(performance.now() - started),
         error: { code: failure.code, message: failure.message }
       })

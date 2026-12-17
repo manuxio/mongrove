@@ -5,6 +5,7 @@
  *
  * Nothing here imports Electron. The runtime version comes from main as the first argument.
  */
+import { hardenWorkerProcess } from './harden-process'
 import { runWorker, type WorkerPort } from './worker-host'
 import type { MainToWorker, WorkerToMain } from './worker-protocol'
 
@@ -35,5 +36,8 @@ function makePort(): WorkerPort {
 
 // A disconnected parent means main is gone: never outlive it.
 process.on('disconnect', () => process.exit(0))
+
+// The worker never signals other processes (the server, the app, other workers).
+hardenWorkerProcess()
 
 runWorker(makePort(), process.argv[2] ?? '')

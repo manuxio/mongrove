@@ -24,8 +24,9 @@ const SCRIPT = join(BUILD_DIR, 'shell-worker.mjs')
 const OUTSIDE_DIR = join(tmpdir(), `mongrove-shell-outside-${randomUUID()}`)
 const OUTSIDE_FILE = join(OUTSIDE_DIR, 'secret.txt')
 const SECRET_VAR = 'MONGROVE_SECRET_KEY'
-/** `process` as user code can reach it. */
+/** `process` as user code can reach it when code generation from strings is allowed. */
 const PROCESS = 'db.constructor.constructor("return process")()'
+const NO_CODEGEN = '--disallow-code-generation-from-strings'
 
 let env: TestServer
 let uri: string
@@ -152,8 +153,46 @@ describe('SmartShell worker process', () => {
     expect(read.ok && read.value?.text).toBe('outside-content')
   })
 
+  it('runs the shell with code generation disabled, and code cannot reach process', async () => {
+    const service = makeService(['--max-old-space-size=512', NO_CODEGEN])
+    const sessionId = await startSession(service)
+    for (const [code, expected] of [
+      ['db.items.insertOne({ c: 3 }).acknowledged', 'true'],
+      ['db.items.find({ c: 3 }).toArray().length', '1'],
+      ['[3, 1, 2].sort((a, b) => a - b).join(",")', '1,2,3'],
+      ['(async () => { await db.items.countDocuments({ c: 3 }); return "async" })()', 'async'],
+      ['eval("20 + 22")', '42']
+    ] as const) {
+      const result = await run(service, sessionId, code)
+      expect(result.ok ? result.value?.text : result.error, code).toBe(expected)
+    }
+    for (const code of [
+      PROCESS,
+      'print.constructor("return process")()',
+      'db.getName.constructor("return globalThis")()'
+    ]) {
+      const result = await run(service, sessionId, code)
+      expect(result.ok ? result.value : result.error.name, code).toBe('EvalError')
+    }
+    const completions = await service.complete(owner, { sessionId, code: 'db.items.fin' })
+    expect(completions.map((item) => item.completion)).toContain('db.items.find')
+  })
+
+  it('cannot signal other processes', async () => {
+    const service = makeService()
+    const sessionId = await startSession(service)
+    for (const code of [
+      `${PROCESS}.kill(${PROCESS}.ppid, 0)`,
+      `${PROCESS}._kill(${PROCESS}.ppid, 0)`
+    ]) {
+      const result = await run(service, sessionId, code)
+      expect(result.ok ? 'signalled' : result.error.message, code).toMatch(/not allowed/)
+    }
+  })
+
   it('denies reading files outside the app with the permission model', async () => {
-    const service = makeService(shellWorkerExecArgv(REPO))
+    // Without the code generation switch, to reach `process` and test the second line.
+    const service = makeService(shellWorkerExecArgv(REPO).filter((flag) => flag !== NO_CODEGEN))
     const sessionId = await startSession(service)
     await run(service, sessionId, 'db.items.insertOne({ b: 2 })')
     const count = await run(service, sessionId, 'db.items.countDocuments({ b: 2 })')

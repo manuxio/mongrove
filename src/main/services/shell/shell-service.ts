@@ -12,6 +12,8 @@ import { randomUUID } from 'node:crypto'
 import type { ClientSettings } from '../connections/client-options'
 import { IpcRequestError } from '../../ipc/errors'
 import {
+  MAX_SHELL_PRINTED_TEXT_PER_RUN,
+  MAX_SHELL_PRINTED_VALUES_PER_RUN,
   SHELL_ERROR_CODES,
   SHELL_INTERRUPT_GRACE_MS,
   SHELL_NOTICES,
@@ -56,6 +58,11 @@ interface PendingEval {
   runId: string
   resolve(response: ShellEvaluateResponse): void
   started: number
+  /** Output forwarded so far (the worker enforces the same limits; main does not trust it). */
+  printedValues: number
+  printedText: number
+  /** True once the output limit was reached: the rest of the run's output is dropped. */
+  outputCut: boolean
 }
 
 interface Session {
@@ -200,7 +207,22 @@ export class ShellService {
     switch (message.t) {
       case 'print': {
         const pending = session.pending
-        if (!pending || pending.id !== message.id) return
+        if (!pending || pending.id !== message.id || pending.outputCut) return
+        pending.printedValues += message.values.length
+        for (const value of message.values) pending.printedText += value.text.length
+        if (
+          pending.printedValues > MAX_SHELL_PRINTED_VALUES_PER_RUN ||
+          pending.printedText > MAX_SHELL_PRINTED_TEXT_PER_RUN
+        ) {
+          pending.outputCut = true
+          this.deps.emit(session.owner.key, {
+            sessionId: session.id,
+            runId: pending.runId,
+            kind: 'notice',
+            code: SHELL_NOTICES.outputLimit
+          })
+          return
+        }
         this.deps.emit(session.owner.key, {
           sessionId: session.id,
           runId: pending.runId,
@@ -284,7 +306,15 @@ export class ShellService {
     const done = new Promise<ShellEvaluateResponse>((resolve) => {
       resolveRun = resolve
     })
-    session.pending = { id, runId: request.runId, resolve: resolveRun, started }
+    session.pending = {
+      id,
+      runId: request.runId,
+      resolve: resolveRun,
+      started,
+      printedValues: 0,
+      printedText: 0,
+      outputCut: false
+    }
     let channel: WorkerChannel
     try {
       channel = await this.ensureWorker(session)

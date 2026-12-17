@@ -193,6 +193,15 @@ docs/reference/              # private reference material (local only, excluded 
    no `remote`, IPC arguments validated in main.
    The start-up splash (`src/main/windows/splash.ts`) is a data-URL page with no preload, no
    JavaScript and a `default-src 'none'` CSP.
+   `src/main/windows/web-security.ts` refuses every permission request and check in every
+   session, except the clipboard (`clipboard-sanitized-write`, `clipboard-read`) for the app's
+   own pages; no web contents may open windows (the app windows send `https` links to the
+   system browser) or attach `<webview>`s.
+   **Recommendation (not applied yet, no packaging hook exists):** flip Electron's fuses at
+   packaging (`electronFuses` in `electron-builder.yml`): `EnableNodeOptionsEnvironmentVariable`
+   and `EnableNodeCliInspectArguments` off, `EnableEmbeddedAsarIntegrityValidation` and
+   `OnlyLoadAppFromAsar` on, `EnableCookieEncryption` on. `RunAsNode` must stay on: the MCP
+   stdio launcher runs the app in Node mode.
 8. **i18n**: keys are grouped by area (`query.run`, `paste.idHandling.skip`); the files
    `src/shared/locales/<language>/<area>.json` are used by both main and renderer. A test
    compares every language with English and reports missing or extra keys; a lint rule

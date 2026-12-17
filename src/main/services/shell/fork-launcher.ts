@@ -5,7 +5,7 @@
  * particular not `MONGROVE_SECRET_KEY` (features/smartshell.md, rule 6).
  */
 import { fork } from 'node:child_process'
-import type { WorkerChannel, WorkerLauncher, WorkerToMain } from './worker-protocol'
+import { parseWorkerMessage, type WorkerChannel, type WorkerLauncher } from './worker-protocol'
 
 export interface ForkLauncherOptions {
   /** The built worker entry (`shell-worker.js`). */
@@ -49,7 +49,12 @@ export function forkLauncher(options: ForkLauncherOptions): WorkerLauncher {
       send: (message) => {
         if (!exited && child.connected) child.send(message)
       },
-      onMessage: (listener) => child.on('message', (data) => listener(data as WorkerToMain)),
+      onMessage: (listener) =>
+        child.on('message', (data) => {
+          // The worker runs user code: drop anything that is not a well-formed message.
+          const message = parseWorkerMessage(data)
+          if (message) listener(message)
+        }),
       onExit: (listener) => {
         exitListeners.push(listener)
       },

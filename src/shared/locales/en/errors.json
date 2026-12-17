@@ -130,6 +130,7 @@
     "interrupted": "Stopped.",
     "restarted": "The shell was restarted: variables were lost.",
     "timeLimit": "Stopped by the time limit of locked connections.",
+    "outputLimit": "Stopped: the code printed too much output for one run.",
     "runFailed": "The code failed:",
     "authMechanismUnsupported": "SmartShell cannot use the authentication method of this connection."
   },
