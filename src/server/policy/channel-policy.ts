@@ -120,7 +120,6 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.windows.tabMoved]: 'user',
   // Desktop window chrome (features/frameless-window.md): the browser draws its own.
   [IPC.windows.setTitleBarColors]: 'denied',
-  [IPC.windows.showAppMenu]: 'denied',
 
   [IPC.session.load]: 'user',
   [IPC.session.save]: 'user',

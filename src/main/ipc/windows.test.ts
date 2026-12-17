@@ -12,10 +12,9 @@ import { createInvokeListener, type InvokeEventLike, type IpcRegistrar } from '.
 import { registerIpcWith } from './register'
 import { validateAddRecentTabsRequest, validateWindowSession } from './session'
 import type { SenderTrust } from './sender'
-import type { AppMenuPopupRequest, TitleBarColorsRequest } from '@shared/types/window-chrome'
+import type { TitleBarColorsRequest } from '@shared/types/window-chrome'
 import {
   MAX_OPEN_WINDOWS,
-  validateAppMenuPopupRequest,
   validateOpenWindowRequest,
   validateTabMovedRequest,
   validateTitleBarColorsRequest,
@@ -34,7 +33,6 @@ class FakeRegistry implements WindowRegistry {
   readonly opened: OpenWindowRequest[] = []
   readonly sent: Array<{ windowId: number; channel: string; payload: unknown }> = []
   readonly titleBars: Array<{ windowId: number; colors: TitleBarColorsRequest }> = []
-  readonly menus: Array<{ windowId: number; point: AppMenuPopupRequest }> = []
   get count(): number {
     return this.ids.size
   }
@@ -52,9 +50,6 @@ class FakeRegistry implements WindowRegistry {
   }
   setTitleBarColors(windowId: number, colors: TitleBarColorsRequest): void {
     this.titleBars.push({ windowId, colors })
-  }
-  showAppMenu(windowId: number, point: AppMenuPopupRequest): void {
-    this.menus.push({ windowId, point })
   }
 }
 
@@ -112,13 +107,6 @@ describe('windows and session request validation', () => {
       { color: '#fff', symbolColor: '#000', height: NaN }
     ]) {
       expect(() => validateTitleBarColorsRequest(bad), JSON.stringify(bad)).toThrow()
-    }
-  })
-
-  it('validates windows:showAppMenu', () => {
-    expect(validateAppMenuPopupRequest({ x: 8.4, y: 40.6 })).toEqual({ x: 8, y: 41 })
-    for (const bad of [undefined, { x: 1 }, { x: -1, y: 0 }, { x: '1', y: 1 }, { x: 1e9, y: 0 }]) {
-      expect(() => validateAppMenuPopupRequest(bad), JSON.stringify(bad)).toThrow()
     }
   })
 
@@ -244,15 +232,6 @@ describe('windows and session IPC', () => {
       await call(IPC.windows.setTitleBarColors, 1, { ...colors, color: 'javascript:1' })
     ).toMatchObject(invalid)
     expect(registry.titleBars).toHaveLength(1)
-  })
-
-  it('pops up the application menu in the sender window', async () => {
-    expect(await call(IPC.windows.showAppMenu, 1, { x: 8, y: 44 })).toEqual({
-      ok: true,
-      value: undefined
-    })
-    expect(registry.menus).toEqual([{ windowId: 1, point: { x: 8, y: 44 } }])
-    expect(await call(IPC.windows.showAppMenu, undefined, { x: 8, y: 44 })).toMatchObject(invalid)
   })
 
   it("loads and saves the sender window's session", async () => {

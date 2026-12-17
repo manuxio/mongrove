@@ -124,7 +124,6 @@ const api: MongroveApi = {
     open: (request) => invoke(IPC.windows.open, request),
     tabMoved: (request) => invoke(IPC.windows.tabMoved, request),
     setTitleBarColors: (request) => invoke(IPC.windows.setTitleBarColors, request),
-    showAppMenu: (request) => invoke(IPC.windows.showAppMenu, request),
     onTabRemoved: (callback) => subscribe(IPC_EVENTS.tabs.removed, callback)
   },
   session: {

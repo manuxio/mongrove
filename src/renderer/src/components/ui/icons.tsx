@@ -32,15 +32,6 @@ export function SearchIcon(props: IconProps): React.JSX.Element {
   )
 }
 
-/** Three horizontal lines (the application menu button). */
-export function MenuIcon(props: IconProps): React.JSX.Element {
-  return (
-    <Svg {...props}>
-      <path d="M4 6h16M4 12h16M4 18h16" />
-    </Svg>
-  )
-}
-
 export function SunIcon(props: IconProps): React.JSX.Element {
   return (
     <Svg {...props}>
