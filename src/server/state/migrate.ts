@@ -14,6 +14,7 @@ import { MCP_SWITCH_FILE } from '../mcp/mcp-switch'
 import { UPLOADS_DIR } from '../uploads/upload-store'
 import { USERS_DIR } from '../users/user-data'
 import { CONNECTIONS_FILE } from '../../main/services/connections/connection-store'
+import { KNOWN_HOSTS_FILE } from '../../main/services/connections/known-hosts-store'
 import { SECRETS_FILE } from '../../main/services/secrets/secret-store'
 import type { MongoDocumentBackend } from './mongo-documents'
 import { STATE_COLLECTIONS, type MongoState } from './mongo-state'
@@ -24,6 +25,7 @@ const TOP_LEVEL_FILES = [
   ACCESS_FILE,
   CONNECTIONS_FILE,
   SECRETS_FILE,
+  KNOWN_HOSTS_FILE,
   MCP_SWITCH_FILE,
   CREDENTIALS_FILE,
   LOCAL_USERS_FILE

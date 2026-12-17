@@ -85,7 +85,9 @@ fills those gaps so the behaviour is documented in one place.
   nothing is ever written in plain text.
 - **SSH**: a local port on 127.0.0.1 is chosen automatically. Replica sets over SSH connect
   directly to the first seed host (`directConnection`). SRV URIs over SSH are refused. With
-  TLS through a tunnel the certificate is still checked against the real host name.
+  TLS through a tunnel the certificate is still checked against the real host name. The SSH
+  server's host key is checked against the trusted keys, with trust on first use
+  (features/ssh-host-keys.md).
 - **Saving an open connection** does not reconnect it; the new settings apply on the next
   connect.
 - **Disconnecting** closes the connection's tabs; a connection in error keeps them. The
@@ -155,7 +157,8 @@ BSON type names and MongoDB names are not translated.
 
 ## Data and compatibility
 
-- New files in the app data folder: `connections.json`, `secrets.json` (encrypted values).
+- New files in the app data folder: `connections.json`, `secrets.json` (encrypted values),
+  `known-hosts.json` (trusted SSH host keys, features/ssh-host-keys.md).
 - BSON values cross IPC as canonical EJSON; results are read with `promoteValues: false`, so
   Int32, Int64, Double and Decimal128 stay distinct.
 - `appearance.workspaceColor: { style: 'none' | 'line' | 'border' | 'tint'; strength: 0–40 }`
@@ -188,8 +191,6 @@ packaged renderer with Playwright.
 
 ## Open questions
 
-- **SSH host keys are not verified yet**: every server key is accepted. A known-hosts store
-  with a fingerprint confirmation on first connection is needed before 1.0.
 - Should Settings get a default query timeout now, or with the Settings page (Phase 6)?
 
 ## Changelog
@@ -209,3 +210,7 @@ packaged renderer with Playwright.
   the strength cap now accounts for text tinted by the layer (@manuxio)
 - 2026-12-17 — document totals are counted only on request: no background count after a
   find, and the status bar shows *Count documents* (features/manual-count.md) (@manuxio)
+- 2026-12-17 — Explain shows the visual plan (stage cards, problems, rejected plans) with the raw output as a toggle, and can ask for `allPlansExecution` (features/visual-explain.md) (@manuxio)
+- 2026-12-17 — SSH host keys are verified (known hosts with trust on first use; errors
+  `errors:ssh.hostKeyUnknown` / `hostKeyMismatch` carry the key in `error.hostKey`); the open
+  question is resolved (features/ssh-host-keys.md) (@manuxio)

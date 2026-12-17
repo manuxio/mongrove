@@ -14,6 +14,7 @@ import {
   registerQueryIpc,
   validateCancelRequest,
   validateCountRequest,
+  validateExplainRequest,
   validateFindRequest
 } from './query'
 
@@ -98,6 +99,18 @@ describe('query request validation', () => {
     expect(validateCountRequest(count)).toEqual(count)
     expect(validateCancelRequest({ operationId: 'op-1' })).toEqual({ operationId: 'op-1' })
     expect(() => validateCancelRequest({})).toThrow(IpcRequestError)
+  })
+
+  it('validates the explain verbosity', () => {
+    const { page: _page, pageSize: _pageSize, ...explain } = validFind
+    expect(validateExplainRequest(explain)).toEqual(explain)
+    expect(validateExplainRequest({ ...explain, verbosity: 'allPlansExecution' })).toEqual({
+      ...explain,
+      verbosity: 'allPlansExecution'
+    })
+    for (const verbosity of ['queryPlanner', 'ALL', 1, null]) {
+      expect(() => validateExplainRequest({ ...explain, verbosity })).toThrow(IpcRequestError)
+    }
   })
 })
 

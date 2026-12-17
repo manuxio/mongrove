@@ -127,8 +127,7 @@
     "idleTitle": "See how MongoDB runs the pipeline",
     "idleMessage": "Explain shows the plan chosen by the server, the index used and how many documents were examined.",
     "writeMessage": "Explain is not available for pipelines that end with $out or $merge.",
-    "stale": "The pipeline changed since this explain ran.",
-    "rawLabel": "explain(\"executionStats\")"
+    "stale": "The pipeline changed since this explain ran."
   },
   "write": {
     "title": "Run {operator}?",

@@ -99,7 +99,57 @@
     "time": "Execution time",
     "timeValue": "{ms, number} ms",
     "raw": "Raw output",
-    "rawLabel": "explain(\"executionStats\")"
+    "rawLabel": "explain(\"{verbosity}\")",
+    "viewLabel": "Explain view",
+    "viewPlan": "Visual plan",
+    "viewRaw": "Raw output",
+    "allPlans": "Trial statistics of rejected plans",
+    "allPlansHint": "Runs explain(\"allPlansExecution\"): the server tries every candidate plan for a short time.",
+    "planTree": "Winning plan",
+    "planOrder": "Final stage on top: each stage reads the documents of the stages below it.",
+    "noPlan": "This explain output has no plan that can be drawn. The raw output shows everything the server returned.",
+    "engine": {
+      "classic": "Classic engine",
+      "sbe": "Slot-based engine"
+    },
+    "sharded": "Sharded cluster",
+    "issuesFound": "{count, plural, one {# problem found} other {# problems found}}",
+    "noIssues": "No problems found in the plan.",
+    "issue": {
+      "collectionScan": "Collection scan",
+      "inMemorySort": "In-memory sort",
+      "highExaminedRatio": "Examined ≫ returned",
+      "diskUse": "Used disk"
+    },
+    "issueHint": {
+      "collectionScan": "Every document of the collection is read: an index on the filtered fields would avoid it.",
+      "inMemorySort": "The documents are sorted in memory: an index matching the sort would return them already in order.",
+      "highExaminedRatio": "This stage examined many more keys or documents than it returned: the index does not match the filter well.",
+      "diskUse": "The stage ran out of memory and wrote temporary data to disk, which is much slower."
+    },
+    "stage": {
+      "returned": "Returned",
+      "docsExamined": "Docs examined",
+      "keysExamined": "Keys examined",
+      "time": "Time (estimate)",
+      "timeValue": "{ms, number} ms",
+      "share": "{share, number, percent} of the time in this stage",
+      "shareShort": "{share, number, percent}",
+      "shard": "Shard {name}",
+      "branch": "Branch {name}",
+      "index": "Index",
+      "keyPattern": "Key pattern",
+      "bounds": "Bounds",
+      "spec": "Specification",
+      "spills": "{count, plural, one {Spilled to disk once} other {Spilled to disk # times}}",
+      "toggle": "Show or hide the input stages",
+      "metric": "{label}: {value}",
+      "issues": "problems: {list}"
+    },
+    "rejected": "{count, plural, one {# rejected plan} other {# rejected plans}}",
+    "rejectedNoStats": "Without trial statistics: turn them on to compare the plans.",
+    "rejectedPlan": "Rejected plan {index, number}",
+    "rejectedShard": "Rejected plan {index, number} (shard {name})"
   },
   "autoRefresh": {
     "button": "Auto-refresh",

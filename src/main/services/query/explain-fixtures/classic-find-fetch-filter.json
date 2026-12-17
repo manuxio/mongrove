@@ -1,0 +1,202 @@
+{
+  "explainVersion": "1",
+  "queryPlanner": {
+    "namespace": "t.orders",
+    "parsedQuery": {
+      "$and": [
+        {
+          "i": {
+            "$eq": {
+              "$numberInt": "7"
+            }
+          }
+        },
+        {
+          "qty": {
+            "$lt": {
+              "$numberInt": "40"
+            }
+          }
+        }
+      ]
+    },
+    "indexFilterSet": false,
+    "queryHash": "4BA4B2DC",
+    "planCacheShapeHash": "4BA4B2DC",
+    "planCacheKey": "6CF0A4A6",
+    "optimizationTimeMillis": {
+      "$numberInt": "0"
+    },
+    "maxIndexedOrSolutionsReached": false,
+    "maxIndexedAndSolutionsReached": false,
+    "maxScansToExplodeReached": false,
+    "prunedSimilarIndexes": false,
+    "winningPlan": {
+      "isCached": false,
+      "stage": "FETCH",
+      "filter": {
+        "i": {
+          "$eq": {
+            "$numberInt": "7"
+          }
+        }
+      },
+      "nss": "t.orders",
+      "inputStage": {
+        "stage": "IXSCAN",
+        "nss": "t.orders",
+        "keyPattern": {
+          "qty": {
+            "$numberInt": "1"
+          }
+        },
+        "indexName": "qty_1",
+        "isMultiKey": false,
+        "multiKeyPaths": {
+          "qty": []
+        },
+        "isUnique": false,
+        "isSparse": false,
+        "isPartial": false,
+        "indexVersion": {
+          "$numberInt": "2"
+        },
+        "direction": "forward",
+        "indexBounds": {
+          "qty": ["[-inf, 40)"]
+        }
+      }
+    },
+    "rejectedPlans": []
+  },
+  "executionStats": {
+    "executionSuccess": true,
+    "nReturned": {
+      "$numberInt": "1"
+    },
+    "executionTimeMillis": {
+      "$numberInt": "3"
+    },
+    "totalKeysExamined": {
+      "$numberInt": "2400"
+    },
+    "totalDocsExamined": {
+      "$numberInt": "2400"
+    },
+    "executionStages": {
+      "isCached": false,
+      "stage": "FETCH",
+      "filter": {
+        "i": {
+          "$eq": {
+            "$numberInt": "7"
+          }
+        }
+      },
+      "nReturned": {
+        "$numberInt": "1"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "2"
+      },
+      "works": {
+        "$numberInt": "2401"
+      },
+      "advanced": {
+        "$numberInt": "1"
+      },
+      "needTime": {
+        "$numberInt": "2399"
+      },
+      "needYield": {
+        "$numberInt": "0"
+      },
+      "saveState": {
+        "$numberInt": "0"
+      },
+      "restoreState": {
+        "$numberInt": "0"
+      },
+      "isEOF": {
+        "$numberInt": "1"
+      },
+      "nss": "t.orders",
+      "docsExamined": {
+        "$numberInt": "2400"
+      },
+      "alreadyHasObj": {
+        "$numberInt": "0"
+      },
+      "inputStage": {
+        "stage": "IXSCAN",
+        "nReturned": {
+          "$numberInt": "2400"
+        },
+        "executionTimeMillisEstimate": {
+          "$numberInt": "0"
+        },
+        "works": {
+          "$numberInt": "2401"
+        },
+        "advanced": {
+          "$numberInt": "2400"
+        },
+        "needTime": {
+          "$numberInt": "0"
+        },
+        "needYield": {
+          "$numberInt": "0"
+        },
+        "saveState": {
+          "$numberInt": "0"
+        },
+        "restoreState": {
+          "$numberInt": "0"
+        },
+        "isEOF": {
+          "$numberInt": "1"
+        },
+        "nss": "t.orders",
+        "keyPattern": {
+          "qty": {
+            "$numberInt": "1"
+          }
+        },
+        "indexName": "qty_1",
+        "isMultiKey": false,
+        "multiKeyPaths": {
+          "qty": []
+        },
+        "isUnique": false,
+        "isSparse": false,
+        "isPartial": false,
+        "indexVersion": {
+          "$numberInt": "2"
+        },
+        "direction": "forward",
+        "indexBounds": {
+          "qty": ["[-inf, 40)"]
+        },
+        "keysExamined": {
+          "$numberInt": "2400"
+        },
+        "seeks": {
+          "$numberInt": "1"
+        },
+        "dupsTested": {
+          "$numberInt": "0"
+        },
+        "dupsDropped": {
+          "$numberInt": "0"
+        },
+        "peakTrackedMemBytes": {
+          "$numberInt": "0"
+        }
+      }
+    }
+  },
+  "queryShapeHash": "B6B4DC1EF974A0321A062293793A16AC09D9A100554F1200B3D8F87BB1226F2A",
+  "ok": {
+    "$numberInt": "1"
+  }
+}

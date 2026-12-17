@@ -524,6 +524,8 @@ they are.
 All data lives in the data folder (a persistent volume):
 
 - `connections.json`, `secrets.json` (encrypted)
+- `known-hosts.json`: trusted SSH host keys, shared by every user; only admins trust,
+  replace or remove them (`features/ssh-host-keys.md`)
 - `access.json`: known users (with the raw claim values of their last sign-in,
   `lastSignInGroups`), groups with their provider names and local members, the SmartShell
   grants (`smartShell: true` on users and groups) and assignments. Version 4. Older files
@@ -695,6 +697,8 @@ These complete the sections above; the renderer relies on them.
   page, sign-in error pages; the MCP authorization flow signs users in through it. Added
   "OpenID Connect provider" and the `MONGROVE_OIDC_*` variables; status implemented
   (@manuxio)
+- 2026-12-17 — `known-hosts.json` in the data folder and `sshHostKeys:*` channel policies:
+  list for every user, trust and remove for admins (see `ssh-host-keys.md`) (@manuxio)
 - 2026-12-17 — third provider `local` (local accounts with password and TOTP, see
   `local-auth.md`): `MONGROVE_LOCAL_ADMIN`, `MONGROVE_LOCAL_ADMIN_RESET`, `/auth/account`,
   `admin:createLocalUser` / `resetLocalPassword` / `resetLocalTotp` / `setLocalUserDisabled`,

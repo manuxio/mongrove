@@ -19,6 +19,8 @@ import {
   DialogForm
 } from '@renderer/components/ui/Dialog'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
+import { hostKeyOf } from '@shared/types/ssh-host-keys'
+import { requestHostKeyTrust } from './host-keys/host-key-prompt'
 import { AdvancedTab } from './AdvancedTab'
 import { AuthTab } from './AuthTab'
 import {
@@ -147,7 +149,15 @@ function ConnectionForm({
     if (!checkValid()) return
     setTest({ status: 'running' })
     try {
-      const result = await window.api.connections.test(prepared)
+      let result = await window.api.connections.test(prepared)
+      // Unknown or changed SSH host key (features/ssh-host-keys.md): ask, then test again.
+      const hostKey = hostKeyOf(result.error)
+      if (hostKey) {
+        setTest({ status: 'done', result })
+        if (!(await requestHostKeyTrust(hostKey, 'test'))) return
+        setTest({ status: 'running' })
+        result = await window.api.connections.test(prepared)
+      }
       setTest({ status: 'done', result })
     } catch (error) {
       setTest({ status: 'failed', error })

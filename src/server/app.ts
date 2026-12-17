@@ -8,6 +8,7 @@ import { shellSocketKey, socketIdOf } from '../main/ipc/shell'
 import type { ConnectionServices } from '../main/services/connections'
 import { ConnectionManager } from '../main/services/connections/connection-manager'
 import { CONNECTIONS_FILE, ConnectionStore } from '../main/services/connections/connection-store'
+import { KNOWN_HOSTS_FILE, KnownHostsStore } from '../main/services/connections/known-hosts-store'
 import { QueryService } from '../main/services/query/query-service'
 import { SECRETS_FILE, SecretStore } from '../main/services/secrets/secret-store'
 import { forkLauncher } from '../main/services/shell/fork-launcher'
@@ -144,6 +145,8 @@ export async function createServerApp(
   const uploads = new UploadStore(config.dataDir, encryptor, state.uploads)
   const store = new ConnectionStore(documents)
   const secrets = new SecretStore(documents, encryptor)
+  // Trusted SSH host keys (features/ssh-host-keys.md), shared by every user and replica.
+  const knownHosts = new KnownHostsStore(documents)
   const access = new AccessStore(config.dataDir, config.admins, config.adminGroups, documents)
   const mcpSwitch = new McpSwitch(config.dataDir, config.mcp, documents)
   const credentials = new McpCredentialStore(config.dataDir, { ...options.credentials, documents })
@@ -162,6 +165,7 @@ export async function createServerApp(
     localUsers?.load(),
     store.load(),
     secrets.load(),
+    knownHosts.load(),
     access.load(),
     mcpSwitch.load(),
     credentials.load(),
@@ -180,10 +184,11 @@ export async function createServerApp(
   const manager = new ConnectionManager({
     store,
     secrets,
+    knownHosts,
     // TLS/SSH files are uploads; local paths are never read.
     readFile: (ref) => uploads.read(ref)
   })
-  const connections: ConnectionServices = { store, secrets, manager }
+  const connections: ConnectionServices = { store, secrets, manager, knownHosts }
   const hub = new SocketHub()
   const sessions = new SessionStore({
     ...options.sessions,
@@ -508,6 +513,7 @@ export async function createServerApp(
     [ACCESS_FILE, () => access.reload()],
     [CONNECTIONS_FILE, () => store.reload()],
     [SECRETS_FILE, () => secrets.reload()],
+    [KNOWN_HOSTS_FILE, () => knownHosts.reload()],
     [MCP_SWITCH_FILE, () => mcpSwitch.reload()],
     [CREDENTIALS_FILE, () => credentials.sync()],
     [LOCAL_USERS_FILE, () => localUsers?.refresh() ?? Promise.resolve()]

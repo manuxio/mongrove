@@ -159,5 +159,9 @@
       "copyFailed": "Impossibile copiare i dettagli tecnici",
       "platformValue": "{os} {version} ({arch})"
     }
+  },
+  "sshHostKeys": {
+    "title": "Chiavi degli host SSH attendibili",
+    "hint": "Le chiavi degli host SSH che hai considerato attendibili. Le connessioni attraverso un host SSH vengono rifiutate se presenta una chiave diversa."
   }
 }

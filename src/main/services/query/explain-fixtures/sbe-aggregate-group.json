@@ -1,0 +1,341 @@
+{
+  "explainVersion": "2",
+  "stages": [
+    {
+      "$cursor": {
+        "queryPlanner": {
+          "namespace": "t.orders",
+          "parsedQuery": {
+            "qty": {
+              "$gte": {
+                "$numberInt": "5"
+              }
+            }
+          },
+          "indexFilterSet": false,
+          "queryHash": "3F7AF999",
+          "planCacheShapeHash": "3F7AF999",
+          "planCacheKey": "661313F6",
+          "optimizationTimeMillis": {
+            "$numberInt": "0"
+          },
+          "cursorType": "regular",
+          "maxIndexedOrSolutionsReached": false,
+          "maxIndexedAndSolutionsReached": false,
+          "maxScansToExplodeReached": false,
+          "prunedSimilarIndexes": false,
+          "winningPlan": {
+            "isCached": false,
+            "queryPlan": {
+              "stage": "GROUP",
+              "planNodeId": {
+                "$numberInt": "4"
+              },
+              "inputStage": {
+                "stage": "FETCH",
+                "planNodeId": {
+                  "$numberInt": "2"
+                },
+                "nss": "t.orders",
+                "inputStage": {
+                  "stage": "IXSCAN",
+                  "planNodeId": {
+                    "$numberInt": "1"
+                  },
+                  "nss": "t.orders",
+                  "keyPattern": {
+                    "qty": {
+                      "$numberInt": "1"
+                    }
+                  },
+                  "indexName": "qty_1",
+                  "isMultiKey": false,
+                  "multiKeyPaths": {
+                    "qty": []
+                  },
+                  "isUnique": false,
+                  "isSparse": false,
+                  "isPartial": false,
+                  "indexVersion": {
+                    "$numberInt": "2"
+                  },
+                  "direction": "forward",
+                  "indexBounds": {
+                    "qty": ["[5, inf]"]
+                  }
+                }
+              }
+            },
+            "slotBasedPlan": {
+              "slots": "$$RESULT=s12 env: { s5 = {\"qty\" : 1} }",
+              "stages": "[4] project [s12 = newObj(\"_id\", s11, \"n\", s9)] \n[4] group [s11] [s9 = _internalCount::accumulate(s9, 1)] spillSlots[s10] mergingExprs[_internalCount::merge(s10)] \n[4] project [s11 = (s8 ?: null)] \n[2] fetch s1 = seek, s6 = result, s7 = recordId, s4 = inSnapshotId, s2 = inIndexIdent, s3 = inIndexKey, s5 = inIndexKeyPattern [s8 = cat] @\"35480317-0e01-4a15-ad2c-e4e9cca2b751\" \n[1] ixseek seekKeyLow = KS(2B0A01) seekKeyHigh = KS(33FFFFFFFFFFFFFFFFFE) [s3 = indexKey, s1 = recordId, s4 = snapshotId, s2 = indexIdent] [] @\"35480317-0e01-4a15-ad2c-e4e9cca2b751\" @\"qty_1\" forward "
+            }
+          },
+          "rejectedPlans": []
+        },
+        "executionStats": {
+          "executionSuccess": true,
+          "nReturned": {
+            "$numberInt": "10"
+          },
+          "executionTimeMillis": {
+            "$numberInt": "5"
+          },
+          "totalKeysExamined": {
+            "$numberInt": "2700"
+          },
+          "totalDocsExamined": {
+            "$numberInt": "2700"
+          },
+          "executionStages": {
+            "stage": "project",
+            "planNodeId": {
+              "$numberInt": "4"
+            },
+            "nReturned": {
+              "$numberInt": "10"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "3"
+            },
+            "opens": {
+              "$numberInt": "1"
+            },
+            "closes": {
+              "$numberInt": "1"
+            },
+            "saveState": {
+              "$numberInt": "2"
+            },
+            "restoreState": {
+              "$numberInt": "1"
+            },
+            "isEOF": {
+              "$numberInt": "1"
+            },
+            "projections": {
+              "12": "newObj(\"_id\", s11, \"n\", s9) "
+            },
+            "inputStage": {
+              "stage": "group",
+              "planNodeId": {
+                "$numberInt": "4"
+              },
+              "nReturned": {
+                "$numberInt": "10"
+              },
+              "executionTimeMillisEstimate": {
+                "$numberInt": "3"
+              },
+              "opens": {
+                "$numberInt": "1"
+              },
+              "closes": {
+                "$numberInt": "1"
+              },
+              "saveState": {
+                "$numberInt": "2"
+              },
+              "restoreState": {
+                "$numberInt": "1"
+              },
+              "isEOF": {
+                "$numberInt": "1"
+              },
+              "groupBySlots": [
+                {
+                  "$numberInt": "11"
+                }
+              ],
+              "expressions": {
+                "9": "_internalCount::accumulate(s9, 1) ",
+                "initExprs": {
+                  "9": null,
+                  "mergingExprs": {
+                    "10": "_internalCount::merge(s10) "
+                  }
+                }
+              },
+              "usedDisk": false,
+              "spills": {
+                "$numberInt": "0"
+              },
+              "spilledBytes": {
+                "$numberInt": "0"
+              },
+              "spilledRecords": {
+                "$numberInt": "0"
+              },
+              "spilledDataStorageSize": {
+                "$numberInt": "0"
+              },
+              "peakTrackedMemBytes": {
+                "$numberInt": "500"
+              },
+              "inputStage": {
+                "stage": "project",
+                "planNodeId": {
+                  "$numberInt": "4"
+                },
+                "nReturned": {
+                  "$numberInt": "2700"
+                },
+                "executionTimeMillisEstimate": {
+                  "$numberInt": "3"
+                },
+                "opens": {
+                  "$numberInt": "1"
+                },
+                "closes": {
+                  "$numberInt": "1"
+                },
+                "saveState": {
+                  "$numberInt": "2"
+                },
+                "restoreState": {
+                  "$numberInt": "1"
+                },
+                "isEOF": {
+                  "$numberInt": "1"
+                },
+                "projections": {
+                  "11": "(s8 ?: null) "
+                },
+                "inputStage": {
+                  "stage": "fetch",
+                  "planNodeId": {
+                    "$numberInt": "2"
+                  },
+                  "nReturned": {
+                    "$numberInt": "2700"
+                  },
+                  "executionTimeMillisEstimate": {
+                    "$numberInt": "3"
+                  },
+                  "opens": {
+                    "$numberInt": "1"
+                  },
+                  "closes": {
+                    "$numberInt": "1"
+                  },
+                  "saveState": {
+                    "$numberInt": "2"
+                  },
+                  "restoreState": {
+                    "$numberInt": "1"
+                  },
+                  "isEOF": {
+                    "$numberInt": "1"
+                  },
+                  "numReads": {
+                    "$numberInt": "2700"
+                  },
+                  "inputStage": {
+                    "stage": "ixseek",
+                    "planNodeId": {
+                      "$numberInt": "1"
+                    },
+                    "nReturned": {
+                      "$numberInt": "2700"
+                    },
+                    "executionTimeMillisEstimate": {
+                      "$numberInt": "0"
+                    },
+                    "opens": {
+                      "$numberInt": "1"
+                    },
+                    "closes": {
+                      "$numberInt": "1"
+                    },
+                    "saveState": {
+                      "$numberInt": "2"
+                    },
+                    "restoreState": {
+                      "$numberInt": "1"
+                    },
+                    "isEOF": {
+                      "$numberInt": "1"
+                    },
+                    "indexName": "qty_1",
+                    "keysExamined": {
+                      "$numberInt": "2700"
+                    },
+                    "seeks": {
+                      "$numberInt": "1"
+                    },
+                    "numReads": {
+                      "$numberInt": "2701"
+                    },
+                    "indexKeySlot": {
+                      "$numberInt": "3"
+                    },
+                    "recordIdSlot": {
+                      "$numberInt": "1"
+                    },
+                    "snapshotIdSlot": {
+                      "$numberInt": "4"
+                    },
+                    "indexIdentSlot": {
+                      "$numberInt": "2"
+                    },
+                    "outputSlots": [],
+                    "indexKeysToInclude": "00000000000000000000000000000000",
+                    "seekKeyLow": "KS(2B0A01) ",
+                    "seekKeyHigh": "KS(33FFFFFFFFFFFFFFFFFE) "
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "nReturned": {
+        "$numberInt": "10"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "4"
+      }
+    },
+    {
+      "$sort": {
+        "sortKey": {
+          "n": {
+            "$numberInt": "-1"
+          }
+        }
+      },
+      "totalDataSizeSortedBytesEstimate": {
+        "$numberInt": "2450"
+      },
+      "usedDisk": false,
+      "spills": {
+        "$numberInt": "0"
+      },
+      "spilledBytes": {
+        "$numberInt": "0"
+      },
+      "spilledRecords": {
+        "$numberInt": "0"
+      },
+      "spilledDataStorageSize": {
+        "$numberInt": "0"
+      },
+      "nReturned": {
+        "$numberInt": "10"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "4"
+      },
+      "peakTrackedMemBytes": {
+        "$numberInt": "2450"
+      }
+    }
+  ],
+  "queryShapeHash": "0BD83BE8CDB33AB9E8F22A2E9B1093E5F2C9C3C639F8A3AA829CF771C3705566",
+  "peakTrackedMemBytes": {
+    "$numberInt": "500"
+  },
+  "ok": {
+    "$numberInt": "1"
+  }
+}

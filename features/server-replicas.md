@@ -67,7 +67,7 @@ log names the database, the replica id and the change-detection mode.
 | Data | Collection | Notes |
 |---|---|---|
 | Sessions | `sessions` | Keyed by the SHA-256 of the session id (the cookie value is never stored); TTL index on `expiresAt`; the OIDC ID token encrypted with the server key; the connections the session had open. |
-| `access.json`, `connections.json`, `secrets.json`, `mcp.json`, `mcp-credentials.json`, `local-users.json` | `documents` | One record per file, `_id` = the file name, the value as JSON text, a revision and the database server's time of the last write. Secrets, TOTP secrets and uploads stay encrypted with the server key. |
+| `access.json`, `connections.json`, `secrets.json`, `known-hosts.json` (trusted SSH host keys), `mcp.json`, `mcp-credentials.json`, `local-users.json` | `documents` | One record per file, `_id` = the file name, the value as JSON text, a revision and the database server's time of the last write. Secrets, TOTP secrets and uploads stay encrypted with the server key. |
 | Per-user data (`users/<sha256(sub)>/settings.json`, `session.json`, `history.json`, `saved-queries.json`) | `documents` | `_id` = `users/<hash>/<file>`. |
 | Uploaded TLS / SSH files | `uploads` | The encrypted payload, unchanged. |
 | Sign-in attempts per client address, lockouts of unknown usernames | `rate_limits` | Atomic updates; TTL index. |
@@ -215,3 +215,5 @@ restarts it).
 - 2026-12-17 — first version: shared state database, change streams or polling, revision
   checks and locks, sticky sessions, reopening connections after failover, migration,
   `deploy/k8s/replicas/` (@manuxio)
+- 2026-12-17 — trusted SSH host keys (`known-hosts.json`, features/ssh-host-keys.md) are a
+  shared document too: migrated, reloaded when another replica changes them (@manuxio)
