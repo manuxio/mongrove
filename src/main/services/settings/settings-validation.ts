@@ -59,7 +59,8 @@ const queryValidators: Validators<QuerySettings> = {
   defaultTimeoutMs: (value): value is number =>
     (QUERY_TIMEOUTS_MS as readonly unknown[]).includes(value),
   copyFormat: oneOf(COPY_FORMATS),
-  historyLimit: (value): value is number => (HISTORY_LIMITS as readonly unknown[]).includes(value)
+  historyLimit: (value): value is number => (HISTORY_LIMITS as readonly unknown[]).includes(value),
+  recordOpenRun: (value): value is boolean => typeof value === 'boolean'
 }
 
 const reconnectValidators: Validators<ReconnectSettings> = {

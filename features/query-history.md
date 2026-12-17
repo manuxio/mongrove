@@ -64,14 +64,21 @@ retyping it from memory.
   connection opened last, each with Open (connects if needed and opens a new tab), and
   "Show all" (panel scoped to that connection).
 - **Settings › Queries and results › Query history**: entries kept (100, 500, 1,000 —
-  default — 5,000, 10,000). Lowering it deletes the oldest entries at once.
+  default — 5,000, 10,000). Lowering it deletes the oldest entries at once. Below it, the
+  switch **Record the automatic run when opening a collection** (off by default).
+- **Command palette** (Ctrl+K): query history entries are one of its sources (`!` prefix);
+  see `command-palette.md`.
+- **SmartShell**: ↑ / ↓ and Ctrl+R recall the connection's `shell` entries; see
+  `smartshell.md`.
 
 ## Behaviour details
 
 - Recorded: Run (find), Run count, Explain of a query tab, with outcome. A Run refused
   because a field does not parse is recorded as a failed find (or count) with the parse error.
   Not recorded: the automatic run when a collection is opened from the tree (it would fill
-  the history with `{}` queries), page changes, refresh, the background count after a find,
+  the history with `{}` queries), unless the setting *Record the automatic run when opening
+  a collection* is on (then it is recorded like a Run; while the settings are still loading
+  it is not); page changes, refresh, the background count after a find,
   and runs stopped by the user or superseded by a newer run.
 - Reopening a query (Open, recent queries menu with Run, start page) records a new entry.
 - Each entry: id, time, type, connection id, connection name and environment **at the time
@@ -112,6 +119,7 @@ line (`projection`, `sort`, `skip`, `limit`), the query texts and server error m
   `{ "version": 1, "entries": [...] }`, written atomically; writes are coalesced (one in
   flight, the latest state after it). A corrupted file starts an empty history.
 - New setting `query.historyLimit` (default 1000).
+- New setting `query.recordOpenRun` (default `false`; files without it read as `false`).
 - Export format: `{ "format": "mongrove-history", "version": 1, "exportedAt", "entries" }`;
   a bare array of entries is accepted on import.
 - Query texts are stored as typed (shell syntax): BSON values are never converted.
@@ -151,13 +159,10 @@ line (`projection`, `sort`, `skip`, `limit`), the query texts and server error m
 - Sending the full list on every change: simple but heavy with 10,000 entries; changes are
   sent as deltas and `reset` triggers a reload.
 
-## Open questions
-
-- Command palette (Ctrl+K) search of the history and SmartShell ↑ / ↓ / Ctrl+R wait for those
-  features.
-- The automatic run when opening a collection is not recorded; a setting could record it.
-
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
 - 2026-12-16 — below 1200 px the docked panel floats over the main area instead of squeezing it (@manuxio)
+- 2026-12-17 — setting *Record the automatic run when opening a collection* (default off);
+  palette search and SmartShell recall, already implemented by their features, removed from
+  the open questions (@manuxio)

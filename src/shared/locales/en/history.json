@@ -138,6 +138,10 @@
       "label": "Query history",
       "hint": "Entries kept, newest first; older ones are deleted",
       "option": "{count, plural, one {# query} other {# queries}}"
+    },
+    "recordOpenRun": {
+      "label": "Record the automatic run when opening a collection",
+      "hint": "Opening a collection from the tree runs an empty query; when on, that run is recorded too"
     }
   }
 }

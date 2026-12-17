@@ -61,6 +61,8 @@ instead of changing them in every tab.
       (canonical); see `features/document-editing.md`, "Copy".
     - *History entries kept* — 100, 500, 1,000 (default), 5,000, 10,000; see
       `features/query-history.md`.
+    - *Record the automatic run when opening a collection* — switch, off by default; see
+      `features/query-history.md`.
   - **Connections**
     - *When reconnecting, reopen the last tabs* — Ask (default) / Always / Never. Hint:
       tabs of a disconnected connection are remembered and offered again on reconnect.
@@ -191,3 +193,4 @@ reconnect: { restoreTabs: 'ask' | 'always' | 'never' } // ask
   `features/update-check.md`).
 - 2026-12-17 — removed *Count all matching documents* (`query.countInBackground`): totals
   are counted only on request (features/manual-count.md) (@manuxio)
+- 2026-12-17 — *Record the automatic run when opening a collection* switch (@manuxio)
