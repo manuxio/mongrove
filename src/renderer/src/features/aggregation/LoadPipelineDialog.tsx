@@ -12,6 +12,7 @@ import { Textarea } from '@renderer/components/ui/Input'
 import { SearchField } from '@renderer/components/ui/SearchField'
 import { HistoryIcon } from '../history/icons'
 import { useLibraryStore } from '../library/library-store'
+import { RenameEditor } from '../library/RenameEditor'
 
 export interface LoadPipelineDialogProps {
   open: boolean
@@ -49,7 +50,8 @@ export function LoadPipelineDialog({
   const pipelines = useLibraryStore((s) => s.pipelines)
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<SavedPipeline | null>(null)
-  const [editingId, setEditingId] = useState<string | null>(null)
+  /** The pipeline whose description or name is being edited in place. */
+  const [editing, setEditing] = useState<{ id: string; what: EditKind } | null>(null)
 
   const available = useMemo(
     () => savedPipelinesFor(pipelines, { database, collection }),
@@ -78,10 +80,10 @@ export function LoadPipelineDialog({
         title={t('load.title')}
         size="md"
         onEscapeKeyDown={(event) => {
-          // Escape while editing a description cancels the edit, not the dialog.
-          if (editingId === null) return
+          // Escape while editing a description or a name cancels the edit, not the dialog.
+          if (editing === null) return
           event.preventDefault()
-          setEditingId(null)
+          setEditing(null)
         }}
       >
         {available.length === 0 ? (
@@ -105,8 +107,9 @@ export function LoadPipelineDialog({
                 <PipelineRow
                   key={pipeline.id}
                   pipeline={pipeline}
-                  editing={editingId === pipeline.id}
-                  onEdit={(edit) => setEditingId(edit ? pipeline.id : null)}
+                  siblings={pipelines}
+                  editing={editing?.id === pipeline.id ? editing.what : null}
+                  onEdit={(what) => setEditing(what === null ? null : { id: pipeline.id, what })}
                   onLoad={() => load(pipeline)}
                   onDelete={() => setDeleting(pipeline)}
                 />
@@ -132,11 +135,16 @@ export function LoadPipelineDialog({
   )
 }
 
+/** What of a saved pipeline is edited in place. */
+type EditKind = 'description' | 'name'
+
 interface PipelineRowProps {
   pipeline: SavedPipeline
-  /** The description is being edited in place. */
-  editing: boolean
-  onEdit: (editing: boolean) => void
+  /** Every saved pipeline (a rename must not take another one's name). */
+  siblings: readonly SavedPipeline[]
+  /** What is being edited in place, if anything. */
+  editing: EditKind | null
+  onEdit: (editing: EditKind | null) => void
   onLoad: () => void
   onDelete: () => void
 }
@@ -144,6 +152,7 @@ interface PipelineRowProps {
 /** One saved pipeline: name, scope, description, stage operators and its actions. */
 function PipelineRow({
   pipeline,
+  siblings,
   editing,
   onEdit,
   onLoad,
@@ -153,17 +162,28 @@ function PipelineRow({
   const { t: tl } = useTranslation('library')
   return (
     <li
-      onDoubleClick={editing ? undefined : onLoad}
+      onDoubleClick={editing !== null ? undefined : onLoad}
       className="flex flex-col gap-1.5 rounded-control border border-border p-3"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 font-medium break-words">{pipeline.name}</span>
+        {editing === 'name' ? (
+          <div className="min-w-0 flex-1">
+            <RenameEditor
+              entry={pipeline}
+              siblings={siblings}
+              onSave={(name) => savePipelineCopy(pipeline, { name })}
+              onDone={() => onEdit(null)}
+            />
+          </div>
+        ) : (
+          <span className="min-w-0 flex-1 font-medium break-words">{pipeline.name}</span>
+        )}
         <Badge tone={pipeline.scope === 'collection' ? 'accent' : 'neutral'}>
           {pipeline.scope === 'collection' ? tl('load.scopeCollection') : tl('load.scopeGlobal')}
         </Badge>
       </div>
-      {editing ? (
-        <DescriptionEditor pipeline={pipeline} onDone={() => onEdit(false)} />
+      {editing === 'description' ? (
+        <DescriptionEditor pipeline={pipeline} onDone={() => onEdit(null)} />
       ) : (
         pipeline.description !== '' && (
           <p
@@ -177,13 +197,21 @@ function PipelineRow({
       <p className="font-mono text-ui-sm break-words text-fg-muted">
         {pipeline.stages.map((stage) => stage.operator).join(' → ')}
       </p>
-      {!editing && (
+      {editing === null && (
         <div className="flex flex-wrap justify-end gap-2">
           <Button
             size="sm"
             variant="ghost"
+            aria-label={tl('rename.buttonOf', { name: pipeline.name })}
+            onClick={() => onEdit('name')}
+          >
+            {tl('rename.button')}
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
             aria-label={t('load.editDescriptionOf', { name: pipeline.name })}
-            onClick={() => onEdit(true)}
+            onClick={() => onEdit('description')}
           >
             {t('load.editDescription')}
           </Button>
@@ -200,9 +228,27 @@ function PipelineRow({
 }
 
 /**
- * Edits a saved pipeline's description in place: the pipeline is saved again by id with its
- * name, scope, stages and options unchanged.
+ * Saves a pipeline again by id with `change` applied (name or description); its scope,
+ * stages and options are resent unchanged.
  */
+async function savePipelineCopy(
+  pipeline: SavedPipeline,
+  change: { name?: string; description?: string }
+): Promise<void> {
+  const { id, name, scope, database, collection, description, stages, options } = pipeline
+  await window.api.library.savePipeline({
+    id,
+    name: change.name ?? name,
+    scope,
+    database,
+    collection,
+    description: change.description ?? description,
+    stages,
+    ...(options ? { options } : {})
+  })
+}
+
+/** Edits a saved pipeline's description in place. */
 function DescriptionEditor({
   pipeline,
   onDone
@@ -220,17 +266,7 @@ function DescriptionEditor({
     setBusy(true)
     setError(null)
     try {
-      const { id, name, scope, database, collection, stages, options } = pipeline
-      await window.api.library.savePipeline({
-        id,
-        name,
-        scope,
-        database,
-        collection,
-        description: text.trim() === '' ? '' : text,
-        stages,
-        ...(options ? { options } : {})
-      })
+      await savePipelineCopy(pipeline, { description: text.trim() === '' ? '' : text })
       onDone()
     } catch {
       setError(t('load.descriptionFailed'))

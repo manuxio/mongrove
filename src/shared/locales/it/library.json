@@ -40,5 +40,18 @@
     "deleteTitle": "Eliminare la query salvata?",
     "deleteMessage": "“{name}” viene rimossa dalle query salvate.",
     "deleteConfirm": "Elimina"
+  },
+  "rename": {
+    "button": "Rinomina",
+    "buttonOf": "Rinomina “{name}”",
+    "label": "Nuovo nome",
+    "save": "Rinomina",
+    "cancel": "Annulla",
+    "failed": "Non è stato possibile cambiare il nome.",
+    "errors": {
+      "required": "Inserisci un nome.",
+      "tooLong": "Il nome è troppo lungo.",
+      "taken": "Qui c'è già un'altra voce salvata con questo nome."
+    }
   }
 }

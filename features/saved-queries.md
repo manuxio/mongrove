@@ -34,11 +34,17 @@ is always the first thing one runs there.
   with the same name and scope will be replaced. Enter saves.
 - **Load** opens a dialog listing this collection's saved queries first, then the global ones,
   each by name with a scope badge and its query on one line; a search field filters by name
-  and query text. Per query: **Load** (fills the fields), **Load and run** (also on
-  double-click) and **Delete…** (confirmation). Empty state: "No saved queries".
+  and query text. Per query: **Rename**, **Delete…** (confirmation), **Load** (fills the
+  fields) and **Load and run** (also on double-click). Empty state: "No saved queries".
+- **Rename** edits the name in place (a *New name* field with Rename / Cancel; Enter saves,
+  Escape cancels the rename without closing the dialog). The name is trimmed; an empty name,
+  one longer than 200 characters or one already used by another saved query of the same
+  scope (and collection) is refused with a message, so a rename never replaces another
+  query. The query is saved again by id: its scope, fields and creation date are kept.
 - Saved aggregation pipelines (`aggregation-editor.md`) use the same library with their own
   Save / Load dialogs: a pipeline also has an optional **Description** (entered when saving,
-  edited in place from the Load dialog) and stores the editor's Options.
+  edited in place from the Load dialog) and stores the editor's Options. Pipelines are
+  renamed from their Load dialog in the same way as queries.
 - **Default query ▾**: *Use the current query as default* (enabled when the fields are valid),
   *Remove the default query* (enabled when one is set); a label at the top says when a default
   is set.
@@ -88,11 +94,14 @@ tooltips, default-query menu, Save and Load dialogs, delete confirmation.
 - Main: `src/main/services/library/library-service.ts`, `src/main/ipc/library.ts`; desktop
   wiring with the history in `src/main/ipc/history-library.ts`; server mode
   `UserData.library`, policy `user`.
-- Renderer: `src/renderer/src/features/library/` (store, Save / Load dialogs, toolbar group);
+- Renderer: `src/renderer/src/features/library/` (store, Save / Load dialogs, toolbar group,
+  `RenameEditor` and the pure `rename.ts` check shared with the pipeline Load dialog);
   `openQueryTab` (`features/tabs/store.ts`) applies the default query.
 
 ## Tests
 
+- `rename.test.ts`: rename check (empty, too long, name taken in the same scope and
+  collection only).
 - `library-service.test.ts`: save (collection / global), replace by name, update by id,
   delete, default queries set / replaced / removed, change events, invalid stored data.
 - `src/main/ipc/history.test.ts`: validators, star unlinked on delete, per-user libraries in
@@ -103,13 +112,9 @@ tooltips, default-query menu, Save and Load dialogs, delete confirmation.
 - Keying collection scope by connection id: safer against same-named collections with a
   different meaning, but loses the most common use (same query on test and production).
 
-## Open questions
-
-- Aggregation pipelines will be saved in the same library (`type: 'aggregate'`) when the
-  aggregation editor exists.
-- Renaming a saved query from the Load dialog.
-
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
 - 2026-12-16 — saved pipelines: description (set on save, editable from Load) and Options (@manuxio)
+- 2026-12-17 — rename saved queries and pipelines from their Load dialog; pipelines already
+  share the library (open question closed) (@manuxio)

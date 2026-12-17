@@ -10,6 +10,7 @@ import { SearchField } from '@renderer/components/ui/SearchField'
 import { HistoryIcon } from '../history/icons'
 import { QueryTextLine } from '../history/QueryTextLine'
 import { savedQueriesFor, useLibraryStore } from './library-store'
+import { RenameEditor } from './RenameEditor'
 
 export interface LoadQueryDialogProps {
   open: boolean
@@ -32,6 +33,7 @@ export function LoadQueryDialog({
   const queries = useLibraryStore((s) => s.queries)
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<SavedQuery | null>(null)
+  const [renamingId, setRenamingId] = useState<string | null>(null)
 
   const available = useMemo(
     () => savedQueriesFor(queries, { database, collection }),
@@ -54,7 +56,18 @@ export function LoadQueryDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange} title={t('load.title')} size="md">
+      <Dialog
+        open={open}
+        onOpenChange={onOpenChange}
+        title={t('load.title')}
+        size="md"
+        onEscapeKeyDown={(event) => {
+          // Escape while renaming cancels the rename, not the dialog.
+          if (renamingId === null) return
+          event.preventDefault()
+          setRenamingId(null)
+        }}
+      >
         {available.length === 0 ? (
           <EmptyState
             icon={<HistoryIcon />}
@@ -75,11 +88,32 @@ export function LoadQueryDialog({
               {shown.map((query) => (
                 <li
                   key={query.id}
-                  onDoubleClick={() => load(query, true)}
+                  onDoubleClick={renamingId === query.id ? undefined : () => load(query, true)}
                   className="flex flex-col gap-1.5 rounded-control border border-border p-3"
                 >
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1 font-medium break-words">{query.name}</span>
+                    {renamingId === query.id ? (
+                      <div className="min-w-0 flex-1">
+                        <RenameEditor
+                          entry={query}
+                          siblings={queries}
+                          onSave={async (name) => {
+                            const { id, scope, database, collection } = query
+                            await window.api.library.save({
+                              id,
+                              name,
+                              scope,
+                              database,
+                              collection,
+                              query: query.query
+                            })
+                          }}
+                          onDone={() => setRenamingId(null)}
+                        />
+                      </div>
+                    ) : (
+                      <span className="min-w-0 flex-1 font-medium break-words">{query.name}</span>
+                    )}
                     <Badge tone={query.scope === 'collection' ? 'accent' : 'neutral'}>
                       {query.scope === 'collection'
                         ? t('load.scopeCollection')
@@ -88,6 +122,15 @@ export function LoadQueryDialog({
                   </div>
                   <QueryTextLine query={query.query} />
                   <div className="flex flex-wrap justify-end gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={t('rename.buttonOf', { name: query.name })}
+                      disabled={renamingId === query.id}
+                      onClick={() => setRenamingId(query.id)}
+                    >
+                      {t('rename.button')}
+                    </Button>
                     <Button size="sm" variant="danger-ghost" onClick={() => setDeleting(query)}>
                       {t('load.delete')}
                     </Button>
