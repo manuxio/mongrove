@@ -86,6 +86,12 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.connections.disconnect]: 'user',
   [IPC.connections.statuses]: 'user',
 
+  // SSH host keys (features/ssh-host-keys.md): one store for the whole server. Keys are
+  // public, so everyone may list them; only admins decide which hosts are trusted.
+  [IPC.sshHostKeys.list]: 'user',
+  [IPC.sshHostKeys.trust]: 'admin',
+  [IPC.sshHostKeys.remove]: 'admin',
+
   // Connection import and export (features/connection-import-export.md): connections are
   // owned by the server and managed by admins. The browser reads files itself: no native
   // dialog. Passwords are never exported in server mode (checked by the handler).

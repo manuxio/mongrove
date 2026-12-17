@@ -104,6 +104,7 @@ import type { QueryService } from '../../main/services/query/query-service'
 import type { ShellService } from '../../main/services/shell/shell-service'
 import { registerShellIpc } from '../../main/ipc/shell'
 import { CONNECTION_ERROR_CODES } from '../../main/services/connections/connection-errors'
+import { registerSshHostKeysIpc } from '../../main/ipc/ssh-host-keys'
 import type { AccessStore } from '../access/access-store'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH } from '../config'
 import { connectionViewFor, requireUploadRefs } from '../connections/connection-view'
@@ -534,6 +535,10 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     (_request, event) => shared.statuses(requireUser(event).user.sub),
     noRequest
   )
+
+  // SSH host keys (features/ssh-host-keys.md): list for everyone, trust/remove for admins
+  // (checked by policy).
+  registerSshHostKeysIpc(registrar, connections.knownHosts)
 
   // connection import and export (admins, checked by policy). Files are read by the
   // browser; only existing uploads are kept as TLS/SSH files; passwords never leave.

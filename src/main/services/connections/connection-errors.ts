@@ -1,4 +1,4 @@
-import type { ConnectionSecrets } from '@shared/types/connection'
+import type { ConnectionError, ConnectionSecrets } from '@shared/types/connection'
 import { ClientOptionsError } from './client-options'
 import { SshTunnelError } from './ssh-tunnel'
 
@@ -15,10 +15,7 @@ export const CONNECTION_ERROR_CODES = {
   unknown: 'errors:connection.unknown'
 } as const
 
-export interface ConnectionErrorInfo {
-  code: string
-  message: string
-}
+export type ConnectionErrorInfo = ConnectionError
 
 const URI_PATTERN = /mongodb(?:\+srv)?:\/\/[^\s"'<>]*/gi
 const MAX_MESSAGE = 1000
@@ -74,7 +71,15 @@ export function mapConnectionError(
   error: unknown,
   secrets: ConnectionSecrets = {}
 ): ConnectionErrorInfo {
-  if (error instanceof SshTunnelError || error instanceof ClientOptionsError) {
+  if (error instanceof SshTunnelError) {
+    const info: ConnectionErrorInfo = {
+      code: error.code,
+      message: scrubMessage(error.message, secrets)
+    }
+    if (error.hostKey) info.hostKey = { ...error.hostKey }
+    return info
+  }
+  if (error instanceof ClientOptionsError) {
     return { code: error.code, message: scrubMessage(error.message, secrets) }
   }
   const message = scrubMessage(primaryMessage(error), secrets)

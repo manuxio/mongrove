@@ -98,6 +98,11 @@ const api: MongroveApi = {
     apply: (request) => invoke(IPC.connectionTransfer.apply, request),
     export: (request) => invoke(IPC.connectionTransfer.export, request)
   },
+  sshHostKeys: {
+    list: () => invoke(IPC.sshHostKeys.list),
+    trust: (request) => invoke(IPC.sshHostKeys.trust, request),
+    remove: (request) => invoke(IPC.sshHostKeys.remove, request)
+  },
   explorer: {
     listDatabases: (connectionId) => invoke(IPC.explorer.listDatabases, { connectionId }),
     databaseContents: (ref) => invoke(IPC.explorer.databaseContents, ref),

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConnectionStatus } from '@shared/types/connection'
+import { SSH_HOST_KEY_ERROR_CODES } from '@shared/types/ssh-host-keys'
+import { answerHostKeyPrompt, useHostKeyPromptStore } from './host-keys/host-key-prompt'
 import { onConnectedHere, useConnectionsStore } from './store'
 
 const LOST: ConnectionStatus = {
@@ -73,5 +75,52 @@ describe('connections store: reconnect (features/error-states.md)', () => {
     stubReconnect(() => Promise.reject(new Error('boom')))
     await useConnectionsStore.getState().reconnect('c1')
     expect(useConnectionsStore.getState().statuses['c1']?.state).toBe('error')
+  })
+})
+
+describe('connections store: SSH host keys (features/ssh-host-keys.md)', () => {
+  const hostKey = {
+    host: 'ssh.example.test',
+    port: 22,
+    keyType: 'ssh-ed25519',
+    fingerprint: `SHA256:${'a'.repeat(43)}`
+  }
+  const refused: ConnectionStatus = {
+    connectionId: 'c1',
+    state: 'error',
+    error: { code: SSH_HOST_KEY_ERROR_CODES.unknown, message: 'not trusted', hostKey }
+  }
+
+  beforeEach(() => {
+    useHostKeyPromptStore.setState({ queue: [] })
+  })
+
+  function stubConnect(...results: ConnectionStatus[]): ReturnType<typeof vi.fn> {
+    const connect = vi.fn(() => Promise.resolve(results.shift()!))
+    vi.stubGlobal('window', { api: { connections: { connect } } })
+    return connect
+  }
+
+  it('asks to trust the key and connects again once trusted', async () => {
+    const connect = stubConnect(refused, { connectionId: 'c1', state: 'connected' })
+    const done = useConnectionsStore.getState().connect('c1')
+    await vi.waitFor(() => expect(useHostKeyPromptStore.getState().queue).toHaveLength(1))
+    expect(useConnectionsStore.getState().statuses['c1']).toEqual(refused)
+    const prompt = useHostKeyPromptStore.getState().queue[0]!
+    expect(prompt.info).toEqual(hostKey)
+    answerHostKeyPrompt(prompt.id, true)
+    await done
+    expect(connect).toHaveBeenCalledTimes(2)
+    expect(useConnectionsStore.getState().statuses['c1']?.state).toBe('connected')
+  })
+
+  it('keeps the error when the user cancels', async () => {
+    const connect = stubConnect(refused)
+    const done = useConnectionsStore.getState().connect('c1')
+    await vi.waitFor(() => expect(useHostKeyPromptStore.getState().queue).toHaveLength(1))
+    answerHostKeyPrompt(useHostKeyPromptStore.getState().queue[0]!.id, false)
+    await done
+    expect(connect).toHaveBeenCalledTimes(1)
+    expect(useConnectionsStore.getState().statuses['c1']).toEqual(refused)
   })
 })
