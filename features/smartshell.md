@@ -384,3 +384,5 @@ None.
   History button, reopening from the history panel), saved scripts (Save / Save as / Load),
   per-user SmartShell permission in server mode (Admin → Users and Groups, `access.json`
   version 4, shell channels need the permission); implemented
+- 2026-12-17 — the editor's context menu follows the app theme (it had no background and black
+  text: Monaco's colour variables do not reach its shadow root) (@manuxio)

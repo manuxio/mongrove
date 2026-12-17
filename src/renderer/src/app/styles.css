@@ -235,6 +235,17 @@
     color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.06), var(--mg-panel)) 62%,
     var(--mg-panel) 74%
   );
+  /* The same gradient as a see-through veil over the tab content (see below). */
+  --mg-ws-content-veil: radial-gradient(
+    ellipse 95% 140% at 0% 0% in oklab,
+    color-mix(in oklab, var(--tint) var(--tint-strength), transparent) 0%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.84), transparent) 10%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.6), transparent) 22%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.36), transparent) 36%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.17), transparent) 50%,
+    color-mix(in oklab, var(--tint) calc(var(--tint-strength) * 0.06), transparent) 62%,
+    transparent 74%
+  );
 }
 
 .dark[data-workspace-color='tint'],
@@ -290,9 +301,57 @@
   background-color: transparent;
 }
 
+/*
+ * Tab content: its panels, editors and grids are opaque, so the gradient continues over them
+ * as a veil that lets clicks through. Its geometry is the whole window's (shell), set in px
+ * by useShellAlignedVeil, so it joins the chrome's gradient without a seam.
+ */
+[data-workspace-color='tint'] [data-workspace-part='content'] {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-workspace-color='tint'] [data-workspace-part='content']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  background-image: var(--mg-ws-content-veil);
+  background-repeat: no-repeat;
+  background-size: var(--mg-ws-veil-w, 100%) var(--mg-ws-veil-h, 100%);
+  background-position: var(--mg-ws-veil-x, 0) var(--mg-ws-veil-y, 0);
+}
+
 /* The tab strip keeps its look (recessed or flat) as a veil over the gradient. */
 [data-workspace-color='tint'] [data-workspace-part='tab-strip'] {
   background-color: color-mix(in oklab, var(--mg-strip-veil, transparent) 35%, transparent);
+}
+
+/*
+ * Monaco's context menu (SmartShell editor). With `fixedOverflowWidgets` it lives in a shadow
+ * root attached to <body>, outside `.monaco-editor` where the theme's `--vscode-*` variables
+ * are defined: without these it has no background and black text. Custom properties inherit
+ * into the shadow tree, so the app's tokens are given here.
+ */
+.shadow-root-host {
+  font-family: var(--font-sans);
+  --vscode-menu-background: var(--mg-popover);
+  --vscode-menu-foreground: var(--mg-fg);
+  --vscode-menu-border: var(--mg-border-strong);
+  --vscode-menu-separatorBackground: var(--mg-border);
+  --vscode-menu-selectionBorder: transparent;
+  --vscode-list-hoverBackground: var(--mg-accent-subtle);
+  --vscode-list-hoverForeground: var(--mg-fg);
+  --vscode-editorWidget-border: var(--mg-border-strong);
+  --vscode-widget-shadow: rgb(0 0 0 / 0.25);
+  --vscode-shadow-lg: 0 8px 24px rgb(0 0 0 / 0.25);
+  --vscode-cornerRadius-large: var(--radius-panel);
+  --vscode-strokeThickness: 1px;
+  --vscode-scrollbar-shadow: transparent;
+  --vscode-scrollbarSlider-background: var(--mg-scrollbar);
+  --vscode-scrollbarSlider-hoverBackground: var(--mg-scrollbar-hover);
+  --vscode-scrollbarSlider-activeBackground: var(--mg-scrollbar-hover);
 }
 
 @layer base {
