@@ -63,7 +63,8 @@ export function bsonTypeName(value: unknown): string {
   }
 }
 
-function isPlainDocument(value: unknown): value is Document {
+/** A sub-document (not an array, date, regex or BSON value). */
+export function isPlainDocument(value: unknown): value is Document {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   if (value instanceof Date || value instanceof RegExp) return false
   return typeof (value as { _bsontype?: unknown })._bsontype !== 'string'

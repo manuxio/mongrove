@@ -33,6 +33,8 @@ interface QueryToolbarProps {
   onTimeoutChange: (value: string) => void
   /** Opens the index management of the collection (features/indexes.md). */
   onOpenIndexes?: () => void
+  /** Opens the schema analysis of the collection (features/schema-analysis.md). */
+  onOpenSchema?: () => void
   /** More items of the Run menu (bulk changes, features/bulk-changes.md). */
   extraRunMenu?: React.ReactNode
   /** Load / Save query, default query and history (features/saved-queries.md). */
@@ -56,6 +58,7 @@ export function QueryToolbar({
   timeoutValid,
   onTimeoutChange,
   onOpenIndexes,
+  onOpenSchema,
   extraRunMenu,
   savedQueries,
   openIn
@@ -107,11 +110,22 @@ export function QueryToolbar({
           </Button>
         )}
       </ToolbarGroup>
-      {onOpenIndexes && (
+      {(onOpenIndexes || onOpenSchema) && (
         <ToolbarGroup>
-          <Button variant="ghost" onClick={onOpenIndexes} title={t('indexes:toolbar.openTooltip')}>
-            {t('indexes:toolbar.open')}
-          </Button>
+          {onOpenIndexes && (
+            <Button
+              variant="ghost"
+              onClick={onOpenIndexes}
+              title={t('indexes:toolbar.openTooltip')}
+            >
+              {t('indexes:toolbar.open')}
+            </Button>
+          )}
+          {onOpenSchema && (
+            <Button variant="ghost" onClick={onOpenSchema} title={t('insights:schema.openTooltip')}>
+              {t('insights:collection.openSchema')}
+            </Button>
+          )}
         </ToolbarGroup>
       )}
       {savedQueries && <SavedQueriesToolbarGroup {...savedQueries} />}

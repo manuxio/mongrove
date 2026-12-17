@@ -74,7 +74,8 @@ function useTabItems(): TabItem[] {
     'shell',
     'gridfs',
     'users',
-    'serverStatus'
+    'serverStatus',
+    'insights'
   ])
   const { tabs, activeTabId } = useTabsStore(
     useShallow((s) => ({ tabs: s.tabs, activeTabId: s.activeTabId }))
@@ -93,11 +94,17 @@ function useTabItems(): TabItem[] {
               ? t('serverStatus:tabTitle', { connection: connectionName })
               : tab.kind === 'profiler'
                 ? t('serverStatus:profiler.tabTitle', { database: tab.database })
-                : tab.kind === 'indexes'
-                  ? t('indexes:tabTitle', { collection: tab.collection })
-                  : tab.kind === 'aggregation'
-                    ? t('aggregation:tabTitle', { collection: tab.collection })
-                    : tab.collection
+                : tab.kind === 'databaseStats'
+                  ? t('insights:database.tabTitle', { database: tab.database })
+                  : tab.kind === 'collectionStats'
+                    ? t('insights:collection.tabTitle', { collection: tab.collection })
+                    : tab.kind === 'schema'
+                      ? t('insights:schema.tabTitle', { collection: tab.collection })
+                      : tab.kind === 'indexes'
+                        ? t('indexes:tabTitle', { collection: tab.collection })
+                        : tab.kind === 'aggregation'
+                          ? t('aggregation:tabTitle', { collection: tab.collection })
+                          : tab.collection
     const place =
       tab.kind === 'users'
         ? t('users:paletteKeywords')

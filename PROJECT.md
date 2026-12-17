@@ -306,6 +306,17 @@ Mongrove exposes an **MCP (Model Context Protocol)** server that lets AI assista
 
 Full specification: [`features/mcp-server.md`](features/mcp-server.md).
 
+## 25. Statistics and schema analysis
+
+A **Statistics** tab for a database or a collection shows sizes, document counts, index sizes,
+compression, capped and validation settings, read only when the tab opens or on Refresh.
+A **Schema** tab analyses a random sample of a collection (optionally filtered by the current
+query) and shows every field path with its presence, BSON types, value ranges, histograms,
+most frequent values and distinct counts; it runs only when the user clicks Analyze.
+
+Full specifications: [`features/database-statistics.md`](features/database-statistics.md) and
+[`features/schema-analysis.md`](features/schema-analysis.md).
+
 ## Out of scope (for now)
 
-Visual query builder, SQL queries, collection compare/sync, schema explorer, scheduled tasks.
+Visual query builder, SQL queries, collection compare/sync, scheduled tasks.

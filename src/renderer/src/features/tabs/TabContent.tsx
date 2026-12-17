@@ -10,6 +10,9 @@ import { ServerStatusTabView } from '../server-status/ServerStatusTabView'
 import { ProfilerTabView } from '../server-status/profiler/ProfilerTabView'
 import { UsersTabView } from '../users/UsersTabView'
 import { GridFsTabView } from '../gridfs/GridFsTabView'
+import { DatabaseStatsView } from '../insights/stats/DatabaseStatsView'
+import { CollectionStatsView } from '../insights/stats/CollectionStatsView'
+import { SchemaTabView } from '../insights/schema/SchemaTabView'
 import { ConnectionLostBanner } from '../states/ConnectionLostBanner'
 import { tabElementId, tabPanelId } from './ids'
 import { useActiveTab } from './store'
@@ -58,6 +61,12 @@ export function TabContent(): React.JSX.Element {
           <UsersTabView key={tab.id} tab={tab} />
         ) : tab.kind === 'gridfs' ? (
           <GridFsTabView key={tab.id} tab={tab} />
+        ) : tab.kind === 'databaseStats' ? (
+          <DatabaseStatsView key={tab.id} tab={tab} />
+        ) : tab.kind === 'collectionStats' ? (
+          <CollectionStatsView key={tab.id} tab={tab} />
+        ) : tab.kind === 'schema' ? (
+          <SchemaTabView key={tab.id} tab={tab} />
         ) : (
           <QueryTabView key={tab.id} tab={tab} />
         )}
