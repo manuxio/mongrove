@@ -195,7 +195,6 @@
     "keysHint": "Separati da virgole, ad es. _id oppure email, tenant",
     "dropWarning": "{namespace} verrà eliminata prima dell'importazione: documenti e indici andranno persi.",
     "dropConfirm": "Ho capito che la collezione viene eliminata",
-    "typeToConfirm": "Scrivi {name} per confermare",
     "onError": "In caso di errore",
     "continue": "Continua",
     "stop": "Fermati al primo errore",

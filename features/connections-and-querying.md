@@ -328,11 +328,24 @@ fills those gaps so the behaviour is documented in one place.
     menus, dialogs and tooltips (outside the window's layout) stay neutral. The strength is
     the layer's opacity at its strongest point (the top-left corner), lowered per colour
     and theme so that every text, which the layer tints too, keeps at least 4.5:1 on the
-    chrome and on the tab content (palette colours cap at 15–21 % in the light theme,
-    19–25 % in the dark theme).
+    chrome and on the tab content.
+    - **Layer colour**: the connection colour made vivid, with the same hue and lightness
+      at the highest chroma sRGB allows (orange `#d35400` is already there; red
+      `#c0392b` becomes `#d10a00`), so close hues stay apart even when faint.
+    - **Light theme**: the layer is multiplied over the window (`mix-blend-mode:
+      multiply`). What shows is a stronger but lighter tint, the colour's hue close to the
+      chrome's lightness, and dark text stays dark instead of being washed out. Palette
+      colours cap at 23 % (red: the danger text is red too) to 37 %, yellow reaches the
+      40 % maximum. Red and orange are about 1.8× further apart than with the plain
+      overlay at the default strength.
+    - **Dark theme**: the layer blends normally (multiplying a dark surface would hide it);
+      palette colours cap at 18–25 %.
+    - A plain overlay of the hue at the chrome's lightness was measured and rejected: the
+      see-through layer lightens the text as well, so the cap fell to about 11 % and the
+      tint became almost invisible.
   - Tabs keep their top border in their connection colour in every style.
-  - Implementation: `data-workspace-color` and `--tint`, `--tint-strength-light`,
-    `--tint-strength-dark` on `<html>`; `app/styles.css` turns them into inherited
+  - Implementation: `data-workspace-color` and `--tint`, `--tint-layer` (the vivid
+    colour), `--tint-strength-light`, `--tint-strength-dark` on `<html>`; `app/styles.css` turns them into inherited
     variables read by the parts marked `data-workspace-part` (shell, top-bar, sidebar, main,
     tab-strip, status-bar); the tint layer is the shell's `::after`. The preview sets the
     same on its mock window.
@@ -422,6 +435,9 @@ packaged renderer with Playwright.
   the strength cap now accounts for text tinted by the layer (@manuxio)
 - 2026-12-17 — document totals are counted only on request: no background count after a
   find, and the status bar shows *Count documents* (features/manual-count.md) (@manuxio)
+- 2026-12-17 — tint: the layer colour is the connection colour at its highest chroma, and the
+  light theme multiplies it over the window, so red and orange tints are told apart; caps
+  23–40 % (light) and 18–25 % (dark) (@manuxio)
 - 2026-12-17 — Explain shows the visual plan (stage cards, problems, rejected plans) with the raw output as a toggle, and can ask for `allPlansExecution` (features/visual-explain.md) (@manuxio)
 - 2026-12-17 — SSH host keys are verified (known hosts with trust on first use; errors
   `errors:ssh.hostKeyUnknown` / `hostKeyMismatch` carry the key in `error.hostKey`); the open

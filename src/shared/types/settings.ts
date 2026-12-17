@@ -83,6 +83,11 @@ export interface QuerySettings {
   copyFormat: CopyFormat
   /** Query history entries kept (features/query-history.md). One of HISTORY_LIMITS. */
   historyLimit: number
+  /**
+   * Record in the query history the automatic run of a collection opened from the tree
+   * (features/query-history.md). Off by default: it fills the history with `{}` queries.
+   */
+  recordOpenRun: boolean
 }
 
 export const RESTORE_TABS_MODES = ['ask', 'always', 'never'] as const
@@ -149,7 +154,8 @@ export const DEFAULT_QUERY_SETTINGS: QuerySettings = {
   pageSize: 50,
   defaultTimeoutMs: 60000,
   copyFormat: 'shell',
-  historyLimit: DEFAULT_HISTORY_LIMIT
+  historyLimit: DEFAULT_HISTORY_LIMIT,
+  recordOpenRun: false
 }
 
 export const DEFAULT_RECONNECT_SETTINGS: ReconnectSettings = {

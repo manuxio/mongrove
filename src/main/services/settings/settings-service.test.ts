@@ -126,6 +126,10 @@ describe('sanitizeSettings: newer fields', () => {
     expect(sanitizeSettings({ query: { copyFormat: 'xml' } }).query.copyFormat).toBe('shell')
     // Files written before copyFormat existed get the default.
     expect(sanitizeSettings({ query: { pageSize: 100 } }).query.copyFormat).toBe('shell')
+    // recordOpenRun: off unless a boolean true was saved.
+    expect(sanitizeSettings({ query: { pageSize: 100 } }).query.recordOpenRun).toBe(false)
+    expect(sanitizeSettings({ query: { recordOpenRun: 'yes' } }).query.recordOpenRun).toBe(false)
+    expect(sanitizeSettings({ query: { recordOpenRun: true } }).query.recordOpenRun).toBe(true)
   })
 
   it('validates density, code font and code font size', () => {

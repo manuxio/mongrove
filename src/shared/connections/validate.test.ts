@@ -6,6 +6,7 @@ import { newConnectionConfig } from './defaults'
 import {
   ConnectionValidationError,
   validateConnectionConfig,
+  validateMcpSettings,
   validateSecretsPatch
 } from './validate'
 
@@ -287,6 +288,22 @@ describe('validateSecretsPatch', () => {
     expect(() => validateSecretsPatch({ token: 'x' })).toThrow(ConnectionValidationError)
     expect(() => validateSecretsPatch({ password: 1 })).toThrow(ConnectionValidationError)
     expect(() => validateSecretsPatch([])).toThrow(ConnectionValidationError)
+  })
+})
+
+describe('validateMcpSettings: query_history', () => {
+  it('reads settings saved before the switch existed as off', () => {
+    const old = { level: 'read', databases: { mode: 'all', names: [] }, confirmWrites: true }
+    expect(validateMcpSettings(old, 'test').queryHistory).toBe(false)
+  })
+
+  it('keeps an explicit choice and refuses non-booleans', () => {
+    expect(validateMcpSettings({ level: 'read', queryHistory: true }, 'test').queryHistory).toBe(
+      true
+    )
+    expect(() => validateMcpSettings({ queryHistory: 'yes' }, 'test')).toThrow(
+      ConnectionValidationError
+    )
   })
 })
 

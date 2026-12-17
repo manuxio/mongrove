@@ -5,6 +5,7 @@ import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { Select } from '@renderer/components/ui/Select'
 import { Switch } from '@renderer/components/ui/Switch'
 import { TextField } from '@renderer/components/ui/TextField'
+import { TypedConfirmationField } from '@renderer/components/ui/TypedConfirmationField'
 import { Checkbox } from '../mcp/Checkbox'
 import { DELIMITER_KEYS } from './ExportFormatStep'
 import type { ImportDraft } from './import-model'
@@ -104,13 +105,10 @@ export function ImportModeFields({
             label={t('import.dropConfirm')}
           />
           {typedConfirmation && (
-            <TextField
-              label={t('import.typeToConfirm', { name: draft.collection })}
+            <TypedConfirmationField
+              expected={draft.collection}
               value={draft.confirmName}
-              onChange={(e) => onChange({ ...draft, confirmName: e.target.value })}
-              autoComplete="off"
-              spellCheck={false}
-              mono
+              onChange={(confirmName) => onChange({ ...draft, confirmName })}
             />
           )}
         </div>

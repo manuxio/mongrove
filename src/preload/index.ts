@@ -197,7 +197,8 @@ const api: MongroveApi = {
     list: (ref) => invoke(IPC.indexes.list, ref),
     create: (request) => invoke(IPC.indexes.create, request),
     drop: (request) => invoke(IPC.indexes.drop, request),
-    setHidden: (request) => invoke(IPC.indexes.setHidden, request)
+    setHidden: (request) => invoke(IPC.indexes.setHidden, request),
+    cancelBuild: (request) => invoke(IPC.indexes.cancelBuild, request)
   },
   users: {
     list: (scope) => invoke(IPC.users.list, scope),

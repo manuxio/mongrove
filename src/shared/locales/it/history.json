@@ -138,6 +138,10 @@
       "label": "Cronologia query",
       "hint": "Voci conservate, dalla più recente; le più vecchie vengono eliminate",
       "option": "{count, plural, one {# query} other {# query}}"
+    },
+    "recordOpenRun": {
+      "label": "Registra l'esecuzione automatica all'apertura di una collezione",
+      "hint": "Aprendo una collezione dall'albero viene eseguita una query vuota; se attivo, anche quell'esecuzione viene registrata"
     }
   }
 }

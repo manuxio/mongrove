@@ -40,7 +40,7 @@ function settings(
   names: string[] = ['shop'],
   confirmWrites = true
 ): McpConnectionSettings {
-  return { level, databases: { mode, names }, confirmWrites }
+  return { level, databases: { mode, names }, confirmWrites, queryHistory: false }
 }
 
 function config(

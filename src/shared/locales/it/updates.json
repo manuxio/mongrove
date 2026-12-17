@@ -24,6 +24,8 @@
     "failedResponse": "Impossibile cercare aggiornamenti: GitHub ha inviato una risposta inattesa. Riprova più tardi.",
     "lastChecked": "Ultimo controllo: {when}",
     "automatic": "Cerca aggiornamenti automaticamente",
-    "automaticHint": "Al massimo una volta al giorno, dalle release su GitHub. Non viene scaricato né installato nulla."
+    "automaticHint": "Al massimo una volta al giorno, dalle release su GitHub. Non viene scaricato né installato nulla.",
+    "disabledByPolicy": "Disattivato dall'amministratore: Mongrove non controlla gli aggiornamenti su questo computer.",
+    "lockedHint": "Disattivato dall'amministratore"
   }
 }

@@ -10,9 +10,14 @@ export type IndexesLoad =
   | { state: 'ready'; data: ListIndexDetailsResponse }
   | { state: 'error'; error: ErrorInfo }
 
+/** While a build is in progress, the list is fetched again this often (quietly). */
+export const BUILD_POLL_MS = 2000
+
 /**
  * Loads the indexes of a collection when mounted; `reload` fetches them again (late answers
- * of an older request are dropped). The previous list stays visible while reloading.
+ * of an older request are dropped). The previous list stays visible while reloading. While
+ * index builds are in progress the list is refreshed every `BUILD_POLL_MS`, without the
+ * loading state; when the last build ends, the tree's *Indexes (N)* node is reloaded too.
  */
 export function useIndexes(ref: CollectionRef): {
   load: IndexesLoad
@@ -52,6 +57,17 @@ export function useIndexes(ref: CollectionRef): {
   useEffect(() => {
     void fetchList()
   }, [fetchList])
+
+  const building = load.state === 'ready' && load.data.builds.length > 0
+  const wasBuilding = useRef(false)
+  useEffect(() => {
+    if (load.state !== 'ready') return
+    if (wasBuilding.current && !building) refreshTreeIndexes({ connectionId, database, collection })
+    wasBuilding.current = building
+    if (!building) return
+    const timer = setTimeout(() => void fetchList(), BUILD_POLL_MS)
+    return () => clearTimeout(timer)
+  }, [building, load, fetchList, connectionId, database, collection])
 
   return { load, reload }
 }

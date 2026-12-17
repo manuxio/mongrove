@@ -191,6 +191,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.indexes.create]: write(byConnectionId),
   [IPC.indexes.drop]: write(byConnectionId),
   [IPC.indexes.setHidden]: write(byConnectionId),
+  [IPC.indexes.cancelBuild]: write(byConnectionId),
 
   // MongoDB users and roles (features/users-and-roles.md): reading needs read access (the
   // MongoDB server still checks viewUser / viewRole); every change is very privileged, so it

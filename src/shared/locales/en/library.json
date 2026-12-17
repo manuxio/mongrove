@@ -40,5 +40,18 @@
     "deleteTitle": "Delete the saved query?",
     "deleteMessage": "“{name}” is removed from the saved queries.",
     "deleteConfirm": "Delete"
+  },
+  "rename": {
+    "button": "Rename",
+    "buttonOf": "Rename “{name}”",
+    "label": "New name",
+    "save": "Rename",
+    "cancel": "Cancel",
+    "failed": "The name could not be changed.",
+    "errors": {
+      "required": "Enter a name.",
+      "tooLong": "The name is too long.",
+      "taken": "Another saved entry here already has this name."
+    }
   }
 }

@@ -44,7 +44,7 @@ export function McpDesktopSection(): React.JSX.Element {
         <AllowedClients clients={status.clients} connected={status.connected} />
       </div>
       <Section title={t('admin.connections.title')} description={t('desktop.connectionsHint')}>
-        <McpConnectionsTable />
+        <McpConnectionsTable showQueryHistory />
       </Section>
       <DesktopLimits status={status} />
     </div>

@@ -37,6 +37,8 @@ export interface McpAccess {
   databases: McpDatabaseScope
   /** Ask the user before writes (always true on production). */
   confirmWrites: boolean
+  /** `query_history` may read the user's queries on this connection (opt-in). */
+  queryHistory: boolean
 }
 
 /**

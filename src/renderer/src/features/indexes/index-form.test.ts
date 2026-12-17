@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { Int32 } from 'bson'
 import { fromIpc } from '@shared/bson-serialize'
 import {
   buildCreateIndexShellCode,
   createIndexRequest,
   EMPTY_INDEX_FORM,
+  indexKeyKinds,
+  MAX_TEXT_WEIGHT,
   validateIndexForm,
   type IndexFormValues
 } from './index-form'
@@ -134,6 +137,98 @@ describe('buildCreateIndexShellCode', () => {
     )
     expect(buildCreateIndexShellCode(ref, form({}))).toBe(
       'db.getSiblingDB("shop").getCollection("orders").createIndex({})'
+    )
+  })
+})
+
+describe('more create options', () => {
+  it('tells text and wildcard keys apart', () => {
+    expect(indexKeyKinds('{ title: "text", body: "text" }')).toEqual({
+      text: true,
+      wildcard: false
+    })
+    expect(indexKeyKinds('{ "$**": "text" }')).toEqual({ text: true, wildcard: false })
+    expect(indexKeyKinds('{ "$**": 1 }')).toEqual({ text: false, wildcard: true })
+    expect(indexKeyKinds('{ "attrs.$**": 1 }')).toEqual({ text: false, wildcard: true })
+    expect(indexKeyKinds('{ a: 1 }')).toEqual({ text: false, wildcard: false })
+    expect(indexKeyKinds('{ a: ')).toEqual({ text: false, wildcard: false })
+  })
+
+  it('sends collation, weights, language and projection only where they apply', () => {
+    const text = validateIndexForm(
+      form({
+        keys: '{ title: "text" }',
+        collation: '{ locale: "simple" }',
+        weights: '{ title: 10 }',
+        defaultLanguage: ' italian ',
+        wildcardProjection: '{ secret: 0 }'
+      })
+    )
+    expect(text).toEqual({
+      ok: true,
+      value: {
+        keys: { title: 'text' },
+        options: {
+          collation: { locale: 'simple' },
+          weights: { title: 10 },
+          defaultLanguage: 'italian'
+        }
+      }
+    })
+    const wildcard = validateIndexForm(
+      form({ keys: '{ "$**": 1 }', weights: '{ a: 0 }', wildcardProjection: '{ secret: 0 }' })
+    )
+    expect(wildcard.ok && wildcard.value.options).toEqual({ wildcardProjection: { secret: 0 } })
+    if (!text.ok) throw new Error('unreachable')
+    const request = createIndexRequest(ref, text.value)
+    expect(fromIpc(request.options.collation!)).toEqual({ locale: 'simple' })
+    expect(fromIpc(request.options.weights!)).toEqual({ title: new Int32(10) })
+    expect(request.options.defaultLanguage).toBe('italian')
+  })
+
+  it('reports invalid options', () => {
+    const errors = (patch: Partial<IndexFormValues>): object => {
+      const result = validateIndexForm(form(patch))
+      return result.ok ? {} : result.errors
+    }
+    expect(errors({ keys: '{ a: 1 }', collation: '{ strength: 2 }' })).toEqual({
+      collation: { code: 'indexes:form.collationLocale' }
+    })
+    expect(errors({ keys: '{ a: "text" }', weights: '{ a: 0 }' })).toEqual({
+      weights: { code: 'indexes:form.weightInvalid', values: { field: 'a', max: MAX_TEXT_WEIGHT } }
+    })
+    expect(errors({ keys: '{ a: "text" }', weights: '{}' })).toEqual({
+      weights: { code: 'indexes:form.weightsEmpty' }
+    })
+    expect(errors({ keys: '{ a: "text" }', defaultLanguage: 'x'.repeat(65) })).toMatchObject({
+      defaultLanguage: { code: 'indexes:form.languageTooLong' }
+    })
+    expect(errors({ keys: '{ "$**": 1 }', wildcardProjection: '{}' })).toEqual({
+      wildcardProjection: { code: 'indexes:form.projectionEmpty' }
+    })
+  })
+
+  it('previews the options in shell syntax', () => {
+    expect(
+      buildCreateIndexShellCode(
+        ref,
+        form({
+          keys: '{ title: "text" }',
+          collation: '{ locale: "en", strength: 2 }',
+          weights: '{ title: 10 }',
+          defaultLanguage: 'italian'
+        })
+      )
+    ).toBe(
+      'db.getSiblingDB("shop").getCollection("orders").createIndex({ title: "text" }, ' +
+        '{ collation: { locale: "en", strength: 2 }, weights: { title: 10 }, ' +
+        'default_language: "italian" })'
+    )
+    expect(
+      buildCreateIndexShellCode(ref, form({ keys: '{ "$**": 1 }', wildcardProjection: '{ a: 0 }' }))
+    ).toBe(
+      'db.getSiblingDB("shop").getCollection("orders").createIndex({ "$**": 1 }, ' +
+        '{ wildcardProjection: { a: 0 } })'
     )
   })
 })

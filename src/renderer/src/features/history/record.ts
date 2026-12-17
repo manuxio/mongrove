@@ -10,6 +10,7 @@
 import type { HistoryEntry, HistoryEntryType, HistoryError } from '@shared/types/history'
 import type { QueryText } from '@shared/types/query'
 import { useConnectionsStore } from '../connections/store'
+import { useSettingsStore } from '../settings/settings-store'
 
 export interface RecordHistoryInput {
   type: HistoryEntryType
@@ -58,15 +59,20 @@ export async function recordHistory(input: RecordHistoryInput): Promise<HistoryE
   }
 }
 
-/** Tabs whose next run is the automatic one of opening a collection (not recorded). */
+/** Tabs whose next run is the automatic one of opening a collection. */
 const openRuns = new Set<string>()
 
-/** Called when a tab is opened from the tree: its automatic first run is not recorded. */
+/**
+ * Called when a tab is opened from the tree: its automatic first run is not recorded, unless
+ * Settings › Queries and results › "Record the automatic run when opening a collection".
+ */
 export function skipNextRecord(tabId: string): void {
   openRuns.add(tabId)
 }
 
 /** True (once) when the tab's current run should not be recorded. */
 export function consumeSkipRecord(tabId: string): boolean {
-  return openRuns.delete(tabId)
+  const openRun = openRuns.delete(tabId)
+  if (!openRun) return false
+  return useSettingsStore.getState().settings?.query.recordOpenRun !== true
 }

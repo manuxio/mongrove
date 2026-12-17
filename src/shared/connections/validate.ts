@@ -309,8 +309,9 @@ function appearance(value: unknown): ConnectionConfig['appearance'] {
 const MAX_DATABASE_NAME = 64
 
 /**
- * `mcp` (features/mcp-server.md): level, exposed databases and write confirmation. Missing
- * fields take the defaults (hidden, nothing selected, confirm writes); production
+ * `mcp` (features/mcp-server.md): level, exposed databases, write confirmation and
+ * `query_history`. Missing fields take the defaults (hidden, nothing selected, confirm
+ * writes, no query history); production
  * connections always confirm writes.
  */
 export function validateMcpSettings(
@@ -343,10 +344,16 @@ export function validateMcpSettings(
     o['confirmWrites'] === undefined
       ? defaults.confirmWrites
       : bool(o['confirmWrites'], `${path}.confirmWrites`)
+  // Configurations saved before the switch existed read as off.
+  const queryHistory =
+    o['queryHistory'] === undefined
+      ? defaults.queryHistory
+      : bool(o['queryHistory'], `${path}.queryHistory`)
   return {
     level,
     databases: { mode, names },
-    confirmWrites: environment === 'production' ? true : confirm
+    confirmWrites: environment === 'production' ? true : confirm,
+    queryHistory
   }
 }
 

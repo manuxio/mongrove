@@ -49,7 +49,12 @@ interface Harness {
 
 function harness(
   respond: () => Promise<UpdateFetchResponse>,
-  options: { current?: string; initial?: Partial<UpdateSettings>; platform?: string } = {}
+  options: {
+    current?: string
+    initial?: Partial<UpdateSettings>
+    platform?: string
+    disabledByPolicy?: boolean | Promise<boolean>
+  } = {}
 ): Harness {
   let stored: UpdateSettings = { ...DEFAULT_UPDATE_SETTINGS, ...options.initial }
   let now = 1_000_000_000_000
@@ -68,7 +73,10 @@ function harness(
       }
     },
     onChange: (status) => events.push(status),
-    now: () => now
+    now: () => now,
+    ...(options.disabledByPolicy === undefined
+      ? {}
+      : { disabledByPolicy: options.disabledByPolicy })
   })
   return { service, fetch, settings: () => stored, events, setNow: (ms) => (now = ms) }
 }
@@ -288,5 +296,32 @@ describe('parseRelease', () => {
   it('rejects answers without a valid tag', () => {
     expect(parseRelease({ tag_name: 'nightly', html_url: PAGE }, system)).toBeUndefined()
     expect(parseRelease(null, system)).toBeUndefined()
+  })
+})
+
+describe('UpdateService with the administrator policy', () => {
+  it('never contacts the network, automatic or manual', async () => {
+    const h = harness(() => Promise.resolve(json(release())), {
+      disabledByPolicy: Promise.resolve(true)
+    })
+    expect(await h.service.check()).toMatchObject({ state: 'idle', disabledByPolicy: true })
+    expect(await h.service.checkIfDue()).toMatchObject({ disabledByPolicy: true })
+    expect(h.service.isDue()).toBe(false)
+    expect(h.fetch).not.toHaveBeenCalled()
+    expect(h.settings().lastCheckAt).toBeNull()
+    // The renderer learns it as soon as the policy is known.
+    expect(h.events.some((e) => e.disabledByPolicy)).toBe(true)
+  })
+
+  it('checks as usual when the policy is off or cannot be read', async () => {
+    const off = harness(() => Promise.resolve(json(release())), { disabledByPolicy: false })
+    expect(await off.service.check()).toMatchObject({
+      state: 'available',
+      disabledByPolicy: false
+    })
+    const unreadable = harness(() => Promise.resolve(json(release())), {
+      disabledByPolicy: Promise.reject(new Error('no access'))
+    })
+    expect((await unreadable.service.check()).state).toBe('available')
   })
 })

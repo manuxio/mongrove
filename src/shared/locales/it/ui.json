@@ -4,8 +4,8 @@
   },
   "confirm": {
     "cancel": "Annulla",
-    "typeToConfirm": "Digita {text} per confermare",
-    "failed": "L'operazione non è riuscita. Riprova."
+    "failed": "L'operazione non è riuscita. Riprova.",
+    "typeLabel": "Per confermare, digita:"
   },
   "discard": {
     "title": "Scartare le modifiche?",

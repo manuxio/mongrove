@@ -49,9 +49,10 @@ function mcp(
   level: McpConnectionSettings['level'],
   mode: 'all' | 'selected',
   names: string[],
-  confirmWrites = true
+  confirmWrites = true,
+  queryHistory = false
 ): McpConnectionSettings {
-  return { level, databases: { mode, names }, confirmWrites }
+  return { level, databases: { mode, names }, confirmWrites, queryHistory }
 }
 
 function config(
@@ -130,7 +131,7 @@ beforeEach(async () => {
   const configs = [
     config('c-hidden', 'test', mcp('hidden', 'all', [])),
     config('c-unset', 'test', undefined),
-    config('c-read', 'test', mcp('read', 'selected', ['shop'])),
+    config('c-read', 'test', mcp('read', 'selected', ['shop'], true, true)),
     config('c-read-all', 'development', mcp('read', 'all', [])),
     config('c-rw', 'development', mcp('readwrite', 'all', [], false)),
     config('c-prod', 'production', mcp('readwrite', 'selected', ['shop'], false))
@@ -537,6 +538,15 @@ describe('resources, history and audit', () => {
       ['count', 'c-hidden', 'error'],
       ['count', 'c-read', 'success']
     ])
+    // Opt-in per connection: c-read-all never turned it on.
+    const refused = await env.call(client, 'query_history', {
+      connection: 'c-read-all',
+      database: 'shop',
+      collection: 'orders'
+    })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toMatch(/not enabled for this connection/)
+    expect(refused.text).not.toContain('{ n: { $gt: 3 } }')
     expect(mcpEntries[2]).toMatchObject({
       connectionName: 'Conn c-read',
       database: 'shop',

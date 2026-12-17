@@ -4,7 +4,7 @@ import { isIpcError } from '@shared/types/ipc'
 import { Button } from './Button'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from './Dialog'
 import { InlineStatus } from './InlineStatus'
-import { TextField } from './TextField'
+import { TypedConfirmationField } from './TypedConfirmationField'
 
 export interface ConfirmDialogProps {
   open: boolean
@@ -72,14 +72,11 @@ function ConfirmBody({
         <div className="flex flex-col gap-4">
           <div className="break-words text-fg">{message}</div>
           {typedConfirmation !== undefined && (
-            <TextField
-              label={t('confirm.typeToConfirm', { text: typedConfirmation })}
+            <TypedConfirmationField
+              expected={typedConfirmation}
               value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              autoComplete="off"
-              spellCheck={false}
+              onChange={setTyped}
               autoFocus
-              mono
             />
           )}
           {error && (

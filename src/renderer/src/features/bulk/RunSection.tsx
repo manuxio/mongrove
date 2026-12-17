@@ -4,7 +4,7 @@ import { MAX_BULK_BATCH_SIZE, MIN_BULK_BATCH_SIZE } from '@shared/types/bulk'
 import { FieldError } from '@renderer/components/ui/Field'
 import { Input } from '@renderer/components/ui/Input'
 import { Switch } from '@renderer/components/ui/Switch'
-import { TextField } from '@renderer/components/ui/TextField'
+import { TypedConfirmationField } from '@renderer/components/ui/TypedConfirmationField'
 import { useIsServerMode } from '@renderer/platform/mode'
 import { batchSizeOf, type EditorAction, type EditorState } from './editor-reducer'
 import { Section } from './Section'
@@ -73,14 +73,11 @@ export function RunSection({
         )}
       </div>
       {typedName !== null && (
-        <TextField
-          label={t('confirm.typeToConfirm', { ns: 'ui', text: typedName })}
+        <TypedConfirmationField
+          expected={typedName}
           value={state.typed}
-          onChange={(event) => dispatch({ type: 'setTyped', text: event.target.value })}
-          autoComplete="off"
-          spellCheck={false}
+          onChange={(text) => dispatch({ type: 'setTyped', text })}
           disabled={disabled}
-          mono
         />
       )}
     </Section>

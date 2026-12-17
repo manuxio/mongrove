@@ -11,7 +11,13 @@ import { EnvironmentBadge } from '../connections/EnvironmentBadge'
 import { useConnectionsStore } from '../connections/store'
 import { Checkbox } from './Checkbox'
 import { DatabasesPopover } from './DatabasesPopover'
-import { needsConfirmName, settingsOf, withConfirmWrites, withLevel } from './mcp-settings'
+import {
+  needsConfirmName,
+  settingsOf,
+  withConfirmWrites,
+  withLevel,
+  withQueryHistory
+} from './mcp-settings'
 
 const TH = 'px-3 py-2 text-left text-ui-sm font-semibold text-fg-muted'
 const CELL = 'px-3 py-1.5 align-middle'
@@ -22,10 +28,15 @@ interface PendingName {
 }
 
 /**
- * Connections exposed to MCP: level, databases and write confirmation per connection.
+ * Connections exposed to MCP: level, databases and write confirmation per connection, and
+ * (desktop only, `showQueryHistory`) whether `query_history` may read the user's queries.
  * Changes are saved at once (optimistic, rolled back if the server refuses).
  */
-export function McpConnectionsTable(): React.JSX.Element {
+export function McpConnectionsTable({
+  showQueryHistory = false
+}: {
+  showQueryHistory?: boolean
+}): React.JSX.Element {
   const { t } = useTranslation('mcp')
   const errorText = useErrorText()
   const connections = useConnectionsStore((state) => state.saved)
@@ -104,6 +115,11 @@ export function McpConnectionsTable(): React.JSX.Element {
               <th scope="col" className={TH}>
                 {t('admin.connections.confirmWrites')}
               </th>
+              {showQueryHistory && (
+                <th scope="col" className={TH}>
+                  {t('admin.connections.queryHistory')}
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -168,6 +184,22 @@ export function McpConnectionsTable(): React.JSX.Element {
                       <span className="text-fg-muted">{t('admin.connections.noWrites')}</span>
                     )}
                   </td>
+                  {showQueryHistory && (
+                    <td className={CELL}>
+                      {settings.level === 'hidden' ? (
+                        <span className="text-fg-muted">{t('admin.connections.notExposed')}</span>
+                      ) : (
+                        <Checkbox
+                          label={t('admin.connections.queryHistoryShare')}
+                          checked={settings.queryHistory === true}
+                          disabled={busy}
+                          onChange={(checked) =>
+                            change(connection, withQueryHistory(settings, checked))
+                          }
+                        />
+                      )}
+                    </td>
+                  )}
                 </tr>
               )
             })}
@@ -175,6 +207,9 @@ export function McpConnectionsTable(): React.JSX.Element {
         </table>
       </div>
       <p className="text-ui-sm text-fg-muted">{t('admin.connections.productionHint')}</p>
+      {showQueryHistory && (
+        <p className="text-ui-sm text-fg-muted">{t('admin.connections.queryHistoryHint')}</p>
+      )}
       <ConfirmDialog
         open={pendingName !== null}
         onOpenChange={(open) => {

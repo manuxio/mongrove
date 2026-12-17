@@ -4,8 +4,8 @@
   },
   "confirm": {
     "cancel": "Cancel",
-    "typeToConfirm": "Type {text} to confirm",
-    "failed": "The operation failed. Please try again."
+    "failed": "The operation failed. Please try again.",
+    "typeLabel": "Type this to confirm:"
   },
   "discard": {
     "title": "Discard changes?",

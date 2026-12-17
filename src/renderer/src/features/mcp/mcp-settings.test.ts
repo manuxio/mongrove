@@ -10,7 +10,8 @@ import {
   withConfirmWrites,
   withDatabaseMode,
   withDatabases,
-  withLevel
+  withLevel,
+  withQueryHistory
 } from './mcp-settings'
 
 describe('MCP connection settings', () => {
@@ -27,6 +28,13 @@ describe('MCP connection settings', () => {
     })
     expect(withConfirmWrites(base, false, 'production').confirmWrites).toBe(true)
     expect(withConfirmWrites(base, true, 'development').confirmWrites).toBe(true)
+  })
+
+  it('keeps query_history off by default and toggles it', () => {
+    expect(defaultMcpSettings().queryHistory).toBe(false)
+    const on = withQueryHistory(defaultMcpSettings(), true)
+    expect(on.queryHistory).toBe(true)
+    expect(withQueryHistory(on, false).queryHistory).toBe(false)
   })
 
   it('asks for the name only when raising production to read and write', () => {

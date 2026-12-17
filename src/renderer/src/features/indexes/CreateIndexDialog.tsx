@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { CollectionRef } from '@shared/types/explorer'
 import { Button } from '@renderer/components/ui/Button'
@@ -14,7 +14,9 @@ import {
   buildCreateIndexShellCode,
   createIndexRequest,
   EMPTY_INDEX_FORM,
+  indexKeyKinds,
   validateIndexForm,
+  MAX_TEXT_WEIGHT,
   type FormProblem,
   type IndexFormValues
 } from './index-form'
@@ -82,10 +84,12 @@ function CreateIndexForm({
   const [submitted, setSubmitted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ErrorInfo | null>(null)
+  const advancedId = useId()
 
   const result = useMemo(() => validateIndexForm(values), [values])
   const errors = result.ok ? {} : result.errors
   const preview = useMemo(() => buildCreateIndexShellCode(target, values), [target, values])
+  const kinds = useMemo(() => indexKeyKinds(values.keys), [values.keys])
   const update = (patch: Partial<IndexFormValues>): void => setValues((v) => ({ ...v, ...patch }))
   // An empty key field is only an error once the user tried to create.
   const keysError = values.keys.trim() === '' && !submitted ? undefined : errors.keys
@@ -193,6 +197,55 @@ function CreateIndexForm({
             )}
           </Field>
           {errors.options && <FieldError live>{problemText(errors.options)}</FieldError>}
+          <section aria-labelledby={advancedId} className="flex flex-col gap-4">
+            <h3 id={advancedId} className="m-0 text-ui-sm font-semibold text-fg-muted">
+              {t('create.advanced')}
+            </h3>
+            <ShellDocumentField
+              label={t('create.collation')}
+              hint={t('create.collationHint')}
+              placeholder={t('create.collationPlaceholder')}
+              error={problemText(errors.collation)}
+              value={values.collation}
+              onChange={(collation) => update({ collation })}
+            />
+            {kinds.text && (
+              <>
+                <ShellDocumentField
+                  label={t('create.weights')}
+                  hint={t('create.weightsHint', { max: MAX_TEXT_WEIGHT })}
+                  placeholder={t('create.weightsPlaceholder')}
+                  error={problemText(errors.weights)}
+                  value={values.weights}
+                  onChange={(weights) => update({ weights })}
+                />
+                <TextField
+                  label={t('create.defaultLanguage')}
+                  hint={t('create.defaultLanguageHint')}
+                  error={problemText(errors.defaultLanguage)}
+                  value={values.defaultLanguage}
+                  onChange={(event) => update({ defaultLanguage: event.target.value })}
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="max-w-60"
+                  mono
+                />
+              </>
+            )}
+            {kinds.wildcard && (
+              <ShellDocumentField
+                label={t('create.wildcardProjection')}
+                hint={t('create.wildcardProjectionHint')}
+                placeholder={t('create.wildcardProjectionPlaceholder')}
+                error={problemText(errors.wildcardProjection)}
+                value={values.wildcardProjection}
+                onChange={(wildcardProjection) => update({ wildcardProjection })}
+              />
+            )}
+            {!kinds.text && !kinds.wildcard && (
+              <p className="m-0 text-ui-sm text-fg-muted">{t('create.kindOptionsHint')}</p>
+            )}
+          </section>
           <div className="flex flex-col gap-1">
             <span className="text-fg-muted">{t('create.preview')}</span>
             <CodeBlock label={t('create.preview')} language="shell">
@@ -219,5 +272,41 @@ function CreateIndexForm({
         </Button>
       </DialogFooter>
     </DialogForm>
+  )
+}
+
+/** An optional document typed in shell syntax (collation, weights, projection). */
+function ShellDocumentField({
+  label,
+  hint,
+  placeholder,
+  error,
+  value,
+  onChange
+}: {
+  label: string
+  hint: string
+  placeholder: string
+  error: string | undefined
+  value: string
+  onChange: (value: string) => void
+}): React.JSX.Element {
+  return (
+    <Field label={label} hint={hint} error={error}>
+      {(ids) => (
+        <Textarea
+          id={ids.id}
+          aria-describedby={ids.describedBy}
+          invalid={error !== undefined}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          rows={2}
+          spellCheck={false}
+          autoComplete="off"
+          mono
+        />
+      )}
+    </Field>
   )
 }

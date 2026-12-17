@@ -73,7 +73,20 @@
     "preview": "Comando",
     "building": "Costruzione dell'indice…",
     "cancel": "Annulla",
-    "confirm": "Crea indice"
+    "confirm": "Crea indice",
+    "advanced": "Altre opzioni",
+    "collation": "Collation",
+    "collationHint": "Regole della lingua per confrontare le stringhe, ad esempio senza distinguere maiuscole e minuscole. Le query usano l'indice solo con la stessa collation. Lascia vuoto per nessuna.",
+    "collationPlaceholder": "'{ locale: \"it\", strength: 2 }'",
+    "weights": "Pesi",
+    "weightsHint": "Indice di testo: quanto conta ogni campo nel punteggio, da 1 a {max, number} (1 se non indicato). Lascia vuoto per 1 a tutti.",
+    "weightsPlaceholder": "'{ titolo: 10, testo: 1 }'",
+    "defaultLanguage": "Lingua predefinita",
+    "defaultLanguageHint": "Indice di testo: lingua per radici e parole vuote (english, italian, none, …). Lascia vuoto per english.",
+    "wildcardProjection": "Proiezione wildcard",
+    "wildcardProjectionHint": "Indice wildcard: campi da includere (1) o escludere (0). Lascia vuoto per tutti i campi.",
+    "wildcardProjectionPlaceholder": "'{ segreto: 0 }'",
+    "kindOptionsHint": "Gli indici di testo hanno anche pesi e lingua predefinita; gli indici wildcard ($**) una proiezione."
   },
   "drop": {
     "title": "Elimina indice",
@@ -87,7 +100,12 @@
     "ttlInvalid": "Inserisci un numero intero di secondi da 0 a {max, number}.",
     "ttlSingleField": "Un indice TTL deve avere una sola chiave.",
     "partialEmpty": "Il filtro parziale deve avere almeno una condizione.",
-    "sparseAndPartial": "Un indice non può essere sparse e parziale allo stesso tempo."
+    "sparseAndPartial": "Un indice non può essere sparse e parziale allo stesso tempo.",
+    "collationLocale": "Una collation richiede un locale, ad esempio locale: \"it\".",
+    "weightsEmpty": "I pesi devono indicare almeno un campo.",
+    "weightInvalid": "Il peso di {field} deve essere un numero intero da 1 a {max, number}.",
+    "languageTooLong": "La lingua può avere al massimo {max, number} caratteri.",
+    "projectionEmpty": "La proiezione deve indicare almeno un campo."
   },
   "errors": {
     "failed": "L'operazione non è riuscita.",
@@ -96,7 +114,8 @@
     "idIndex": "L'indice _id non può essere eliminato né nascosto.",
     "notFound": "L'indice non esiste più.",
     "conflict": "Esiste già un indice con lo stesso nome o le stesse chiavi ma con altre opzioni.",
-    "buildFailed": "Non è stato possibile costruire l'indice: alcuni documenti non lo rispettano."
+    "buildFailed": "Non è stato possibile costruire l'indice: alcuni documenti non lo rispettano.",
+    "buildNotFound": "Nessuna costruzione in corso per questi indici: è già terminata."
   },
   "suggest": {
     "label": "Indice suggerito",
@@ -114,5 +133,16 @@
       "covered": "Un indice esistente inizia già con le chiavi suggerite: potrebbe essere nascosto, oppure il query planner ha preferito una scansione.",
       "unreadable": "Nessun indice da suggerire: impossibile leggere la query."
     }
+  },
+  "builds": {
+    "title": "Costruzioni in corso",
+    "names": "{count, plural, one {Indice} other {Indici}} {names}",
+    "progress": "{percent, number, percent} dei documenti esaminati",
+    "running": "in corso da {seconds, plural, one {# secondo} other {# secondi}}",
+    "cancel": "Annulla costruzione…",
+    "cancelLabel": "Annulla la costruzione di {names}",
+    "cancelTitle": "Annulla la costruzione dell'indice",
+    "cancelMessage": "Interrompere la costruzione di {names} su {namespace}? {count, plural, one {L'indice non viene creato} other {Gli indici non vengono creati}} e il lavoro fatto finora viene scartato. Se la costruzione termina prima, non cambia nulla.",
+    "cancelConfirm": "Annulla costruzione"
   }
 }

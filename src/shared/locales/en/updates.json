@@ -24,6 +24,8 @@
     "failedResponse": "Could not check for updates: GitHub sent an unexpected answer. Try again later.",
     "lastChecked": "Last checked: {when}",
     "automatic": "Check for updates automatically",
-    "automaticHint": "At most once a day, from GitHub Releases. Nothing is downloaded or installed."
+    "automaticHint": "At most once a day, from GitHub Releases. Nothing is downloaded or installed.",
+    "disabledByPolicy": "Disabled by your administrator: Mongrove does not check for updates on this computer.",
+    "lockedHint": "Disabled by your administrator"
   }
 }

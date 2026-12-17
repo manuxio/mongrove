@@ -55,6 +55,11 @@ export interface UpdateStatus {
   /** The user chose "Skip this version" for `release`: no notice in the status bar. */
   skipped: boolean
   failure: UpdateFailure | null
+  /**
+   * An administrator disabled the update check for the machine (environment variable,
+   * Windows policy or `policy.json`): no check runs, automatic or manual.
+   */
+  disabledByPolicy: boolean
 }
 
 export interface UpdateSkipRequest {
