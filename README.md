@@ -1,14 +1,12 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="build/brand/app-icon-dark.svg">
-    <img src="build/brand/app-icon-light.svg" alt="Mongrove icon" width="120">
+    <source media="(prefers-color-scheme: dark)" srcset="build/brand/logo-vertical-dark.svg">
+    <img src="build/brand/logo-vertical-light.svg" alt="Mongrove" width="200">
   </picture>
 </p>
 
-<h1 align="center">Mongrove</h1>
-
 <p align="center">
-  A MongoDB client for the desktop, or self-hosted in the browser for a team.
+  A MongoDB client you self-host for your team, in the browser. Also a desktop app.
 </p>
 
 <p align="center">
@@ -25,11 +23,11 @@ their own copy of the production password. The web tools I found were too small 
 work, and the desktop ones are single-user. So Mongrove is the same application in two
 forms:
 
-- **Desktop**: an Electron app for Windows, macOS and Linux. Connections and secrets stay
-  on your computer.
-- **Server mode**: a Node server that serves the same interface to the browser. An
-  administrator adds the connections; users sign in (OpenID Connect, or local accounts with
-  password and TOTP) and get no access, read, or read and write on each one.
+- **Server mode**: a Node server (Docker or Kubernetes) that serves the interface to the
+  browser. An administrator adds the connections; users sign in (OpenID Connect, or local
+  accounts with password and TOTP) and get no access, read, or read and write on each one.
+- **Desktop**: the same interface as an Electron app for Windows, macOS and Linux.
+  Connections and secrets stay on your computer.
 
 Both include an MCP server, so an AI assistant can query the same connections with the
 same permissions as the person using it.
