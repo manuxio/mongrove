@@ -48,7 +48,12 @@ import {
   validateRecentTabsRequest,
   validateWindowSession
 } from '../../main/ipc/session'
-import { validateOpenWindowRequest, validateTabMovedRequest } from '../../main/ipc/windows'
+import {
+  validateAppMenuPopupRequest,
+  validateOpenWindowRequest,
+  validateTabMovedRequest,
+  validateTitleBarColorsRequest
+} from '../../main/ipc/windows'
 import { IPC } from '@shared/ipc-contract'
 import {
   ACCESS_LEVELS,
@@ -740,6 +745,9 @@ export function registerServerIpc(
     },
     validateTabMovedRequest
   )
+  // The browser draws its own title bar; refused by policy too.
+  registrar.handle(IPC.windows.setTitleBarColors, desktopOnly, validateTitleBarColorsRequest)
+  registrar.handle(IPC.windows.showAppMenu, desktopOnly, validateAppMenuPopupRequest)
 
   // session (per user, per browser tab)
   registrar.handle(

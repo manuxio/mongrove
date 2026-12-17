@@ -275,6 +275,42 @@
 }
 
 /*
+ * Frameless desktop window (features/frameless-window.md): the top bar is the title bar.
+ * Its empty space drags the window (double-click maximizes); controls stay clickable.
+ * `overlay` (Windows, Linux): the OS caption buttons are drawn over the right end; the
+ * Window Controls Overlay variables give the free area (fallback: three 46 px buttons).
+ * `traffic-lights` (macOS): room for the traffic lights at the left end.
+ * Unlayered, so these paddings win over the bar's utility classes.
+ */
+[data-title-bar] {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+[data-title-bar] :is(button, a, input, select, textarea, [tabindex]) {
+  -webkit-app-region: no-drag;
+}
+
+[data-title-bar='overlay'] {
+  padding-right: calc(
+    100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 138px)) + 0.5rem
+  );
+}
+
+[data-title-bar='traffic-lights'] {
+  padding-left: 76px;
+}
+
+/* Menus, popovers and dialogs opened over the title bar stay clickable. */
+[role='dialog'],
+[role='alertdialog'],
+[role='menu'],
+[role='listbox'],
+[data-radix-popper-content-wrapper] {
+  -webkit-app-region: no-drag;
+}
+
+/*
  * Tint: one see-through layer over the whole window (shell), above its parts, letting
  * clicks through. Menus, dialogs and tooltips are portalled outside the shell and stay
  * neutral.

@@ -8,19 +8,25 @@ export interface AppModeState {
   user: CurrentUser | null
   /** Server mode: how users sign in (`MONGROVE_AUTH`); absent in the desktop app. */
   authMode?: ServerAuthMode
+  /** Desktop app: `process.platform` of main (`win32`, `darwin`, `linux`); absent in server mode. */
+  platform?: string
 }
 
 /** Desktop app or server mode, and the signed-in user. Read once, before rendering. */
 export const useAppMode = create<AppModeState>()(() => ({ mode: 'desktop', user: null }))
 
 /** Applies `AppInfo.mode` / `user` (an older main without `mode` counts as desktop). */
-export function setAppMode(info: Pick<AppInfo, 'mode' | 'user' | 'authMode'>): void {
+export function setAppMode(
+  info: Pick<AppInfo, 'mode' | 'user' | 'authMode'> & Partial<Pick<AppInfo, 'platform'>>
+): void {
   const server = info.mode === 'server'
   const state: AppModeState = {
     mode: server ? 'server' : 'desktop',
     user: server ? (info.user ?? null) : null
   }
   if (server && info.authMode !== undefined) state.authMode = info.authMode
+  // The server's platform says nothing about the browser's window.
+  if (!server && info.platform !== undefined) state.platform = info.platform
   useAppMode.setState(state, true)
 }
 

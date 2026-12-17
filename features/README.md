@@ -176,3 +176,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Schema analysis](schema-analysis.md) | implemented | explorer |
 | [Visual explain](visual-explain.md) | implemented | query |
 | [SSH host key verification](ssh-host-keys.md) | implemented | connections |
+| [Frameless window with the title bar in the app](frameless-window.md) | implemented | other |

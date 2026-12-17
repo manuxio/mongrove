@@ -343,7 +343,8 @@ export async function setupMainProcess(
     preloadPath: options.preloadPath,
     rendererDir: options.rendererDir,
     devServerUrl: options.devServerUrl,
-    sessions: sessionService
+    sessions: sessionService,
+    appearance: () => settingsService.get()
   })
   const mcp = await createDesktopMcp(options, {
     connections,
