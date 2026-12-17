@@ -9,7 +9,7 @@ import type { ReadPreferenceMode } from '@shared/types/connection'
 import type { CollectionRef } from '@shared/types/explorer'
 import { randomId } from '@renderer/lib/random-id'
 import { toOperationError } from '../query/actions'
-import { parseTimeoutField } from '../query/state'
+import { parseTimeoutField, type OperationError } from '../query/state'
 import {
   cancelOperation,
   completeCount,
@@ -57,18 +57,33 @@ function supersede(tabId: string, kind: AggregationOperationKind): void {
   }
 }
 
-/** Loads one page of the pipeline's result. Resolves once the store is updated. */
+/** How a run ended: `skipped` when another call replaced it or it was stopped. */
+export type RunOutcome =
+  { status: 'done' } | { status: 'error'; error: OperationError } | { status: 'skipped' }
+
+/**
+ * Loads one page of the pipeline's result. Resolves once the store is updated. `silent`:
+ * an auto-refresh run (features/auto-refresh.md), the shown result stays on screen.
+ */
 export async function runPipeline(
   tabId: string,
   target: CollectionRef,
   stages: PipelineStageText[],
   page: number,
-  pageSize: number
-): Promise<void> {
+  pageSize: number,
+  options: { silent?: boolean } = {}
+): Promise<RunOutcome> {
   supersede(tabId, 'run')
   const operationId = randomId()
+  const silent = options.silent === true
   updateAggregationTab(tabId, (state) =>
-    startRun(state, operationId, { stages, page, pageSize, write: false })
+    startRun(state, operationId, {
+      stages,
+      page,
+      pageSize,
+      write: false,
+      ...(silent ? { silent } : {})
+    })
   )
   try {
     const response = await window.api.aggregation.aggregate({
@@ -89,23 +104,31 @@ export async function runPipeline(
         durationMs: response.durationMs,
         stages,
         page,
-        pageSize
+        pageSize,
+        ...(silent ? { silent } : {})
       })
       applied = next !== state
       return next
     })
+    if (!applied) return { status: 'skipped' }
     // The whole result fits in the first page: its count is known without asking.
-    if (applied && page === 0 && !response.hasMore) {
+    if (page === 0 && !response.hasMore) {
       supersede(tabId, 'count')
       const countId = randomId()
       updateAggregationTab(tabId, (state) =>
         completeCount(startCount(state, countId, stages), countId, documents.length)
       )
     }
+    return { status: 'done' }
   } catch (error) {
-    updateAggregationTab(tabId, (state) =>
-      failOperation(state, 'run', operationId, toOperationError(error))
-    )
+    const failure = toOperationError(error)
+    let applied = false
+    updateAggregationTab(tabId, (state) => {
+      const next = failOperation(state, 'run', operationId, failure)
+      applied = next !== state
+      return next
+    })
+    return applied ? { status: 'error', error: failure } : { status: 'skipped' }
   }
 }
 

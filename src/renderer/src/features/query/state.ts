@@ -8,6 +8,8 @@
  */
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import type { ExplainSummary, QueryText } from '@shared/types/query'
+import { indexMap, remapTree } from '../auto-refresh/keep-view'
+import { parseAutoRefreshSetting, type AutoRefreshSetting } from '../auto-refresh/setting'
 
 export type ViewMode = 'tree' | 'table'
 export type ResultTab = 'result' | 'code' | 'explain'
@@ -49,12 +51,19 @@ export interface FindResult {
   query: QueryText
   page: number
   pageSize: number
+  /** Read by auto-refresh: the view (tree, selection, table cells) is kept. */
+  silent?: boolean
 }
 
 export interface FindRequestInfo {
   query: QueryText
   page: number
   pageSize: number
+  /**
+   * An auto-refresh run (features/auto-refresh.md): the shown result stays on screen, not
+   * faded, and an error keeps it (the error is shown by the auto-refresh status).
+   */
+  silent?: boolean
 }
 
 export interface OperationState {
@@ -108,6 +117,8 @@ export interface QueryTabState {
   count: CountState
   explain: ExplainState
   tree: TreeUiState
+  /** Auto-refresh interval (features/auto-refresh.md); whether it runs is not kept here. */
+  autoRefresh: AutoRefreshSetting | null
   /**
    * Set when the tab is opened from the tree: the tab runs its query once, as soon as it is
    * shown. Never saved in snapshots.
@@ -137,7 +148,8 @@ export function createQueryTabState(defaults: QueryTabDefaults = {}): QueryTabSt
     find: { ...IDLE, request: null, result: null },
     count: { ...IDLE, query: null, value: null, durationMs: null },
     explain: { ...IDLE, query: null, result: null },
-    tree: { expanded: new Set(), selectedId: null }
+    tree: { expanded: new Set(), selectedId: null },
+    autoRefresh: null
   }
 }
 
@@ -202,17 +214,21 @@ export function completeFind(
   result: FindResult
 ): QueryTabState {
   if (state.find.operationId !== operationId || state.find.status !== 'running') return state
-  const newQuery = !sameQuery(state.find.result?.query ?? null, result.query)
-  return {
-    ...state,
-    find: { ...state.find, status: 'done', error: null, result },
-    // A new query or page starts collapsed (a lone document is expanded); a refresh keeps
-    // the expanded nodes.
-    tree:
-      newQuery || result.page !== state.find.result?.page
-        ? { expanded: result.documents.length === 1 ? new Set(['0']) : new Set(), selectedId: null }
-        : state.tree
+  const previous = state.find.result
+  const samePage =
+    sameQuery(previous?.query ?? null, result.query) && result.page === previous?.page
+  let tree = state.tree
+  // A new query or page starts collapsed (a lone document is expanded); a refresh keeps
+  // the expanded nodes, and an auto-refresh moves them with their documents.
+  if (!samePage) {
+    tree = {
+      expanded: result.documents.length === 1 ? new Set(['0']) : new Set(),
+      selectedId: null
+    }
+  } else if (result.silent && previous) {
+    tree = remapTree(state.tree, indexMap(previous.documents, result.documents))
   }
+  return { ...state, find: { ...state.find, status: 'done', error: null, result }, tree }
 }
 
 export function startCount(
@@ -265,7 +281,16 @@ export function failOperation(
 ): QueryTabState {
   const current = state[kind]
   if (current.operationId !== operationId || current.status !== 'running') return state
+  // A failed auto-refresh keeps the shown result (its status shows the error).
+  if (kind === 'find' && state.find.request?.silent && state.find.result) {
+    return { ...state, find: { ...state.find, status: 'done', error: null } }
+  }
   return { ...state, [kind]: { ...current, status: 'error', error } }
+}
+
+/** True while an auto-refresh run reads the shown page again (no running state shown). */
+export function silentFindRunning(state: QueryTabState): boolean {
+  return state.find.status === 'running' && state.find.request?.silent === true
 }
 
 /** Marks a running operation as stopped by the user (its late response is then ignored). */
@@ -309,6 +334,7 @@ export interface QueryTabSnapshot {
   pageSize: number
   viewMode: ViewMode
   resultTab: ResultTab
+  autoRefresh: AutoRefreshSetting | null
 }
 
 const VIEW_MODES: readonly ViewMode[] = ['tree', 'table']
@@ -323,7 +349,8 @@ export function toQueryTabSnapshot(state: QueryTabState): QueryTabSnapshot {
     timeoutMs: state.timeoutMs,
     pageSize: state.pageSize,
     viewMode: state.viewMode,
-    resultTab: state.resultTab
+    resultTab: state.resultTab,
+    autoRefresh: state.autoRefresh ? { ...state.autoRefresh } : null
   }
 }
 
@@ -361,6 +388,8 @@ export function fromQueryTabSnapshot(value: unknown): QueryTabState {
     timeoutMs: textField(value['timeoutMs']),
     pageSize: PAGE_SIZES.find((size) => size === pageSize) ?? DEFAULT_PAGE_SIZE,
     viewMode: oneOf(VIEW_MODES, value['viewMode'], base.viewMode),
-    resultTab: oneOf(RESULT_TABS, value['resultTab'], base.resultTab)
+    resultTab: oneOf(RESULT_TABS, value['resultTab'], base.resultTab),
+    // Older snapshots have none.
+    autoRefresh: parseAutoRefreshSetting(value['autoRefresh'])
   }
 }

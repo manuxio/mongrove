@@ -18,6 +18,8 @@ import {
 } from '@shared/types/aggregation'
 import type { SavedPipelineStage } from '@shared/types/library'
 import type { ExplainSummary } from '@shared/types/query'
+import { indexMap, remapTree } from '../auto-refresh/keep-view'
+import { parseAutoRefreshSetting, type AutoRefreshSetting } from '../auto-refresh/setting'
 import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZES,
@@ -55,6 +57,8 @@ export interface RunRequestInfo {
   pageSize: number
   /** A run ending with $out / $merge (no documents, a write outcome). */
   write: boolean
+  /** An auto-refresh run: the shown result stays on screen (features/auto-refresh.md). */
+  silent?: boolean
 }
 
 export interface RunResult {
@@ -65,6 +69,8 @@ export interface RunResult {
   stages: PipelineStageText[]
   page: number
   pageSize: number
+  /** Read by auto-refresh: the view (tree, table cells) is kept. */
+  silent?: boolean
 }
 
 export interface WriteResult {
@@ -117,6 +123,8 @@ export interface AggregationTabState {
   explain: ExplainState
   preview: PreviewState
   tree: TreeUiState
+  /** Auto-refresh interval (features/auto-refresh.md); whether it runs is not kept here. */
+  autoRefresh: AutoRefreshSetting | null
   /** Run once when first shown (reopened from the history). Never saved in snapshots. */
   autoRun?: boolean
 }
@@ -146,7 +154,8 @@ export function createAggregationTabState(
     count: { ...IDLE, stages: null, value: null },
     explain: { ...IDLE, stages: null, result: null },
     preview: { ...IDLE, key: null, documents: null, durationMs: null },
-    tree: { expanded: new Set(), selectedId: null }
+    tree: { expanded: new Set(), selectedId: null },
+    autoRefresh: null
   }
 }
 
@@ -347,14 +356,23 @@ export function completeRun(
   result: RunResult
 ): AggregationTabState {
   if (state.run.operationId !== operationId || state.run.status !== 'running') return state
-  const newPipeline = !sameStages(state.run.result?.stages ?? null, result.stages)
+  const previous = state.run.result
+  const samePage =
+    sameStages(previous?.stages ?? null, result.stages) && result.page === previous?.page
+  let tree = state.tree
+  if (!samePage) {
+    tree = {
+      expanded: result.documents.length === 1 ? new Set(['0']) : new Set(),
+      selectedId: null
+    }
+  } else if (result.silent && previous) {
+    // Auto-refresh: expanded nodes follow their documents.
+    tree = remapTree(state.tree, indexMap(previous.documents, result.documents))
+  }
   return {
     ...state,
     run: { ...state.run, status: 'done', error: null, result, written: null },
-    tree:
-      newPipeline || result.page !== state.run.result?.page
-        ? { expanded: result.documents.length === 1 ? new Set(['0']) : new Set(), selectedId: null }
-        : state.tree
+    tree
   }
 }
 
@@ -435,7 +453,16 @@ export function failOperation(
 ): AggregationTabState {
   const current = state[kind]
   if (current.operationId !== operationId || current.status !== 'running') return state
+  // A failed auto-refresh keeps the shown result (its status shows the error).
+  if (kind === 'run' && state.run.request?.silent && state.run.result) {
+    return { ...state, run: { ...state.run, status: 'done', error: null } }
+  }
   return { ...state, [kind]: { ...current, status: 'error', error } }
+}
+
+/** True while an auto-refresh run reads the shown page again (no running state shown). */
+export function silentRunRunning(state: AggregationTabState): boolean {
+  return state.run.status === 'running' && state.run.request?.silent === true
 }
 
 export function cancelOperation(
@@ -479,6 +506,7 @@ export interface AggregationTabSnapshot {
   pageSize: number
   viewMode: ViewMode
   resultTab: ResultTab
+  autoRefresh: AutoRefreshSetting | null
 }
 
 const MAX_TEXT_LENGTH = 1_000_000
@@ -495,7 +523,8 @@ export function toAggregationTabSnapshot(state: AggregationTabState): Aggregatio
     previewSide: state.previewSide,
     pageSize: state.pageSize,
     viewMode: state.viewMode,
-    resultTab: state.resultTab
+    resultTab: state.resultTab,
+    autoRefresh: state.autoRefresh ? { ...state.autoRefresh } : null
   }
 }
 
@@ -563,6 +592,8 @@ export function fromAggregationTabSnapshot(value: unknown): AggregationTabState 
     previewSide: oneOf<PreviewSide>(['input', 'output'], value['previewSide'], 'output'),
     pageSize: oneOf(PAGE_SIZES, value['pageSize'], DEFAULT_PAGE_SIZE),
     viewMode: oneOf<ViewMode>(['tree', 'table'], value['viewMode'], base.viewMode),
-    resultTab: oneOf<ResultTab>(['result', 'code', 'explain'], value['resultTab'], 'result')
+    resultTab: oneOf<ResultTab>(['result', 'code', 'explain'], value['resultTab'], 'result'),
+    // Older snapshots have none.
+    autoRefresh: parseAutoRefreshSetting(value['autoRefresh'])
   }
 }

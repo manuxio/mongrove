@@ -10,12 +10,17 @@ import type { PipelineStageText } from '@shared/types/aggregation'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { ShellParseResult } from '@shared/types/query'
 import { recordHistory } from '../history/record'
+import type { AutoRefreshSetting } from '../auto-refresh/setting'
+import { refreshAggregationTab } from '../auto-refresh/refresh-runs'
+import { useRefreshSignal } from '../auto-refresh/store'
+import { useAutoRefresh, type AutoRefreshControl } from '../auto-refresh/use-auto-refresh'
 import { parseTimeoutField } from '../query/state'
 import { runCount, runExplain, runPipeline, runWritePipeline, stopOperations } from './actions'
 import {
   enabledStages,
   endsWithWrite,
   removeStage,
+  silentRunRunning,
   type AggregationTabState,
   type StageState
 } from './state'
@@ -76,6 +81,13 @@ export interface AggregationController {
   requestDeleteStage: (id: string) => void
   /** Closes the confirmation (`confirmed`: delete the stage). */
   finishDeleteStage: (confirmed: boolean) => void
+  /** Auto-refresh of the result (features/auto-refresh.md). */
+  autoRefresh: AutoRefreshControl
+  /**
+   * Grows by one at every auto-refresh run: views reading their own data (the Chart view)
+   * read it again when it changes.
+   */
+  refreshSignal: number
 }
 
 function validate(stages: readonly StageState[]): Record<string, ShellParseResult> {
@@ -262,6 +274,36 @@ export function useAggregationController(
   const stopCount = useCallback(() => stopOperations(tabId, 'count'), [tabId])
   const stopExplain = useCallback(() => stopOperations(tabId, 'explain'), [tabId])
 
+  /** An auto-refresh run: the shown page of the last-run pipeline again, keeping the view. */
+  const silentRefresh = useCallback(() => refreshAggregationTab(tabId, target), [tabId, target])
+
+  const setAutoRefresh = useCallback(
+    (autoRefresh: AutoRefreshSetting | null) =>
+      updateAggregationTab(tabId, (s) => ({ ...s, autoRefresh })),
+    [tabId]
+  )
+  const { run: runState } = state
+  const draft = useMemo(() => [state.stages, state.options], [state.stages, state.options])
+  const autoRefresh = useAutoRefresh({
+    tabId,
+    connectionId,
+    setting: state.autoRefresh,
+    onSettingChange: setAutoRefresh,
+    refresh: silentRefresh,
+    ready:
+      runState.result !== null &&
+      (runState.status === 'done' || runState.status === 'cancelled' || silentRunRunning(state)),
+    // $out / $merge need a confirmation at every run.
+    disabledReason:
+      writes || runState.written !== null
+        ? 'write'
+        : state.resultTab === 'explain'
+          ? 'explain'
+          : null,
+    draft
+  })
+  const refreshSignal = useRefreshSignal(tabId)
+
   return {
     tabId,
     state,
@@ -282,6 +324,8 @@ export function useAggregationController(
     stopExplain,
     deletingStageId,
     requestDeleteStage,
-    finishDeleteStage
+    finishDeleteStage,
+    autoRefresh,
+    refreshSignal
   }
 }

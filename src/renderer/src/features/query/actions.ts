@@ -15,6 +15,7 @@ import {
   completeExplain,
   completeFind,
   failOperation,
+  knownTotal,
   parseTimeoutField,
   runningOperations,
   startCount,
@@ -80,6 +81,20 @@ function supersede(tabId: string, kind: OperationKind): void {
   }
 }
 
+/** How a find ended: `skipped` when another call replaced it or it was stopped. */
+export type FindOutcome =
+  { status: 'done' } | { status: 'error'; error: OperationError } | { status: 'skipped' }
+
+export interface FindOptions {
+  /** Count the matching documents afterwards (a whole first page is counted for free). */
+  countAfter?: boolean
+  /**
+   * An auto-refresh run (features/auto-refresh.md): the shown result stays on screen and
+   * the count is never run again (only updated for free when the whole result fits).
+   */
+  silent?: boolean
+}
+
 /** Loads one page of a query. Resolves once the store is updated. */
 export async function runFind(
   tabId: string,
@@ -87,11 +102,14 @@ export async function runFind(
   query: QueryText,
   page: number,
   pageSize: number,
-  options: { countAfter?: boolean } = {}
-): Promise<void> {
+  options: FindOptions = {}
+): Promise<FindOutcome> {
   supersede(tabId, 'find')
   const operationId = randomId()
-  updateQueryTab(tabId, (state) => startFind(state, operationId, { query, page, pageSize }))
+  const silent = options.silent === true
+  updateQueryTab(tabId, (state) =>
+    startFind(state, operationId, { query, page, pageSize, ...(silent ? { silent } : {}) })
+  )
   try {
     const response = await window.api.query.find({
       ...target,
@@ -111,27 +129,47 @@ export async function runFind(
         durationMs: response.durationMs,
         query,
         page,
-        pageSize
+        pageSize,
+        ...(silent ? { silent } : {})
       })
       applied = next !== state
       return next
     })
-    if (!applied || !options.countAfter) return
-    if (page === 0 && !response.hasMore) {
+    if (!applied) return { status: 'skipped' }
+    const wholeResult = page === 0 && !response.hasMore
+    if (silent) {
+      if (wholeResult && knownTotal(getQueryTab(tabId)) !== null) {
+        setFreeCount(tabId, query, documents.length)
+      }
+      return { status: 'done' }
+    }
+    if (!options.countAfter) return { status: 'done' }
+    if (wholeResult) {
       // The whole result fits in the first page: the count is known without asking.
-      const countId = randomId()
-      supersede(tabId, 'count')
-      updateQueryTab(tabId, (state) =>
-        completeCount(startCount(state, countId, query), countId, documents.length, 0)
-      )
+      setFreeCount(tabId, query, documents.length)
     } else {
       void runCount(tabId, target, query)
     }
+    return { status: 'done' }
   } catch (error) {
-    updateQueryTab(tabId, (state) =>
-      failOperation(state, 'find', operationId, toOperationError(error))
-    )
+    const failure = toOperationError(error)
+    let applied = false
+    updateQueryTab(tabId, (state) => {
+      const next = failOperation(state, 'find', operationId, failure)
+      applied = next !== state
+      return next
+    })
+    return applied ? { status: 'error', error: failure } : { status: 'skipped' }
   }
+}
+
+/** Records a count known without asking the server (the whole result is on screen). */
+function setFreeCount(tabId: string, query: QueryText, value: number): void {
+  const countId = randomId()
+  supersede(tabId, 'count')
+  updateQueryTab(tabId, (state) =>
+    completeCount(startCount(state, countId, query), countId, value, 0)
+  )
 }
 
 /** Counts the documents matching a query (background count, or "Run count"). */
