@@ -7,7 +7,8 @@
     "restarted": "The shell was restarted: variables were lost.",
     "restartedByUser": "Shell restarted: variables and results were cleared.",
     "restoredSession": "This tab was restored: the variables of the previous session were not kept.",
-    "truncated": "The value was cut: it is longer than 1 MB."
+    "truncated": "The value was cut: it is longer than 1 MB.",
+    "outputLimit": "Output limit reached: the rest of this run's output is not shown."
   },
   "editor": {
     "label": "SmartShell code",

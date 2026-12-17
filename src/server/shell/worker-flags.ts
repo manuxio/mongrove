@@ -1,9 +1,11 @@
 /**
  * Node flags of the SmartShell worker in server mode (features/smartshell.md, "Safety").
  *
- * The worker runs user code, which can always reach `process` (for example through
- * `db.constructor.constructor("return process")()`). Node's permission model limits what that
- * code can do: it may read only the app's own code (the built server and node_modules), so
+ * Code generation from strings is disabled (`eval` / `new Function` in the worker's own
+ * realm), so user code cannot reach `process` through
+ * `db.constructor.constructor("return process")()`; the shell's own code still runs through
+ * `node:vm`, which the switch does not affect. As a second line, Node's permission model
+ * limits what code that gets out anyway can do: it may read only the app's own code (the built server and node_modules), so
  * the data folder (secrets, users, settings) and the rest of the disk are out of reach; it
  * may not write files, start processes or worker threads, or load native addons. Network
  * access is not restricted by Node 24 (the worker must reach MongoDB anyway).
@@ -53,6 +55,7 @@ export function shellWorkerExecArgv(
   const readable = [path.join(root, 'out', 'server'), path.join(root, 'node_modules')]
   return [
     `--max-old-space-size=${SHELL_WORKER_HEAP_MB}`,
+    '--disallow-code-generation-from-strings',
     '--permission',
     ...readable
       .flatMap((dir) => driveVariants(dir, platform))

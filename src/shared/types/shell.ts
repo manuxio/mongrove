@@ -14,6 +14,13 @@ export const DEFAULT_SHELL_LOCKED_TIME_LIMIT_MS = 120000
 export const MAX_SHELL_CODE_LENGTH = 1_000_000
 /** Longest text of one printed value; longer texts are cut (features/smartshell.md). */
 export const MAX_SHELL_VALUE_TEXT_LENGTH = 1_000_000
+/**
+ * Output of one run (features/smartshell.md, "Output limits"): values printed, and characters
+ * of their text. Past either limit the worker makes `print` throw `errors:shell.outputLimit`
+ * and main stops forwarding the run's output (`shell:notice.outputLimit`).
+ */
+export const MAX_SHELL_PRINTED_VALUES_PER_RUN = 10_000
+export const MAX_SHELL_PRINTED_TEXT_PER_RUN = 16_000_000
 /** Seconds Stop waits for the runtime before the worker process is killed. */
 export const SHELL_INTERRUPT_GRACE_MS = 5000
 
@@ -124,11 +131,15 @@ export const SHELL_ERROR_CODES = {
   interrupted: 'errors:shell.interrupted',
   restarted: 'errors:shell.restarted',
   timeLimit: 'errors:shell.timeLimit',
+  /** The run printed more than the output limits allow. */
+  outputLimit: 'errors:shell.outputLimit',
   /** The code threw (history entries; the runtime's message follows). */
   runFailed: 'errors:shell.runFailed'
 } as const
 
 export const SHELL_NOTICES = {
   /** The worker was killed (Stop did not end the run in time, or it crashed). */
-  restarted: 'shell:notice.restarted'
+  restarted: 'shell:notice.restarted',
+  /** The run's output went past the limits: the rest is not shown. */
+  outputLimit: 'shell:notice.outputLimit'
 } as const

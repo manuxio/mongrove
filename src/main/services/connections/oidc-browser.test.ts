@@ -67,6 +67,11 @@ describe('OIDC browser provider', () => {
     expect(openExternal).toHaveBeenCalledTimes(1)
     expect(isBrowserUrl('https://idp.example.com/authorize')).toBe(true)
     expect(isBrowserUrl('javascript:alert(1)')).toBe(false)
+    expect(isBrowserUrl('http://localhost:27097/redirect')).toBe(true)
+    expect(isBrowserUrl('http://127.0.0.1:27097/redirect')).toBe(true)
+    expect(isBrowserUrl('http://[::1]:27097/redirect')).toBe(true)
+    expect(isBrowserUrl('http://idp.example.com/authorize')).toBe(false)
+    expect(isBrowserUrl('http://localhost.example.com/authorize')).toBe(false)
   })
 
   it('reports a missing plugin module as an unavailable mechanism', () => {

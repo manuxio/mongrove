@@ -16,6 +16,8 @@ import { ShellApiAutocompleter } from '@mongosh/browser-runtime-core/lib/autocom
 import { toIpc } from '@shared/bson-serialize'
 import { formatShellValue } from '@shared/query/shell-format'
 import {
+  MAX_SHELL_PRINTED_TEXT_PER_RUN,
+  MAX_SHELL_PRINTED_VALUES_PER_RUN,
   MAX_SHELL_VALUE_TEXT_LENGTH,
   SHELL_ERROR_CODES,
   type ShellCompletion,
@@ -103,6 +105,15 @@ interface ErrorLike {
   code?: unknown
 }
 
+/** Thrown by `print` once a run has printed more than the output limits allow. */
+export class ShellOutputLimitError extends Error {
+  override readonly name = 'ShellOutputLimitError'
+
+  constructor() {
+    super('The code printed too much output for one run')
+  }
+}
+
 export function toShellError(error: unknown, guard: GuardState): ShellError {
   const e = (typeof error === 'object' && error !== null ? error : {}) as ErrorLike
   const name = typeof e.name === 'string' ? e.name : 'Error'
@@ -113,6 +124,8 @@ export function toShellError(error: unknown, guard: GuardState): ShellError {
     result.mongroveCode = SHELL_ERROR_CODES.locked
   } else if (error instanceof ShellNewConnectionError || name === 'ShellNewConnectionError') {
     result.mongroveCode = SHELL_ERROR_CODES.notAllowed
+  } else if (error instanceof ShellOutputLimitError || name === 'ShellOutputLimitError') {
+    result.mongroveCode = SHELL_ERROR_CODES.outputLimit
   } else if (name === 'MongoshInterruptedError') {
     result.mongroveCode = SHELL_ERROR_CODES.interrupted
   } else if (e.code === MAX_TIME_EXPIRED && guard.readOnly && guard.timeLimitMs > 0) {
@@ -122,6 +135,36 @@ export function toShellError(error: unknown, guard: GuardState): ShellError {
 }
 
 export type PrintSink = (values: ShellValue[]) => void
+
+/** Output printed so far by the current run. */
+interface PrintBudget {
+  values: number
+  text: number
+}
+
+let hostRuntimeSupportInstalled = false
+
+/**
+ * Installs the async rewriter's runtime support, which `ShellEvaluator` would otherwise
+ * install with `eval` on the first run. The worker runs with code generation from strings
+ * disabled (features/smartshell.md, "Safety"), so that `eval` would throw; `node:vm` is not
+ * affected by the switch. The support code goes into this realm (once per process, as
+ * mongosh does) and into the session's context.
+ */
+function installRuntimeSupport(evaluator: ShellEvaluator, context: vm.Context): void {
+  const internals = evaluator as unknown as {
+    asyncWriter: { runtimeSupportCode(): string }
+    hasAppliedAsyncWriterRuntimeSupport: boolean
+  }
+  const support = internals.asyncWriter.runtimeSupportCode()
+  if (!hostRuntimeSupportInstalled) {
+    // In a function, like mongosh's own `eval`: its declarations stay out of the globals.
+    vm.runInThisContext(`(function () {\n${support}\n})()`)
+    hostRuntimeSupportInstalled = true
+  }
+  vm.runInContext(support, context)
+  internals.hasAppliedAsyncWriterRuntimeSupport = true
+}
 
 class InterruptedError extends Error {
   override readonly name = 'MongoshInterruptedError'
@@ -133,6 +176,7 @@ class InterruptedError extends Error {
 
 export class ShellRuntime {
   private print: PrintSink = () => undefined
+  private budget: PrintBudget = { values: 0, text: 0 }
   private autocompleter: ShellApiAutocompleter | null = null
   private running = false
   private interrupted = false
@@ -163,7 +207,9 @@ export class ShellRuntime {
     state.isInteractive = true
     const context = vm.createContext({})
     state.setCtx(context)
-    const runtime = new ShellRuntime(provider, state, new ShellEvaluator(state), context, holder)
+    const evaluator = new ShellEvaluator(state)
+    installRuntimeSupport(evaluator, context)
+    const runtime = new ShellRuntime(provider, state, evaluator, context, holder)
     runtime.installListener(init.batchSize)
     if (init.database) await runtime.evaluateRaw(`use(${JSON.stringify(init.database)})`)
     return runtime
@@ -185,7 +231,17 @@ export class ShellRuntime {
     const config = new Map<string, unknown>([['displayBatchSize', batchSize]])
     const listener: EvaluationListener = {
       onPrint: (values: ShellResult[]) => {
-        this.print(values.map((value) => toShellValue(value.type, value.printable)))
+        const budget = this.budget
+        if (
+          budget.values >= MAX_SHELL_PRINTED_VALUES_PER_RUN ||
+          budget.text >= MAX_SHELL_PRINTED_TEXT_PER_RUN
+        ) {
+          throw new ShellOutputLimitError()
+        }
+        const printed = values.map((value) => toShellValue(value.type, value.printable))
+        budget.values += printed.length
+        for (const value of printed) budget.text += value.text.length
+        this.print(printed)
       },
       // No prompts, no exit, no files: the shell runs inside Mongrove.
       onPrompt: () => {
@@ -221,6 +277,7 @@ export class ShellRuntime {
   async evaluate(code: string, print: PrintSink): Promise<ShellEvaluateResponse> {
     const started = performance.now()
     this.print = print
+    this.budget = { values: 0, text: 0 }
     this.running = true
     this.interrupted = false
     const stopped = new Promise<never>((_, reject) => {

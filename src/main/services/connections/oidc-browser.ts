@@ -54,11 +54,17 @@ function loadPlugin(): OidcPluginModule {
   return createRequire(import.meta.url)(name) as OidcPluginModule
 }
 
-/** Only web URLs reach the browser (the plugin opens its local redirect server's URL). */
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/**
+ * Only web URLs reach the browser: https, or plain http to this computer (the plugin opens
+ * its local redirect server's URL). Plain http to another host would expose the sign-in.
+ */
 export function isBrowserUrl(url: string): boolean {
   try {
-    const { protocol } = new URL(url)
-    return protocol === 'http:' || protocol === 'https:'
+    const { protocol, hostname } = new URL(url)
+    if (protocol === 'https:') return true
+    return protocol === 'http:' && LOOPBACK_HOSTS.has(hostname.toLowerCase())
   } catch {
     return false
   }

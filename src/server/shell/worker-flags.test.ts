@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { defaultAppDir, shellWorkerExecArgv } from './worker-flags'
 
 describe('shellWorkerExecArgv', () => {
-  it('limits the heap and reads to the built server and node_modules (POSIX)', () => {
+  it('limits the heap, disables code generation and limits reads to the built server and node_modules (POSIX)', () => {
     expect(shellWorkerExecArgv('/app', 'linux')).toEqual([
       '--max-old-space-size=512',
+      '--disallow-code-generation-from-strings',
       '--permission',
       '--allow-fs-read=/app/out/server',
       '--allow-fs-read=/app/node_modules'
@@ -23,6 +24,7 @@ describe('shellWorkerExecArgv', () => {
   it('allows both drive-letter cases on Windows', () => {
     expect(shellWorkerExecArgv('C:\\Program Files\\Mongrove', 'win32')).toEqual([
       '--max-old-space-size=512',
+      '--disallow-code-generation-from-strings',
       '--permission',
       '--allow-fs-read=C:\\Program Files\\Mongrove\\out\\server',
       '--allow-fs-read=c:\\Program Files\\Mongrove\\out\\server',

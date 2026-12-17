@@ -78,7 +78,9 @@ change with it:
    one plugin instance per connection, never shared between deployments. The driver only
    accepts hosts of its default list (Atlas domains, localhost) unless *Trust this server's
    identity provider* is on (`ALLOWED_HOSTS: ['*']`). Without the plugin module:
-   `errors:connection.mechanismUnavailable`. Only `http(s)` URLs are opened in the browser.
+   `errors:connection.mechanismUnavailable`. Only `https` URLs, and `http` URLs to this
+   computer (`localhost`, `127.0.0.1`, `[::1]`: the plugin's redirect server), are opened in
+   the browser.
 7. Server mode refuses the browser sign-in on save and test
    (`errors:connection.oidcBrowserUnavailable`); an imported or older configuration that uses
    it fails the same way on connect.
@@ -193,3 +195,5 @@ OIDC) and `$external` stay untranslated: they are the names used by MongoDB.
 
 - 2026-12-17 — first version: X.509, LDAP (PLAIN), Kerberos (GSSAPI), AWS IAM and OIDC
   (workload identities; browser sign-in in the desktop app) (@manuxio)
+- 2026-12-17 — the browser sign-in opens only `https` URLs, or `http` to this computer (security
+  review)
