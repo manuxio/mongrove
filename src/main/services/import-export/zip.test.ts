@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { IMPORT_EXPORT_ERROR_CODES } from '@shared/types/import-export'
-import { openInput } from './import-job'
+import { gzipSync } from 'node:zlib'
+import { indexesOfMetadata, openInput, readIndexMetadata } from './import-job'
 import { readZip, unzipAll } from './test-support'
 import { MemorySink } from './writers'
 import {
@@ -15,6 +16,7 @@ import {
   importableEntries,
   isImportableEntry,
   isZipFile,
+  MAX_METADATA_BYTES,
   metadataEntryCandidates,
   openZip,
   readEntryBytes
@@ -193,5 +195,43 @@ describe('zip reader', () => {
     })
     expect((await readEntryBytes(several, 'db/a.metadata.json'))?.toString()).toBe('{"indexes":[]}')
     expect(await readEntryBytes(several, 'nope')).toBeNull()
+  })
+})
+
+describe('zip and metadata limits', () => {
+  it('refuses zips with too many entries and lists a bounded number of entries', async () => {
+    const path = join(dir, 'many.zip')
+    await writeZip(
+      path,
+      Array.from({ length: 30 }, (_, i): [string, Buffer] => [`f${i}.json`, Buffer.from('[]')])
+    )
+    await expect(openZip(path, 29)).rejects.toMatchObject({
+      code: IMPORT_EXPORT_ERROR_CODES.fileUnreadable,
+      message: 'The zip holds more than 29 entries'
+    })
+    const zip = await openZip(path, 30)
+    try {
+      expect(importableEntries(zip, 5)).toEqual([
+        'f0.json',
+        'f1.json',
+        'f2.json',
+        'f3.json',
+        'f4.json'
+      ])
+      expect(importableEntries(zip)).toHaveLength(30)
+    } finally {
+      zip.close()
+    }
+  })
+
+  it('stops gzip bombs and oversized metadata files', async () => {
+    const plain = Buffer.from('{"indexes":[{"v":2,"key":{"a":1},"name":"a_1"}]}')
+    expect(indexesOfMetadata(gzipSync(plain))).toHaveLength(1)
+    const bomb = gzipSync(Buffer.alloc(MAX_METADATA_BYTES + 1, 0x20))
+    expect(bomb.length).toBeLessThan(100_000)
+    expect(() => indexesOfMetadata(bomb)).toThrow()
+    const big = join(dir, 'big.metadata.json')
+    await writeFile(big, Buffer.alloc(MAX_METADATA_BYTES + 1, 0x20))
+    await expect(readIndexMetadata(big)).rejects.toThrow('Metadata file too large')
   })
 })

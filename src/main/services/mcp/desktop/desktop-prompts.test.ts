@@ -16,6 +16,7 @@ function question(client = 'Claude Code'): McpConfirmQuestion {
     collection: 'orders',
     operation: 'db.orders.updateMany({}, { $set: { a: 1 } })',
     affected: 3,
+    warning: null,
     samples: [],
     reason: null,
     canTrust: true

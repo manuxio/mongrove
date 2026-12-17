@@ -598,3 +598,37 @@ describe('refresh and revocation', () => {
     expect(json(json415)['error']).toBe('invalid_request')
   })
 })
+
+describe('hardening', () => {
+  it('asks for consent again when the redirect URI changes (another loopback port)', async () => {
+    const clientId = await registerClient()
+    const { cookie } = await authorize(clientId, pkce().challenge)
+    const otherPort = authorizePath(clientId, pkce().challenge, {
+      redirect_uri: 'http://127.0.0.1:40001/callback'
+    })
+    const asked = await send('GET', otherPort, { headers: { cookie } })
+    expect(asked.status).toBe(200)
+    expect(asked.body).toContain('name="request"')
+    // Once allowed there, that port is the one remembered.
+    const answer = await postForm(
+      '/oauth/authorize',
+      { request: requestIdOf(asked.body), decision: 'allow' },
+      { cookie, origin: ORIGIN }
+    )
+    expect(new URL(String(answer.headers.location)).port).toBe('40001')
+    const silent = await send('GET', otherPort, { headers: { cookie } })
+    expect(silent.status).toBe(302)
+    const original = await send('GET', authorizePath(clientId, pkce().challenge), {
+      headers: { cookie }
+    })
+    expect(original.status).toBe(200)
+  })
+
+  it('limits dynamic client registrations per address', async () => {
+    for (let i = 0; i < 10; i++) expect((await register()).status).toBe(201)
+    const refused = await register()
+    expect(refused.status).toBe(429)
+    expect(json(refused)['error']).toBe('temporarily_unavailable')
+    expect(refused.headers['retry-after']).toBeDefined()
+  })
+})

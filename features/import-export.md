@@ -103,7 +103,8 @@ of documents).
   those with one of the extensions above (not `.metadata.json`, folders or `__MACOSX/`). One
   entry is imported at once: when there is only one it is used; with several, a *File in
   the zip* select lists them and *Import* stays disabled until one is chosen. The entry's
-  name gives the format. BSON: an optional metadata file (desktop: found automatically
+  name gives the format. A zip with more than 10,000 entries is refused as unreadable, and
+  at most 1,000 importable entries are listed. BSON: an optional metadata file (desktop: found automatically
   next to the `.bson` file; server mode: a second picker) to restore the indexes.
 - **Target**: database and collection (prefilled from the clicked node; a new name creates
   the collection).
@@ -254,6 +255,10 @@ cut-cell mark is `…`.
 - **Server files** (see Implementation notes): uploads and downloads go through
   authenticated HTTP routes bound to the signed-in user; file names on disk are random ids,
   never user input; temporary files are deleted after use and expire after one hour.
+  A user receives at most two uploads at once, and their bytes count together against the
+  upload size limit (parallel uploads cannot exceed it).
+- **Metadata files** (BSON indexes) are read in memory only up to 16 MiB, checked before
+  reading and while inflating a gzipped one (a gzip bomb stops at the limit).
 
 ## Data and compatibility
 
@@ -348,3 +353,7 @@ cut-cell mark is `…`.
   (compressed chunks still queued were written to the closed file) (@manuxio)
 - 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)
 - 2026-12-17 — the open query tabs of the imported collection reload when the import finishes (@manuxio)
+- 2026-12-17 — security limits: zips with more than 10,000 entries are refused and at most
+  1,000 entries are listed; BSON metadata files are size-checked before reading and gunzipped
+  with a 16 MiB output cap; server-mode uploads of one user are capped at two in flight
+  sharing the size limit (@manuxio)

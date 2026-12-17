@@ -59,15 +59,46 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return bsonTypeName(value) === 'object'
 }
 
-/** Field paths with their types and frequency. Array elements appear under `path[]`. */
-export function analyzeSchema(documents: readonly unknown[]): SchemaField[] {
-  const fields = new Map<string, Map<string, Set<number>>>()
-  const record = (path: string, type: string, doc: number): void => {
-    if (!fields.has(path) && fields.size >= MAX_FIELDS) return
-    let types = fields.get(path)
+/**
+ * Field paths, types and frequency, fed one document at a time (so a sample is never held in
+ * memory as a whole). Array elements appear under `path[]`.
+ */
+export class SchemaAccumulator {
+  private readonly fields = new Map<string, Map<string, Set<number>>>()
+  private count = 0
+
+  /** Documents added so far. */
+  get size(): number {
+    return this.count
+  }
+
+  add(document: unknown): void {
+    const index = this.count++
+    if (!isPlainObject(document)) return
+    for (const [key, value] of Object.entries(document)) this.visit(value, key, index, 1)
+  }
+
+  result(): SchemaField[] {
+    const total = Math.max(this.count, 1)
+    return [...this.fields.entries()]
+      .map(([path, types]) => {
+        const present = new Set<number>()
+        const counts: Record<string, number> = {}
+        for (const [type, docs] of types) {
+          counts[type] = docs.size
+          docs.forEach((doc) => present.add(doc))
+        }
+        return { path, types: counts, frequency: Math.round((present.size / total) * 100) / 100 }
+      })
+      .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+  }
+
+  private record(path: string, type: string, doc: number): void {
+    if (!this.fields.has(path) && this.fields.size >= MAX_FIELDS) return
+    let types = this.fields.get(path)
     if (!types) {
       types = new Map()
-      fields.set(path, types)
+      this.fields.set(path, types)
     }
     let docs = types.get(type)
     if (!docs) {
@@ -76,29 +107,23 @@ export function analyzeSchema(documents: readonly unknown[]): SchemaField[] {
     }
     docs.add(doc)
   }
-  const visit = (value: unknown, path: string, doc: number, depth: number): void => {
-    record(path, bsonTypeName(value), doc)
+
+  private visit(value: unknown, path: string, doc: number, depth: number): void {
+    this.record(path, bsonTypeName(value), doc)
     if (depth >= MAX_DEPTH) return
     if (isPlainObject(value)) {
-      for (const [key, item] of Object.entries(value)) visit(item, `${path}.${key}`, doc, depth + 1)
+      for (const [key, item] of Object.entries(value)) {
+        this.visit(item, `${path}.${key}`, doc, depth + 1)
+      }
     } else if (Array.isArray(value)) {
-      for (const item of value) visit(item, `${path}[]`, doc, depth + 1)
+      for (const item of value) this.visit(item, `${path}[]`, doc, depth + 1)
     }
   }
-  documents.forEach((document, index) => {
-    if (!isPlainObject(document)) return
-    for (const [key, value] of Object.entries(document)) visit(value, key, index, 1)
-  })
-  const total = Math.max(documents.length, 1)
-  return [...fields.entries()]
-    .map(([path, types]) => {
-      const present = new Set<number>()
-      const counts: Record<string, number> = {}
-      for (const [type, docs] of types) {
-        counts[type] = docs.size
-        docs.forEach((doc) => present.add(doc))
-      }
-      return { path, types: counts, frequency: Math.round((present.size / total) * 100) / 100 }
-    })
-    .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+}
+
+/** Field paths with their types and frequency. Array elements appear under `path[]`. */
+export function analyzeSchema(documents: readonly unknown[]): SchemaField[] {
+  const accumulator = new SchemaAccumulator()
+  for (const document of documents) accumulator.add(document)
+  return accumulator.result()
 }

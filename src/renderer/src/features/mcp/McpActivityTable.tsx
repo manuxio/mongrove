@@ -161,7 +161,10 @@ export function McpActivityTable(): React.JSX.Element {
                   <td className={`${CELL} font-mono text-ui-sm`}>{entry.sub ?? t('none')}</td>
                   <td className={CELL}>
                     <span className="flex flex-col">
-                      <span className="max-w-48 truncate" title={entry.client}>
+                      <span
+                        className="max-w-48 truncate"
+                        title={`${entry.client} · ${t('admin.activity.clientReported')}`}
+                      >
                         {entry.client}
                       </span>
                       <span className="text-ui-sm text-fg-muted">

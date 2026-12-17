@@ -15,8 +15,14 @@ export interface WritePreview {
 }
 
 export const SAMPLE_COUNT = 3
-const MAX_OPERATION_TEXT = 20_000
-const MAX_DOCUMENTS_SHOWN = 50
+/**
+ * Largest text of one part of an operation (filter, update, keys…). The confirmation never
+ * cuts what it shows: an operation that does not fit is refused without asking, so padding a
+ * filter cannot push the update or its options out of sight.
+ */
+export const MAX_PART_TEXT = 20_000
+/** Largest text of the documents of one insert (all of them are shown). */
+export const MAX_INSERT_TEXT = 100_000
 
 /** A JavaScript identifier that `db.<name>` can reach (not a method of `db`). */
 const SHELL_IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/
@@ -29,20 +35,33 @@ export function shellCollection(name: string): string {
     : `db.getCollection(${quoteShellString(name)})`
 }
 
-function cap(text: string): string {
-  return text.length <= MAX_OPERATION_TEXT ? text : `${text.slice(0, MAX_OPERATION_TEXT)}\n// …`
+/**
+ * The operation as shell code, every part in full, or null when a part is longer than its
+ * limit. Parts are declared as constants in the order given (what the write does first, the
+ * filter last), then the call uses them, so the text stays valid shell syntax.
+ */
+function render(
+  collection: string,
+  method: string,
+  parts: { name: string; value: string; max: number }[],
+  args: string[] = parts.map((part) => part.name)
+): string | null {
+  if (parts.some((part) => part.value.length > part.max)) return null
+  const declarations = parts.map((part) => `const ${part.name} = ${part.value}`)
+  const call = `${shellCollection(collection)}.${method}(${args.join(', ')})`
+  return [...declarations, call].join('\n')
 }
 
-function call(collection: string, method: string, args: string[]): string {
-  if (args.length === 0) return `${shellCollection(collection)}.${method}()`
-  return cap(`${shellCollection(collection)}.${method}(\n  ${args.join(',\n  ')}\n)`)
-}
-
-export function insertShell(collection: string, documents: readonly Document[]): string {
-  const shown = documents.slice(0, MAX_DOCUMENTS_SHOWN).map((doc) => formatShellValue(doc))
-  const more = documents.length - shown.length
-  const items = more > 0 ? [...shown, `// … ${more} more documents`] : shown
-  return cap(`${shellCollection(collection)}.insertMany([\n  ${items.join(',\n  ')}\n])`)
+/** Every document to insert, after a count; null when they do not fit in full. */
+export function insertShell(collection: string, documents: readonly Document[]): string | null {
+  const shown = documents.map((doc) => formatShellValue(doc))
+  const text = `[\n  ${shown.join(',\n  ')}\n]`
+  const operation = render(collection, 'insertMany', [
+    { name: 'documents', value: text, max: MAX_INSERT_TEXT }
+  ])
+  return operation === null
+    ? null
+    : `// ${documents.length} document${documents.length === 1 ? '' : 's'}\n${operation}`
 }
 
 export function updateShell(
@@ -51,24 +70,63 @@ export function updateShell(
   update: Document | Document[],
   many: boolean,
   upsert: boolean
-): string {
-  const args = [formatShellValue(filter), formatShellValue(update)]
-  if (upsert) args.push('{ upsert: true }')
-  return call(collection, many ? 'updateMany' : 'updateOne', args)
+): string | null {
+  return render(
+    collection,
+    many ? 'updateMany' : 'updateOne',
+    [
+      { name: 'update', value: formatShellValue(update), max: MAX_PART_TEXT },
+      { name: 'options', value: `{ upsert: ${upsert ? 'true' : 'false'} }`, max: MAX_PART_TEXT },
+      { name: 'filter', value: formatShellValue(filter), max: MAX_PART_TEXT }
+    ],
+    ['filter', 'update', 'options']
+  )
 }
 
-export function deleteShell(collection: string, filter: Document, many: boolean): string {
-  return call(collection, many ? 'deleteMany' : 'deleteOne', [formatShellValue(filter)])
+export function deleteShell(collection: string, filter: Document, many: boolean): string | null {
+  return render(collection, many ? 'deleteMany' : 'deleteOne', [
+    { name: 'filter', value: formatShellValue(filter), max: MAX_PART_TEXT }
+  ])
 }
 
 export function createIndexShell(
   collection: string,
   keys: Document,
   options: CreateIndexesOptions
-): string {
-  const args = [formatShellValue(keys)]
-  if (Object.keys(options).length > 0) args.push(formatShellValue(options))
-  return call(collection, 'createIndex', args)
+): string | null {
+  return render(collection, 'createIndex', [
+    { name: 'keys', value: formatShellValue(keys), max: MAX_PART_TEXT },
+    { name: 'options', value: formatShellValue(options), max: MAX_PART_TEXT }
+  ])
+}
+
+/**
+ * Documents a new TTL index would delete at once: those whose indexed date is already older
+ * than `expireAfterSeconds` (and that match the partial filter). null when it cannot be
+ * counted (compound keys, or the count failed).
+ */
+export async function countExpiring(
+  collection: Collection,
+  keys: Document,
+  options: CreateIndexesOptions,
+  maxTimeMS: number,
+  now: number = Date.now()
+): Promise<number | null> {
+  const fields = Object.keys(keys)
+  const field = fields[0]
+  if (fields.length !== 1 || field === undefined || options.expireAfterSeconds === undefined) {
+    return null
+  }
+  const cutoff = new Date(now - options.expireAfterSeconds * 1000)
+  const expired: Document = { [field]: { $lt: cutoff } }
+  const filter = options.partialFilterExpression
+    ? { $and: [expired, options.partialFilterExpression] }
+    : expired
+  try {
+    return await collection.countDocuments(filter, { maxTimeMS })
+  } catch {
+    return null
+  }
 }
 
 /** Documents matched by `filter` (at most one when `many` is false) and a few samples. */

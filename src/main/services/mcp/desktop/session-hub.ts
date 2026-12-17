@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js'
 import {
   isJSONRPCNotification,
@@ -12,6 +13,7 @@ import { createPrincipal } from '../access'
 import { createMcpServer } from '../mcp-server'
 import {
   DEFAULT_MCP_LIMITS,
+  McpCallLimiter,
   type McpAuditSink,
   type McpCaller,
   type McpClientSource,
@@ -114,6 +116,8 @@ function errorReply(request: JSONRPCRequest, message: string, close = false): Ve
 }
 
 interface Session {
+  /** Random, per session: "Trust for 10 minutes" never outlives the session that gave it. */
+  readonly id: string
   readonly transport: McpDesktopTransport
   readonly caller: McpCaller
   /** Set once the user (or the list of allowed clients) allowed it. */
@@ -155,6 +159,8 @@ export class McpDesktopHub {
   private readonly sessions = new Set<Session>()
   /** One approval question per client name at a time. */
   private readonly approving = new Map<string, Promise<boolean>>()
+  /** Concurrent tool calls: per session and in total. */
+  private readonly calls = new McpCallLimiter()
 
   constructor(private readonly deps: McpDesktopHubDeps) {}
 
@@ -176,14 +182,20 @@ export class McpDesktopHub {
     transport: McpDesktopTransport,
     onClose?: () => void
   ): Promise<void> {
+    const id = randomUUID()
+    // Client names are self-reported: a trust is tied to this session, not to the name, so
+    // another process that claims the same name does not inherit it.
     const caller: McpCaller = {
       sub: null,
       client: UNKNOWN_CLIENT,
       tokenKind: 'desktop',
-      trustKey: 'desktop:'
+      trustKey: `desktop:${id}`,
+      credentialId: null,
+      clientId: null
     }
     const gated = new GatedTransport(inner, (message) => this.check(session, message))
     const session: Session = {
+      id,
       transport,
       caller,
       client: null,
@@ -208,6 +220,7 @@ export class McpDesktopHub {
       get limits() {
         return limits()
       },
+      calls: this.calls,
       ...(this.deps.history ? { history: this.deps.history } : {})
     }
     const server = createMcpServer(runtime, this.deps.version)
@@ -301,7 +314,7 @@ export class McpDesktopHub {
     await settings.allowClient(name, version)
     session.client = name
     session.caller.client = name
-    session.caller.trustKey = `desktop:${name}`
+    session.caller.trustKey = `desktop:${session.id}:${name}`
     this.deps.onSessionsChange?.()
     return { kind: 'pass' }
   }

@@ -17,11 +17,18 @@ import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
 import { buildExplainPlan } from './explain-plan'
 import { summarizeExplain } from './explain-summary'
+import { killCommentedOperations, newOperationComment } from './kill-operations'
 import { toQueryError } from './mongo-errors'
+import { capMaxTimeMS } from './time-limit'
 
 export interface QueryServiceOptions {
   /** Default query timeout from Settings (ms, 0 = none), used when neither tab nor connection set one. */
   defaultMaxTimeMS?: () => number
+  /**
+   * Server mode: the longest `maxTimeMS` any operation may have (ms). "No limit" and longer
+   * values become this ceiling. Absent or 0 = no ceiling (desktop).
+   */
+  maxTimeMSCeiling?: number
 }
 
 interface RunningOperation {
@@ -46,10 +53,6 @@ interface CommonOptions {
 
 /** Read options that keep every BSON type (Int32/Double/Long wrappers, BSON regexes). */
 const PRESERVE_TYPES = { promoteValues: false, promoteLongs: false, bsonRegExp: true } as const
-
-export function operationComment(operationId: string): string {
-  return `mongrove:${operationId}`
-}
 
 function parseField(text: string, kind: ShellFieldKind): Document {
   const result = parseShellField(text, kind)
@@ -76,7 +79,8 @@ export function parseQuery(query: QueryText): ParsedQuery {
 
 /**
  * Runs find / count / explain for the query tabs (§4, §16). Every operation carries
- * `comment: "mongrove:<operationId>"` so that `cancel` can find it on the server.
+ * `comment: "mongrove:<nonce>"`, a random nonce kept in the running-operation record (never
+ * the caller's `operationId`), so that `cancel` finds exactly this operation on the server.
  */
 export class QueryService {
   private readonly running = new Map<string, RunningOperation>()
@@ -200,11 +204,14 @@ export class QueryService {
     }
     const client = this.provider.getClient(request.connectionId)
     const config = this.provider.getConfig(request.connectionId)
-    const maxTimeMS = this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS)
+    const maxTimeMS = capMaxTimeMS(
+      this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS),
+      this.options.maxTimeMSCeiling
+    )
     const controller = new AbortController()
     const entry: RunningOperation = {
       connectionId: request.connectionId,
-      comment: operationComment(request.operationId),
+      comment: newOperationComment(),
       controller
     }
     this.running.set(request.operationId, entry)
@@ -237,30 +244,6 @@ export class QueryService {
     } catch {
       return
     }
-    const admin = client.db('admin')
-    const comment = operation.comment
-    try {
-      const ops = await admin
-        .aggregate<{ opid: unknown }>([
-          { $currentOp: { localOps: true } },
-          {
-            $match: {
-              $or: [
-                { 'command.comment': comment },
-                { 'command.explain.comment': comment },
-                { 'cursor.originatingCommand.comment': comment },
-                { 'originatingCommand.comment': comment }
-              ]
-            }
-          },
-          { $project: { opid: 1 } }
-        ])
-        .toArray()
-      await Promise.all(
-        ops.map((op) => admin.command({ killOp: 1, op: op.opid }).catch(() => undefined))
-      )
-    } catch {
-      // No privilege to list or kill operations: the client-side abort is all we can do.
-    }
+    await killCommentedOperations(client, operation.comment)
   }
 }

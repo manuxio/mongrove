@@ -32,6 +32,8 @@ export interface DesktopMcpServiceDeps {
   history?: McpHistoryPort
   /** Local socket of the stdio launcher; null to serve HTTP only (tests). */
   pipePath: string | null
+  /** The secret the stdio launcher must send first (`loadBridgeSecret`). */
+  pipeSecret: () => string
   /** The command MCP clients run for stdio. */
   stdioCommand: () => McpDesktopStatus['stdio']
   /** Called with the new status after every change. */
@@ -83,7 +85,7 @@ export class DesktopMcpService {
       hub: this.hub,
       checkToken: (token) => deps.settings.checkToken(token)
     })
-    this.pipe = new McpPipeServer(this.hub)
+    this.pipe = new McpPipeServer(this.hub, deps.pipeSecret)
   }
 
   status(): McpDesktopStatus {

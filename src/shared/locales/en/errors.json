@@ -100,7 +100,8 @@
     "unauthenticated": "You are signed out. Sign in again to continue.",
     "forbidden": "You don't have permission to do this.",
     "readOnlyAccess": "You have read-only access to this connection.",
-    "sessionExpired": "Your session expired. Sign in again to continue."
+    "sessionExpired": "Your session expired. Sign in again to continue.",
+    "serverJavaScript": "Server-side JavaScript ($where, $function, $accumulator) needs read and write access to this connection."
   },
   "admin": {
     "providerNameTaken": "This provider name already belongs to another group. Remove it there first.",

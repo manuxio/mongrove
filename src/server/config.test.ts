@@ -136,6 +136,18 @@ describe('loadConfig', () => {
     expect(config.staticDir).toBe('/app/out/web')
   })
 
+  it('reads the maxTimeMS ceiling (default 2 minutes, 0 = none) and validates it', () => {
+    const base = { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock' }
+    expect(loadConfig(base, defaults).maxTimeMSCeiling).toBe(120_000)
+    expect(loadConfig({ ...base, MONGROVE_MAX_TIME_MS: '30000' }, defaults).maxTimeMSCeiling).toBe(
+      30_000
+    )
+    expect(loadConfig({ ...base, MONGROVE_MAX_TIME_MS: '0' }, defaults).maxTimeMSCeiling).toBe(0)
+    for (const bad of ['-1', '500', '1.5', 'soon']) {
+      expect(problemsOf({ ...base, MONGROVE_MAX_TIME_MS: bad })).toHaveLength(1)
+    }
+  })
+
   it('reads every variable', () => {
     const config = loadConfig(
       {

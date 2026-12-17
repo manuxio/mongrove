@@ -1,4 +1,15 @@
+import { randomUUID } from 'node:crypto'
 import type { MongoClient } from 'mongodb'
+
+/**
+ * A new `comment` for one running operation: `mongrove:<random nonce>`. The nonce is
+ * generated here and kept in the service's running-operation record; it never comes from
+ * the caller's `operationId`, so a caller cannot make its own operation carry the comment of
+ * someone else's (and cancel would otherwise kill every operation with that comment).
+ */
+export function newOperationComment(): string {
+  return `mongrove:${randomUUID()}`
+}
 
 /**
  * Kills the server operations that carry `comment` (found in `$currentOp`). Never throws:
@@ -14,6 +25,7 @@ export async function killCommentedOperations(client: MongoClient, comment: stri
           $match: {
             $or: [
               { 'command.comment': comment },
+              { 'command.explain.comment': comment },
               { 'cursor.originatingCommand.comment': comment },
               { 'originatingCommand.comment': comment }
             ]
