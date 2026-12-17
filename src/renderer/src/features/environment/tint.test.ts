@@ -82,10 +82,26 @@ describe('workspace colour styles', () => {
     )
     expect(factors.length).toBeGreaterThan(4)
     for (const factor of factors) expect(factor).toBeLessThan(1)
-    expect(tint.match(/var\(--tint\) var\(--tint-strength\),/g)).toHaveLength(1)
+    // One unscaled stop per gradient (chrome and content veil), at the window's corner.
+    expect(tint.match(/var\(--tint\) var\(--tint-strength\),/g)).toHaveLength(2)
     // The chrome itself stays neutral; with the tint it lets the shell gradient through.
     expect(css).toMatch(/--mg-chrome: var\(--mg-panel\);/)
     expect(css).toMatch(/background-image: var\(--mg-ws-shell-bg\)/)
+  })
+
+  it('continues the gradient over the tab content as a see-through veil', () => {
+    const tint = rule("[data-workspace-color='tint']")
+    const veil = /--mg-ws-content-veil: (radial-gradient\([^;]*\));/.exec(tint)?.[1] ?? ''
+    // Same geometry as the chrome's gradient, mixed into transparent instead of the panel.
+    const shell = /--mg-ws-shell-bg: (radial-gradient\([^;]*\));/.exec(tint)?.[1] ?? ''
+    expect(veil.replace(/transparent/g, 'var(--mg-panel)')).toBe(shell)
+    expect(veil).toMatch(/transparent 74%\s*\)$/)
+    const after = rule("[data-workspace-color='tint'] [data-workspace-part='content']::after")
+    expect(after).toMatch(/pointer-events: none/)
+    expect(after).toMatch(/background-image: var\(--mg-ws-content-veil\)/)
+    expect(after).toMatch(
+      /background-size: var\(--mg-ws-veil-w, 100%\) var\(--mg-ws-veil-h, 100%\)/
+    )
   })
 
   it('sets no tint strength for the line and border styles', () => {

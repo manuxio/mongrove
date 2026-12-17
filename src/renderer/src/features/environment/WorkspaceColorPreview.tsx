@@ -1,8 +1,9 @@
-import type { CSSProperties } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WorkspaceColorStyle } from '@shared/types/connection'
 import { BrandLogo } from '../../components/ui/BrandLogo'
 import { effectiveWorkspaceStyle, workspaceColorVars } from '../environment/tint'
+import { useShellAlignedVeil } from './useShellAlignedVeil'
 
 export interface PreviewWarningBar {
   background: string
@@ -44,6 +45,8 @@ export function WorkspaceColorPreview({
   const drawn = effectiveWorkspaceStyle(style, warningBar !== null && warningBar !== undefined)
   const shown = drawn !== 'none' && color !== null
   const vars = (shown ? workspaceColorVars(color, drawn, strength) : {}) as CSSProperties
+  const content = useRef<HTMLDivElement>(null)
+  useShellAlignedVeil(content)
 
   return (
     <div
@@ -102,7 +105,11 @@ export function WorkspaceColorPreview({
               <span className="truncate">{warningBar.message}</span>
             </div>
           )}
-          <div className="flex flex-1 flex-col gap-1.5 bg-surface p-2.5">
+          <div
+            ref={content}
+            data-workspace-part="content"
+            className="flex flex-1 flex-col gap-1.5 bg-surface p-2.5"
+          >
             <TextBar className="w-3/4 bg-fg-muted" />
             <TextBar className="w-1/2 bg-fg-muted" />
             <TextBar className="w-2/3 bg-fg-muted" />
