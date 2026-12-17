@@ -1,5 +1,6 @@
 import { IPC } from '@shared/ipc-contract'
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
+import { EXPLAIN_VERBOSITIES, type ExplainVerbosity } from '@shared/types/explain'
 import type {
   CancelRequest,
   CountRequest,
@@ -85,7 +86,22 @@ export function validateFindRequest(raw: unknown): FindRequest {
 }
 
 export const validateCountRequest = (raw: unknown): CountRequest => validateQueryRequest(raw)
-export const validateExplainRequest = (raw: unknown): ExplainRequest => validateQueryRequest(raw)
+/** Optional explain verbosity: undefined (the default, executionStats) or a known value. */
+export function validateExplainVerbosity(
+  request: Record<string, unknown>
+): ExplainVerbosity | undefined {
+  const value = request.verbosity
+  if (value === undefined) return undefined
+  const verbosity = EXPLAIN_VERBOSITIES.find((candidate) => candidate === value)
+  if (verbosity === undefined) throw invalidRequest('verbosity is not a valid explain verbosity')
+  return verbosity
+}
+
+export function validateExplainRequest(raw: unknown): ExplainRequest {
+  const request = plainObjectRequest(raw)
+  const verbosity = validateExplainVerbosity(request)
+  return { ...validateQueryRequest(request), ...(verbosity ? { verbosity } : {}) }
+}
 
 export function validateCancelRequest(raw: unknown): CancelRequest {
   const request = plainObjectRequest(raw)

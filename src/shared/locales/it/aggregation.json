@@ -127,8 +127,7 @@
     "idleTitle": "Scopri come MongoDB esegue la pipeline",
     "idleMessage": "Explain mostra il piano scelto dal server, l'indice usato e quanti documenti sono stati esaminati.",
     "writeMessage": "Explain non è disponibile per le pipeline che terminano con $out o $merge.",
-    "stale": "La pipeline è cambiata da quando è stato eseguito questo explain.",
-    "rawLabel": "explain(\"executionStats\")"
+    "stale": "La pipeline è cambiata da quando è stato eseguito questo explain."
   },
   "write": {
     "title": "Eseguire {operator}?",

@@ -177,6 +177,16 @@ describe('count and explain reducers', () => {
         docsReturned: 2,
         executionTimeMs: 1
       },
+      plan: {
+        verbosity: 'executionStats',
+        engine: 'classic',
+        sharded: false,
+        root: null,
+        rejectedPlans: [],
+        rejectedPlansHaveStats: false,
+        issues: [],
+        totalTimeMs: 0
+      },
       raw: { ok: 1 }
     })
     expect(state.explain.status).toBe('done')
