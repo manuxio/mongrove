@@ -22,6 +22,9 @@ import {
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { EnvironmentBadge } from '@renderer/features/connections/EnvironmentBadge'
 import { useErrorText } from '@renderer/features/connections/error-text'
+import { writeDetailsOf } from '@shared/documents/write-error-summary'
+import type { WriteErrorDetails as WriteErrorDetailsValue } from '@shared/types/write-errors'
+import { WriteErrorDetails } from '../WriteErrorDetails'
 import { BSON_TYPE_NAMES, bsonTypeOf, compactValue } from '@renderer/features/results/bson-types'
 import { fieldPathText } from '@shared/documents/copy-format'
 import { diffDocuments } from '@shared/documents/diff'
@@ -117,6 +120,7 @@ function EditorDialog({
   const [keyErrors, setKeyErrors] = useState<ReadonlyMap<string, string>>(() => new Map())
   const [tabMessage, setTabMessage] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [saveDetails, setSaveDetails] = useState<WriteErrorDetailsValue | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   /** Outcome of the last paste into the Fields tab. */
@@ -315,11 +319,13 @@ function EditorDialog({
     if (!canSave({ mode, changeCount: changes.length, problemCount, busy })) return
     setBusy(true)
     setSaveError(null)
+    setSaveDetails(undefined)
     try {
       await onSave(draft)
       onOpenChange(false)
     } catch (error) {
       setSaveError(errorText(error))
+      setSaveDetails(writeDetailsOf(error))
     } finally {
       setBusy(false)
     }
@@ -473,6 +479,7 @@ function EditorDialog({
                   {saveError}
                 </InlineStatus>
               )}
+              {saveError && <WriteErrorDetails details={saveDetails} className="pl-5" />}
             </div>
           }
         >

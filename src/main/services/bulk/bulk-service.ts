@@ -33,7 +33,12 @@ import { DOCUMENT_ERROR_CODES } from '@shared/types/documents'
 import type { CollectionRef } from '@shared/types/explorer'
 import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
-import { isConnectionLostError, isUnauthorizedError, toQueryError } from '../query/mongo-errors'
+import {
+  isConnectionLostError,
+  isUnauthorizedError,
+  toQueryError,
+  writeErrorDetails
+} from '../query/mongo-errors'
 import { operationComment } from '../query/query-service'
 import { backupDestinationError, type BulkBackupTargetFactory } from './backup-target'
 import { previewStages } from './preview-pipeline'
@@ -130,10 +135,18 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 /** Server write errors keep the documents' codes (validation rules, duplicate key…). */
 function toWriteError(error: unknown, aborted: boolean): unknown {
   if (!aborted && error instanceof MongoServerError && error.code === 121) {
-    return new IpcRequestError(DOCUMENT_ERROR_CODES.validationFailed, error.errmsg ?? error.message)
+    return new IpcRequestError(
+      DOCUMENT_ERROR_CODES.validationFailed,
+      error.errmsg ?? error.message,
+      writeErrorDetails(error)
+    )
   }
   if (!aborted && error instanceof MongoServerError && error.code === 11000) {
-    return new IpcRequestError(DOCUMENT_ERROR_CODES.duplicateKey, error.errmsg ?? error.message)
+    return new IpcRequestError(
+      DOCUMENT_ERROR_CODES.duplicateKey,
+      error.errmsg ?? error.message,
+      writeErrorDetails(error)
+    )
   }
   return toQueryError(error, aborted)
 }
@@ -166,7 +179,12 @@ function batchErrorOf(error: unknown, documents: number): BulkBatchError | undef
   }
   const converted = toWriteError(error, false)
   if (!(converted instanceof IpcRequestError)) return undefined
-  return { code: converted.code, message: converted.message, documents }
+  return {
+    code: converted.code,
+    message: converted.message,
+    documents,
+    ...(converted.details ? { details: converted.details } : {})
+  }
 }
 
 /** A file system error (the write stream): `code` like ENOSPC and the failed system call. */

@@ -14,6 +14,7 @@ import {
 import type { CollectionRef } from '@shared/types/explorer'
 import type { ReplaceOutcome } from '@shared/types/documents'
 import { isIpcError } from '@shared/types/ipc'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 import {
   applyCommitResults,
   documentKey,
@@ -30,7 +31,8 @@ export class DocumentWriteError extends Error {
   override readonly name = 'MongroveIpcError'
   constructor(
     readonly code: string,
-    message: string
+    message: string,
+    readonly details?: WriteErrorDetails
   ) {
     super(message)
   }
@@ -61,7 +63,8 @@ export async function replaceDocument(
     // Thrown as an IPC error so the editor shows it in its footer.
     throw new DocumentWriteError(
       result.errorCode ?? 'errors:documents.writeFailed',
-      result.errorMessage ?? ''
+      result.errorMessage ?? '',
+      result.errorDetails
     )
   }
   return result.outcome
@@ -147,8 +150,22 @@ export function addFieldAfter(
 export function dropPending(tabId: string, keys: readonly string[]): void {
   updateDocumentsTab(tabId, (s) => {
     const pending = removePending(s.pending, keys)
-    return pending === s.pending ? s : { ...s, pending }
+    if (pending === s.pending) return s
+    // No pending document left: the outcome of the last commit is old news.
+    return { ...s, pending, lastCommit: pending.documents.length === 0 ? null : s.lastCommit }
   })
+}
+
+/**
+ * Hides the outcome of the last commit (*1 document saved*): after a while, or when another
+ * operation starts. With `only`, it is hidden only if it is still that outcome.
+ */
+export function clearLastCommit(tabId: string, only?: CommitSummary): void {
+  updateDocumentsTab(tabId, (s) =>
+    s.lastCommit === null || (only !== undefined && s.lastCommit !== only)
+      ? s
+      : { ...s, lastCommit: null }
+  )
 }
 
 export function discardPending(tabId: string): void {
@@ -180,9 +197,10 @@ export async function commitPending(tabId: string): Promise<CommitSummary> {
     return summary
   } catch (error) {
     const code = isIpcError(error) ? error.code : 'errors:documents.writeFailed'
+    const details = isIpcError(error) ? error.details : undefined
     updateDocumentsTab(tabId, (s) => ({
       ...s,
-      pending: failAll(s.pending, keys, { code }),
+      pending: failAll(s.pending, keys, { code, ...(details ? { details } : {}) }),
       lastCommit: { saved: 0, failed: keys.length }
     }))
     return { saved: 0, failed: keys.length }

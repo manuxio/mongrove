@@ -16,14 +16,17 @@ import type { CollectionRef } from '@shared/types/explorer'
 import type { PasteDocumentsRequest, PasteDocumentsResponse } from '@shared/types/paste'
 import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
-import { toQueryError } from '../query/mongo-errors'
+import { DuplicateKeyResolver } from '../query/duplicate-key'
+import {
+  DOCUMENT_VALIDATION_FAILURE,
+  DUPLICATE_KEY,
+  toQueryError,
+  writeErrorDetails
+} from '../query/mongo-errors'
 import { decodePasteDocuments, writePasteBatch } from './paste'
 
 /** Maximum BSON size of a MongoDB document. */
 export const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
-
-const DUPLICATE_KEY = 11000
-const DOCUMENT_VALIDATION_FAILURE = 121
 
 /** Read options that keep every BSON type (as the query service reads documents). */
 const PRESERVE_TYPES = { promoteValues: false, promoteLongs: false, bsonRegExp: true } as const
@@ -95,6 +98,15 @@ function writeErrorCode(error: MongoServerError): string {
   return DOCUMENT_ERROR_CODES.writeFailed
 }
 
+/** A server write error as an IPC error, with the index / validation details. */
+async function writeError(
+  error: MongoServerError,
+  collection: Collection
+): Promise<IpcRequestError> {
+  const details = await new DuplicateKeyResolver(collection).details(error)
+  return new IpcRequestError(writeErrorCode(error), serverMessage(error), details)
+}
+
 function serverMessage(error: MongoError): string {
   return error instanceof MongoServerError ? (error.errmsg ?? error.message) : error.message
 }
@@ -125,7 +137,7 @@ export class DocumentService {
       return { insertedIds: toIpc(ids) }
     } catch (error) {
       if (error instanceof MongoServerError) {
-        throw new IpcRequestError(writeErrorCode(error), serverMessage(error))
+        throw await writeError(error, collection)
       }
       throw toQueryError(error)
     }
@@ -180,7 +192,7 @@ export class DocumentService {
       return { deletedCount: result.deletedCount }
     } catch (error) {
       if (error instanceof MongoServerError) {
-        throw new IpcRequestError(writeErrorCode(error), serverMessage(error))
+        throw await writeError(error, collection)
       }
       throw toQueryError(error)
     }
@@ -231,6 +243,7 @@ export class DocumentService {
       return { index, outcome: current === null ? 'notFound' : 'conflict' }
     } catch (error) {
       if (error instanceof MongoError) {
+        const details = writeErrorDetails(error)
         return {
           index,
           outcome: 'error',
@@ -238,7 +251,8 @@ export class DocumentService {
             error instanceof MongoServerError
               ? writeErrorCode(error)
               : DOCUMENT_ERROR_CODES.writeFailed,
-          errorMessage: serverMessage(error)
+          errorMessage: serverMessage(error),
+          ...(details ? { errorDetails: details } : {})
         }
       }
       throw error

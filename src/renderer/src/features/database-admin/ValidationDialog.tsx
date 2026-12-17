@@ -5,6 +5,7 @@ import { documentToText } from '@shared/documents/json-text'
 import type { CollectionRef } from '@shared/types/explorer'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
+import { useDiscardChanges } from '../../components/ui/DiscardChanges'
 import { InlineStatus } from '../../components/ui/InlineStatus'
 import { useAdminAccess } from './access'
 import { useAdminErrorText } from './errors'
@@ -30,6 +31,8 @@ export function ValidationDialog({
   const readOnly = access !== 'unlocked'
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' })
   const [draft, setDraft] = useState<ValidationDraft | null>(null)
+  // The rules as loaded: closing with other rules typed asks first.
+  const [loadedDraft, setLoadedDraft] = useState<ValidationDraft | null>(null)
   const [parseError, setParseError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
@@ -44,11 +47,13 @@ export function ValidationDialog({
         const rules = options.validation
         const previous: unknown = rules ? fromIpc(rules.validator) : {}
         setLoaded({ state: 'ready', previous })
-        setDraft({
+        const initial: ValidationDraft = {
           text: documentToText(previous),
           level: rules?.validationLevel ?? 'strict',
           action: rules?.validationAction ?? 'error'
-        })
+        }
+        setDraft(initial)
+        setLoadedDraft(initial)
       },
       (error: unknown) => {
         if (!cancelled) setLoaded({ state: 'error', message: errorText(error) })
@@ -60,6 +65,18 @@ export function ValidationDialog({
     // Loaded once per opening.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const discard = useDiscardChanges({
+    dirty:
+      !readOnly &&
+      !busy &&
+      draft !== null &&
+      loadedDraft !== null &&
+      (draft.text !== loadedDraft.text ||
+        draft.level !== loadedDraft.level ||
+        draft.action !== loadedDraft.action),
+    close: onClose
+  })
 
   const save = async (): Promise<void> => {
     if (readOnly || busy || !draft || loaded.state !== 'ready') return
@@ -84,7 +101,7 @@ export function ValidationDialog({
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && discard.requestClose()}
       title={t('validation.title')}
       description={`${ref.database}.${ref.collection}`}
       size="lg"
@@ -96,7 +113,7 @@ export function ValidationDialog({
               {access === 'noAccess' ? t('validation.noAccess') : t('validation.locked')}
             </p>
           )}
-          <Button variant="subtle" onClick={onClose} disabled={busy}>
+          <Button variant="subtle" onClick={discard.requestClose} disabled={busy}>
             {readOnly ? t('actions.close') : t('actions.cancel')}
           </Button>
           {!readOnly && (
@@ -134,6 +151,7 @@ export function ValidationDialog({
             {failure}
           </InlineStatus>
         )}
+        {discard.confirmDialog}
       </div>
     </Dialog>
   )

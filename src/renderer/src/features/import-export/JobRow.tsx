@@ -6,6 +6,7 @@ import { useIsServerMode } from '@renderer/platform/mode'
 import { startDownload } from '@renderer/platform/transfers'
 import { forgetJob } from './jobs-store'
 import { outcomeTone, progressFraction } from './jobs-model'
+import { WriteErrorDetails } from '../documents/WriteErrorDetails'
 import { ProgressBar } from './ProgressBar'
 import { useDocumentErrorText, useJobTexts } from './use-job-text'
 
@@ -60,10 +61,11 @@ export function JobRow({ job }: { job: JobInfo }): React.JSX.Element {
         </p>
       )}
       {showErrors && errors.length > 0 && (
-        <ul className="max-h-40 overflow-auto rounded-control bg-surface-muted px-2 py-1 font-mono text-ui-sm">
+        <ul className="max-h-40 overflow-auto rounded-control bg-surface-muted px-2 py-1 font-mono text-ui-sm select-text">
           {errors.map((error) => (
             <li key={`${error.index}:${error.line ?? ''}`} className="break-words">
               {documentError(error)}
+              <WriteErrorDetails details={error.details} className="mb-1 pl-3 font-sans" />
             </li>
           ))}
           {job.result?.errorsTruncated && <li className="text-fg-muted">{t('jobs.moreErrors')}</li>}

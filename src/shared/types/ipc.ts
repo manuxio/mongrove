@@ -1,3 +1,5 @@
+import type { WriteErrorDetails } from './write-errors'
+
 /**
  * Error codes returned by IPC handlers. Each code is also the i18n key the renderer uses to
  * show the error (namespace `errors`), so no user-visible text crosses IPC from Mongrove
@@ -50,6 +52,8 @@ export interface IpcError {
   code: IpcErrorCode
   /** Developer-oriented message (English, not translated). Show `code` to users instead. */
   message: string
+  /** A write refused by the server: duplicate key index and value, validation `errInfo`. */
+  details?: WriteErrorDetails
 }
 
 /** Envelope every invoke handler returns, so errors keep their code across IPC. */

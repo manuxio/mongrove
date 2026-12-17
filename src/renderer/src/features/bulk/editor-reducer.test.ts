@@ -6,6 +6,7 @@ import {
   computedPaths,
   currentChange,
   editorReducer,
+  hasUnsavedInput,
   initialEditorState,
   selectionFilterText,
   type EditorAction,
@@ -230,5 +231,42 @@ describe('batchSizeOf', () => {
     ['100001', null]
   ])('%s → %s', (text, expected) => {
     expect(batchSizeOf(text)).toBe(expected)
+  })
+})
+
+describe('hasUnsavedInput', () => {
+  it('is false for an untouched editor and for views (sample order, mode switch)', () => {
+    const initial = start()
+    expect(hasUnsavedInput(initial, initial)).toBe(false)
+    const viewed = run(
+      initial,
+      { type: 'setSampleOrder', order: 'random' },
+      { type: 'setMode', mode: 'code', newId: ids() },
+      { type: 'setMode', mode: 'builder', newId: ids() }
+    )
+    expect(hasUnsavedInput(initial, viewed)).toBe(false)
+  })
+
+  it('is true once the filter, a change, the code or a run option is edited', () => {
+    const initial = start()
+    expect(hasUnsavedInput(initial, run(initial, { type: 'setFilter', filter: '{ a: 1 }' }))).toBe(
+      true
+    )
+    expect(hasUnsavedInput(initial, run(initial, setRow('r0', { field: 'status' })))).toBe(true)
+    expect(hasUnsavedInput(initial, run(initial, { type: 'setCode', code: '{ $set: {} }' }))).toBe(
+      true
+    )
+    expect(hasUnsavedInput(initial, run(initial, { type: 'setBackup', on: true }))).toBe(true)
+    expect(hasUnsavedInput(initial, run(initial, { type: 'setTyped', text: 'or' }))).toBe(true)
+  })
+
+  it('is false again when the edit is undone', () => {
+    const initial = start()
+    const back = run(
+      initial,
+      { type: 'setFilter', filter: '{ a: 1 }' },
+      { type: 'setFilter', filter: initial.filter }
+    )
+    expect(hasUnsavedInput(initial, back)).toBe(false)
   })
 })

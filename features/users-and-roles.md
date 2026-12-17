@@ -79,6 +79,9 @@ the lock toggle (*Read-only* / *Editing*) of the other tabs.
   row per resource: *Database or collection* with database and collection fields, empty
   meaning *any*; *Cluster*; *Any resource*; actions picked from the MongoDB action list or
   typed), **inherited roles** (list + picker).
+- Closing the *Add user* dialog or the role editor (Escape, close button, click outside,
+  *Cancel*) after typing or changing something asks *Discard changes?*; an untouched form
+  closes at once.
 
 ### Role picker
 A role field with suggestions (the built-in roles of the chosen database: `read`,
@@ -203,3 +206,4 @@ in the insufficient-privileges message (`viewUser`, `viewRole`) and server messa
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-17 — closing *Add user* or the role editor with changes asks *Discard changes?* (@manuxio)

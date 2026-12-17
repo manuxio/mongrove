@@ -11,8 +11,10 @@ import {
 } from 'mongodb'
 import { fromIpc, toIpc, type EjsonPayload } from '@shared/bson-serialize'
 import { DOCUMENT_ERROR_CODES, type ReplaceDocumentsRequest } from '@shared/types/documents'
+import { summarizeWriteError } from '@shared/documents/write-error-summary'
 import { IPC_ERROR_CODES } from '@shared/types/ipc'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { toIpcError } from '../../ipc/errors'
 import { startTestServer, TEST_CONNECTION_ID, type TestServer } from '../query/test-support'
 import { DocumentService, MAX_DOCUMENT_BYTES } from './document-service'
 
@@ -87,6 +89,49 @@ describe('insert', () => {
     await expect(
       service.insert({ ...ref(), documents: toIpc([{ _id: new Int32(1) }]) })
     ).rejects.toMatchObject({ code: DOCUMENT_ERROR_CODES.duplicateKey })
+  })
+
+  it('names the unique index and the duplicated value, keeping BSON types', async () => {
+    await collection.createIndex({ email: 1, at: 1 }, { unique: true, name: 'email_at' })
+    const at = new Date('2026-01-02T03:04:05Z')
+    await collection.insertOne({ email: 'a@example.com', at })
+    const error: unknown = await service
+      .insert({ ...ref(), documents: toIpc([{ email: 'a@example.com', at }]) })
+      .catch((e: unknown) => e)
+    expect(error).toMatchObject({
+      code: DOCUMENT_ERROR_CODES.duplicateKey,
+      details: { indexName: 'email_at' }
+    })
+    // Through the IPC envelope too.
+    const ipc = toIpcError(error)
+    expect(ipc.details?.indexName).toBe('email_at')
+    expect(summarizeWriteError(ipc.details)?.keyValue).toBe(
+      '{ email: "a@example.com", at: ISODate("2026-01-02T03:04:05.000Z") }'
+    )
+  })
+
+  it('returns the failed validation rules of a refused insert', async () => {
+    await env.client.db(DB).createCollection(collectionName, {
+      validator: {
+        $jsonSchema: {
+          bsonType: 'object',
+          required: ['name'],
+          properties: { age: { bsonType: 'int', minimum: 0 } }
+        }
+      }
+    })
+    const error: unknown = await service
+      .insert({ ...ref(), documents: toIpc([{ age: new Int32(-1) }]) })
+      .catch((e: unknown) => e)
+    expect(error).toMatchObject({ code: DOCUMENT_ERROR_CODES.validationFailed })
+    const summary = summarizeWriteError(toIpcError(error).details)
+    expect(summary?.failures).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'age', operator: 'minimum', value: '-1' }),
+        expect.objectContaining({ operator: 'required', missing: ['name'] })
+      ])
+    )
+    expect(summary?.errInfo).toContain('schemaRulesNotSatisfied')
   })
 
   it('refuses documents over 16 MiB', async () => {
@@ -201,9 +246,15 @@ describe('replace', () => {
         index: 0,
         outcome: 'error',
         errorCode: DOCUMENT_ERROR_CODES.validationFailed,
-        errorMessage: expect.any(String) as string
+        errorMessage: expect.any(String) as string,
+        errorDetails: { errInfo: expect.any(Object) as object }
       },
       { index: 1, outcome: 'replaced' }
+    ])
+    // The failing rule names the property and the reason.
+    const summary = summarizeWriteError(response.results[0]?.errorDetails)
+    expect(summary?.failures).toEqual([
+      expect.objectContaining({ path: 'a', operator: 'bsonType', value: '"not an int"' })
     ])
   })
 })
