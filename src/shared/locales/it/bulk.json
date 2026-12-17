@@ -27,7 +27,8 @@
     "confirmDelete": "{count, plural, one {Elimina # documento} other {Elimina # documenti}}",
     "cancel": "Annulla",
     "close": "Chiudi",
-    "stop": "Interrompi"
+    "stop": "Interrompi",
+    "runAnyway": "Esegui comunque"
   },
   "section": {
     "documents": "Documenti",
@@ -298,7 +299,9 @@
     "typed": "Scrivi il nome della collezione per confermare.",
     "backup": "Scrittura del backup…",
     "running": "Applicazione della modifica…",
-    "progress": "{done, number} di {total, number} documenti elaborati"
+    "progress": "{done, number} di {total, number} documenti elaborati",
+    "runAnywayUpdate": "{count, plural, one {Il server rifiuta la modifica per # documento del campione: l'esecuzione fallirà su di esso e i documenti già modificati resteranno modificati. Eseguire comunque?} other {Il server rifiuta la modifica per # documenti del campione: l'esecuzione fallirà su di essi e i documenti già modificati resteranno modificati. Eseguire comunque?}}",
+    "runAnywayDelete": "{count, plural, one {Il server rifiuta l'eliminazione per # documento del campione: l'esecuzione fallirà su di esso e i documenti già eliminati resteranno eliminati. Eseguire comunque?} other {Il server rifiuta l'eliminazione per # documenti del campione: l'esecuzione fallirà su di essi e i documenti già eliminati resteranno eliminati. Eseguire comunque?}}"
   },
   "preview": {
     "idleTitle": "Ancora niente da mostrare",

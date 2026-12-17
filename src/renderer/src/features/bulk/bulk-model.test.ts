@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { confirmBlocker, type ConfirmInput } from './bulk-model'
+import { confirmBlocker, needsRunAnyway, type ConfirmInput } from './bulk-model'
 
 const ready: ConfirmInput = {
   readOnly: false,
@@ -27,5 +27,16 @@ describe('confirmBlocker', () => {
     expect(confirmBlocker({ ...ready, matched: 0 })).toBe('noMatch')
     expect(confirmBlocker({ ...ready, typedName: 'orders', typed: 'order' })).toBe('typed')
     expect(confirmBlocker({ ...ready, typedName: 'orders', typed: 'orders' })).toBeNull()
+  })
+})
+
+describe('needsRunAnyway', () => {
+  it('asks once per preview when the server refuses some sampled documents', () => {
+    expect(needsRunAnyway(0, 'k1', null)).toBe(false)
+    expect(needsRunAnyway(2, 'k1', null)).toBe(true)
+    expect(needsRunAnyway(2, 'k1', 'k1')).toBe(false)
+    // A new preview (other filter, change or sample) asks again.
+    expect(needsRunAnyway(2, 'k2', 'k1')).toBe(true)
+    expect(needsRunAnyway(2, null, null)).toBe(false)
   })
 })

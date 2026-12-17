@@ -169,6 +169,11 @@ why (*The builder cannot show the operator $bit*).
 - The confirm button is enabled when the tab is not read-only, nothing runs, the filter
   and the change are valid, a preview exists for the current filter, change and options,
   at least one document matched, and the typed name is right (when required).
+- When the preview found sampled documents the server refuses the change for, the first
+  click (or Enter) does not run: the footer explains that the run will fail on those
+  documents (one operation: it stops there; batched: their batches fail, the others run)
+  and that what already changed stays changed, and the button becomes **Run anyway**; a
+  second click runs. Any new preview (filter, change, sample) asks again.
 - While it runs: *Saving the backup… N documents* then *Applying the change…*; batched runs
   show a progress bar (*3,000 of 15,000 documents*), and **Stop** stops between batches.
 - At the end the preview column shows the result: *15 documents matched, 14 modified* (or
@@ -341,3 +346,5 @@ toolbar buttons in `bulk` (`toolbar.*`), menu items in `bulk` (`menu.*`).
   palette (@manuxio)
 - 2026-12-17 — the Query panel (filter + update) is open by default, sits between the changes
   and the run options, and is shown in the delete editor too (@manuxio)
+- 2026-12-17 — Run anyway: confirming a change the preview shows the server refusing for some
+  sampled documents asks for a second, explicit confirmation (@manuxio)
