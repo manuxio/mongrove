@@ -122,6 +122,10 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.admin.deleteGroup]: 'admin',
   [IPC.admin.setGroupMembers]: 'admin',
   [IPC.admin.linkProviderName]: 'admin',
+  [IPC.admin.createLocalUser]: 'admin',
+  [IPC.admin.resetLocalPassword]: 'admin',
+  [IPC.admin.resetLocalTotp]: 'admin',
+  [IPC.admin.setLocalUserDisabled]: 'admin',
   [IPC.admin.uploadFile]: 'admin',
 
   [IPC.query.find]: read(byConnectionId),

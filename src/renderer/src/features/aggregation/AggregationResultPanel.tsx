@@ -1,13 +1,14 @@
 import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import type { TabLock } from '../documents/useTabLock'
+import { AutoRefreshStatus } from '../auto-refresh/AutoRefreshStatus'
 import { ExportResultButton } from '../import-export/ExportResultButton'
 import type { ExportInit } from '../import-export/export-model'
 import { AggregationChart } from '../charts/AggregationChart'
 import { AggregationCodeView } from './AggregationCodeView'
 import { AggregationExplainView } from './AggregationExplainView'
 import { AggregationResultView } from './AggregationResultView'
-import type { ResultTab } from './state'
+import { silentRunRunning, type ResultTab } from './state'
 import type { AggregationController } from './use-aggregation-controller'
 
 const TAB_TRIGGER =
@@ -27,12 +28,14 @@ export function AggregationResultPanel({
 }): React.JSX.Element {
   const { t } = useTranslation('results')
   const { state, update } = controller
+  // An auto-refresh run keeps the shown result on screen.
+  const running = state.run.status === 'running' && !silentRunRunning(state)
   const took =
-    state.run.status === 'running' || state.run.status === 'error'
+    running || state.run.status === 'error'
       ? undefined
       : (state.run.result?.durationMs ?? state.run.written?.durationMs)
   // Export… (features/import-export.md): the pipeline of the result shown, or its page.
-  const shown = state.run.status === 'running' ? null : state.run.result
+  const shown = running ? null : state.run.result
   const exportInit: ExportInit | null = shown
     ? {
         origin: 'aggregation',
@@ -68,6 +71,7 @@ export function AggregationResultPanel({
           </Tabs.Trigger>
         </Tabs.List>
         <span className="ml-auto flex items-center gap-3">
+          <AutoRefreshStatus control={controller.autoRefresh} />
           {took !== undefined && (
             <span className="text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
           )}

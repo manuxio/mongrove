@@ -47,6 +47,9 @@ Today the only option is to give each person the connection string.
   configured test users (with their groups) and also accepts a free `sub`, display name,
   email and a comma-separated **Groups** field (semicolon-separated when a value contains
   commas, such as an LDAP DN). A banner says "Simulated sign-in — not for production".
+- With **local accounts** (`MONGROVE_AUTH=local`), Mongrove keeps its own users with a
+  password and a TOTP authenticator code; the first administrator sets up their account
+  with a one-time setup code from the server log (see `local-auth.md`).
 - After sign-in the user lands on the usual Mongrove workspace.
 - The top bar shows the user's name with a menu:
   - **Sign out**
@@ -270,9 +273,11 @@ ignored, with a warning in the server log that does not contain the values.
 
 ### Authentication
 
-- **OpenID Connect.** Behind sign-in sits an `AuthProvider` interface with two providers:
+- **OpenID Connect.** Behind sign-in sits an `AuthProvider` interface with three providers:
   - `oidc`: a real OpenID Connect provider, authorization code + PKCE (see "OpenID Connect
     provider" below);
+  - `local`: local accounts with password and TOTP, managed by the administrator
+    (`local-auth.md`);
   - `mock`: simulated sign-in for development and demos.
 - **Mock provider:**
   - It is enabled only with `MONGROVE_AUTH=mock`. The server logs a warning at start and
@@ -436,8 +441,10 @@ ignored, with a warning in the server log that does not contain the values.
 | `MONGROVE_DATA_DIR` | Data folder (default `/data`) |
 | `MONGROVE_MAX_IMPORT_BYTES` | Largest import upload in bytes (default 1 GiB, see `import-export.md`) |
 | `MONGROVE_SECRET_KEY` | AES-256 key for connection secrets (required) |
-| `MONGROVE_AUTH` | `oidc` (OpenID Connect) or `mock` (simulated sign-in) |
-| `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`) |
+| `MONGROVE_AUTH` | `oidc` (OpenID Connect), `local` (local accounts with password and TOTP, see `local-auth.md`) or `mock` (simulated sign-in) |
+| `MONGROVE_LOCAL_ADMIN` | (local, required) Username of the first administrator; always a global admin |
+| `MONGROVE_LOCAL_ADMIN_RESET` | (local) `true` resets the first administrator at every start (setup opens again); default `false` |
+| `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`); ignored with `local` |
 | `MONGROVE_ADMINS` | Comma-separated admin `sub` values |
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids whose members are admins (default empty) |
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` |
@@ -688,6 +695,10 @@ These complete the sections above; the renderer relies on them.
   page, sign-in error pages; the MCP authorization flow signs users in through it. Added
   "OpenID Connect provider" and the `MONGROVE_OIDC_*` variables; status implemented
   (@manuxio)
+- 2026-12-17 — third provider `local` (local accounts with password and TOTP, see
+  `local-auth.md`): `MONGROVE_LOCAL_ADMIN`, `MONGROVE_LOCAL_ADMIN_RESET`, `/auth/account`,
+  `admin:createLocalUser` / `resetLocalPassword` / `resetLocalTotp` / `setLocalUserDisabled`,
+  `AppInfo.authMode` (@manuxio)
 - 2026-12-16 — import/export transfers: `/api/transfers/upload` and `/api/transfers/download/<token>`,
   `MONGROVE_MAX_IMPORT_BYTES`, `importExport:*` and `jobs:*` channel policies (see
   `features/import-export.md`) (@manuxio)

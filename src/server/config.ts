@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import {
   GROUP_ID_PATTERN,
+  LOCAL_USERNAME_PATTERN,
   MAX_PROVIDER_NAME_LENGTH,
   MAX_SIGN_IN_GROUP_VALUES,
   normalizeSignInGroups
@@ -22,7 +23,7 @@ import {
   type OidcGroupsSource
 } from './auth/oidc-groups'
 
-export const AUTH_PROVIDERS = ['mock', 'oidc'] as const
+export const AUTH_PROVIDERS = ['mock', 'oidc', 'local'] as const
 export type AuthProviderName = (typeof AUTH_PROVIDERS)[number]
 
 export interface MockUser {
@@ -75,6 +76,14 @@ export interface OidcConfig {
   groups: OidcGroupsSettings
 }
 
+/** `MONGROVE_AUTH=local` settings (features/local-auth.md). */
+export interface LocalAuthConfig {
+  /** `MONGROVE_LOCAL_ADMIN`, lowercased: the first administrator's username. */
+  admin: string
+  /** `MONGROVE_LOCAL_ADMIN_RESET`: reset the first administrator at start. */
+  reset: boolean
+}
+
 export interface ServerConfig {
   port: number
   /** `MONGROVE_PUBLIC_URL` without a trailing slash. */
@@ -92,6 +101,8 @@ export interface ServerConfig {
   auth: AuthProviderName
   /** Present when `auth` is `oidc`. */
   oidc?: OidcConfig
+  /** Present when `auth` is `local`. */
+  local?: LocalAuthConfig
   mockUsers: MockUser[]
   admins: ReadonlySet<string>
   /** Group ids whose members (local or from sign-in) are global admins. */
@@ -447,6 +458,22 @@ function parseOidc(
   return config
 }
 
+/** `MONGROVE_LOCAL_ADMIN` and `MONGROVE_LOCAL_ADMIN_RESET`. */
+function parseLocal(env: Env, problems: string[]): LocalAuthConfig {
+  const reset = parseBoolean(env, 'MONGROVE_LOCAL_ADMIN_RESET', false, problems)
+  const raw = env['MONGROVE_LOCAL_ADMIN']?.trim().toLowerCase() ?? ''
+  if (raw === '') {
+    problems.push(
+      'MONGROVE_LOCAL_ADMIN is required with MONGROVE_AUTH=local: the username of the first administrator, e.g. admin'
+    )
+  } else if (!LOCAL_USERNAME_PATTERN.test(raw)) {
+    problems.push(
+      'MONGROVE_LOCAL_ADMIN must be a username of 1 to 64 lowercase letters, digits, ".", "_" and "-"'
+    )
+  }
+  return { admin: raw, reset }
+}
+
 export interface ConfigDefaults {
   staticDir: string
   /** Reads `MONGROVE_OIDC_CLIENT_SECRET_FILE` (tests replace it). */
@@ -482,13 +509,17 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
           defaults.readFile ?? ((path) => readFileSync(path, 'utf8'))
         )
       : undefined
-  const mockUsers = parseMockUsers(env['MONGROVE_MOCK_USERS'], problems)
+  const local = auth === 'local' ? parseLocal(env, problems) : undefined
+  // Local accounts ignore MONGROVE_MOCK_USERS (and MONGROVE_OIDC_*).
+  const mockUsers = auth === 'local' ? [] : parseMockUsers(env['MONGROVE_MOCK_USERS'], problems)
   const admins = new Set(
     (env['MONGROVE_ADMINS'] ?? '')
       .split(',')
       .map((sub) => sub.trim())
       .filter((sub) => sub !== '')
   )
+  // The first local administrator is always a global admin.
+  if (local && local.admin !== '') admins.add(local.admin)
   const adminGroups = new Set<string>()
   for (const id of (env['MONGROVE_ADMIN_GROUPS'] ?? '').split(',').map((g) => g.trim())) {
     if (id === '') continue
@@ -536,6 +567,7 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
     secretKey,
     auth,
     ...(oidc ? { oidc } : {}),
+    ...(local ? { local } : {}),
     mockUsers,
     admins,
     adminGroups,

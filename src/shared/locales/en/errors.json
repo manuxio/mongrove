@@ -81,7 +81,13 @@
     "sessionExpired": "Your session expired. Sign in again to continue."
   },
   "admin": {
-    "providerNameTaken": "This provider name already belongs to another group. Remove it there first."
+    "providerNameTaken": "This provider name already belongs to another group. Remove it there first.",
+    "localModeOnly": "Local accounts are available only with local sign-in.",
+    "invalidUsername": "Use only lowercase letters, digits, \".\", \"_\" and \"-\" (at most 64 characters).",
+    "localAccountExists": "An account with this username already exists.",
+    "localAccountUnknown": "This user has no local account.",
+    "localAdminProtected": "The administrator configured in the deployment cannot be changed here.",
+    "localSelf": "Change your own account from Account security in the user menu."
   },
   "server": {
     "disconnected": "The connection to the server was lost. Try again.",

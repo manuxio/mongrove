@@ -1,4 +1,4 @@
-import type { CurrentUser } from './auth'
+import type { CurrentUser, ServerAuthMode } from './auth'
 import type { CopyFormat } from './documents'
 import { DEFAULT_HISTORY_LIMIT } from './history'
 import { DEFAULT_SHELL_LOCKED_TIME_LIMIT_MS } from './shell'
@@ -191,6 +191,8 @@ export interface AppInfo {
   mode: AppMode
   /** Signed-in user in server mode; always null in the desktop app. */
   user: CurrentUser | null
+  /** Server mode: how users sign in (`MONGROVE_AUTH`). Absent in the desktop app. */
+  authMode?: ServerAuthMode
   version: string
   platform: string
   /** Locale reported by the OS, e.g. "it-IT". */

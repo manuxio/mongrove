@@ -8,6 +8,7 @@ import type { ServerApp } from '../app'
 import type { AuthProvider, SignInResult } from '../auth/auth-provider'
 import { sendAuthPage } from '../auth/auth-page'
 import { languageFromAcceptLanguage } from '../auth/language'
+import { LocalAuthProvider, appendCookie } from '../auth/local/local-provider'
 import { MockAuthProvider } from '../auth/mock-provider'
 import { OidcAuthProvider } from '../auth/oidc-provider'
 import { SESSION_ABSOLUTE_MS, SESSION_COOKIE } from '../auth/session-store'
@@ -52,6 +53,20 @@ export function createAuthProvider(
       return new OidcAuthProvider({
         config: app.config.oidc,
         cookieSecure: app.config.cookieSecure,
+        log
+      })
+    }
+    case 'local': {
+      if (!app.localUsers || !app.config.local) {
+        throw new Error('MONGROVE_AUTH=local without MONGROVE_LOCAL_ADMIN')
+      }
+      return new LocalAuthProvider({
+        store: app.localUsers,
+        sessions: app.sessions,
+        admin: app.config.local.admin,
+        publicUrl: app.config.publicUrl,
+        cookieSecure: app.config.cookieSecure,
+        trustProxy: app.config.trustProxy,
         log
       })
     }
@@ -191,14 +206,18 @@ export function createRequestHandler(
       identity.groups ?? [],
       result.idToken === undefined ? {} : { idToken: result.idToken }
     )
-    // Back from the identity provider's pages to the MCP authorization: ask for consent.
-    if (provider.name === 'oidc' && next.split('?')[0] === AUTHORIZE_PATH) {
+    // Back from the identity provider's pages (or the multi-step local sign-in) to the MCP
+    // authorization: ask for consent.
+    if (provider.name !== 'mock' && next.split('?')[0] === AUTHORIZE_PATH) {
       session.consentAfterSignIn = true
     }
-    response.setHeader(
-      'Set-Cookie',
-      sessionCookie(app, session.id, Math.floor(SESSION_ABSOLUTE_MS / 1000))
-    )
+    // The session cookie first; a provider may have set its own (local: the pending state).
+    const others = response.getHeader('Set-Cookie')
+    response.removeHeader('Set-Cookie')
+    appendCookie(response, sessionCookie(app, session.id, Math.floor(SESSION_ABSOLUTE_MS / 1000)))
+    for (const cookie of Array.isArray(others) ? others : others ? [String(others)] : []) {
+      appendCookie(response, cookie)
+    }
     log(`[auth] signed in: ${user.sub}${user.isAdmin ? ' (admin)' : ''}`)
     return redirect(response, next)
   }
@@ -227,8 +246,8 @@ export function createRequestHandler(
       if (method === 'GET' || method === 'HEAD') {
         return provider.start({ request, response, language, next })
       }
-      // Only the simulated sign-in has a form; OIDC completes on the callback.
-      if (method !== 'POST' || provider.name !== 'mock') {
+      // The simulated and local sign-ins have forms; OIDC completes on the callback.
+      if (method !== 'POST' || provider.name === 'oidc') {
         return sendText(response, 405, 'Method Not Allowed')
       }
       if (!isSameOrigin(request, app.config.allowedOrigins)) {
@@ -246,6 +265,18 @@ export function createRequestHandler(
       const result = await provider.complete({ request, response, language, next: '/' })
       if (!result) return
       return finishSignIn(request, response, result)
+    }
+
+    // Local accounts: password, authenticator and recovery codes (features/local-auth.md).
+    if (path === SERVER_HTTP.account && provider instanceof LocalAuthProvider) {
+      if (method === 'POST') {
+        if (!isSameOrigin(request, app.config.allowedOrigins)) {
+          return refuseCrossOrigin(request, response)
+        }
+      } else if (!isRead) {
+        return sendText(response, 405, 'Method Not Allowed')
+      }
+      return provider.handleAccount(request, response, language)
     }
 
     if (path === SERVER_HTTP.signedOut) {

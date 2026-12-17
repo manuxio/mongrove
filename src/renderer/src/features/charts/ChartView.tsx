@@ -38,6 +38,8 @@ export interface ChartViewProps {
    * auto-refresh, features/auto-refresh.md).
    */
   refreshSignal?: number
+  /** The tab's Auto-refresh control, shown in the bar. */
+  autoRefresh?: React.ReactNode
 }
 
 /**
@@ -222,6 +224,7 @@ export function ChartView(props: ChartViewProps): React.JSX.Element {
           onToggleSettings={() => change({ ...settings, settingsOpen: !settings.settingsOpen })}
           canRefresh={source !== null && !running}
           onRefresh={() => data.refresh()}
+          autoRefresh={props.autoRefresh}
           counts={
             shape
               ? {

@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import type { ChartSource } from '@shared/types/charts'
+import { AutoRefreshButton } from '../auto-refresh/AutoRefreshButton'
 import type { AggregationController } from '../aggregation/use-aggregation-controller'
 import { endsWithWrite } from '../aggregation/state'
 import { parseTimeoutField } from '../query/state'
@@ -8,11 +9,9 @@ import { ChartView } from './ChartView'
 
 /** The Chart view of an aggregation tab: the documents of the last pipeline run. */
 export function AggregationChart({
-  controller,
-  refreshSignal
+  controller
 }: {
   controller: AggregationController
-  refreshSignal?: number
 }): React.JSX.Element {
   const { state, update, target, tabId } = controller
   const stages = state.run.request?.stages ?? null
@@ -35,7 +34,8 @@ export function AggregationChart({
       onSettingsChange={onSettingsChange}
       {...(state.readPreference ? { readPreference: state.readPreference } : {})}
       {...(typeof timeout === 'number' ? { maxTimeMS: timeout } : {})}
-      {...(refreshSignal !== undefined ? { refreshSignal } : {})}
+      refreshSignal={controller.refreshSignal}
+      autoRefresh={<AutoRefreshButton control={controller.autoRefresh} />}
     />
   )
 }

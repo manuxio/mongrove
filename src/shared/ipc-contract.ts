@@ -136,6 +136,11 @@ import type {
   SaveGroupRequest,
   SetGroupMembersRequest,
   RemoveUserRequest,
+  CreateLocalUserRequest,
+  CreateLocalUserResponse,
+  LocalUserRequest,
+  ResetLocalPasswordResponse,
+  SetLocalUserDisabledRequest,
   SetAssignmentRequest,
   SetShellGrantRequest,
   UploadFileRequest,
@@ -371,7 +376,12 @@ export const IPC = {
     setGroupMembers: 'admin:setGroupMembers',
     linkProviderName: 'admin:linkProviderName',
     /** Uploads a TLS/SSH file; the returned ref replaces a local path in the config. */
-    uploadFile: 'admin:uploadFile'
+    uploadFile: 'admin:uploadFile',
+    /** Local accounts (`MONGROVE_AUTH=local`, features/local-auth.md). */
+    createLocalUser: 'admin:createLocalUser',
+    resetLocalPassword: 'admin:resetLocalPassword',
+    resetLocalTotp: 'admin:resetLocalTotp',
+    setLocalUserDisabled: 'admin:setLocalUserDisabled'
   },
   query: {
     find: 'query:find',
@@ -724,6 +734,20 @@ export interface InvokeContract {
   [IPC.admin.setGroupMembers]: { request: SetGroupMembersRequest; response: AdminGroup }
   [IPC.admin.linkProviderName]: { request: LinkProviderNameRequest; response: AdminGroup }
   [IPC.admin.uploadFile]: { request: UploadFileRequest; response: UploadFileResponse }
+  /** A local account with a temporary password, also added as a known user. */
+  [IPC.admin.createLocalUser]: {
+    request: CreateLocalUserRequest
+    response: CreateLocalUserResponse
+  }
+  /** A new temporary password (the authenticator stays); the user's sessions end. */
+  [IPC.admin.resetLocalPassword]: {
+    request: LocalUserRequest
+    response: ResetLocalPasswordResponse
+  }
+  /** Deletes the authenticator and recovery codes; the user's sessions end. */
+  [IPC.admin.resetLocalTotp]: { request: LocalUserRequest; response: void }
+  /** A disabled user cannot sign in; their sessions end at once. */
+  [IPC.admin.setLocalUserDisabled]: { request: SetLocalUserDisabledRequest; response: void }
 
   [IPC.query.find]: { request: FindRequest; response: FindResponse }
   [IPC.query.count]: { request: CountRequest; response: CountResponse }
@@ -1024,6 +1048,11 @@ export interface MongroveApi {
     setGroupMembers(request: SetGroupMembersRequest): Promise<AdminGroup>
     linkProviderName(request: LinkProviderNameRequest): Promise<AdminGroup>
     uploadFile(request: UploadFileRequest): Promise<UploadFileResponse>
+    /** Local accounts (`MONGROVE_AUTH=local` only). */
+    createLocalUser(request: CreateLocalUserRequest): Promise<CreateLocalUserResponse>
+    resetLocalPassword(sub: string): Promise<ResetLocalPasswordResponse>
+    resetLocalTotp(sub: string): Promise<void>
+    setLocalUserDisabled(request: SetLocalUserDisabledRequest): Promise<void>
     onAccessChanged(callback: () => void): Unsubscribe
   }
   query: {

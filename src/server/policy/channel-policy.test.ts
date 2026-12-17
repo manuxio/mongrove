@@ -128,6 +128,10 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.admin.setGroupMembers]: { id: 'ghosts', members: [] },
   [IPC.admin.linkProviderName]: { value: 'CN=Readers,OU=Groups', groupId: 'readers' },
   [IPC.admin.uploadFile]: { kind: 'pem', name: 'ca.pem', contentBase64: 'QUJD' },
+  [IPC.admin.createLocalUser]: { sub: 'dave', name: 'Dave' },
+  [IPC.admin.resetLocalPassword]: { sub: 'dave' },
+  [IPC.admin.resetLocalTotp]: { sub: 'dave' },
+  [IPC.admin.setLocalUserDisabled]: { sub: 'dave', disabled: true },
   [IPC.query.find]: {
     connectionId: CONNECTION_ID,
     database: 'db',

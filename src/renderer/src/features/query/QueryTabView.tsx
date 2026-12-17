@@ -12,7 +12,7 @@ import { OpenQueryInMenu } from '../aggregation/OpenQueryInMenu'
 import { QueryFieldsForm } from './QueryFieldsForm'
 import { QueryToolbar } from './QueryToolbar'
 import { ResultPanel } from './ResultPanel'
-import { runningOperations } from './state'
+import { runningOperations, silentFindRunning } from './state'
 import { useQueryController } from './use-query-controller'
 
 /**
@@ -28,7 +28,8 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
   const controller = useQueryController(tab)
   const { state, update, validation } = controller
   const connection = useSavedConnection(tab.connectionId)
-  const running = runningOperations(state).length > 0
+  // An auto-refresh run is not shown as running (no Stop button blinking every few seconds).
+  const running = runningOperations(state).length > (silentFindRunning(state) ? 1 : 0)
   const access = useAccessContext()
   // Read-only access locks the tab whatever its own lock says.
   const writable = canWrite(access, connection)

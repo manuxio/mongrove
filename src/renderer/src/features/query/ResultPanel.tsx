@@ -2,13 +2,14 @@ import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import type { SavedConnection } from '@shared/types/connection'
 import type { QueryTab } from '../tabs/types'
+import { AutoRefreshStatus } from '../auto-refresh/AutoRefreshStatus'
 import { ExportResultButton } from '../import-export/ExportResultButton'
 import type { ExportInit } from '../import-export/export-model'
 import { QueryChart } from '../charts/QueryChart'
 import { ExplainView } from './ExplainView'
 import { QueryCodeView } from './QueryCodeView'
 import { ResultView } from './ResultView'
-import type { ResultTab } from './state'
+import { silentFindRunning, type ResultTab } from './state'
 import type { QueryController } from './use-query-controller'
 
 const TAB_TRIGGER =
@@ -35,13 +36,12 @@ export function ResultPanel({
 }: ResultPanelProps): React.JSX.Element {
   const { t } = useTranslation('results')
   const { state, update } = controller
+  // An auto-refresh run keeps the shown result on screen.
+  const running = state.find.status === 'running' && !silentFindRunning(state)
   // Only for the result on screen: not while a query runs, not after it failed.
-  const took =
-    state.find.status === 'running' || state.find.status === 'error'
-      ? undefined
-      : state.find.result?.durationMs
+  const took = running || state.find.status === 'error' ? undefined : state.find.result?.durationMs
   // Export… (features/import-export.md): the last query run, or the page on screen.
-  const shown = state.find.status === 'running' ? null : state.find.result
+  const shown = running ? null : state.find.result
   const exportInit: ExportInit | null = shown
     ? {
         origin: 'query',
@@ -78,6 +78,7 @@ export function ResultPanel({
           </Tabs.Trigger>
         </Tabs.List>
         <span className="ml-auto flex items-center gap-3">
+          <AutoRefreshStatus control={controller.autoRefresh} />
           {took !== undefined && (
             <span className="text-ui-sm text-fg-muted">{t('took', { ms: took })}</span>
           )}

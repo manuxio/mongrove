@@ -185,6 +185,7 @@ describe('query tab snapshots', () => {
     }
     const snapshot = JSON.parse(JSON.stringify(toQueryTabSnapshot(state))) as unknown
     expect(Object.keys(snapshot as object).sort()).toEqual([
+      'autoRefresh',
       'chart',
       'fields',
       'pageSize',

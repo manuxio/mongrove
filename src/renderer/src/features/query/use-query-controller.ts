@@ -5,6 +5,10 @@ import { SERVER_MESSAGE_CODES } from '@shared/query/error-codes'
 import type { CollectionRef } from '@shared/types/explorer'
 import type { QueryText, ShellParseResult } from '@shared/types/query'
 import { guarded } from '../documents/guard'
+import { refreshQueryTab } from '../auto-refresh/refresh-runs'
+import type { AutoRefreshSetting } from '../auto-refresh/setting'
+import { useRefreshSignal } from '../auto-refresh/store'
+import { useAutoRefresh, type AutoRefreshControl } from '../auto-refresh/use-auto-refresh'
 import type { QueryTab } from '../tabs/types'
 import { consumeSkipRecord, recordHistory } from '../history/record'
 import { useHistoryStore } from '../history/history-store'
@@ -21,6 +25,7 @@ import {
   knownTotal,
   parseCountField,
   parseTimeoutField,
+  silentFindRunning,
   toQueryText,
   type OperationError,
   type QueryFields,
@@ -81,6 +86,13 @@ export interface QueryController {
    * Returns false when there is nothing further in that direction.
    */
   stepHistory: (direction: 1 | -1) => boolean
+  /** Auto-refresh of the result (features/auto-refresh.md). */
+  autoRefresh: AutoRefreshControl
+  /**
+   * Grows by one at every auto-refresh run: views reading their own data (the Chart view)
+   * read it again when it changes.
+   */
+  refreshSignal: number
 }
 
 /** Alt+↑ / Alt+↓ position per tab: the queries stepped through and the text typed before. */
@@ -330,6 +342,29 @@ export function useQueryController(tab: QueryTab): QueryController {
     [tabId, target]
   )
 
+  /** An auto-refresh run: the shown page again, keeping the view; no history, no count. */
+  const silentRefresh = useCallback(() => refreshQueryTab(tabId, target), [tabId, target])
+
+  const setAutoRefresh = useCallback(
+    (autoRefresh: AutoRefreshSetting | null) =>
+      updateQueryTab(tabId, (s) => ({ ...s, autoRefresh })),
+    [tabId]
+  )
+  const { find } = state
+  const autoRefresh = useAutoRefresh({
+    tabId,
+    connectionId,
+    setting: state.autoRefresh,
+    onSettingChange: setAutoRefresh,
+    refresh: silentRefresh,
+    ready:
+      find.result !== null &&
+      (find.status === 'done' || find.status === 'cancelled' || silentFindRunning(state)),
+    disabledReason: state.resultTab === 'explain' ? 'explain' : null,
+    draft: state.fields
+  })
+  const refreshSignal = useRefreshSignal(tabId)
+
   return {
     state,
     target,
@@ -349,7 +384,9 @@ export function useQueryController(tab: QueryTab): QueryController {
     stopCount,
     stopExplain,
     loadQuery,
-    stepHistory
+    stepHistory,
+    autoRefresh,
+    refreshSignal
   }
 }
 

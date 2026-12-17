@@ -34,6 +34,14 @@ data:
   # MONGROVE_OIDC_GROUPS_SOURCE: both
   # MONGROVE_OIDC_GROUPS_PATTERN: '([^/]+)$'
   # MONGROVE_OIDC_GROUPS_CASE: preserve
+  # Or local accounts with password and authenticator codes (no identity provider): replace
+  # MONGROVE_AUTH / MONGROVE_MOCK_USERS with the lines below. At the first start the server
+  # log shows a setup code: open https://mongrove.example.com/auth/login and use it to set up
+  # the administrator. MONGROVE_LOCAL_ADMIN_RESET: 'true' resets the administrator at every
+  # start (to recover a lost account): set it back to 'false' once they have signed in.
+  # MONGROVE_AUTH: local
+  # MONGROVE_LOCAL_ADMIN: admin
+  # MONGROVE_LOCAL_ADMIN_RESET: 'false'
   # Comma-separated group ids whose members are admins too (e.g. "dba"). Empty: none.
   MONGROVE_ADMIN_GROUPS: ''
   # MCP server for AI assistants (/mcp): initial state of the admin switch, "on" or "off".

@@ -128,6 +128,20 @@ export class SessionStore {
     return [...this.sessions.values()].filter((session) => session.user.sub === sub)
   }
 
+  /**
+   * Ends every session of one user except `exceptId` (e.g. after a password change, the
+   * session that made it stays). Returns how many ended.
+   */
+  endSessionsOf(sub: string, exceptId?: string): number {
+    let ended = 0
+    for (const session of this.sessionsOf(sub)) {
+      if (session.id === exceptId) continue
+      this.end(session, 'signedOut')
+      ended++
+    }
+    return ended
+  }
+
   get size(): number {
     return this.sessions.size
   }

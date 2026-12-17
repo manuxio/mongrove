@@ -96,8 +96,9 @@ src/
     http/                    # HTTP server, static web renderer, security headers
     ws/                      # WebSocket endpoint (/api/ws) and the socket hub (event routing)
     auth/                    # AuthProvider: OpenID Connect (openid-client, code + PKCE,
-                             # groups claim settings) and mock provider; sign-in pages,
-                             # in-memory sessions
+                             # groups claim settings), local accounts (local/: scrypt,
+                             # TOTP, recovery codes, setup code) and mock provider;
+                             # sign-in pages, in-memory sessions
     policy/                  # CHANNEL_POLICY: one authorization policy per invoke channel
     ipc/                     # ServerRegistrar (IpcRegistrar) and the server-mode handlers
     access/                  # access.json: known users and assignments

@@ -8,6 +8,37 @@ export type AccessLevel = 'read' | 'readwrite'
 
 export const ACCESS_LEVELS: readonly AccessLevel[] = ['read', 'readwrite']
 
+/**
+ * How server mode signs users in (`MONGROVE_AUTH`): simulated (`mock`), an OpenID Connect
+ * provider (`oidc`) or local accounts with password and TOTP (`local`, features/local-auth.md).
+ */
+export type ServerAuthMode = 'mock' | 'oidc' | 'local'
+
+/**
+ * Usernames of local accounts (features/local-auth.md): 1 to 64 lowercase letters, digits,
+ * `.`, `_` and `-`. They are the `sub` of the user.
+ */
+export const LOCAL_USERNAME_PATTERN = /^[a-z0-9._-]{1,64}$/
+
+export function isLocalUsername(value: unknown): value is string {
+  return typeof value === 'string' && LOCAL_USERNAME_PATTERN.test(value)
+}
+
+/** The state of a user's local account, for the Administration page (local mode only). */
+export interface LocalAccountState {
+  /** The administrator configured with `MONGROVE_LOCAL_ADMIN`: not editable here. */
+  configured: boolean
+  /** A password is set (temporary or chosen). */
+  hasPassword: boolean
+  /** Signs in with a temporary password and must choose a new one. */
+  mustChangePassword: boolean
+  /** An authenticator (TOTP) is set up. */
+  hasAuthenticator: boolean
+  disabled: boolean
+  /** Locked for now after too many failed attempts. */
+  locked: boolean
+}
+
 /** The signed-in user. */
 export interface CurrentUser {
   /** OAuth2 / OIDC subject: stable, opaque identifier. */
@@ -160,6 +191,8 @@ export interface KnownUser {
   smartShell: boolean
   /** Effective SmartShell permission: admin, direct grant or a granted group. */
   canUseShell: boolean
+  /** The local account (`MONGROVE_AUTH=local` only); absent for users without one. */
+  local?: LocalAccountState
 }
 
 /**
@@ -180,6 +213,35 @@ export interface AddUserRequest {
 
 export interface RemoveUserRequest {
   sub: string
+}
+
+/** Creates a local account with a temporary password (local mode only). */
+export interface CreateLocalUserRequest {
+  /** The username (`LOCAL_USERNAME_PATTERN`), also the `sub`. */
+  sub: string
+  name?: string
+  email?: string
+}
+
+export interface CreateLocalUserResponse {
+  user: KnownUser
+  /** Shown once to the admin; stored only as a hash. */
+  temporaryPassword: string
+}
+
+/** Reset password / reset authenticator of a local account. */
+export interface LocalUserRequest {
+  sub: string
+}
+
+export interface ResetLocalPasswordResponse {
+  /** Shown once to the admin; stored only as a hash. */
+  temporaryPassword: string
+}
+
+export interface SetLocalUserDisabledRequest {
+  sub: string
+  disabled: boolean
 }
 
 /** Sets (access) or removes (null) one assignment. */

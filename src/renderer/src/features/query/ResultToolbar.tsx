@@ -15,7 +15,14 @@ import {
   RefreshIcon,
   SpinnerIcon
 } from '../results/icons'
-import { knownTotal, PAGE_SIZES, sameQuery, type QueryTabState, type ViewMode } from './state'
+import {
+  knownTotal,
+  PAGE_SIZES,
+  sameQuery,
+  silentFindRunning,
+  type QueryTabState,
+  type ViewMode
+} from './state'
 
 interface ResultToolbarProps {
   state: QueryTabState
@@ -23,6 +30,8 @@ interface ResultToolbarProps {
   documentActions?: ReactNode
   /** The lock toggle (right side). */
   lock: ReactNode
+  /** The Auto-refresh button, next to Refresh (features/auto-refresh.md). */
+  autoRefresh?: ReactNode
   onRefresh: () => void
   onGoToPage: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
@@ -39,6 +48,7 @@ export function ResultToolbar({
   state,
   documentActions,
   lock,
+  autoRefresh,
   onRefresh,
   onGoToPage,
   onPageSizeChange,
@@ -49,7 +59,8 @@ export function ResultToolbar({
   const { t } = useTranslation('results')
   const { find, count } = state
   const result = find.result
-  const busy = find.status === 'running'
+  // An auto-refresh run keeps the page usable (its spinner is in the Auto-refresh button).
+  const busy = find.status === 'running' && !silentFindRunning(state)
   const page = result?.page ?? 0
   const total = knownTotal(state)
   const last = total === null ? null : lastPage(total, result?.pageSize ?? state.pageSize)
@@ -76,6 +87,7 @@ export function ResultToolbar({
         <IconButton label={t('toolbar.refresh')} onClick={onRefresh} disabled={!result || busy}>
           <RefreshIcon />
         </IconButton>
+        {autoRefresh}
         <IconButton
           label={t('toolbar.first')}
           onClick={() => onGoToPage(0)}

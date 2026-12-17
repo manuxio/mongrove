@@ -14,6 +14,8 @@ interface ChartToolbarProps {
   onToggleSettings: () => void
   canRefresh: boolean
   onRefresh: () => void
+  /** The tab's Auto-refresh control (features/auto-refresh.md), next to Refresh. */
+  autoRefresh?: React.ReactNode
   /** Plotted / skipped counts; null before the first read. */
   counts: { plotted: number; skipped: number; sampled: boolean } | null
   /** A refresh runs with the chart on screen. */
@@ -46,6 +48,7 @@ export function ChartToolbar(props: ChartToolbarProps): React.JSX.Element {
         <RefreshIcon className="size-3.5" />
         {t('bar.refresh')}
       </Button>
+      {props.autoRefresh}
       {counts && (
         <span className="text-ui-sm text-fg-muted" role="status">
           {t('bar.plotted', { count: counts.plotted })}

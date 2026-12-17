@@ -11,7 +11,7 @@ import { AggregationToolbar } from './AggregationToolbar'
 import { StageEditor } from './StageEditor'
 import { StageList } from './StageList'
 import { StagePreview } from './StagePreview'
-import { runningOperations } from './state'
+import { runningOperations, silentRunRunning } from './state'
 import { useAggregationController } from './use-aggregation-controller'
 import { WriteConfirmDialog } from './WriteConfirmDialog'
 
@@ -63,7 +63,9 @@ export function AggregationTabView({ tab }: { tab: AggregationTab }): React.JSX.
   const connection = useSavedConnection(tab.connectionId)
   const lock = useTabLock(tab, connection)
   const [confirmingWrite, setConfirmingWrite] = useState(false)
-  const running = runningOperations(state).some((op) => op.kind === 'run')
+  // An auto-refresh run is not shown as running (no Stop button blinking).
+  const running =
+    runningOperations(state).some((op) => op.kind === 'run') && !silentRunRunning(state)
 
   const regionRef = useRef<HTMLDivElement>(null)
   const rowRef = useRef<HTMLDivElement>(null)

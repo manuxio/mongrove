@@ -75,6 +75,15 @@ export function ShieldIcon(props: IconProps): React.JSX.Element {
   )
 }
 
+export function KeyIcon(props: IconProps): React.JSX.Element {
+  return (
+    <Svg {...props}>
+      <circle cx="8" cy="15" r="4" />
+      <path d="m10.8 12.2 9.2-9.2M17 6l3 3M14 9l2 2" />
+    </Svg>
+  )
+}
+
 export function SignOutIcon(props: IconProps): React.JSX.Element {
   return (
     <Svg {...props}>

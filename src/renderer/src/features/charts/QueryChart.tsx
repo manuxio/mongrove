@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import type { ChartSource } from '@shared/types/charts'
+import { AutoRefreshButton } from '../auto-refresh/AutoRefreshButton'
 import type { QueryController } from '../query/use-query-controller'
 import { parseTimeoutField } from '../query/state'
 import type { ChartSettings } from './settings'
@@ -8,12 +9,10 @@ import { ChartView } from './ChartView'
 /** The Chart view of a query tab: the documents of the last query run. */
 export function QueryChart({
   tabId,
-  controller,
-  refreshSignal
+  controller
 }: {
   tabId: string
   controller: QueryController
-  refreshSignal?: number
 }): React.JSX.Element {
   const { state, update, target } = controller
   const query = state.find.request?.query ?? null
@@ -34,7 +33,8 @@ export function QueryChart({
       onSettingsChange={onSettingsChange}
       {...(state.readPreference ? { readPreference: state.readPreference } : {})}
       {...(typeof timeout === 'number' ? { maxTimeMS: timeout } : {})}
-      {...(refreshSignal !== undefined ? { refreshSignal } : {})}
+      refreshSignal={controller.refreshSignal}
+      autoRefresh={<AutoRefreshButton control={controller.autoRefresh} />}
     />
   )
 }

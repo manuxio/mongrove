@@ -179,3 +179,6 @@ cancel). A rendering smoke test in the Electron driver.
   is the first document in the order read; picking a value field turns *Count* into *Sum*.
   The Table shows the first 2,000 rows (the CSV has them all). The view takes a
   `refreshSignal` for auto-refresh (features/auto-refresh.md).
+- 2026-12-17 — wired to auto-refresh: the chart bar carries the tab's *Auto-refresh*
+  button after *Refresh* (the same setting as the Result view), and each silent run
+  re-reads the chart's data.
