@@ -103,7 +103,7 @@ describe('connection strings: authentication mechanisms', () => {
     const { config: c, secrets } = parsed(
       'mongodb+srv://AKID:S@cluster.example.net/db?authMechanism=MONGODB-AWS&authMechanismProperties=AWS_SESSION_TOKEN:tok&w=majority'
     )
-    expect(c.uri).toBe('mongodb+srv://cluster.example.net/db?authMechanism=MONGODB-AWS&w=majority')
+    expect(c.uri).toBe('mongodb+srv://cluster.example.net/db?w=majority')
     expect(secrets.awsSessionToken).toBe('tok')
   })
 

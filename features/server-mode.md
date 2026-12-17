@@ -282,6 +282,11 @@ ignored, with a warning in the server log that does not contain the values.
 - **Mock provider:**
   - It is enabled only with `MONGROVE_AUTH=mock`. The server logs a warning at start and
     shows the banner described above.
+  - The server refuses to start with it when `MONGROVE_PUBLIC_URL`, or any alias of
+    `MONGROVE_EXTRA_ORIGINS`, is not a loopback address (`localhost`, `127.0.0.1`,
+    `[::1]`), unless `MONGROVE_ALLOW_MOCK=true`: anyone who reaches the server can sign in
+    as an admin. The deployment examples default to `local`; only the demo overlay
+    `deploy/k8s/with-demo` uses `mock` (with `MONGROVE_ALLOW_MOCK=true`).
   - Test users come from `MONGROVE_MOCK_USERS`, a JSON array of
     `{ "sub", "name", "email", "groups" }`. `groups` holds any strings (group ids, GUIDs,
     LDAP DNs such as `"CN=DBA,OU=Groups,DC=example,DC=com"`), so the provider-name mapping
@@ -440,6 +445,12 @@ ignored, with a warning in the server log that does not contain the values.
   themselves. The shared client closes 5 minutes after its last user disconnects.
 - **Ownership checks:** cursors and running operations belong to the session that started
   them. Cancel works only on your own operations.
+- **Connection strings:** a saved string keeps only the allowed options
+  (features/connections-and-querying.md, "URI options"): `tlsCAFile` or
+  `tlsCertificateKeyFile` in a string become TLS settings, where only uploads are accepted,
+  so a string cannot make the server read one of its own files; proxies and other options are
+  refused, and the check runs again before every connect. Users who are not admins see the
+  string without user info and with only the allowed options.
 - **Secrets:** they are encrypted with AES-256-GCM, using a key from `MONGROVE_SECRET_KEY`
   (32 bytes, base64). Without the key the server refuses to start. The key comes from a
   Kubernetes Secret or a compose env file.
@@ -457,6 +468,7 @@ ignored, with a warning in the server log that does not contain the values.
 | `MONGROVE_AUTH` | `oidc` (OpenID Connect), `local` (local accounts with password and TOTP, see `local-auth.md`) or `mock` (simulated sign-in) |
 | `MONGROVE_LOCAL_ADMIN` | (local, required) Username of the first administrator; always a global admin |
 | `MONGROVE_LOCAL_ADMIN_RESET` | (local) `true` resets the first administrator at every start (setup opens again); default `false` |
+| `MONGROVE_ALLOW_MOCK` | `true` lets `mock` start on a non-loopback public URL or alias (demos on a trusted network); default `false` |
 | `MONGROVE_MOCK_USERS` | JSON list of test users for the mock provider (`sub`, `name`, `email`, `groups`); ignored with `local` |
 | `MONGROVE_ADMINS` | Comma-separated admin `sub` values |
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids whose members are admins (default empty) |
@@ -531,6 +543,12 @@ they are.
   in, sign out, uploads) require POST with a same-origin check.
 - **Security headers:** the same CSP as the desktop app, plus `X-Content-Type-Options`,
   `Referrer-Policy` and `frame-ancestors 'none'`.
+- **Deployment defaults:** the examples in `deploy/` sign in with local accounts, publish
+  the docker-compose port on `127.0.0.1` only, run every container non-root with a
+  read-only root filesystem, and ship NetworkPolicies: Mongrove's egress (everything except
+  the link-local cloud metadata ranges, to be narrowed by operators) and ingress to the
+  demo databases from Mongrove's pods only. The image's base is pinned by digest and gets
+  the Debian security updates at build.
 
 ## Data and compatibility
 
@@ -732,3 +750,10 @@ These complete the sections above; the renderer relies on them.
 - 2026-12-16 — import/export transfers: `/api/transfers/upload` and `/api/transfers/download/<token>`,
   `MONGROVE_MAX_IMPORT_BYTES`, `importExport:*` and `jobs:*` channel policies (see
   `features/import-export.md`) (@manuxio)
+- 2026-12-17 — security: connection strings cannot carry TLS file paths, secrets,
+  authentication or proxy options (mapped to the settings and the upload rule, or refused);
+  the view of non-admins keeps only allowed options (@manuxio)
+- 2026-12-17 — secure deployment defaults: the server refuses `MONGROVE_AUTH=mock` off loopback
+  unless `MONGROVE_ALLOW_MOCK=true`; `deploy/` defaults to local accounts (mock only in the
+  `with-demo` overlay), compose binds `127.0.0.1`, egress and demo NetworkPolicies,
+  hardened demo/state MongoDB pods, fixed image tag, base image pinned by digest (@manuxio)

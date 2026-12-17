@@ -63,6 +63,7 @@ describe('loadConfig', () => {
       {
         MONGROVE_SECRET_KEY: key,
         MONGROVE_AUTH: 'mock',
+        MONGROVE_ALLOW_MOCK: 'true',
         MONGROVE_PUBLIC_URL: 'http://mongrove.lan',
         MONGROVE_EXTRA_ORIGINS: ' https://mongrove.example.com/ , ,http://10.0.0.1:8080'
       },
@@ -83,6 +84,42 @@ describe('loadConfig', () => {
         `MONGROVE_EXTRA_ORIGINS: "${bad}" must be an http:// or https:// URL without a path`
       ])
     }
+  })
+
+  it('refuses the mock sign-in off loopback unless MONGROVE_ALLOW_MOCK=true', () => {
+    const base = { MONGROVE_SECRET_KEY: key, MONGROVE_AUTH: 'mock' }
+    for (const url of ['http://localhost:8080', 'http://127.0.0.1:9000', 'http://[::1]:8080']) {
+      expect(problemsOf({ ...base, MONGROVE_PUBLIC_URL: url })).toEqual([])
+    }
+    const remote = problemsOf({ ...base, MONGROVE_PUBLIC_URL: 'https://mongrove.example.com' })
+    expect(remote).toHaveLength(1)
+    expect(remote[0]).toContain('MONGROVE_AUTH=mock')
+    expect(remote[0]).toContain('https://mongrove.example.com')
+    expect(remote[0]).toContain('MONGROVE_ALLOW_MOCK=true')
+    // A non-loopback alias exposes the server just the same.
+    expect(
+      problemsOf({ ...base, MONGROVE_EXTRA_ORIGINS: 'http://10.0.0.1:8080' }).join()
+    ).toContain('http://10.0.0.1:8080')
+    expect(
+      problemsOf({
+        ...base,
+        MONGROVE_PUBLIC_URL: 'https://mongrove.example.com',
+        MONGROVE_ALLOW_MOCK: 'true'
+      })
+    ).toEqual([])
+    expect(
+      problemsOf({ ...base, MONGROVE_PUBLIC_URL: 'http://0.0.0.0:8080', MONGROVE_ALLOW_MOCK: 'no' })
+        .length
+    ).toBe(2)
+    // Other providers ignore the switch.
+    expect(
+      problemsOf({
+        MONGROVE_SECRET_KEY: key,
+        MONGROVE_AUTH: 'local',
+        MONGROVE_LOCAL_ADMIN: 'admin',
+        MONGROVE_PUBLIC_URL: 'https://mongrove.example.com'
+      })
+    ).toEqual([])
   })
 
   it('reads a minimal configuration with defaults', () => {
@@ -107,6 +144,7 @@ describe('loadConfig', () => {
         MONGROVE_DATA_DIR: '/var/lib/mongrove',
         MONGROVE_SECRET_KEY: key,
         MONGROVE_AUTH: 'mock',
+        MONGROVE_ALLOW_MOCK: 'true',
         MONGROVE_MOCK_USERS:
           '[{"sub":"alice","name":"Alice","email":"a@example.com"},' +
           '{"sub":"bob","groups":["devs","dba","devs"]},' +

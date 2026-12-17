@@ -13,7 +13,10 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+  - networkpolicy.yaml
+# Set the registry and the version you built and pushed (docker build -t <registry>/mongrove:<version> .).
+# Use a fixed version, never "latest": every pod and every restart then runs the same image.
 images:
   - name: mongrove
     newName: registry.example.com/mongrove
-    newTag: latest
+    newTag: 0.0.1

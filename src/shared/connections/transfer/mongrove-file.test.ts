@@ -110,3 +110,39 @@ describe('Mongrove connections file', () => {
     expect(() => parseMongroveFile({ connections: [] })).toThrow(TransferError)
   })
 })
+
+describe('parseMongroveFile: connection strings of older files', () => {
+  const file = (uri: string): unknown => ({
+    format: 'mongrove-connections',
+    version: 1,
+    exportedAt: NOW.toISOString(),
+    connections: [
+      {
+        ...newConnectionConfig('x', NOW),
+        name: 'Old',
+        kind: 'uri',
+        hosts: [],
+        uri
+      }
+    ]
+  })
+
+  it('moves TLS options to the settings and never reads secrets from the string', () => {
+    const parsed = parseMongroveFile(
+      file('mongodb+srv://h.example.com/?tlsCAFile=%2Fca.pem&tlsCertificateKeyFilePassword=kp&w=1')
+    )
+    const entry = parsed.entries[0]
+    expect(entry?.config.uri).toBe('mongodb+srv://h.example.com/?w=1')
+    expect(entry?.config.tls.caFile).toBe('/ca.pem')
+    expect(entry?.secrets).toEqual({})
+    expect(JSON.stringify(parsed)).not.toContain('kp')
+  })
+
+  it('refuses entries with unsupported options', () => {
+    const parsed = parseMongroveFile(file('mongodb+srv://h.example.com/?proxyHost=p'))
+    expect(parsed.entries).toEqual([])
+    expect(parsed.problems).toEqual([
+      { code: TRANSFER_ERROR_CODES.invalidEntry, entry: 1, detail: 'uri' }
+    ])
+  })
+})
