@@ -1,0 +1,209 @@
+{
+  "menu": {
+    "statistics": "Statistics",
+    "schema": "Analyze schema"
+  },
+  "palette": {
+    "databaseStats": "Database statistics: {database}",
+    "collectionStats": "Collection statistics: {collection}",
+    "schema": "Analyze schema: {collection}"
+  },
+  "common": {
+    "refresh": "Refresh",
+    "refreshTooltip": "Read the statistics again (F5)",
+    "updatedAt": "Updated {time}",
+    "loading": "Reading statistics…",
+    "errorTitle": "The statistics could not be read",
+    "retry": "Retry",
+    "unknown": "—",
+    "notAllowed": "The user of this connection is not allowed to read this.",
+    "serverMessage": "Server message"
+  },
+  "database": {
+    "tabTitle": "{database} · statistics",
+    "tabTooltip": "{connection} › {database} › statistics",
+    "tabLabel": "Statistics of the database {database}",
+    "toolbarLabel": "Database statistics",
+    "cards": {
+      "dataSize": "Data size",
+      "storageSize": "Storage size",
+      "indexSize": "Index size",
+      "objects": "Documents",
+      "collections": "Collections",
+      "views": "Views",
+      "indexes": "Indexes",
+      "avgObjSize": "Average document size",
+      "totalSize": "{size} on disk with indexes"
+    },
+    "summaryUnavailable": "Database totals are not available.",
+    "chartTitle": "Largest collections",
+    "chartLabel": "Bar chart of the storage and index size of the {count, plural, one {largest collection} other {# largest collections}}",
+    "chartStorage": "Storage",
+    "chartIndexes": "Indexes",
+    "tableTitle": "Collections",
+    "tableLabel": "Collections of {database}",
+    "truncated": "Only the first {shown, number} of {total, number} collections are listed.",
+    "collectionsUnavailable": "The collections could not be listed.",
+    "empty": "This database has no collections.",
+    "columns": {
+      "name": "Name",
+      "count": "Documents (estimated)",
+      "size": "Data size",
+      "storageSize": "Storage",
+      "nindexes": "Indexes",
+      "totalIndexSize": "Index size",
+      "avgObjSize": "Average size"
+    },
+    "sortBy": "Sort by {column}",
+    "view": "view",
+    "timeseries": "time series",
+    "rowNotAllowed": "Not allowed",
+    "rowUnavailable": "Not available",
+    "openCollection": "Open the statistics of {collection}"
+  },
+  "collection": {
+    "tabTitle": "{collection} · statistics",
+    "tabLabel": "Statistics of the collection {collection}",
+    "toolbarLabel": "Collection statistics",
+    "openIndexes": "Indexes",
+    "openSchema": "Schema",
+    "cards": {
+      "count": "Documents (estimated)",
+      "size": "Data size",
+      "storageSize": "Storage size",
+      "totalIndexSize": "Index size",
+      "avgObjSize": "Average document size",
+      "compression": "Compression",
+      "compressionRatio": "{ratio}×",
+      "compressor": "Compressor: {name}",
+      "noCompressor": "No compressor",
+      "freeStorage": "{size} reusable",
+      "shards": "Summed over {count, plural, one {# shard} other {# shards}}",
+      "indexCount": "{count, plural, one {# index} other {# indexes}}"
+    },
+    "storageUnavailable": "Storage statistics are not available.",
+    "capped": {
+      "title": "Capped collection",
+      "maxSize": "Largest size: {size}",
+      "maxDocuments": "Most documents: {count, number}",
+      "used": "{share} of the largest size used"
+    },
+    "timeseries": {
+      "title": "Time series",
+      "timeField": "Time field",
+      "metaField": "Meta field",
+      "granularity": "Granularity"
+    },
+    "indexes": {
+      "title": "Index sizes",
+      "name": "Name",
+      "keys": "Keys",
+      "size": "Size",
+      "share": "Share",
+      "unavailable": "The indexes could not be listed.",
+      "sizeUnknown": "The size is not available (missing privileges)."
+    },
+    "validation": {
+      "title": "Validation rules",
+      "none": "No validation rules.",
+      "level": "Level",
+      "action": "Action",
+      "unavailable": "The collection options could not be read."
+    },
+    "view": {
+      "title": "View",
+      "message": "A view on {source} has no storage of its own.",
+      "pipeline": "Pipeline"
+    },
+    "missing": {
+      "title": "The collection does not exist",
+      "message": "It may have been dropped or renamed. Refresh the tree to see the current collections."
+    }
+  },
+  "schema": {
+    "tabTitle": "{collection} · schema",
+    "tabLabel": "Schema of {collection}",
+    "toolbarLabel": "Schema analysis",
+    "openTooltip": "Analyze the fields of this collection from a sample",
+    "sampleSize": "Sample size",
+    "sampleSizeHint": "Documents read at random with $sample ({min, number}–{max, number}).",
+    "sampleSizeInvalid": "Enter a whole number from {min, number} to {max, number}.",
+    "filter": "Filter",
+    "filterPlaceholder": "Optional, e.g. '{ status: \"open\" }'",
+    "filterHint": "Only documents that match are sampled. A filter without an index scans the collection.",
+    "analyze": "Analyze",
+    "analyzeAgain": "Analyze again",
+    "stop": "Stop",
+    "export": "Export JSON",
+    "exportTooltip": "Save this analysis as a JSON file",
+    "progress": "Sampling… {sampled, number} of {sampleSize, number} documents",
+    "progressLabel": "Sampling progress",
+    "starting": "Starting the sample…",
+    "summary": "{sampled, plural, one {# document} other {# documents}} sampled in {duration} · {fields, plural, one {# field} other {# fields}}",
+    "summaryFiltered": "{sampled, plural, one {# document} other {# documents}} matching the filter sampled in {duration} · {fields, plural, one {# field} other {# fields}}",
+    "truncated": "Too many field paths: only the first {count, number} are shown.",
+    "stopped": "The analysis was stopped.",
+    "errorTitle": "The analysis failed",
+    "idle": {
+      "title": "Analyze the schema of {collection}",
+      "message": "Mongrove reads a random sample of documents with $sample and summarises every field. Nothing is read until you press Analyze."
+    },
+    "running": {
+      "title": "Analyzing {collection}…"
+    },
+    "empty": {
+      "title": "No documents sampled",
+      "message": "The collection is empty, or no document matches the filter."
+    },
+    "tree": {
+      "label": "Fields",
+      "field": "Field",
+      "presence": "Presence",
+      "types": "Types",
+      "expand": "Expand {field}",
+      "collapse": "Collapse {field}",
+      "typeShare": "{type} {share}"
+    },
+    "detail": {
+      "label": "Details of {field}",
+      "none": "Select a field to see its details.",
+      "copyPath": "Copy path",
+      "copied": "Copied",
+      "filterOn": "Filter on this field",
+      "filterOnTooltip": "Open a query tab with {filter}",
+      "presence": "Present in {share} of the sampled documents ({count, number} of {sampled, number}).",
+      "values": "{count, plural, one {# value} other {# values}} (inside arrays, one per element).",
+      "types": "Types",
+      "distinct": "Distinct values",
+      "distinctExact": "{count, plural, one {# distinct value} other {# distinct values}} in the sample",
+      "distinctEstimate": "About {count, number} distinct values in the sample (estimate)",
+      "numbers": "Numbers",
+      "dates": "Dates",
+      "objectIds": "ObjectIds",
+      "strings": "Strings",
+      "booleans": "Booleans",
+      "arrays": "Arrays",
+      "min": "Minimum",
+      "max": "Maximum",
+      "firstTime": "Oldest creation time",
+      "lastTime": "Newest creation time",
+      "histogramLabel": "Histogram of the {kind} values of {field}",
+      "histogramApproximate": "The bars come from a random subset of {count, number} values, scaled to all of them.",
+      "length": "Length",
+      "lengthRange": "{min, number}–{max, number} characters",
+      "topValues": "Most frequent values",
+      "topValuesInexact": "Too many different strings to count them all: counts are lower bounds.",
+      "truncatedValue": "Cut to its first {length, number} characters",
+      "emptyString": "(empty string)",
+      "trueCount": "true",
+      "falseCount": "false",
+      "arrayLength": "{min, number}–{max, number} elements, {average} on average",
+      "elementTypes": "Element types"
+    },
+    "kinds": {
+      "numbers": "number",
+      "dates": "date",
+      "objectIds": "ObjectId creation"
+    }
+  }
+}

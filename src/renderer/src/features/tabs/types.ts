@@ -2,7 +2,17 @@ import type { DatabaseRef } from '@shared/ipc-contract'
 import type { CollectionRef } from '@shared/types/explorer'
 
 export type TabKind =
-  'query' | 'indexes' | 'aggregation' | 'shell' | 'gridfs' | 'users' | 'serverStatus' | 'profiler'
+  | 'query'
+  | 'indexes'
+  | 'aggregation'
+  | 'shell'
+  | 'gridfs'
+  | 'users'
+  | 'serverStatus'
+  | 'profiler'
+  | 'databaseStats'
+  | 'collectionStats'
+  | 'schema'
 
 /** A tab in the main area (§3). */
 export interface QueryTab extends CollectionRef {
@@ -84,13 +94,58 @@ export interface GridFsTab extends DatabaseRef {
   readOnly: boolean
 }
 
-/** Tabs bound to one collection. */
-export type CollectionTab = QueryTab | IndexesTab | AggregationTab
+/** Statistics of a database (features/database-statistics.md). One tab per database. */
+export interface DatabaseStatsTab extends DatabaseRef {
+  id: string
+  kind: 'databaseStats'
+  /** No write actions; kept for the common tab model. */
+  readOnly: boolean
+}
 
-export type Tab = CollectionTab | ShellTab | GridFsTab | UsersTab | ServerStatusTab | ProfilerTab
+/** Statistics of a collection (features/database-statistics.md). One tab per collection. */
+export interface CollectionStatsTab extends CollectionRef {
+  id: string
+  kind: 'collectionStats'
+  readOnly: boolean
+}
+
+/** Schema analysis of a collection (features/schema-analysis.md). One tab per collection. */
+export interface SchemaTab extends CollectionRef {
+  id: string
+  kind: 'schema'
+  readOnly: boolean
+}
+
+/** Tabs bound to one collection. */
+export type CollectionTab = QueryTab | IndexesTab | AggregationTab | CollectionStatsTab | SchemaTab
+
+export type Tab =
+  CollectionTab | ShellTab | GridFsTab | UsersTab | ServerStatusTab | ProfilerTab | DatabaseStatsTab
+
+/** Collection tab kinds (snapshot parsing). */
+export const COLLECTION_TAB_KINDS: readonly CollectionTab['kind'][] = [
+  'query',
+  'indexes',
+  'aggregation',
+  'collectionStats',
+  'schema'
+]
+
+/**
+ * Tab kinds without per-tab state in a snapshot: their scope is in the tab itself and they
+ * load fresh data when shown (or, for statistics and schema, when asked).
+ */
+export const STATELESS_TAB_KINDS: readonly TabKind[] = [
+  'users',
+  'serverStatus',
+  'profiler',
+  'databaseStats',
+  'collectionStats',
+  'schema'
+]
 
 export function isCollectionTab(tab: Tab): tab is CollectionTab {
-  return tab.kind === 'query' || tab.kind === 'indexes' || tab.kind === 'aggregation'
+  return (COLLECTION_TAB_KINDS as readonly string[]).includes(tab.kind)
 }
 
 /**

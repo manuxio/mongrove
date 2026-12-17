@@ -5,7 +5,7 @@
  */
 import type { JsonValue } from '@shared/bson-serialize'
 import type { TabSnapshot } from '@shared/types/session'
-import { isCollectionTab, type Tab } from './types'
+import { COLLECTION_TAB_KINDS, isCollectionTab, type CollectionTab, type Tab } from './types'
 
 /** Drag-and-drop type carrying a dragged tab (`DraggedTab` as JSON). */
 export const TAB_DRAG_TYPE = 'application/x-mongrove-tab'
@@ -61,7 +61,12 @@ export function parseTab(value: unknown): Tab | null {
     return { id, kind, connectionId, database, readOnly: readOnly === true }
   }
   if (!isText(database)) return null
-  if (kind === 'shell' || kind === 'serverStatus' || kind === 'profiler') {
+  if (
+    kind === 'shell' ||
+    kind === 'serverStatus' ||
+    kind === 'profiler' ||
+    kind === 'databaseStats'
+  ) {
     return { id, kind, connectionId, database, readOnly: readOnly === true }
   }
   if (kind === 'gridfs') {
@@ -69,11 +74,11 @@ export function parseTab(value: unknown): Tab | null {
     if (!isText(bucket)) return null
     return { id, kind, connectionId, database, bucket, readOnly: readOnly === true }
   }
-  if (kind !== 'query' && kind !== 'indexes' && kind !== 'aggregation') return null
+  if (!COLLECTION_TAB_KINDS.includes(kind as CollectionTab['kind'])) return null
   if (!isText(collection)) return null
   const tab: Tab = {
     id,
-    kind,
+    kind: kind as CollectionTab['kind'],
     connectionId,
     database,
     collection,

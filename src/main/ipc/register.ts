@@ -26,6 +26,9 @@ import { registerDocumentsIpc } from './documents'
 import { registerExplorerIpc } from './explorer'
 import { registerSchemaIpc } from './schema'
 import type { SchemaService } from '../services/schema/schema-service'
+import type { SchemaAnalysisService } from '../services/schema/schema-analysis-service'
+import type { StatsService } from '../services/stats/stats-service'
+import { registerStatsIpc } from './stats'
 import { registerIndexesIpc } from './indexes'
 import type { IndexService } from '../services/indexes/index-service'
 import { registerUsersIpc } from './users'
@@ -57,6 +60,10 @@ export interface IpcDependencies {
   showOpenDirectory?: () => Promise<string | null>
   explorerService?: ExplorerService
   schemaService?: SchemaService
+  /** Schema analysis (features/schema-analysis.md); needs `schemaService`. */
+  schemaAnalysisService?: SchemaAnalysisService
+  /** Database and collection statistics (features/database-statistics.md). */
+  statsService?: StatsService
   queryService?: QueryService
   documentService?: DocumentService
   bulkService?: BulkService
@@ -122,7 +129,10 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     }
   }
   if (deps.explorerService) registerExplorerIpc(deps.registrar, deps.explorerService)
-  if (deps.schemaService) registerSchemaIpc(deps.registrar, deps.schemaService)
+  if (deps.schemaService) {
+    registerSchemaIpc(deps.registrar, deps.schemaService, deps.schemaAnalysisService)
+  }
+  if (deps.statsService) registerStatsIpc(deps.registrar, deps.statsService)
   if (deps.queryService) registerQueryIpc(deps.registrar, deps.queryService)
   if (deps.documentService) registerDocumentsIpc(deps.registrar, deps.documentService)
   if (deps.bulkService) registerBulkIpc(deps.registrar, deps.bulkService)
