@@ -80,3 +80,4 @@ Maintainers update `status` and `since` when they merge and release.
 | [Index suggestions for collection scans](index-suggestions.md) | implemented | query |
 | [Connection import and export](connection-import-export.md) | implemented | connections |
 | [Error and waiting states](error-states.md) | implemented | other |
+| [Local sign-in with two-factor authentication (server mode)](local-auth.md) | implemented | users |

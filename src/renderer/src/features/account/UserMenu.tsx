@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import { ChevronDownIcon } from '@renderer/components/ui/icons'
 import { MENU_CONTENT, MENU_ITEM, MENU_SEPARATOR } from '@renderer/components/ui/menu'
-import { useCurrentUser, useIsServerMode } from '@renderer/platform/mode'
-import { NewWindowIcon, ShieldIcon, SignOutIcon, UserIcon } from '../../app/icons'
+import { useCurrentUser, useIsLocalAuth, useIsServerMode } from '@renderer/platform/mode'
+import { KeyIcon, NewWindowIcon, ShieldIcon, SignOutIcon, UserIcon } from '../../app/icons'
 import { canAdminister } from '../access/permissions'
 import { useAdminDialog } from '../admin/dialog-store'
 import { useMcpDialog } from '../mcp/dialog-store'
@@ -18,12 +18,14 @@ export function openNewBrowserWindow(): void {
 
 /**
  * Server mode: the signed-in user's name in the top bar, with a menu: name and email,
- * New window, MCP, Administration (admins) and Sign out. Renders nothing in the desktop app.
+ * New window, MCP, Account security (local accounts), Administration (admins) and Sign out.
+ * Renders nothing in the desktop app.
  */
 export function UserMenu(): React.JSX.Element | null {
   const { t } = useTranslation('auth')
   const serverMode = useIsServerMode()
   const user = useCurrentUser()
+  const localAuth = useIsLocalAuth()
   const openAdmin = useAdminDialog((state) => state.open)
   const openMcp = useMcpDialog((state) => state.open)
   // Sign out is a POST (CSRF-safe, no script needed): a hidden form submitted from the menu.
@@ -65,6 +67,16 @@ export function UserMenu(): React.JSX.Element | null {
               <PlugIcon className="size-4 text-fg-muted" />
               {t('mcp:menu')}
             </DropdownMenu.Item>
+            {localAuth && (
+              // A server-rendered page (features/local-auth.md), not part of the app.
+              <DropdownMenu.Item
+                className={MENU_ITEM}
+                onSelect={() => window.location.assign(SERVER_HTTP.account)}
+              >
+                <KeyIcon className="size-4 text-fg-muted" />
+                {t('userMenu.accountSecurity')}
+              </DropdownMenu.Item>
+            )}
             {canAdminister({ mode: 'server', user }) && (
               <DropdownMenu.Item className={MENU_ITEM} onSelect={() => openAdmin()}>
                 <ShieldIcon className="size-4 text-fg-muted" />

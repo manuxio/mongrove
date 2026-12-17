@@ -1,0 +1,801 @@
+/**
+ * Local sign-in (`MONGROVE_AUTH=local`, features/local-auth.md): username and password, then
+ * an authenticator code (or a recovery code); the first administrator's setup with the
+ * one-time setup code; forced password change and authenticator setup; the account page.
+ *
+ * Every step posts to `/auth/login` (or `/auth/account`) with a hidden `do` field. Between
+ * steps a pending state is kept in memory (5 minutes) under a random id in an HttpOnly,
+ * SameSite=Lax cookie scoped to `/auth/`; it never carries the password. Steps that succeed
+ * redirect (303) to the page's GET, which shows the current step.
+ */
+import { randomBytes } from 'node:crypto'
+import type { IncomingMessage, ServerResponse } from 'node:http'
+import { SERVER_HTTP } from '@shared/server-protocol'
+import type { LanguageCode } from '@shared/locales/languages'
+import { BodyTooLargeError, cookieOf, readBody } from '../../http/request'
+import { PAGE_CSP, setSecurityHeaders } from '../../http/security-headers'
+import type { AuthIdentity, AuthProvider, AuthRequest, SignInResult } from '../auth-provider'
+import { sendAuthPage } from '../auth-page'
+import { SESSION_COOKIE, type SessionStore } from '../session-store'
+import {
+  SIGN_IN_PARAM,
+  STEP_FIELD,
+  loginAction,
+  renderAccountPage,
+  renderChangePasswordPage,
+  renderCodePage,
+  renderEnrollPage,
+  renderRecoveryCodesPage,
+  renderSetupPage,
+  renderSignInPage,
+  sendHtml,
+  usernameFrom,
+  type AccountNotice,
+  type LocalPageError
+} from './local-pages'
+import type { LocalUserStore } from './local-user-store'
+import {
+  MAX_PASSWORD_LENGTH,
+  generateRecoveryCodes,
+  passwordProblem,
+  type PasswordHash
+} from './passwords'
+import { AttemptWindow, clientAddress } from './rate-limit'
+import { SetupCode } from './setup-code'
+import { generateTotpSecret, otpauthUri, verifyTotp } from './totp'
+
+export const PENDING_COOKIE = 'mongrove_pending'
+export const PENDING_TTL_MS = 5 * 60 * 1000
+/** Wrong codes that end a pending sign-in. */
+export const PENDING_MAX_WRONG_CODES = 3
+const MAX_FORM_BYTES = 16 * 1024
+const MAX_PENDING = 10_000
+const PENDING_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/
+
+type PendingStep = 'code' | 'changePassword' | 'enroll' | 'recoveryCodes'
+
+interface Pending {
+  id: string
+  /** Sign-in, first administrator setup, or a change on the account page. */
+  purpose: 'signIn' | 'setup' | 'account'
+  username: string
+  step: PendingStep
+  next: string
+  expiresAt: number
+  wrongCodes: number
+  /** The authenticator being set up. */
+  secret?: Buffer
+  /** Setup: the step of the first code (saved at the end). */
+  usedStep?: number
+  /** Setup: the chosen password's hash (saved at the end). Never the password. */
+  passwordHash?: PasswordHash
+  /** Recovery codes to show once. */
+  recoveryCodes?: string[]
+  /** Account page: the session the change belongs to, and what to say at the end. */
+  sessionId?: string
+  notice?: AccountNotice
+}
+
+export interface LocalAuthProviderOptions {
+  store: LocalUserStore
+  sessions: SessionStore
+  /** `MONGROVE_LOCAL_ADMIN`. */
+  admin: string
+  publicUrl: string
+  cookieSecure: boolean
+  trustProxy: boolean
+  log: (message: string) => void
+  now?: () => number
+  /** Attempts per client address and window (default 30 in 10 minutes; tests raise it). */
+  addressLimit?: { max: number; windowMs: number }
+}
+
+export class LocalAuthProvider implements AuthProvider {
+  readonly name = 'local' as const
+  private readonly pending = new Map<string, Pending>()
+  private readonly attempts: AttemptWindow
+  private readonly now: () => number
+  readonly setupCode: SetupCode
+
+  constructor(private readonly options: LocalAuthProviderOptions) {
+    this.now = options.now ?? (() => Date.now())
+    this.attempts = options.addressLimit
+      ? new AttemptWindow(options.addressLimit.max, options.addressLimit.windowMs)
+      : new AttemptWindow()
+    this.setupCode = new SetupCode({
+      admin: options.admin,
+      loginUrl: `${options.publicUrl}${SERVER_HTTP.login}`,
+      log: options.log
+    })
+  }
+
+  private get store(): LocalUserStore {
+    return this.options.store
+  }
+
+  /** The configured administrator has no password yet (first start, or after a reset). */
+  setupPending(): boolean {
+    return (this.store.get(this.options.admin)?.passwordHash ?? null) === null
+  }
+
+  prepare(): void {
+    if (this.setupPending()) this.setupCode.start()
+  }
+
+  /** Stops the setup code's log timer. */
+  dispose(): void {
+    this.setupCode.stop()
+  }
+
+  start({ request, response, language, next }: AuthRequest): Promise<void> {
+    const pending = this.pendingOf(request, ['signIn', 'setup'])
+    if (pending) {
+      this.showStep(response, language, pending, 200)
+      return Promise.resolve()
+    }
+    const url = new URL(request.url ?? '/', 'http://localhost')
+    if (this.setupPending() && url.searchParams.get(SIGN_IN_PARAM) === null) {
+      if (!this.setupCode.active) this.setupCode.start()
+      this.sendSetup(response, language, next, 200)
+    } else {
+      this.sendSignIn(response, language, next, 200)
+    }
+    return Promise.resolve()
+  }
+
+  refuse(response: ServerResponse, language: LanguageCode): void {
+    this.sendSignIn(response, language, '/', 403, 'badOrigin')
+  }
+
+  async complete(auth: AuthRequest): Promise<SignInResult | null> {
+    const { request, response, language, next } = auth
+    const form = await this.readForm(request)
+    if (form === null) {
+      this.sendSignIn(response, language, next, 413, 'tooLarge')
+      return null
+    }
+    switch (form.get(STEP_FIELD)) {
+      case 'signIn':
+        return this.signIn(auth, form)
+      case 'setup':
+        return this.setup(auth, form)
+      case 'code':
+      case 'recovery':
+        return this.code(auth, form)
+      case 'changePassword':
+        return this.changePassword(auth, form)
+      case 'enroll':
+        return this.enroll(auth, form)
+      case 'recoverySaved':
+        return this.recoverySaved(auth)
+      case 'cancel': {
+        this.drop(request, response)
+        redirect(response, loginAction(next))
+        return null
+      }
+      default:
+        this.sendSignIn(response, language, next, 400, 'pendingExpired')
+        return null
+    }
+  }
+
+  // ---- sign-in steps
+
+  private async signIn(
+    { request, response, language, next }: AuthRequest,
+    form: URLSearchParams
+  ): Promise<null> {
+    this.drop(request, response)
+    const typed = form.get('username') ?? ''
+    const username = usernameFrom(typed)
+    const values = typed.length <= 64 ? typed.trim() : ''
+    if (!this.takeAttempt(request)) {
+      this.sendSignIn(response, language, next, 429, 'locked', values)
+      return null
+    }
+    const password = (form.get('password') ?? '').slice(0, MAX_PASSWORD_LENGTH)
+    // An impossible username is still checked (against the dummy hash) for constant timing.
+    const result = await this.store.checkPassword(username ?? '', password)
+    if (!result.ok) {
+      const status = { invalid: 401, locked: 429, disabled: 403, expired: 403 }[result.reason]
+      this.sendSignIn(response, language, next, status, result.reason, values)
+      return null
+    }
+    const user = result.user
+    const step: PendingStep = user.mustChangePassword
+      ? 'changePassword'
+      : user.totpSecret === null
+        ? 'enroll'
+        : 'code'
+    const pending = this.create(response, {
+      purpose: 'signIn',
+      username: user.username,
+      step,
+      next
+    })
+    if (step === 'enroll') pending.secret = generateTotpSecret()
+    redirect(response, loginAction(next))
+    return null
+  }
+
+  private async setup(
+    { request, response, language, next }: AuthRequest,
+    form: URLSearchParams
+  ): Promise<null> {
+    this.drop(request, response)
+    if (!this.setupPending()) {
+      redirect(response, loginAction(next))
+      return null
+    }
+    if (!this.takeAttempt(request)) {
+      this.sendSetup(response, language, next, 429, 'locked')
+      return null
+    }
+    if (!this.setupCode.active) this.setupCode.start()
+    const check = this.setupCode.check(form.get('setupCode') ?? '')
+    if (check !== 'ok') {
+      const error = check === 'replaced' ? 'setupCodeReplaced' : 'wrongSetupCode'
+      this.sendSetup(response, language, next, 401, error)
+      return null
+    }
+    const problem = newPasswordProblem(form, this.options.admin)
+    if (problem) {
+      this.sendSetup(response, language, next, 400, problem)
+      return null
+    }
+    const passwordHash = await this.store.hash(form.get('password') ?? '')
+    const pending = this.create(response, {
+      purpose: 'setup',
+      username: this.options.admin,
+      step: 'enroll',
+      next
+    })
+    pending.secret = generateTotpSecret()
+    pending.passwordHash = passwordHash
+    redirect(response, loginAction(next))
+    return null
+  }
+
+  private async code(
+    { request, response, language, next }: AuthRequest,
+    form: URLSearchParams
+  ): Promise<SignInResult | null> {
+    const pending = this.requirePending(request, response, language, next, ['signIn'], 'code')
+    if (!pending) return null
+    if (!this.takeAttempt(request)) {
+      this.showStep(response, language, pending, 429, 'locked')
+      return null
+    }
+    const recovery = form.get(STEP_FIELD) === 'recovery'
+    const result = recovery
+      ? await this.store.useRecoveryCode(pending.username, form.get('recoveryCode') ?? '')
+      : await this.store.checkCode(pending.username, form.get('code') ?? '')
+    if (result === 'locked') {
+      this.drop(request, response)
+      this.sendSignIn(response, language, pending.next, 429, 'locked')
+      return null
+    }
+    if (result === 'invalid') return this.wrongCode(request, response, language, pending)
+    if (recovery) {
+      const left = this.store.get(pending.username)?.recoveryCodes.length ?? 0
+      this.options.log(`[auth] ${pending.username} signed in with a recovery code (${left} left)`)
+    }
+    return this.finish(request, response, language, pending)
+  }
+
+  private async changePassword(
+    { request, response, language, next }: AuthRequest,
+    form: URLSearchParams
+  ): Promise<null> {
+    const pending = this.requirePending(
+      request,
+      response,
+      language,
+      next,
+      ['signIn'],
+      'changePassword'
+    )
+    if (!pending) return null
+    const problem = newPasswordProblem(form, pending.username)
+    if (problem) {
+      this.showStep(response, language, pending, 400, problem)
+      return null
+    }
+    await this.store.setPassword(pending.username, form.get('password') ?? '')
+    this.options.sessions.endSessionsOf(pending.username)
+    const user = this.store.get(pending.username)
+    if (user?.totpSecret === null) {
+      pending.step = 'enroll'
+      pending.secret = generateTotpSecret()
+    } else {
+      pending.step = 'code'
+    }
+    this.refresh(pending)
+    redirect(response, loginAction(pending.next))
+    return null
+  }
+
+  private async enroll(
+    { request, response, language, next }: AuthRequest,
+    form: URLSearchParams
+  ): Promise<null> {
+    const pending = this.requirePending(
+      request,
+      response,
+      language,
+      next,
+      ['signIn', 'setup'],
+      'enroll'
+    )
+    if (!pending?.secret) return null
+    if (!this.takeAttempt(request)) {
+      this.showStep(response, language, pending, 429, 'locked')
+      return null
+    }
+    const step = verifyTotp(pending.secret, form.get('code') ?? '', this.now())
+    if (step === null) return this.wrongCode(request, response, language, pending)
+    const codes = generateRecoveryCodes()
+    if (pending.purpose === 'setup') {
+      pending.usedStep = step
+    } else {
+      await this.store.setAuthenticator(pending.username, pending.secret, step, codes)
+      this.options.sessions.endSessionsOf(pending.username)
+      delete pending.secret
+    }
+    pending.recoveryCodes = codes
+    pending.step = 'recoveryCodes'
+    pending.wrongCodes = 0
+    this.refresh(pending)
+    redirect(response, loginAction(pending.next))
+    return null
+  }
+
+  private async recoverySaved({
+    request,
+    response,
+    language,
+    next
+  }: AuthRequest): Promise<SignInResult | null> {
+    const pending = this.requirePending(
+      request,
+      response,
+      language,
+      next,
+      ['signIn', 'setup'],
+      'recoveryCodes'
+    )
+    if (!pending) return null
+    if (pending.purpose === 'setup') {
+      const { secret, passwordHash, usedStep, recoveryCodes } = pending
+      if (
+        !this.setupPending() ||
+        !secret ||
+        !passwordHash ||
+        usedStep === undefined ||
+        !recoveryCodes
+      ) {
+        this.drop(request, response)
+        this.sendSignIn(response, language, pending.next, 400, 'pendingExpired')
+        return null
+      }
+      await this.store.completeSetup(pending.username, {
+        passwordHash,
+        secret,
+        usedStep,
+        recoveryCodes
+      })
+      this.setupCode.stop()
+      this.options.log(`[auth] first administrator "${pending.username}" is set up`)
+    }
+    return this.finish(request, response, language, pending)
+  }
+
+  private async finish(
+    request: IncomingMessage,
+    response: ServerResponse,
+    language: LanguageCode,
+    pending: Pending
+  ): Promise<SignInResult | null> {
+    this.drop(request, response)
+    const user = this.store.get(pending.username)
+    if (!user) {
+      this.sendSignIn(response, language, pending.next, 400, 'pendingExpired')
+      return null
+    }
+    // Disabled by an admin meanwhile.
+    if (user.disabled) {
+      this.sendSignIn(response, language, pending.next, 403, 'disabled')
+      return null
+    }
+    await this.store.recordSuccess(user.username)
+    const identity: AuthIdentity = { sub: user.username, name: user.name }
+    if (user.email !== undefined) identity.email = user.email
+    return { identity, next: pending.next }
+  }
+
+  /** A wrong code: the third one ends the pending state. Also counts towards the lockout. */
+  private async wrongCode(
+    request: IncomingMessage,
+    response: ServerResponse,
+    language: LanguageCode,
+    pending: Pending
+  ): Promise<null> {
+    pending.wrongCodes++
+    // Enrollment codes are checked against the pending secret: count them for the account.
+    const locked =
+      pending.step === 'enroll' && pending.purpose !== 'setup'
+        ? await this.store.recordFailure(pending.username)
+        : this.store.isLocked(pending.username)
+    if (locked || pending.wrongCodes >= PENDING_MAX_WRONG_CODES) {
+      this.drop(request, response)
+      const error = locked ? 'locked' : 'wrongCode'
+      const status = locked ? 429 : 401
+      if (pending.purpose === 'setup')
+        this.sendSetup(response, language, pending.next, status, error)
+      else this.sendSignIn(response, language, pending.next, status, error)
+      return null
+    }
+    this.showStep(response, language, pending, 401, 'wrongCode')
+    return null
+  }
+
+  // ---- account page (`/auth/account`)
+
+  /** `GET` / `POST /auth/account` (the server checked the origin of a POST). */
+  async handleAccount(
+    request: IncomingMessage,
+    response: ServerResponse,
+    language: LanguageCode
+  ): Promise<void> {
+    const session = this.options.sessions.touch(cookieOf(request, SESSION_COOKIE))
+    if (!session) return redirect(response, SERVER_HTTP.login)
+    const sub = session.user.sub
+    const user = this.store.get(sub)
+    if (!user || user.passwordHash === null) {
+      return sendAuthPage(response, 404, {
+        language,
+        titleKey: 'local.account.unavailableTitle',
+        messageKey: 'local.account.unavailable',
+        isError: true,
+        action: { href: '/', labelKey: 'local.account.back' }
+      })
+    }
+    const pending = this.pendingOf(request, ['account'])
+    const mine = pending?.sessionId === session.id ? pending : undefined
+
+    const page = (status: number, extra: Partial<Parameters<typeof renderAccountPage>[0]>): void =>
+      sendHtml(
+        response,
+        status,
+        renderAccountPage({
+          language,
+          username: sub,
+          name: user.name,
+          remainingRecoveryCodes: this.store.get(sub)?.recoveryCodes.length ?? 0,
+          ...extra
+        })
+      )
+
+    if (request.method !== 'POST') {
+      if (mine) return this.showStep(response, language, mine, 200)
+      const done = new URL(request.url ?? '/', 'http://localhost').searchParams.get('done')
+      const notice = (['passwordChanged', 'authenticatorChanged', 'recoveryChanged'] as const).find(
+        (candidate) => candidate === done
+      )
+      return page(200, notice ? { notice } : {})
+    }
+
+    const form = await this.readForm(request)
+    if (form === null) return page(413, { error: { form: 'password', code: 'tooLarge' } })
+    const step = form.get(STEP_FIELD)
+
+    if (step === 'cancel' || step === 'recoverySaved') {
+      this.drop(request, response)
+      const notice = step === 'recoverySaved' ? mine?.notice : undefined
+      return redirect(
+        response,
+        notice ? `${SERVER_HTTP.account}?done=${notice}` : SERVER_HTTP.account
+      )
+    }
+
+    if (step === 'enroll') {
+      if (!mine || mine.step !== 'enroll' || !mine.secret) {
+        this.drop(request, response)
+        return page(400, { error: { form: 'authenticator', code: 'pendingExpired' } })
+      }
+      if (!this.takeAttempt(request)) return this.showStep(response, language, mine, 429, 'locked')
+      const used = verifyTotp(mine.secret, form.get('code') ?? '', this.now())
+      if (used === null) {
+        mine.wrongCodes++
+        const locked = await this.store.recordFailure(sub)
+        if (locked || mine.wrongCodes >= PENDING_MAX_WRONG_CODES) {
+          this.drop(request, response)
+          return page(locked ? 429 : 401, {
+            error: { form: 'authenticator', code: locked ? 'locked' : 'wrongCode' }
+          })
+        }
+        return this.showStep(response, language, mine, 401, 'wrongCode')
+      }
+      const codes = generateRecoveryCodes()
+      await this.store.setAuthenticator(sub, mine.secret, used, codes)
+      this.options.sessions.endSessionsOf(sub, session.id)
+      this.options.log(`[auth] ${sub} set up a new authenticator`)
+      delete mine.secret
+      mine.step = 'recoveryCodes'
+      mine.recoveryCodes = codes
+      mine.notice = 'authenticatorChanged'
+      this.refresh(mine)
+      return redirect(response, SERVER_HTTP.account)
+    }
+
+    const formName =
+      step === 'changePassword'
+        ? 'password'
+        : step === 'newAuthenticator'
+          ? 'authenticator'
+          : step === 'newRecoveryCodes'
+            ? 'recovery'
+            : null
+    if (formName === null) return page(400, { error: { form: 'password', code: 'pendingExpired' } })
+    if (!this.takeAttempt(request)) return page(429, { error: { form: formName, code: 'locked' } })
+
+    // Every change asks for the current password; the authenticator ones also for a code.
+    const current = await this.store.checkPassword(
+      sub,
+      (form.get('current') ?? '').slice(0, MAX_PASSWORD_LENGTH)
+    )
+    if (!current.ok) {
+      const code = current.reason === 'locked' ? 'locked' : 'wrongPassword'
+      return page(code === 'locked' ? 429 : 401, { error: { form: formName, code } })
+    }
+
+    if (formName === 'password') {
+      const problem = newPasswordProblem(form, sub)
+      if (problem) return page(400, { error: { form: formName, code: problem } })
+      await this.store.setPassword(sub, form.get('password') ?? '')
+      await this.store.recordSuccess(sub)
+      this.options.sessions.endSessionsOf(sub, session.id)
+      this.options.log(`[auth] ${sub} changed their password`)
+      return redirect(response, `${SERVER_HTTP.account}?done=passwordChanged`)
+    }
+
+    const codeCheck = await this.store.checkCode(sub, form.get('code') ?? '')
+    if (codeCheck !== 'ok') {
+      const code = codeCheck === 'locked' ? 'locked' : 'wrongCode'
+      return page(code === 'locked' ? 429 : 401, { error: { form: formName, code } })
+    }
+    await this.store.recordSuccess(sub)
+    this.drop(request, response)
+    const pendingChange = this.create(response, {
+      purpose: 'account',
+      username: sub,
+      step: formName === 'authenticator' ? 'enroll' : 'recoveryCodes',
+      next: '/'
+    })
+    pendingChange.sessionId = session.id
+    if (formName === 'authenticator') {
+      pendingChange.secret = generateTotpSecret()
+    } else {
+      const codes = generateRecoveryCodes()
+      await this.store.setRecoveryCodes(sub, codes)
+      this.options.log(`[auth] ${sub} generated new recovery codes`)
+      pendingChange.recoveryCodes = codes
+      pendingChange.notice = 'recoveryChanged'
+    }
+    return redirect(response, SERVER_HTTP.account)
+  }
+
+  // ---- pages
+
+  private showStep(
+    response: ServerResponse,
+    language: LanguageCode,
+    pending: Pending,
+    status: number,
+    error?: LocalPageError
+  ): void {
+    const action = pending.purpose === 'account' ? SERVER_HTTP.account : loginAction(pending.next)
+    const withError = error ? { error } : {}
+    switch (pending.step) {
+      case 'code':
+        return sendHtml(
+          response,
+          status,
+          renderCodePage({ language, next: pending.next, username: pending.username, ...withError })
+        )
+      case 'changePassword':
+        return sendHtml(
+          response,
+          status,
+          renderChangePasswordPage({ language, next: pending.next, ...withError })
+        )
+      case 'enroll': {
+        const secret = pending.secret ?? generateTotpSecret()
+        pending.secret = secret
+        return sendHtml(
+          response,
+          status,
+          renderEnrollPage({
+            language,
+            action,
+            secret,
+            uri: otpauthUri(secret, pending.username),
+            ...withError
+          })
+        )
+      }
+      case 'recoveryCodes':
+        return sendHtml(
+          response,
+          status,
+          renderRecoveryCodesPage({ language, action, codes: pending.recoveryCodes ?? [] })
+        )
+    }
+  }
+
+  private sendSignIn(
+    response: ServerResponse,
+    language: LanguageCode,
+    next: string,
+    status: number,
+    error?: LocalPageError,
+    username?: string
+  ): void {
+    sendHtml(
+      response,
+      status,
+      renderSignInPage({
+        language,
+        next,
+        setupPending: this.setupPending(),
+        ...(error ? { error } : {}),
+        ...(username ? { username } : {})
+      })
+    )
+  }
+
+  private sendSetup(
+    response: ServerResponse,
+    language: LanguageCode,
+    next: string,
+    status: number,
+    error?: LocalPageError
+  ): void {
+    sendHtml(
+      response,
+      status,
+      renderSetupPage({
+        language,
+        next,
+        admin: this.options.admin,
+        otherAccounts: this.store.hasOtherAccounts(this.options.admin),
+        ...(error ? { error } : {})
+      })
+    )
+  }
+
+  // ---- pending state
+
+  private create(
+    response: ServerResponse,
+    fields: Pick<Pending, 'purpose' | 'username' | 'step' | 'next'>
+  ): Pending {
+    this.sweep()
+    const id = randomBytes(32).toString('base64url')
+    const pending: Pending = {
+      id,
+      ...fields,
+      expiresAt: this.now() + PENDING_TTL_MS,
+      wrongCodes: 0
+    }
+    this.pending.set(id, pending)
+    appendCookie(response, this.pendingCookie(id, Math.floor(PENDING_TTL_MS / 1000)))
+    return pending
+  }
+
+  /** Another 5 minutes after a step succeeded. */
+  private refresh(pending: Pending): void {
+    pending.expiresAt = this.now() + PENDING_TTL_MS
+  }
+
+  private pendingOf(
+    request: IncomingMessage,
+    purposes: readonly Pending['purpose'][]
+  ): Pending | undefined {
+    const id = cookieOf(request, PENDING_COOKIE)
+    if (id === undefined || !PENDING_ID_PATTERN.test(id)) return undefined
+    const pending = this.pending.get(id)
+    if (!pending) return undefined
+    if (pending.expiresAt <= this.now()) {
+      this.pending.delete(id)
+      return undefined
+    }
+    return purposes.includes(pending.purpose) ? pending : undefined
+  }
+
+  private requirePending(
+    request: IncomingMessage,
+    response: ServerResponse,
+    language: LanguageCode,
+    next: string,
+    purposes: readonly Pending['purpose'][],
+    step: PendingStep
+  ): Pending | null {
+    const pending = this.pendingOf(request, purposes)
+    if (pending?.step === step) return pending
+    this.drop(request, response)
+    this.sendSignIn(response, language, next, 400, 'pendingExpired')
+    return null
+  }
+
+  /** Ends the request's pending state and clears its cookie. */
+  private drop(request: IncomingMessage, response: ServerResponse): void {
+    const id = cookieOf(request, PENDING_COOKIE)
+    if (id === undefined) return
+    this.pending.delete(id)
+    appendCookie(response, this.pendingCookie('', 0))
+  }
+
+  private sweep(): void {
+    const now = this.now()
+    for (const [id, pending] of this.pending) {
+      if (pending.expiresAt <= now) this.pending.delete(id)
+    }
+    // Bounded: the oldest go first.
+    while (this.pending.size >= MAX_PENDING) {
+      const oldest = this.pending.keys().next().value
+      if (oldest === undefined) break
+      this.pending.delete(oldest)
+    }
+  }
+
+  private pendingCookie(value: string, maxAgeSeconds: number): string {
+    const parts = [
+      `${PENDING_COOKIE}=${value}`,
+      'Path=/auth/',
+      'HttpOnly',
+      'SameSite=Lax',
+      `Max-Age=${maxAgeSeconds}`
+    ]
+    if (this.options.cookieSecure) parts.push('Secure')
+    return parts.join('; ')
+  }
+
+  // ---- helpers
+
+  private takeAttempt(request: IncomingMessage): boolean {
+    return this.attempts.take(clientAddress(request, this.options.trustProxy), this.now())
+  }
+
+  private async readForm(request: IncomingMessage): Promise<URLSearchParams | null> {
+    try {
+      return new URLSearchParams(await readBody(request, MAX_FORM_BYTES))
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) return null
+      throw error
+    }
+  }
+}
+
+/** Checks the new password and its confirmation. */
+function newPasswordProblem(form: URLSearchParams, username: string): LocalPageError | null {
+  const password = form.get('password') ?? ''
+  const problem = passwordProblem(password, username)
+  if (problem) return problem
+  return password === (form.get('confirm') ?? '') ? null : 'mismatch'
+}
+
+/** Adds a `Set-Cookie` header, keeping those already set. */
+export function appendCookie(response: ServerResponse, cookie: string): void {
+  const existing = response.getHeader('Set-Cookie')
+  const list = Array.isArray(existing) ? existing : typeof existing === 'string' ? [existing] : []
+  response.setHeader('Set-Cookie', [...list, cookie])
+}
+
+function redirect(response: ServerResponse, location: string): void {
+  setSecurityHeaders(response, PAGE_CSP)
+  response.statusCode = 303
+  response.setHeader('Location', location)
+  response.setHeader('Cache-Control', 'no-store')
+  response.end()
+}

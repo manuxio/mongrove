@@ -62,7 +62,9 @@ import {
   type CurrentUser,
   type DeleteGroupRequest,
   type LinkProviderNameRequest,
+  type LocalAccountState,
   type RemoveUserRequest,
+  type ServerAuthMode,
   type SaveGroupRequest,
   type SetAssignmentRequest,
   type SetGroupMembersRequest,
@@ -133,6 +135,14 @@ export interface ServerIpcDeps {
   cancelConnectionOperations: (connectionId: string) => Promise<void>
   /** A removed user loses every MCP grant and personal token. */
   revokeUserCredentials: (sub: string) => Promise<void>
+  /** `MONGROVE_AUTH`, told to the renderer by `app:getInfo`. */
+  authMode?: ServerAuthMode
+  /** Local accounts (`MONGROVE_AUTH=local` only, features/local-auth.md). */
+  localAccounts?: {
+    stateOf(sub: string): LocalAccountState | undefined
+    /** Deletes the account (if any) and ends the user's sessions. */
+    remove(sub: string): Promise<void>
+  }
 }
 
 /** The connections a user may see, with their access and without credentials. */
@@ -382,6 +392,7 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       user: event.user
         ? { ...event.user.user, canUseShell: access.canUseShell(event.user.user.sub) }
         : null,
+      ...(deps.authMode ? { authMode: deps.authMode } : {}),
       version: deps.version,
       platform: 'web',
       systemLocale: event.user ? (hub.get(event.user.socketId)?.locale ?? 'en') : 'en'
@@ -631,7 +642,18 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
   )
 
   // admin
-  registrar.handle(IPC.admin.listUsers, () => access.listUsers(), noRequest)
+  registrar.handle(
+    IPC.admin.listUsers,
+    () => {
+      const local = deps.localAccounts
+      if (!local) return access.listUsers()
+      return access.listUsers().map((user) => {
+        const state = local.stateOf(user.sub)
+        return state ? { ...user, local: state } : user
+      })
+    },
+    noRequest
+  )
   registrar.handle(
     IPC.admin.addUser,
     ({ sub, name, email }) => access.addUser(sub, name, email),
@@ -642,6 +664,7 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     async ({ sub }) => {
       await access.removeUser(sub)
       await deps.revokeUserCredentials(sub)
+      await deps.localAccounts?.remove(sub)
     },
     validateRemoveUserRequest
   )

@@ -58,6 +58,8 @@ export const SERVER_HTTP = {
   callback: '/auth/callback',
   /** "You signed out" page, and the OpenID Connect post-logout redirect URI. */
   signedOut: '/auth/signed-out',
+  /** Local accounts (`MONGROVE_AUTH=local`): password, authenticator, recovery codes. */
+  account: '/auth/account',
   healthz: '/healthz',
   readyz: '/readyz',
   /**

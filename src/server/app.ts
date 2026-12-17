@@ -16,6 +16,8 @@ import { ShellService } from '../main/services/shell/shell-service'
 import type { WorkerLauncher } from '../main/services/shell/worker-protocol'
 import { AccessStore } from './access/access-store'
 import { SessionStore, type SessionStoreOptions } from './auth/session-store'
+import { LocalUserStore, type LocalUserStoreOptions } from './auth/local/local-user-store'
+import { registerLocalAuthIpc } from './auth/local/register-local-ipc'
 import type { ServerConfig } from './config'
 import { SharedConnections } from './connections/shared-connections'
 import type { ChannelPolicyTable } from './policy/channel-policy'
@@ -61,6 +63,10 @@ export interface ServerAppOptions {
   shellLauncher?: WorkerLauncher
   /** Largest GridFS upload in bytes (`MONGROVE_GRIDFS_MAX_UPLOAD_MB`, default 1024 MiB). */
   gridFsMaxUploadBytes?: number
+  /** Options of the local account store (tests: clock, lower scrypt cost). */
+  localUsers?: LocalUserStoreOptions
+  /** Where start-up warnings go (default `console.warn`). */
+  log?: (message: string) => void
 }
 
 /** Every server-mode service, wired together (no HTTP yet: see `http/server.ts`). */
@@ -92,6 +98,8 @@ export interface ServerApp {
   gridFsLinks: GridFsLinks
   /** Largest GridFS upload, in bytes. */
   gridFsMaxUploadBytes: number
+  /** Local accounts (`MONGROVE_AUTH=local`); null with the other sign-in modes. */
+  localUsers: LocalUserStore | null
   /** The `/mcp` endpoint (Streamable HTTP). */
   handleMcp(request: IncomingMessage, response: ServerResponse): Promise<void>
   /**
@@ -120,7 +128,13 @@ export async function createServerApp(
   const mcpSwitch = new McpSwitch(config.dataDir, config.mcp)
   const credentials = new McpCredentialStore(config.dataDir, options.credentials)
   const mcpAudit = new McpAuditLog(config.dataDir)
+  const log = options.log ?? ((message: string) => console.warn(message))
+  const localUsers =
+    config.auth === 'local'
+      ? new LocalUserStore(config.dataDir, encryptor, options.localUsers)
+      : null
   await Promise.all([
+    localUsers?.load(),
     store.load(),
     secrets.load(),
     access.load(),
@@ -128,6 +142,16 @@ export async function createServerApp(
     credentials.load(),
     mcpAudit.load()
   ])
+  // MONGROVE_LOCAL_ADMIN_RESET (features/local-auth.md): the first administrator sets up
+  // their account again; nothing else changes.
+  if (localUsers && config.local?.reset) {
+    await localUsers.resetAdministrator(config.local.admin)
+    log(
+      `[auth] WARNING: MONGROVE_LOCAL_ADMIN_RESET=true: the first administrator ` +
+        `"${config.local.admin}" was reset and must set up their account again. Set it back ` +
+        'to false once they have signed in: every start resets them again.'
+    )
+  }
   const manager = new ConnectionManager({
     store,
     secrets,
@@ -249,7 +273,26 @@ export async function createServerApp(
     queriesFor,
     cancelUserOperations: (sub, connectionId) => cancelWhere((s) => s === sub, connectionId),
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
-    revokeUserCredentials: (sub) => credentials.revokeAllFor(sub)
+    revokeUserCredentials: (sub) => credentials.revokeAllFor(sub),
+    authMode: config.auth,
+    ...(localUsers
+      ? {
+          localAccounts: {
+            stateOf: (sub: string) => localUsers.stateOf(sub, sub === config.local?.admin),
+            async remove(sub: string) {
+              await localUsers.remove(sub)
+              sessions.endSessionsOf(sub)
+            }
+          }
+        }
+      : {})
+  })
+  registerLocalAuthIpc(registrar, {
+    local: localUsers,
+    configuredAdmin: config.local?.admin ?? null,
+    access,
+    sessions,
+    log
   })
   // GridFS (features/gridfs.md): links bound to the session that created them.
   const gridFsLinks = new GridFsLinks()
@@ -415,6 +458,7 @@ export async function createServerApp(
     transfers,
     gridFsLinks,
     gridFsMaxUploadBytes,
+    localUsers,
     handleMcp,
     onSocketClosed: (socketId) => {
       mcpConfirmations.socketClosed(socketId)
