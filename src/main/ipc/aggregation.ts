@@ -17,7 +17,12 @@ import type { AggregationService } from '../services/aggregation/aggregation-ser
 import { invalidRequest } from './errors'
 import { requireName, validateCollectionRef } from './explorer'
 import { plainObjectRequest, type IpcRegistrar } from './handler'
-import { MAX_OPERATION_ID_LENGTH, MAX_PAGE_SIZE, MAX_QUERY_TEXT_LENGTH } from './query'
+import {
+  MAX_OPERATION_ID_LENGTH,
+  MAX_PAGE_SIZE,
+  MAX_QUERY_TEXT_LENGTH,
+  validateExplainVerbosity
+} from './query'
 
 const MAX_OPERATOR_LENGTH = 64
 /** Upper bound of the typed collection name (as for names in the explorer requests). */
@@ -124,8 +129,11 @@ export function validateStagePreviewRequest(raw: unknown): StagePreviewRequest {
 export const validateAggregateCountRequest = (raw: unknown): AggregateCountRequest =>
   validateBase(raw)
 
-export const validateAggregateExplainRequest = (raw: unknown): AggregateExplainRequest =>
-  validateBase(raw)
+export function validateAggregateExplainRequest(raw: unknown): AggregateExplainRequest {
+  const request = plainObjectRequest(raw)
+  const verbosity = validateExplainVerbosity(request)
+  return { ...validateBase(request), ...(verbosity ? { verbosity } : {}) }
+}
 
 export function validateAggregateWriteRequest(raw: unknown): AggregateWriteRequest {
   const request = plainObjectRequest(raw)

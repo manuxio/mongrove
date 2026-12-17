@@ -17,9 +17,11 @@ import {
   type PipelineStageText
 } from '@shared/types/aggregation'
 import type { SavedPipelineStage } from '@shared/types/library'
+import type { ExplainPlan } from '@shared/types/explain'
 import type { ExplainSummary } from '@shared/types/query'
 import { indexMap, remapTree } from '../auto-refresh/keep-view'
 import { parseAutoRefreshSetting, type AutoRefreshSetting } from '../auto-refresh/setting'
+import { DEFAULT_EXPLAIN_DISPLAY, type ExplainDisplay } from '../explain/display'
 import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZES,
@@ -93,9 +95,17 @@ export interface CountState extends OperationBase {
   value: number | null
 }
 
+export interface ExplainResult {
+  summary: ExplainSummary
+  /** Visual plan (features/visual-explain.md). */
+  plan: ExplainPlan
+  /** Decoded raw explain output. */
+  raw: unknown
+}
+
 export interface ExplainState extends OperationBase {
   stages: PipelineStageText[] | null
-  result: { summary: ExplainSummary; raw: unknown } | null
+  result: ExplainResult | null
 }
 
 export interface PreviewState extends OperationBase {
@@ -124,6 +134,8 @@ export interface AggregationTabState {
   run: RunState
   count: CountState
   explain: ExplainState
+  /** Plan / raw view and verbosity of the Explain view (not saved in snapshots). */
+  explainDisplay: ExplainDisplay
   preview: PreviewState
   tree: TreeUiState
   /** Auto-refresh interval (features/auto-refresh.md); whether it runs is not kept here. */
@@ -157,6 +169,7 @@ export function createAggregationTabState(
     run: { ...IDLE, request: null, result: null, written: null },
     count: { ...IDLE, stages: null, value: null },
     explain: { ...IDLE, stages: null, result: null },
+    explainDisplay: DEFAULT_EXPLAIN_DISPLAY,
     preview: { ...IDLE, key: null, documents: null, durationMs: null },
     tree: { expanded: new Set(), selectedId: null },
     autoRefresh: null
@@ -420,7 +433,7 @@ export function startExplain(
 export function completeExplain(
   state: AggregationTabState,
   operationId: string,
-  result: { summary: ExplainSummary; raw: unknown }
+  result: ExplainResult
 ): AggregationTabState {
   if (state.explain.operationId !== operationId || state.explain.status !== 'running') return state
   return { ...state, explain: { ...state.explain, status: 'done', result } }
