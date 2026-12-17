@@ -23,6 +23,7 @@ import { openShell } from '../shell/open'
 import { confirmBlocker, type ConfirmBlocker } from './bulk-model'
 import type { BulkScope } from './bulk-store'
 import { ChangesSection } from './ChangesSection'
+import { CodePanel } from './CodePanel'
 import {
   batchSizeOf,
   computedPaths,
@@ -187,10 +188,14 @@ function EditorBody({
   })
   const matched = done?.response.matchedCount ?? (count.status === 'done' ? count.count : 0)
 
-  const shellCode =
-    kind === 'update' && change?.ok
-      ? bulkShellCode('update', target.collection, state.filter, change.text)
-      : null
+  // The query that will run (filter + update, or filter for a delete), shown live.
+  const shellCode = !filterValidation.ok
+    ? null
+    : kind === 'delete'
+      ? bulkShellCode('delete', target.collection, state.filter)
+      : change?.ok
+        ? bulkShellCode('update', target.collection, state.filter, change.text)
+        : null
   const openInShell = useCallback(
     (code: string) => {
       openShell({ connectionId: target.connectionId, database: target.database }, code)
@@ -313,8 +318,6 @@ function EditorBody({
                 dispatch={dispatch}
                 change={change}
                 target={target}
-                shellCode={shellCode}
-                onOpenInShell={openInShell}
                 touched={touched}
                 onTouch={(rowId) =>
                   setTouched((current) =>
@@ -323,6 +326,11 @@ function EditorBody({
                 }
               />
             )}
+            <CodePanel
+              code={shellCode}
+              kind={kind === 'update' && change?.ok ? change.kind : null}
+              onOpenInShell={openInShell}
+            />
             <RunSection
               step={kind === 'update' ? 3 : 2}
               state={state}

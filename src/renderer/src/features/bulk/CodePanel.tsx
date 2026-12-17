@@ -10,8 +10,8 @@ import { CopyIcon } from '../results/icons'
 import { ShellIcon } from '../shell/icons'
 
 /**
- * The whole change as mongosh code, live (features/bulk-changes.md, "Code panel"): collapsed
- * by default; Copy and Open in SmartShell.
+ * The query that will run (filter + update, or filter for a delete) as mongosh code, live
+ * (features/bulk-changes.md, "Query panel"): open by default; Copy and Open in SmartShell.
  */
 export function CodePanel({
   code,
@@ -25,7 +25,7 @@ export function CodePanel({
 }): React.JSX.Element {
   const { t } = useTranslation('bulk')
   const shell = useCanUseShell()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(true)
   const [copied, setCopied] = useState(false)
   return (
     <div className="flex flex-col gap-2 rounded-panel border border-border bg-surface-muted/50">

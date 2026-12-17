@@ -243,12 +243,12 @@
     "hint": "Aggregation expression in shell syntax. Type \"$ to insert a field."
   },
   "code": {
-    "title": "Code",
-    "label": "Shell code of the change",
+    "title": "Query",
+    "label": "Query that will run (filter and change)",
     "copy": "Copy",
     "copied": "Copied",
     "openShell": "Open in SmartShell",
-    "invalid": "Fix the changes to see the code."
+    "invalid": "Fix the filter and the changes to see the query."
   },
   "codeMode": {
     "label": "Update",

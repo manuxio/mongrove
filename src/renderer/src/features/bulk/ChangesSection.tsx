@@ -9,7 +9,6 @@ import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { randomId } from '@renderer/lib/random-id'
 import { useParseErrorText } from '../query/ShellField'
 import { ChangeRowCard } from './ChangeRowCard'
-import { CodePanel } from './CodePanel'
 import type { ChangeResult, EditorAction, EditorState } from './editor-reducer'
 import { codeHeight } from './ExpressionEditor'
 import { PlusIcon } from './icons'
@@ -22,9 +21,6 @@ interface ChangesSectionProps {
   dispatch: Dispatch<EditorAction>
   change: ChangeResult
   target: CollectionRef
-  /** Full mongosh code of the change, or null while it is not valid. */
-  shellCode: string | null
-  onOpenInShell: (code: string) => void
   /** Rows the user has touched (their problems are shown) — or all after a run attempt. */
   touched: ReadonlySet<string>
   onTouch: (rowId: string) => void
@@ -37,8 +33,6 @@ export function ChangesSection({
   dispatch,
   change,
   target,
-  shellCode,
-  onOpenInShell,
   touched,
   onTouch
 }: ChangesSectionProps): React.JSX.Element {
@@ -148,7 +142,6 @@ export function ChangesSection({
           <FieldHint id={`${codeId}-hint`}>{t('codeMode.hint')}</FieldHint>
         </div>
       )}
-      <CodePanel code={shellCode} kind={kind} onOpenInShell={onOpenInShell} />
     </Section>
   )
 }
