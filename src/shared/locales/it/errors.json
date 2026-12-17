@@ -81,7 +81,13 @@
     "sessionExpired": "La sessione è scaduta. Accedi di nuovo per continuare."
   },
   "admin": {
-    "providerNameTaken": "Questo nome del provider appartiene già a un altro gruppo. Rimuovilo prima da lì."
+    "providerNameTaken": "Questo nome del provider appartiene già a un altro gruppo. Rimuovilo prima da lì.",
+    "localModeOnly": "Gli account locali sono disponibili solo con l'accesso locale.",
+    "invalidUsername": "Usa solo lettere minuscole, cifre, \".\", \"_\" e \"-\" (al massimo 64 caratteri).",
+    "localAccountExists": "Esiste già un account con questo nome utente.",
+    "localAccountUnknown": "Questo utente non ha un account locale.",
+    "localAdminProtected": "L'amministratore configurato nel deployment non può essere modificato qui.",
+    "localSelf": "Modifica il tuo account da Sicurezza dell'account nel menu utente."
   },
   "server": {
     "disconnected": "La connessione al server si è interrotta. Riprova.",

@@ -47,6 +47,8 @@ See `features/server-mode.md`.
 - [x] Real OIDC provider (authorization code + PKCE), with the group-claim settings
   (`MONGROVE_OIDC_GROUPS_*`: claim location, formats, normalisation) of
   `features/server-mode.md`, "Groups from an OpenID Connect provider"
+- [x] Local sign-in (`MONGROVE_AUTH=local`): accounts with password and TOTP, first
+  administrator setup code, admin-managed users (see `features/local-auth.md`)
 
 ## Phase 2 — Editing and productivity
 - [x] Read-only / edit mode (lock)

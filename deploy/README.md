@@ -3,8 +3,10 @@
 Mongrove can run as a web application: a Node server serves the interface to the browser
 and makes every MongoDB connection itself. See `features/server-mode.md` for the design.
 
-> **Sign-in:** use an OpenID Connect provider in production (`MONGROVE_AUTH=oidc`, see
-> [Sign-in with OpenID Connect](#sign-in-with-openid-connect)). The simulated sign-in
+> **Sign-in:** use an OpenID Connect provider (`MONGROVE_AUTH=oidc`, see
+> [Sign-in with OpenID Connect](#sign-in-with-openid-connect)) or local accounts with
+> password and authenticator codes (`MONGROVE_AUTH=local`, see
+> [Sign-in with local accounts](#sign-in-with-local-accounts)) in production. The simulated sign-in
 > (`MONGROVE_AUTH=mock`, used by the examples below) lets anyone who can reach the server
 > sign in as any user: development and demos only, on a trusted network.
 
@@ -13,7 +15,7 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | Variable | Meaning |
 |---|---|
 | `MONGROVE_SECRET_KEY` | **Required.** 32 random bytes, base64 (`openssl rand -base64 32`). Encrypts connection passwords and uploaded files. Keep a backup: without it they cannot be read. |
-| `MONGROVE_AUTH` | **Required.** `oidc` (an OpenID Connect provider, see below) or `mock` (simulated sign-in). |
+| `MONGROVE_AUTH` | **Required.** `oidc` (an OpenID Connect provider, see below), `local` (local accounts with password and TOTP, see below) or `mock` (simulated sign-in). |
 | `MONGROVE_PUBLIC_URL` | The URL users open, e.g. `https://mongrove.example.com` (default `http://localhost:<port>`). Used for Origin checks. |
 | `MONGROVE_EXTRA_ORIGINS` | Other URLs where the same server is reached (comma-separated, no path), e.g. a second host name on the ingress: `https://mongrove.example.org`. They pass the Origin checks and the CSP; sign-in, OAuth issuer and MCP URLs still use `MONGROVE_PUBLIC_URL`. With `MONGROVE_COOKIE_SECURE=true`, every alias must be https. |
 | `MONGROVE_PORT` | HTTP port (default `8080`). |
@@ -92,6 +94,56 @@ Notes:
   again may sign the user back in at once, as the provider still knows them.
 - **MCP.** The MCP OAuth flow (see below) sends users through the same OpenID Connect
   sign-in before the consent page.
+
+## Sign-in with local accounts
+
+With `MONGROVE_AUTH=local`, Mongrove keeps its own accounts: each user signs in with a
+username, a password and a 6-digit code from an authenticator app (TOTP, any app such as
+Google Authenticator, Microsoft Authenticator, 1Password, Aegis…), or one of their ten
+one-time recovery codes. No identity provider is needed. See `features/local-auth.md`.
+
+| Variable | Meaning |
+|---|---|
+| `MONGROVE_LOCAL_ADMIN` | **Required with `local`.** Username of the first administrator, e.g. `admin` (lowercase letters, digits, `.`, `_`, `-`). Always a global admin; cannot be changed, disabled or removed from the interface. |
+| `MONGROVE_LOCAL_ADMIN_RESET` | `true` resets the first administrator at start: their password, authenticator and recovery codes are deleted and the setup opens again. Other users are not affected. While `true`, **every** start resets again: set it back to `false` once the administrator has signed in. Default `false`. |
+
+`MONGROVE_ADMINS` and `MONGROVE_ADMIN_GROUPS` keep working (usernames are the `sub`).
+`MONGROVE_MOCK_USERS` and `MONGROVE_OIDC_*` are ignored.
+
+1. **First start.** The server logs, at start and every 10 minutes until the setup is done:
+
+   ```text
+   [auth] first administrator "admin" is not set up: open https://mongrove.example.com/auth/login and use the setup code ABCD-EFGH-JKLM
+   ```
+
+   The code is new at every start and kept only in memory: only someone who can read the
+   server log (`kubectl logs`, `docker logs`) can claim the administrator account. Five
+   wrong codes replace it with a new one (logged again).
+2. Open `/auth/login`: enter the setup code and choose the administrator's password (at
+   least 12 characters), scan the QR code with an authenticator app, enter its code, and
+   save the ten recovery codes. Nothing is saved before the last step.
+3. **Other users.** In **Administration › Access › Add user**, enter the username (and
+   optionally name and email): Mongrove shows a temporary password once, valid for 7 days.
+   Hand it over; at the first sign-in the user chooses their own password and sets up an
+   authenticator. In the users table, the row menu offers **Reset password**, **Reset
+   authenticator** and **Disable / Enable**; each ends the user's open sessions.
+4. **Own account.** The user menu has **Account security** (`/auth/account`): change the
+   password, move to a new authenticator, generate new recovery codes.
+
+Notes:
+
+- **Data.** Accounts are stored in `<data dir>/local-users.json` (mode 0600): scrypt
+  password hashes, SHA-256 hashes of recovery codes, and the authenticator secrets
+  encrypted with `MONGROVE_SECRET_KEY`. Back up the data folder and the key together.
+- **Lost administrator access.** Set `MONGROVE_LOCAL_ADMIN_RESET=true`, restart, set up
+  the administrator again with the new setup code from the log, then set it back to
+  `false` and restart.
+- **Brute force.** Five failed attempts (password or code) lock an account for 15 minutes,
+  doubling up to 24 hours on repeated locks; at most 30 attempts per client address in 10
+  minutes. Behind an ingress set `MONGROVE_TRUST_PROXY=true`, so the client address comes
+  from `X-Forwarded-For` (the hop added by the proxy).
+- **MCP.** The MCP OAuth flow sends users through the same local sign-in before the
+  consent page.
 
 ## Run from the sources
 

@@ -134,6 +134,10 @@ const api: MongroveApi = {
     setGroupMembers: (request) => invoke(IPC.admin.setGroupMembers, request),
     linkProviderName: (request) => invoke(IPC.admin.linkProviderName, request),
     uploadFile: (request) => invoke(IPC.admin.uploadFile, request),
+    createLocalUser: (request) => invoke(IPC.admin.createLocalUser, request),
+    resetLocalPassword: (sub) => invoke(IPC.admin.resetLocalPassword, { sub }),
+    resetLocalTotp: (sub) => invoke(IPC.admin.resetLocalTotp, { sub }),
+    setLocalUserDisabled: (request) => invoke(IPC.admin.setLocalUserDisabled, request),
     onAccessChanged: (callback) => subscribe(IPC_EVENTS.access.changed, () => callback())
   },
   query: {

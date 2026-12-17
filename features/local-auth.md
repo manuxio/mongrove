@@ -1,7 +1,7 @@
 ---
 title: Local sign-in with two-factor authentication (server mode)
 slug: local-auth
-status: accepted
+status: implemented
 area: users
 authors: ["@manuxio"]
 created: 2026-12-17
@@ -178,15 +178,21 @@ authenticator, disable/enable, confirmations), with Italian. `TOTP`, `otpauth` a
 - `src/server/auth/local/`: `local-user-store.ts` (file, hashing, TOTP, recovery codes,
   lockout), `totp.ts` (RFC 6238/4226, base32), `local-provider.ts` (`AuthProvider`: pages
   and the multi-step flow), `local-pages.ts` (HTML), `setup-code.ts`.
-- `src/server/http/server.ts`: `POST /auth/login` also for `local`; new routes under
-  `/auth/` for the steps and `/auth/account`.
+- `src/server/http/server.ts`: `POST /auth/login` also for `local`, and `/auth/account`.
+  Every sign-in step (setup, code, recovery code, new password, authenticator setup,
+  recovery codes) posts to `/auth/login` with a hidden `do` field; a successful step
+  redirects (303) to `GET /auth/login`, which shows the pending state's current step. So
+  the MCP authorization still sees the sign-in page as the referrer, and the session also
+  carries the "consent after sign-in" flag as for OIDC.
 - IPC (server only, admin): `admin:createLocalUser`, `admin:resetLocalPassword`,
   `admin:resetLocalTotp`, `admin:setLocalUserDisabled`; `admin:listUsers` gains the local
   account state (set up, must change password, authenticator set, disabled, locked). The
-  renderer learns the sign-in mode from the current user info.
+  renderer learns the sign-in mode from `AppInfo.authMode` (returned by `app:getInfo` with
+  the current user).
 - Renderer: `features/admin` (add user dialog, row actions, one-time password dialog),
   user menu entry.
-- Dependency: `qrcode` (MIT) to render the enrollment QR code as inline SVG on the server.
+- Dependency: `qrcode-generator` (MIT) to render the enrollment QR code as inline SVG on
+  the server (the page CSP allows no scripts).
 
 ## Tests
 
@@ -212,3 +218,13 @@ admin protected).
 ## Changelog
 
 - 2026-12-17 — first version (@manuxio)
+- 2026-12-17 — implemented. Details settled during implementation: all sign-in steps post
+  to `/auth/login` (no separate step routes); the renderer reads the mode from
+  `AppInfo.authMode`; `MONGROVE_LOCAL_ADMIN` and usernames typed by the admin are
+  lowercased; "This account is disabled" and "This temporary password has expired" are
+  shown only after a right password (they reveal nothing to someone without it); a new
+  authenticator from the account page also issues new recovery codes; the account file
+  also stores `lockouts` (locks since the last successful sign-in, for the doubling);
+  unknown usernames are locked in memory like real ones; per-address limiting uses the
+  socket address, or the last `X-Forwarded-For` hop with `MONGROVE_TRUST_PROXY=true`; QR
+  code with `qrcode-generator` (@manuxio)

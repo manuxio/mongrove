@@ -27,7 +27,19 @@ export const AUTH_ERROR_CODES = {
 /** Errors of the Administration page (server mode). */
 export const ADMIN_ERROR_CODES = {
   /** A provider name already belongs to another group. */
-  providerNameTaken: 'errors:admin.providerNameTaken'
+  providerNameTaken: 'errors:admin.providerNameTaken',
+  /** Local accounts are managed only with `MONGROVE_AUTH=local`. */
+  localModeOnly: 'errors:admin.localModeOnly',
+  /** Not a valid local username. */
+  invalidUsername: 'errors:admin.invalidUsername',
+  /** A local account with this username already exists. */
+  localAccountExists: 'errors:admin.localAccountExists',
+  /** No local account with this username. */
+  localAccountUnknown: 'errors:admin.localAccountUnknown',
+  /** The administrator configured in the deployment cannot be changed here. */
+  localAdminProtected: 'errors:admin.localAdminProtected',
+  /** Admins change their own account on the account page. */
+  localSelf: 'errors:admin.localSelf'
 } as const
 
 export type IpcErrorCode = (typeof IPC_ERROR_CODES)[keyof typeof IPC_ERROR_CODES] | (string & {})
