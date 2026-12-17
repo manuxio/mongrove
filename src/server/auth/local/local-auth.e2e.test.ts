@@ -390,7 +390,7 @@ describe('local sign-in, end to end', () => {
 
   it('changes the own password on the account page, keeping only the current session', async () => {
     const other = await adminClient()
-    expect(app.sessions.get(other.sessionId)).toBeDefined()
+    expect(await app.sessions.get(other.sessionId)).toBeDefined()
     const page = await admin.get('/auth/account')
     expect(page.status).toBe(200)
     expect(page.body).toContain('You have 10 recovery codes left.')
@@ -415,8 +415,8 @@ describe('local sign-in, end to end', () => {
     )
     expect(ok.status).toBe(303)
     expect(ok.headers.location).toBe('/auth/account?done=passwordChanged')
-    expect(app.sessions.get(other.sessionId)).toBeUndefined()
-    expect(app.sessions.get(admin.sessionId)).toBeDefined()
+    expect(await app.sessions.get(other.sessionId)).toBeUndefined()
+    expect(await app.sessions.get(admin.sessionId)).toBeDefined()
 
     // New recovery codes need the password and a code; the old ones stop working.
     const codes = await admin.post(

@@ -223,3 +223,26 @@ export function computedPaths(state: EditorState): string[] {
   }
   return paths
 }
+
+/** The rows without their ids (drawn by the component), to compare what they describe. */
+function rowsContent(rows: readonly ChangeRow[]): string {
+  return JSON.stringify(rows.map(({ id: _id, ...content }) => content))
+}
+
+/**
+ * True when the user typed or changed something since the editor opened (filter, scope,
+ * changes, code, run options, typed name): closing it then asks to discard. The sample
+ * order and the Builder | Code switch are views, not input.
+ */
+export function hasUnsavedInput(initial: EditorState, current: EditorState): boolean {
+  return (
+    current.filter !== initial.filter ||
+    current.scope !== initial.scope ||
+    current.code !== initial.code ||
+    current.backup !== initial.backup ||
+    current.batched !== initial.batched ||
+    current.batchSize !== initial.batchSize ||
+    current.typed !== initial.typed ||
+    rowsContent(current.rows) !== rowsContent(initial.rows)
+  )
+}

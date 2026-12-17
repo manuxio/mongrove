@@ -87,6 +87,9 @@ export function QueryTabView({ tab }: { tab: QueryTab }): React.JSX.Element {
         timeoutValid={validation.timeoutValid}
         onTimeoutChange={(timeoutMs) => update((s) => ({ ...s, timeoutMs }))}
         onOpenIndexes={() => useTabsStore.getState().openIndexesTab(tab)}
+        onOpenSchema={() =>
+          useTabsStore.getState().openSchemaTab(tab, { filter: state.fields.filter.trim() })
+        }
         openIn={<OpenQueryInMenu target={controller.target} fields={state.fields} />}
         extraRunMenu={bulk.menuItems}
         savedQueries={{

@@ -109,13 +109,15 @@ connections see it; in server mode normal users never know which secrets are sto
   `mongodb+srv://` becomes a connection-string connection; one host without `replicaSet`
   becomes direct; `replicaSet` becomes a replica set with the seed list; several hosts without
   a replica set (mongos) become a connection-string connection.
-- URI options other than `replicaSet`, `authSource`, `authMechanism`, `tls`/`ssl`,
+- URI options other than `replicaSet`, `authSource`, `authMechanism`,
+  `authMechanismProperties`, `tls`/`ssl`,
   `tlsInsecure`, `tlsAllowInvalidCertificates`, `tlsAllowInvalidHostnames`, `tlsCAFile`,
   `tlsCertificateKeyFile`, `tlsCertificateKeyFilePassword`, `readPreference` and
   `directConnection` are listed as ignored for direct and replica set connections (a
   connection-string connection keeps its URI, options included).
-- A password in the URI (and `tlsCertificateKeyFilePassword`) is imported as an encrypted
-  secret and never shown again; the stored URI has no password.
+- A password in the URI (and `tlsCertificateKeyFilePassword`, and the AWS session token of
+  `authMechanismProperties`) is imported as an encrypted secret and never shown again; the
+  stored URI has no password and no `authMechanismProperties` (features/auth-mechanisms.md).
 - Invalid lines are reported with their line number and the parser's error; the others are
   still imported.
 - Default name: the first host.
@@ -126,12 +128,13 @@ connections see it; in server mode normal users never know which secrets are sto
   `mongodb://h1:p1,h2:p2/?replicaSet=rs`; connection-string connections: their URI, with the
   options below added only when the URI does not have them already.
 - Options written when they differ from the default: `authSource`, `authMechanism` (not
-  for `DEFAULT`), `tls=true` (`tls=false` for an SRV connection without TLS),
+  for `DEFAULT`), `authMechanismProperties` (features/auth-mechanisms.md), `tls=true` (`tls=false` for an SRV connection without TLS),
   `tlsAllowInvalidCertificates`, `tlsAllowInvalidHostnames`, `tlsCAFile`,
   `tlsCertificateKeyFile` (only when the key is in the same file; never an `upload:` ref),
   `readPreference`.
 - The user name is always written (it is not a secret, and without it the authentication
-  settings would be lost). The password only with **Include passwords**, desktop only. Key
+  settings would be lost). The password (or AWS secret key and session token) only with
+  **Include passwords**, desktop only. Key
   passphrases and SSH secrets are never written.
 
 ### Mongrove connections file
@@ -267,3 +270,4 @@ New namespace `connectionTransfer` (dialog texts, warnings) and error codes unde
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-17 — connection strings carry every authentication mechanism of features/auth-mechanisms.md: `authMechanismProperties` is kept and parsed, the AWS session token is a secret like the password (written only with **Include passwords**) (@manuxio)

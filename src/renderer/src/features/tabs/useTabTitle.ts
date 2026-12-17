@@ -14,7 +14,8 @@ export function useTabTitle(tab: Tab): { title: string; tooltip: string } {
     'shell',
     'gridfs',
     'users',
-    'serverStatus'
+    'serverStatus',
+    'insights'
   ])
   const connection = useSavedConnection(tab.connectionId)?.config.name ?? ''
   if (tab.kind === 'users') {
@@ -41,6 +42,12 @@ export function useTabTitle(tab: Tab): { title: string; tooltip: string } {
       tooltip: t('serverStatus:profiler.tabTooltip', { connection, database: tab.database })
     }
   }
+  if (tab.kind === 'databaseStats') {
+    return {
+      title: t('insights:database.tabTitle', { database: tab.database }),
+      tooltip: t('insights:database.tabTooltip', { connection, database: tab.database })
+    }
+  }
   if (tab.kind === 'gridfs') {
     return {
       title: t('gridfs:tabTitle', { bucket: tab.bucket }),
@@ -57,6 +64,10 @@ export function useTabTitle(tab: Tab): { title: string; tooltip: string } {
       return { title: t('indexes:tabTitle', { collection: tab.collection }), tooltip }
     case 'aggregation':
       return { title: t('aggregation:tabTitle', { collection: tab.collection }), tooltip }
+    case 'collectionStats':
+      return { title: t('insights:collection.tabTitle', { collection: tab.collection }), tooltip }
+    case 'schema':
+      return { title: t('insights:schema.tabTitle', { collection: tab.collection }), tooltip }
     default:
       return { title: tab.collection, tooltip }
   }

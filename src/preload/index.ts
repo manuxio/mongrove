@@ -110,7 +110,14 @@ const api: MongroveApi = {
     estimatedCount: (ref) => invoke(IPC.explorer.estimatedCount, ref)
   },
   schema: {
-    sample: (request) => invoke(IPC.schema.sample, request)
+    sample: (request) => invoke(IPC.schema.sample, request),
+    analyze: (request) => invoke(IPC.schema.analyze, request),
+    analysisProgress: (operationId) => invoke(IPC.schema.analysisProgress, { operationId }),
+    cancelAnalysis: (operationId) => invoke(IPC.schema.cancelAnalysis, { operationId })
+  },
+  stats: {
+    database: (ref) => invoke(IPC.stats.database, ref),
+    collection: (ref) => invoke(IPC.stats.collection, ref)
   },
   windows: {
     current: () => invoke(IPC.windows.current),

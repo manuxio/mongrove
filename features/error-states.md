@@ -84,6 +84,25 @@ about misspelled field names (PROJECT.md, Phase 6 and §18).
 - Without such fields (or before the sample is loaded) the panel shows the general message
   with the duration as before.
 
+### Write errors
+
+- A write refused for a **duplicate key** (E11000) says which unique index and which value:
+  under *"A document with the same key already exists."* comes *"Unique index `email_1`:
+  another document already has `{ email: "a@example.com" }`."*. The value is printed in
+  shell syntax with its BSON types (`ObjectId("…")`, `ISODate("…")`, `NumberLong("…")`).
+- A write refused by the collection's **validation rules** (code 121) lists the rules that
+  failed, one per line: the property path (`address.zip`, `tags.2`, *(document)* for the
+  document itself), the operator (`minimum`, `bsonType`, `required`, `$gt`…), the server's
+  reason, the missing or not-allowed properties and the value that failed. Up to 20 rules
+  are listed, then *"N more rules"*. **Full details** (collapsed) shows the whole `errInfo`
+  of the server in shell syntax; it is selectable, so it can be copied.
+- Shown wherever writes report errors: the Add / Edit document dialog (footer), inline
+  edits after *Commit* (tooltip of the failed row), the paste summary, bulk changes (the
+  error of the run over the preview, and each failed batch), the import errors of the Jobs
+  popover, and the error panel of aggregation runs (`$out` / `$merge`).
+- Operator names and reasons are the server's own words (not translated), like server
+  messages.
+
 ## Behaviour details
 
 - **Lost detection (main)**: the `ConnectionManager` listens to the driver's
@@ -117,12 +136,29 @@ about misspelled field names (PROJECT.md, Phase 6 and §18).
   positional operators are ignored, keys inside `$and` / `$or` / `$elemMatch` are checked at
   their level, nothing is reported for an empty or truncated sample; the suggestion is the
   same name ignoring case, else the closest by edit distance at the same level.
+- **Write error details (main)**: `writeErrorDetails` reads the index name (from the server
+  message), `keyPattern` and `keyValue` of an E11000 error, or `errInfo` of a code-121 error,
+  from a `MongoServerError`, a `MongoBulkWriteError` (its first write error) or one write
+  error, and sends them as canonical EJSON in `details`. The driver keeps only `code`,
+  `errmsg` and `op` of the documents refused by `insertMany` / `bulkWrite`, so for those
+  `DuplicateKeyResolver` reads the collection's index key patterns once (on the first error
+  that needs them) and takes the duplicated value from the refused document itself (a
+  missing field is `null`; a value inside an array is not guessed). Every path that goes
+  through `toQueryError` keeps the details too.
+- **Over IPC**: `IpcError.details` (and `IpcRequestError.details`), `ReplaceResult.errorDetails`,
+  `PasteFailure.errorDetails`, `BulkBatchError.details`, `JobDocumentError.details`. The
+  server-mode WebSocket sends the same `IpcResult` envelope, so the details reach the
+  browser unchanged.
 - Not shown: the number of documents scanned while a query runs and the missing-index
   note of the mockup (they need polling `$currentOp`); the *Explain* button of the running
   state (an explain of a slow query is as slow as the query); "trying again in N s
   (attempt 3 of 10)" (the driver retries without a fixed number of attempts).
 
 ## Translations
+
+`errors:writeDetails.*` (duplicate key with and without value, rules title, *(document)*,
+missing, not allowed, value, more rules with an ICU plural, Full details); lists of
+property names use `Intl.ListFormat`.
 
 New namespace `states` (`src/shared/locales/{en,it}/states.json`): connection lost (title,
 messages, banner, Reconnect now, Reconnecting…, Run again, Details), not allowed (title,
@@ -134,6 +170,10 @@ translated.
 
 ## Safety
 
+- Write error details are what the server returned for the user's own write: the
+  duplicated value and the failing value of the refused document. Nothing else is read,
+  except the collection's index list when a bulk insert hits a duplicate key.
+
 - Nothing writes data. *Use …* and *Clear query* only change the Query field and run a
   read-only find. *Reconnect now* runs `ping` or opens the connection.
 - The field-name hint reads at most the usual autocompletion sample (500 documents, 5 s
@@ -141,6 +181,8 @@ translated.
 - Connection strings are scrubbed from connection-lost messages; secrets never appear.
 
 ## Data and compatibility
+
+- `details` / `errorDetails` are optional fields; older renderers ignore them.
 
 - `ConnectionStatus.lostSince?: string` (ISO time) on `connections:status` events and
   `connections:statuses`; older renderers ignore it.
@@ -167,6 +209,12 @@ translated.
 
 ## Tests
 
+- Write errors: `write-error-summary.test.ts` (index name, `$jsonSchema` paths, items,
+  `required` / `additionalProperties`, query operators, limit, BSON types of the key);
+  `document-service.test.ts`, `paste.test.ts`, `bulk-service.test.ts`,
+  `import-export-service.test.ts` (mongodb-memory-server) check that the details of real
+  server errors reach the responses and the IPC envelope.
+
 - `connection-manager.test.ts` (mongodb-memory-server): a server stopped while connected
   sets `lostSince` (state stays `connected`), operations fail with `connectionLost`,
   *Reconnect now* keeps the mark while the server is down, the mark disappears when it is
@@ -190,3 +238,5 @@ translated.
 ## Changelog
 
 - 2026-12-16 — first version (@mongrove-maintainers)
+- 2026-12-17 — write errors name the unique index and duplicated value of a duplicate key,
+  and list the failed validation rules with the full `errInfo` (@manuxio)

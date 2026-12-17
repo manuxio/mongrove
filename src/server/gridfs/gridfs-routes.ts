@@ -79,7 +79,7 @@ export async function handleGridFsRoute(
   if (method === 'POST' && !isSameOrigin(request, deps.allowedOrigins)) {
     return answer(response, 403, 'Forbidden')
   }
-  const session = deps.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await deps.sessions.touch(cookieOf(request, SESSION_COOKIE))
   if (!session) return answer(response, 401, 'Unauthorized')
   const target = ownedTarget(deps.links, token, session)
   if (!target || (method === 'POST') !== (target.kind === 'upload')) {

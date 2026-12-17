@@ -7,13 +7,81 @@ import {
   MongoServerSelectionError,
   MongoTopologyClosedError
 } from 'mongodb'
+import { toIpc } from '@shared/bson-serialize'
+import { indexNameFromMessage } from '@shared/documents/write-error-summary'
 import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 import { IpcRequestError } from '../../ipc/errors'
 import { scrubMessage } from '../connections/connection-errors'
 import { bsonToNumber } from './bson-number'
 
 const MAX_TIME_MS_EXPIRED = 50
 const UNAUTHORIZED = 13
+export const DUPLICATE_KEY = 11000
+export const DOCUMENT_VALIDATION_FAILURE = 121
+
+/** The fields of a server write error (a `MongoServerError` or one raw `writeErrors` item). */
+interface RawWriteError {
+  code?: unknown
+  errmsg?: unknown
+  message?: unknown
+  keyPattern?: unknown
+  keyValue?: unknown
+  errInfo?: unknown
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** EJSON of a server value, or nothing when it cannot be serialised. */
+function ejson(value: unknown): WriteErrorDetails['errInfo'] {
+  if (!isObject(value)) return undefined
+  try {
+    return toIpc(value)
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * The details of a duplicate-key or document-validation write error: index name, key
+ * pattern and duplicated value (E11000), or the server's `errInfo` (121). Accepts a
+ * `MongoServerError` (whose server fields are copied on it by the driver), a
+ * `MongoBulkWriteError` (its first write error), a driver `WriteError` (fields under `err`)
+ * or a raw `writeErrors` item. Undefined for other errors.
+ */
+export function writeErrorDetails(error: unknown): WriteErrorDetails | undefined {
+  if (!isObject(error)) return undefined
+  // A `MongoBulkWriteError` (insertMany, bulkWrite): the first refused document.
+  const writeErrors = error['writeErrors']
+  if (Array.isArray(writeErrors) && writeErrors.length > 0) {
+    return writeErrorDetails(writeErrors[0])
+  }
+  const raw = (isObject(error['err']) ? error['err'] : error) as RawWriteError
+  const code = bsonToNumber(raw.code ?? error['code'])
+  if (code === DUPLICATE_KEY) {
+    const details: WriteErrorDetails = {}
+    const message =
+      typeof raw.errmsg === 'string'
+        ? raw.errmsg
+        : typeof raw.message === 'string'
+          ? raw.message
+          : ''
+    const indexName = indexNameFromMessage(message)
+    if (indexName) details.indexName = indexName
+    const keyPattern = ejson(raw.keyPattern)
+    if (keyPattern) details.keyPattern = keyPattern
+    const keyValue = ejson(raw.keyValue)
+    if (keyValue) details.keyValue = keyValue
+    return Object.keys(details).length > 0 ? details : undefined
+  }
+  if (code === DOCUMENT_VALIDATION_FAILURE) {
+    const errInfo = ejson(raw.errInfo ?? error['errInfo'])
+    return errInfo ? { errInfo } : undefined
+  }
+  return undefined
+}
 
 /**
  * True for an authorization error: the connected user lacks the privilege (code 13,
@@ -59,7 +127,9 @@ export function toQueryError(error: unknown, aborted = false): unknown {
     const timedOut = error.code === MAX_TIME_MS_EXPIRED || error.codeName === 'MaxTimeMSExpired'
     return new IpcRequestError(
       timedOut ? QUERY_ERROR_CODES.timeout : QUERY_ERROR_CODES.server,
-      message
+      message,
+      // A write refused by an `$out` / `$merge` stage or a shell write: which index or rule.
+      writeErrorDetails(error)
     )
   }
   if (isConnectionLostError(error)) {

@@ -29,13 +29,20 @@ import {
   type QueryTabState
 } from './state'
 import { getQueryTab, updateQueryTab } from './store'
+import { explainVerbosity } from '../explain/display'
 import { randomId } from '@renderer/lib/random-id'
 
 export type ShellFieldName = 'filter' | 'projection' | 'sort'
 export const SHELL_FIELDS: readonly ShellFieldName[] = ['filter', 'projection', 'sort']
 
 export function toOperationError(error: unknown): OperationError {
-  if (isIpcError(error)) return { code: error.code, message: error.message }
+  if (isIpcError(error)) {
+    return {
+      code: error.code,
+      message: error.message,
+      ...(error.details ? { details: error.details } : {})
+    }
+  }
   return { code: IPC_ERROR_CODES.internal, message: '' }
 }
 
@@ -214,12 +221,17 @@ export async function runExplain(
     const response = await window.api.query.explain({
       ...target,
       ...requestOptions(getQueryTab(tabId)),
+      verbosity: explainVerbosity(getQueryTab(tabId).explainDisplay),
       operationId,
       query
     })
     const raw = fromIpc<unknown>(response.raw)
     updateQueryTab(tabId, (state) =>
-      completeExplain(state, operationId, { summary: response.summary, raw })
+      completeExplain(state, operationId, {
+        summary: response.summary,
+        plan: response.plan,
+        raw
+      })
     )
   } catch (error) {
     updateQueryTab(tabId, (state) =>

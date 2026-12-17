@@ -21,7 +21,7 @@ import {
 } from '@shared/types/auth'
 import { ADMIN_ERROR_CODES } from '@shared/types/ipc'
 import { IpcRequestError, invalidRequest } from '../../main/ipc/errors'
-import { JsonStore } from '../../main/storage/json-store'
+import { FileDocumentBackend, type DocumentBackend } from '../state/document-backend'
 import { MAX_EMAIL_LENGTH, MAX_NAME_LENGTH, MAX_SUB_LENGTH } from '../config'
 
 export const ACCESS_FILE = 'access.json'
@@ -91,7 +91,7 @@ const sortStrings = (values: Iterable<string>): string[] => [...new Set(values)]
  *   cannot be assigned or removed here.
  */
 export class AccessStore {
-  private readonly store: JsonStore
+  private readonly store: DocumentBackend
   private users = new Map<string, StoredUser>()
   private groups = new Map<string, StoredGroup>()
   private assignments: Assignment[] = []
@@ -103,9 +103,11 @@ export class AccessStore {
   constructor(
     dataDir: string,
     private readonly admins: ReadonlySet<string>,
-    private readonly adminGroups: ReadonlySet<string> = new Set()
+    private readonly adminGroups: ReadonlySet<string> = new Set(),
+    /** The shared state database (several replicas); absent = the data folder. */
+    documents?: DocumentBackend
   ) {
-    this.store = new JsonStore(dataDir)
+    this.store = documents ?? new FileDocumentBackend(dataDir)
   }
 
   async load(): Promise<void> {
@@ -115,6 +117,32 @@ export class AccessStore {
     this.groups = new Map(parsed.groups.map((group) => [group.id, group]))
     this.assignments = parsed.assignments
     this.index = null
+  }
+
+  /**
+   * Reads the file again (another replica changed it) and tells listeners whose access
+   * changed. Queued after pending changes.
+   */
+  reload(): Promise<void> {
+    const result = this.queue.catch(() => undefined).then(() => this.reloadNow())
+    this.queue = result
+    return result
+  }
+
+  private async reloadNow(): Promise<void> {
+    const before = this.signatures()
+    await this.load()
+    const affected = this.diff(before, this.signatures())
+    if (affected.size > 0) this.emit(affected)
+  }
+
+  private diff(before: Map<string, string>, after: Map<string, string>): Set<string> {
+    const nobody = JSON.stringify([false, [], [], false])
+    const affected = new Set<string>()
+    for (const sub of new Set([...before.keys(), ...after.keys()])) {
+      if ((before.get(sub) ?? nobody) !== (after.get(sub) ?? nobody)) affected.add(sub)
+    }
+    return affected
   }
 
   /** Listed in `MONGROVE_ADMINS`: not editable from the Administration page. */
@@ -546,7 +574,13 @@ export class AccessStore {
    * before and after, so every kind of change is covered the same way).
    */
   private mutate(change: () => void): Promise<void> {
-    const run = async (): Promise<void> => {
+    // With shared state: under the cross-replica lock, on the latest version.
+    const run = (): Promise<void> =>
+      this.store.exclusive(ACCESS_FILE, async () => {
+        if (await this.store.isStale(ACCESS_FILE)) await this.reloadNow()
+        await apply()
+      })
+    const apply = async (): Promise<void> => {
       const users = new Map(this.users)
       const groups = new Map(this.groups)
       const assignments = this.assignments
@@ -555,12 +589,7 @@ export class AccessStore {
         const before = this.signatures()
         change()
         this.index = null
-        const after = this.signatures()
-        const nobody = JSON.stringify([false, [], [], false])
-        affected = new Set<string>()
-        for (const sub of new Set([...before.keys(), ...after.keys()])) {
-          if ((before.get(sub) ?? nobody) !== (after.get(sub) ?? nobody)) affected.add(sub)
-        }
+        affected = this.diff(before, this.signatures())
         const file: AccessFile = {
           version: ACCESS_FILE_VERSION,
           users: [...this.users.values()],

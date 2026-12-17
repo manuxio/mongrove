@@ -5,6 +5,7 @@
 import { isPlainDocument } from '@shared/documents/typed-values'
 import { parsePastedText, pastedRanges, type PasteEntry } from '@shared/documents/paste-parser'
 import type { PasteDocumentsResponse, PasteIdMode, PasteNumericMode } from '@shared/types/paste'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 import { valuesForText } from '../internal-clipboard'
 
 export interface PastePreview {
@@ -67,6 +68,7 @@ export interface PasteFailureItem {
   index: number
   errorCode: string
   errorMessage: string
+  errorDetails?: WriteErrorDetails
 }
 
 export interface PasteSummary {

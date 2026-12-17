@@ -1,0 +1,209 @@
+{
+  "menu": {
+    "statistics": "Statistiche",
+    "schema": "Analizza schema"
+  },
+  "palette": {
+    "databaseStats": "Statistiche del database: {database}",
+    "collectionStats": "Statistiche della collection: {collection}",
+    "schema": "Analizza schema: {collection}"
+  },
+  "common": {
+    "refresh": "Aggiorna",
+    "refreshTooltip": "Rileggi le statistiche (F5)",
+    "updatedAt": "Aggiornate alle {time}",
+    "loading": "Lettura delle statistiche…",
+    "errorTitle": "Impossibile leggere le statistiche",
+    "retry": "Riprova",
+    "unknown": "—",
+    "notAllowed": "L'utente di questa connessione non è autorizzato a leggerle.",
+    "serverMessage": "Messaggio del server"
+  },
+  "database": {
+    "tabTitle": "{database} · statistiche",
+    "tabTooltip": "{connection} › {database} › statistiche",
+    "tabLabel": "Statistiche del database {database}",
+    "toolbarLabel": "Statistiche del database",
+    "cards": {
+      "dataSize": "Dimensione dati",
+      "storageSize": "Spazio occupato",
+      "indexSize": "Dimensione indici",
+      "objects": "Documenti",
+      "collections": "Collection",
+      "views": "Viste",
+      "indexes": "Indici",
+      "avgObjSize": "Dimensione media dei documenti",
+      "totalSize": "{size} su disco con gli indici"
+    },
+    "summaryUnavailable": "I totali del database non sono disponibili.",
+    "chartTitle": "Collection più grandi",
+    "chartLabel": "Grafico a barre dello spazio e degli indici {count, plural, one {della collection più grande} other {delle # collection più grandi}}",
+    "chartStorage": "Spazio",
+    "chartIndexes": "Indici",
+    "tableTitle": "Collection",
+    "tableLabel": "Collection di {database}",
+    "truncated": "Sono elencate solo le prime {shown, number} di {total, number} collection.",
+    "collectionsUnavailable": "Impossibile elencare le collection.",
+    "empty": "Questo database non ha collection.",
+    "columns": {
+      "name": "Nome",
+      "count": "Documenti (stima)",
+      "size": "Dimensione dati",
+      "storageSize": "Spazio",
+      "nindexes": "Indici",
+      "totalIndexSize": "Dimensione indici",
+      "avgObjSize": "Dimensione media"
+    },
+    "sortBy": "Ordina per {column}",
+    "view": "vista",
+    "timeseries": "serie temporale",
+    "rowNotAllowed": "Non autorizzato",
+    "rowUnavailable": "Non disponibile",
+    "openCollection": "Apri le statistiche di {collection}"
+  },
+  "collection": {
+    "tabTitle": "{collection} · statistiche",
+    "tabLabel": "Statistiche della collection {collection}",
+    "toolbarLabel": "Statistiche della collection",
+    "openIndexes": "Indici",
+    "openSchema": "Schema",
+    "cards": {
+      "count": "Documenti (stima)",
+      "size": "Dimensione dati",
+      "storageSize": "Spazio occupato",
+      "totalIndexSize": "Dimensione indici",
+      "avgObjSize": "Dimensione media dei documenti",
+      "compression": "Compressione",
+      "compressionRatio": "{ratio}×",
+      "compressor": "Compressore: {name}",
+      "noCompressor": "Nessun compressore",
+      "freeStorage": "{size} riutilizzabili",
+      "shards": "Somma di {count, plural, one {# shard} other {# shard}}",
+      "indexCount": "{count, plural, one {# indice} other {# indici}}"
+    },
+    "storageUnavailable": "Le statistiche dello spazio non sono disponibili.",
+    "capped": {
+      "title": "Collection capped",
+      "maxSize": "Dimensione massima: {size}",
+      "maxDocuments": "Numero massimo di documenti: {count, number}",
+      "used": "{share} della dimensione massima in uso"
+    },
+    "timeseries": {
+      "title": "Serie temporale",
+      "timeField": "Campo del tempo",
+      "metaField": "Campo dei metadati",
+      "granularity": "Granularità"
+    },
+    "indexes": {
+      "title": "Dimensione degli indici",
+      "name": "Nome",
+      "keys": "Chiavi",
+      "size": "Dimensione",
+      "share": "Quota",
+      "unavailable": "Impossibile elencare gli indici.",
+      "sizeUnknown": "La dimensione non è disponibile (privilegi mancanti)."
+    },
+    "validation": {
+      "title": "Regole di validazione",
+      "none": "Nessuna regola di validazione.",
+      "level": "Livello",
+      "action": "Azione",
+      "unavailable": "Impossibile leggere le opzioni della collection."
+    },
+    "view": {
+      "title": "Vista",
+      "message": "Una vista su {source} non occupa spazio proprio.",
+      "pipeline": "Pipeline"
+    },
+    "missing": {
+      "title": "La collection non esiste",
+      "message": "Potrebbe essere stata eliminata o rinominata. Aggiorna l'albero per vedere le collection attuali."
+    }
+  },
+  "schema": {
+    "tabTitle": "{collection} · schema",
+    "tabLabel": "Schema di {collection}",
+    "toolbarLabel": "Analisi dello schema",
+    "openTooltip": "Analizza i campi di questa collection da un campione",
+    "sampleSize": "Campione",
+    "sampleSizeHint": "Documenti letti a caso con $sample ({min, number}–{max, number}).",
+    "sampleSizeInvalid": "Inserisci un numero intero da {min, number} a {max, number}.",
+    "filter": "Filtro",
+    "filterPlaceholder": "Facoltativo, es. '{ status: \"open\" }'",
+    "filterHint": "Vengono campionati solo i documenti che corrispondono. Un filtro senza indice scorre tutta la collection.",
+    "analyze": "Analizza",
+    "analyzeAgain": "Analizza di nuovo",
+    "stop": "Ferma",
+    "export": "Esporta JSON",
+    "exportTooltip": "Salva questa analisi in un file JSON",
+    "progress": "Campionamento… {sampled, number} di {sampleSize, number} documenti",
+    "progressLabel": "Avanzamento del campionamento",
+    "starting": "Avvio del campionamento…",
+    "summary": "{sampled, plural, one {# documento campionato} other {# documenti campionati}} in {duration} · {fields, plural, one {# campo} other {# campi}}",
+    "summaryFiltered": "{sampled, plural, one {# documento campionato} other {# documenti campionati}} tra quelli del filtro in {duration} · {fields, plural, one {# campo} other {# campi}}",
+    "truncated": "Troppi percorsi di campo: sono mostrati solo i primi {count, number}.",
+    "stopped": "L'analisi è stata fermata.",
+    "errorTitle": "L'analisi non è riuscita",
+    "idle": {
+      "title": "Analizza lo schema di {collection}",
+      "message": "Mongrove legge un campione casuale di documenti con $sample e riassume ogni campo. Non viene letto nulla finché non premi Analizza."
+    },
+    "running": {
+      "title": "Analisi di {collection}…"
+    },
+    "empty": {
+      "title": "Nessun documento campionato",
+      "message": "La collection è vuota, oppure nessun documento corrisponde al filtro."
+    },
+    "tree": {
+      "label": "Campi",
+      "field": "Campo",
+      "presence": "Presenza",
+      "types": "Tipi",
+      "expand": "Espandi {field}",
+      "collapse": "Comprimi {field}",
+      "typeShare": "{type} {share}"
+    },
+    "detail": {
+      "label": "Dettagli di {field}",
+      "none": "Seleziona un campo per vederne i dettagli.",
+      "copyPath": "Copia percorso",
+      "copied": "Copiato",
+      "filterOn": "Filtra su questo campo",
+      "filterOnTooltip": "Apri una scheda di query con {filter}",
+      "presence": "Presente nel {share} dei documenti campionati ({count, number} di {sampled, number}).",
+      "values": "{count, plural, one {# valore} other {# valori}} (negli array, uno per elemento).",
+      "types": "Tipi",
+      "distinct": "Valori distinti",
+      "distinctExact": "{count, plural, one {# valore distinto} other {# valori distinti}} nel campione",
+      "distinctEstimate": "Circa {count, number} valori distinti nel campione (stima)",
+      "numbers": "Numeri",
+      "dates": "Date",
+      "objectIds": "ObjectId",
+      "strings": "Stringhe",
+      "booleans": "Booleani",
+      "arrays": "Array",
+      "min": "Minimo",
+      "max": "Massimo",
+      "firstTime": "Creazione più vecchia",
+      "lastTime": "Creazione più recente",
+      "histogramLabel": "Istogramma dei valori {kind} di {field}",
+      "histogramApproximate": "Le barre vengono da un sottoinsieme casuale di {count, number} valori, riportato al totale.",
+      "length": "Lunghezza",
+      "lengthRange": "{min, number}–{max, number} caratteri",
+      "topValues": "Valori più frequenti",
+      "topValuesInexact": "Troppe stringhe diverse per contarle tutte: i conteggi sono minimi.",
+      "truncatedValue": "Troncato ai primi {length, number} caratteri",
+      "emptyString": "(stringa vuota)",
+      "trueCount": "true",
+      "falseCount": "false",
+      "arrayLength": "{min, number}–{max, number} elementi, {average} in media",
+      "elementTypes": "Tipi degli elementi"
+    },
+    "kinds": {
+      "numbers": "numerici",
+      "dates": "data",
+      "objectIds": "di creazione degli ObjectId"
+    }
+  }
+}

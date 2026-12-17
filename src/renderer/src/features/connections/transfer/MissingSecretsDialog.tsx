@@ -89,7 +89,14 @@ function SecretsForm({
         <div className="flex flex-col gap-3">
           <p className="break-words text-fg-muted">{t('secrets.intro')}</p>
           {missing.password && (
-            <Field label={t('secrets.password', { user: config.auth.username ?? '' })}>
+            <Field
+              label={t(
+                config.auth.mechanism === 'MONGODB-AWS'
+                  ? 'secrets.awsSecretKey'
+                  : 'secrets.password',
+                { user: config.auth.username ?? '' }
+              )}
+            >
               {(ids) => (
                 <Input
                   id={ids.id}

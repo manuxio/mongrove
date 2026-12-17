@@ -1,10 +1,11 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, net, webContents } from 'electron'
+import { app, BrowserWindow, ipcMain, net, shell, webContents } from 'electron'
 import { UpdateService } from '../services/updates/update-service'
 import { IPC_EVENTS } from '@shared/ipc-contract'
 import type { ShellOutputEvent } from '@shared/types/shell'
 import type { AppInfo } from '@shared/types/settings'
 import { createConnectionServices, type ConnectionServices } from '../services/connections'
+import { createOidcBrowserProvider } from '../services/connections/oidc-browser'
 import { DatabaseAdminService } from '../services/database-admin/database-admin-service'
 import { DocumentService } from '../services/documents/document-service'
 import { grantedPathBackupTarget } from '../services/bulk/backup-target'
@@ -13,6 +14,8 @@ import { AggregationService } from '../services/aggregation/aggregation-service'
 import { ChartDataService } from '../services/charts/chart-data-service'
 import { ExplorerService } from '../services/explorer/explorer-service'
 import { SchemaService } from '../services/schema/schema-service'
+import { SchemaAnalysisService } from '../services/schema/schema-analysis-service'
+import { StatsService } from '../services/stats/stats-service'
 import { IndexService } from '../services/indexes/index-service'
 import { UsersService } from '../services/users/users-service'
 import { QueryService } from '../services/query/query-service'
@@ -158,6 +161,8 @@ export interface RegisterIpcOptions {
   connections: ConnectionServices
   explorerService: ExplorerService
   schemaService: SchemaService
+  schemaAnalysisService: SchemaAnalysisService
+  statsService: StatsService
   queryService: QueryService
   documentService: DocumentService
   bulkService: BulkService
@@ -234,9 +239,18 @@ export async function setupMainProcess(
   const settingsService = new SettingsService(options.userDataDir)
   await settingsService.load()
   // safeStorage is only usable after app 'ready', which callers guarantee.
-  const connections = await createConnectionServices(options.userDataDir, electronEncryptor())
+  const connections = await createConnectionServices(
+    options.userDataDir,
+    electronEncryptor(),
+    // OIDC browser sign-in (features/auth-mechanisms.md): desktop only.
+    createOidcBrowserProvider({ openExternal: (url) => shell.openExternal(url) })
+  )
   const explorerService = new ExplorerService(connections.manager)
   const schemaService = new SchemaService(connections.manager)
+  const schemaAnalysisService = new SchemaAnalysisService(connections.manager, {
+    defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs
+  })
+  const statsService = new StatsService(connections.manager)
   const queryService = new QueryService(connections.manager, {
     // Settings › Query timeout, used when neither the tab nor the connection sets one.
     defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs
@@ -340,6 +354,8 @@ export async function setupMainProcess(
     connections,
     explorerService,
     schemaService,
+    schemaAnalysisService,
+    statsService,
     queryService,
     documentService,
     bulkService,
@@ -376,6 +392,8 @@ export async function setupMainProcess(
         shellService.closeConnection(status.connectionId)
         // Jobs cannot outlive their connection either.
         void jobs.cancelWhere((_owner, job) => job.connectionId === status.connectionId)
+        // So do schema analyses (features/schema-analysis.md).
+        void schemaAnalysisService.cancelAll(status.connectionId)
       }
     })
   ]
@@ -400,6 +418,7 @@ export async function setupMainProcess(
     stopRetaining()
     updates.dispose()
     gridFsTransfers.cancelAll()
+    void schemaAnalysisService.cancelAll()
     stopShellWiring.forEach((stop) => stop())
     disposeIpc()
   }

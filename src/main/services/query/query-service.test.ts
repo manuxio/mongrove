@@ -220,6 +220,34 @@ describe('QueryService.explain', () => {
     expect(summary.indexName).toBe('i_1')
     expect(summary).toMatchObject({ docsExamined: 5, keysExamined: 5, docsReturned: 5 })
   })
+
+  it('builds the visual plan with index details', async () => {
+    const { plan } = await explain('indexed')
+    expect(plan).toMatchObject({ verbosity: 'executionStats', engine: 'classic', sharded: false })
+    expect(plan.root?.stage).toBe('FETCH')
+    expect(plan.root?.children[0]).toMatchObject({
+      stage: 'IXSCAN',
+      indexName: 'i_1',
+      keyPattern: '{ i: 1 }',
+      nReturned: 5,
+      keysExamined: 5
+    })
+  })
+
+  it('asks for allPlansExecution on request', async () => {
+    const { plan, raw } = await service.explain({
+      connectionId: TEST_CONNECTION_ID,
+      database: DB,
+      collection: 'items',
+      operationId: `e-${++nextId}`,
+      query: { ...emptyQuery, filter: '{ i: { $gte: 20 } }' },
+      verbosity: 'allPlansExecution'
+    })
+    expect(plan.verbosity).toBe('allPlansExecution')
+    expect(plan.root).toMatchObject({ stage: 'COLLSCAN', docsExamined: 25, nReturned: 5 })
+    const stats = fromIpc<Document>(raw).executionStats as Document
+    expect(stats.allPlansExecution).toBeDefined()
+  })
 })
 
 describe('summarizeExplain', () => {

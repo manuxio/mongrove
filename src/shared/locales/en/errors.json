@@ -11,7 +11,10 @@
     "noHost": "No host is configured for this connection.",
     "notConnected": "This connection is not open.",
     "notFound": "This connection no longer exists.",
-    "unknown": "The connection failed."
+    "unknown": "The connection failed.",
+    "mechanismUnavailable": "This authentication method is not available in this build of Mongrove: a module it needs is not installed.",
+    "x509NeedsCertificate": "X.509 authentication needs TLS with a client certificate.",
+    "oidcBrowserUnavailable": "OIDC browser sign-in is available only in the desktop app."
   },
   "ssh": {
     "authFailed": "SSH authentication failed. Check the user name, password or private key.",
@@ -53,6 +56,9 @@
     "invalidOption": "The connection string contains an invalid option value.",
     "unsupportedAuthMechanism": "The authentication mechanism in the connection string is not supported."
   },
+  "state": {
+    "conflict": "This was changed at the same time on another server instance. Try again."
+  },
   "ipc": {
     "invalidRequest": "The request was not valid.",
     "forbidden": "This request is not allowed.",
@@ -76,6 +82,17 @@
     "duplicateKey": "A document with the same key already exists.",
     "validationFailed": "The server refused the document: it does not match the collection's validation rules.",
     "writeFailed": "The server could not write the document."
+  },
+  "writeDetails": {
+    "duplicateKey": "Unique index {index}: another document already has {key}.",
+    "duplicateKeyNoValue": "Unique index {index}: another document already has the same key.",
+    "rulesTitle": "Validation rules not satisfied:",
+    "document": "(document)",
+    "missing": "missing {fields}",
+    "notAllowed": "not allowed: {fields}",
+    "value": "value {value}",
+    "more": "{count, plural, one {# more rule} other {# more rules}}",
+    "fullDetails": "Full details"
   },
   "auth": {
     "unauthenticated": "You are signed out. Sign in again to continue.",
@@ -110,7 +127,8 @@
     "interrupted": "Stopped.",
     "restarted": "The shell was restarted: variables were lost.",
     "timeLimit": "Stopped by the time limit of locked connections.",
-    "runFailed": "The code failed:"
+    "runFailed": "The code failed:",
+    "authMechanismUnsupported": "SmartShell cannot use the authentication method of this connection."
   },
   "gridfs": {
     "fileNotFound": "The file no longer exists (it was deleted meanwhile).",

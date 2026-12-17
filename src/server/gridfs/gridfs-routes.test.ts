@@ -197,7 +197,7 @@ describe('GET /api/gridfs/<token>', () => {
     const session = await signIn(test.app, BOB)
     await session.call(IPC.connections.connect, { connectionId: 'demo' })
     const url = await link(session, 'media')
-    test.app.sessions.destroy(session.sessionId)
+    await test.app.sessions.destroy(session.sessionId)
     expect((await send('GET', url, { headers: { cookie: cookieOf(session) } })).status).toBe(401)
     expect(test.app.gridFsLinks.peek(url.slice('/api/gridfs/'.length))).toBeUndefined()
   })

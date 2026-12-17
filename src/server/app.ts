@@ -7,30 +7,38 @@ import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { shellSocketKey, socketIdOf } from '../main/ipc/shell'
 import type { ConnectionServices } from '../main/services/connections'
 import { ConnectionManager } from '../main/services/connections/connection-manager'
-import { ConnectionStore } from '../main/services/connections/connection-store'
-import { KnownHostsStore } from '../main/services/connections/known-hosts-store'
+import { CONNECTIONS_FILE, ConnectionStore } from '../main/services/connections/connection-store'
+import { KNOWN_HOSTS_FILE, KnownHostsStore } from '../main/services/connections/known-hosts-store'
 import { QueryService } from '../main/services/query/query-service'
-import { SecretStore } from '../main/services/secrets/secret-store'
+import { SECRETS_FILE, SecretStore } from '../main/services/secrets/secret-store'
 import { forkLauncher } from '../main/services/shell/fork-launcher'
 import { mongoshRuntimeVersion } from '../main/services/shell/runtime-version'
 import { ShellService } from '../main/services/shell/shell-service'
 import type { WorkerLauncher } from '../main/services/shell/worker-protocol'
-import { AccessStore } from './access/access-store'
+import { ACCESS_FILE, AccessStore } from './access/access-store'
 import { SessionStore, type SessionStoreOptions } from './auth/session-store'
-import { LocalUserStore, type LocalUserStoreOptions } from './auth/local/local-user-store'
+import {
+  LOCAL_USERS_FILE,
+  LocalUserStore,
+  type LocalUserStoreOptions
+} from './auth/local/local-user-store'
 import { registerLocalAuthIpc } from './auth/local/register-local-ipc'
 import type { ServerConfig } from './config'
 import { SharedConnections } from './connections/shared-connections'
 import type { ChannelPolicyTable } from './policy/channel-policy'
 import { connectionsFor, registerServerIpc } from './ipc/register-server-ipc'
 import { ServerRegistrar } from './ipc/server-registrar'
-import { McpCredentialStore, type McpCredentialStoreOptions } from './mcp/auth/credential-store'
+import {
+  CREDENTIALS_FILE,
+  McpCredentialStore,
+  type McpCredentialStoreOptions
+} from './mcp/auth/credential-store'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { McpTrustStore } from '../main/services/mcp/types'
 import { McpAuditLog } from './mcp/audit-log'
 import { McpConfirmBroker } from './mcp/confirm-broker'
 import { createMcpEndpoint } from './mcp/mcp-endpoint'
-import { McpSwitch } from './mcp/mcp-switch'
+import { MCP_SWITCH_FILE, McpSwitch } from './mcp/mcp-switch'
 import { registerMcpIpc } from './mcp/register-mcp-ipc'
 import { aesGcmEncryptor } from './secrets/aes-gcm-encryptor'
 import { UploadStore } from './uploads/upload-store'
@@ -41,7 +49,8 @@ import { JobManager } from '../main/services/import-export/job-manager'
 import { DEFAULT_MAX_IMPORT_BYTES } from './config'
 import { ServerFilePorts } from './transfers/server-file-ports'
 import { TransferStore } from './transfers/transfer-store'
-import { UserDataRegistry } from './users/user-data'
+import { USERS_DIR, UserDataRegistry } from './users/user-data'
+import { openServerState, type ServerState } from './state/server-state'
 import { shellWorkerExecArgv } from './shell/worker-flags'
 import { SERVER_VERSION } from './version'
 import { SocketHub } from './ws/socket-hub'
@@ -68,11 +77,18 @@ export interface ServerAppOptions {
   localUsers?: LocalUserStoreOptions
   /** Where start-up warnings go (default `console.warn`). */
   log?: (message: string) => void
+  /**
+   * The state store (tests); default: from `config.state` (shared MongoDB database) or the
+   * data folder. Closed by `close()`.
+   */
+  state?: ServerState
 }
 
 /** Every server-mode service, wired together (no HTTP yet: see `http/server.ts`). */
 export interface ServerApp {
   config: ServerConfig
+  /** Where the state is kept: the data folder, or the shared state database. */
+  state: ServerState
   sessions: SessionStore
   access: AccessStore
   connections: ConnectionServices
@@ -122,19 +138,28 @@ export async function createServerApp(
   options: ServerAppOptions = {}
 ): Promise<ServerApp> {
   const encryptor = aesGcmEncryptor(config.secretKey)
-  const uploads = new UploadStore(config.dataDir, encryptor)
-  const store = new ConnectionStore(config.dataDir)
-  const secrets = new SecretStore(config.dataDir, encryptor)
-  // Trusted SSH host keys (features/ssh-host-keys.md), shared by every user of the server.
-  const knownHosts = new KnownHostsStore(config.dataDir)
-  const access = new AccessStore(config.dataDir, config.admins, config.adminGroups)
-  const mcpSwitch = new McpSwitch(config.dataDir, config.mcp)
-  const credentials = new McpCredentialStore(config.dataDir, options.credentials)
-  const mcpAudit = new McpAuditLog(config.dataDir)
   const log = options.log ?? ((message: string) => console.warn(message))
+  // features/server-replicas.md: the data folder, or the database shared by every replica.
+  const state = options.state ?? (await openServerState(config, encryptor, log))
+  const documents = state.documents
+  const uploads = new UploadStore(config.dataDir, encryptor, state.uploads)
+  const store = new ConnectionStore(documents)
+  const secrets = new SecretStore(documents, encryptor)
+  // Trusted SSH host keys (features/ssh-host-keys.md), shared by every user and replica.
+  const knownHosts = new KnownHostsStore(documents)
+  const access = new AccessStore(config.dataDir, config.admins, config.adminGroups, documents)
+  const mcpSwitch = new McpSwitch(config.dataDir, config.mcp, documents)
+  const credentials = new McpCredentialStore(config.dataDir, { ...options.credentials, documents })
+  // The activity log stays in each replica's data folder.
+  const mcpAudit = new McpAuditLog(config.dataDir)
   const localUsers =
     config.auth === 'local'
-      ? new LocalUserStore(config.dataDir, encryptor, options.localUsers)
+      ? new LocalUserStore(config.dataDir, encryptor, {
+          ...options.localUsers,
+          ...(state.shared
+            ? { documents, ...(state.lockouts ? { lockouts: state.lockouts } : {}) }
+            : {})
+        })
       : null
   await Promise.all([
     localUsers?.load(),
@@ -165,9 +190,19 @@ export async function createServerApp(
   })
   const connections: ConnectionServices = { store, secrets, manager, knownHosts }
   const hub = new SocketHub()
-  const sessions = new SessionStore(options.sessions)
+  const sessions = new SessionStore({
+    ...options.sessions,
+    ...(state.sessions ? { backend: state.sessions } : {}),
+    // A session signed in on another replica: its user's rights as this replica knows them.
+    onLoad: (session) => {
+      session.user.isAdmin = access.isAdmin(session.user.sub)
+      session.user.groups = access.groupsOf(session.user.sub)
+      session.user.canUseShell = access.canUseShell(session.user.sub)
+    }
+  })
 
   const users = new UserDataRegistry(config.dataDir, {
+    ...(state.shared ? { documents } : {}),
     ...(options.sessionWriteDelayMs === undefined
       ? {}
       : { sessionWriteDelayMs: options.sessionWriteDelayMs }),
@@ -260,6 +295,33 @@ export async function createServerApp(
     )
   }
 
+  /**
+   * features/server-replicas.md: a browser tab that reconnects to another replica finds its
+   * connections open again (opened lazily, when the tab asks for the statuses).
+   */
+  let stopForgetting = (): void => undefined
+  function openConnectionsOf(): NonNullable<
+    Parameters<typeof registerServerIpc>[1]['openConnections']
+  > {
+    const resumed = new Set<string>()
+    stopForgetting = sessions.onEnd((session) => resumed.delete(session.id))
+    return {
+      remember: (sessionId, connectionId, open) =>
+        sessions.rememberConnection(sessionId, connectionId, open),
+      async resume(sessionId, sub) {
+        if (resumed.has(sessionId)) return
+        resumed.add(sessionId)
+        for (const connectionId of await sessions.rememberedConnections(sessionId)) {
+          if (shared.isConnected(sub, connectionId)) continue
+          if (!store.get(connectionId) || access.accessFor(sub, connectionId) === null) continue
+          shared.connect(sub, connectionId).catch((error: unknown) => {
+            console.warn('[connections] cannot reopen a connection:', (error as Error).message)
+          })
+        }
+      }
+    }
+  }
+
   const registrar = new ServerRegistrar({
     ...(options.policies ? { policies: options.policies } : {}),
     accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId),
@@ -277,6 +339,7 @@ export async function createServerApp(
     shell,
     queriesFor,
     cancelUserOperations: (sub, connectionId) => cancelWhere((s) => s === sub, connectionId),
+    ...(sessions.shared ? { openConnections: openConnectionsOf() } : {}),
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
     revokeUserCredentials: (sub) => credentials.revokeAllFor(sub),
     authMode: config.auth,
@@ -286,7 +349,7 @@ export async function createServerApp(
             stateOf: (sub: string) => localUsers.stateOf(sub, sub === config.local?.admin),
             async remove(sub: string) {
               await localUsers.remove(sub)
-              sessions.endSessionsOf(sub)
+              await sessions.endSessionsOf(sub)
             }
           }
         }
@@ -442,10 +505,52 @@ export async function createServerApp(
       void entry?.service.then((service) => service.cancelAll())
     })
   ]
-  sessions.startSweeping()
+  sessions.startSweeping(state.sweepMs)
+
+  // features/server-replicas.md: documents changed by another replica are reloaded, and the
+  // stores tell this replica's browser tabs as if the change had been made here.
+  const reloaders = new Map<string, () => Promise<void>>([
+    [ACCESS_FILE, () => access.reload()],
+    [CONNECTIONS_FILE, () => store.reload()],
+    [SECRETS_FILE, () => secrets.reload()],
+    [KNOWN_HOSTS_FILE, () => knownHosts.reload()],
+    [MCP_SWITCH_FILE, () => mcpSwitch.reload()],
+    [CREDENTIALS_FILE, () => credentials.sync()],
+    [LOCAL_USERS_FILE, () => localUsers?.refresh() ?? Promise.resolve()]
+  ])
+  const userDocument = new RegExp(`^${USERS_DIR}/([0-9a-f]{64})/([^/]+)$`)
+  const reloading = new Map<string, Promise<void>>()
+  const reloadRemote = async (id: string): Promise<void> => {
+    const reload = reloaders.get(id)
+    if (reload) {
+      if (await documents.isStale(id)) await reload()
+      return
+    }
+    const match = userDocument.exec(id)
+    if (!match?.[1] || !match[2] || !users.isLoaded(match[1])) return
+    if (await documents.scope(`${USERS_DIR}/${match[1]}`).isStale(match[2])) {
+      await users.reloadDocument(match[1], match[2])
+    }
+  }
+  unsubscribers.push(
+    documents.onRemoteChange((id) => {
+      // One reload at a time per document; a change during a reload triggers another.
+      const previous = reloading.get(id) ?? Promise.resolve()
+      const next = previous
+        .then(() => reloadRemote(id))
+        .catch((error: unknown) => {
+          console.error(`[state] cannot reload ${id}`, error)
+        })
+      reloading.set(id, next)
+      void next.then(() => {
+        if (reloading.get(id) === next) reloading.delete(id)
+      })
+    })
+  )
 
   return {
     config,
+    state,
     sessions,
     access,
     connections,
@@ -483,6 +588,7 @@ export async function createServerApp(
     async close() {
       sessions.stopSweeping()
       unsubscribers.forEach((unsubscribe) => unsubscribe())
+      stopForgetting()
       if (activityTimer !== undefined) clearTimeout(activityTimer)
       mcpConfirmations.close()
       shell.closeAll()
@@ -498,6 +604,8 @@ export async function createServerApp(
       })
       await mcpAudit.flush()
       await shared.closeAll()
+      await Promise.all(reloading.values())
+      await state.close()
     }
   }
 }

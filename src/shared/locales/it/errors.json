@@ -11,7 +11,10 @@
     "noHost": "Nessun host configurato per questa connessione.",
     "notConnected": "Questa connessione non è aperta.",
     "notFound": "Questa connessione non esiste più.",
-    "unknown": "Connessione non riuscita."
+    "unknown": "Connessione non riuscita.",
+    "mechanismUnavailable": "Questo metodo di autenticazione non è disponibile in questa build di Mongrove: manca un modulo necessario.",
+    "x509NeedsCertificate": "L'autenticazione X.509 richiede il TLS con un certificato client.",
+    "oidcBrowserUnavailable": "L'accesso OIDC dal browser è disponibile solo nell'app desktop."
   },
   "ssh": {
     "authFailed": "Autenticazione SSH non riuscita. Controlla nome utente, password o chiave privata.",
@@ -53,6 +56,9 @@
     "invalidOption": "La stringa di connessione contiene un valore di opzione non valido.",
     "unsupportedAuthMechanism": "Il meccanismo di autenticazione nella stringa di connessione non è supportato."
   },
+  "state": {
+    "conflict": "È stato modificato nello stesso momento su un'altra istanza del server. Riprova."
+  },
   "ipc": {
     "invalidRequest": "La richiesta non è valida.",
     "forbidden": "Questa richiesta non è consentita.",
@@ -76,6 +82,17 @@
     "duplicateKey": "Esiste già un documento con la stessa chiave.",
     "validationFailed": "Il server ha rifiutato il documento: non rispetta le regole di validazione della collezione.",
     "writeFailed": "Il server non è riuscito a scrivere il documento."
+  },
+  "writeDetails": {
+    "duplicateKey": "Indice univoco {index}: un altro documento ha già {key}.",
+    "duplicateKeyNoValue": "Indice univoco {index}: un altro documento ha già la stessa chiave.",
+    "rulesTitle": "Regole di validazione non rispettate:",
+    "document": "(documento)",
+    "missing": "mancano {fields}",
+    "notAllowed": "non ammessi: {fields}",
+    "value": "valore {value}",
+    "more": "{count, plural, one {un'altra regola} other {altre # regole}}",
+    "fullDetails": "Dettagli completi"
   },
   "auth": {
     "unauthenticated": "Non hai effettuato l'accesso. Accedi di nuovo per continuare.",
@@ -110,7 +127,8 @@
     "interrupted": "Interrotto.",
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",
     "timeLimit": "Interrotto dal limite di tempo delle connessioni bloccate.",
-    "runFailed": "Il codice non è riuscito:"
+    "runFailed": "Il codice non è riuscito:",
+    "authMechanismUnsupported": "SmartShell non può usare il metodo di autenticazione di questa connessione."
   },
   "gridfs": {
     "fileNotFound": "Il file non esiste più (è stato eliminato nel frattempo).",

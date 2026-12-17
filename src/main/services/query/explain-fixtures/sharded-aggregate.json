@@ -1,0 +1,97 @@
+{
+  "mergeType": "mongos",
+  "splitPipeline": {
+    "shardsPart": [
+      { "$match": { "kind": "click" } },
+      { "$group": { "_id": "$page", "n": { "$sum": 1 } } }
+    ],
+    "mergerPart": [
+      { "$mergeCursors": { "sort": null, "nss": "shop.events", "allowPartialResults": false } },
+      { "$group": { "_id": "$$ROOT._id", "n": { "$sum": "$$ROOT.n" }, "$doingMerge": true } }
+    ]
+  },
+  "shards": {
+    "shardA": {
+      "host": "host-a:27018",
+      "stages": [
+        {
+          "$cursor": {
+            "queryPlanner": {
+              "winningPlan": {
+                "stage": "PROJECTION_SIMPLE",
+                "transformBy": { "page": 1, "_id": 0 },
+                "inputStage": { "stage": "COLLSCAN", "direction": "forward" }
+              },
+              "rejectedPlans": []
+            },
+            "executionStats": {
+              "nReturned": 2000,
+              "executionTimeMillis": 9,
+              "totalKeysExamined": 0,
+              "totalDocsExamined": 2000,
+              "executionStages": {
+                "stage": "PROJECTION_SIMPLE",
+                "nReturned": 2000,
+                "executionTimeMillisEstimate": 5,
+                "transformBy": { "page": 1, "_id": 0 },
+                "inputStage": {
+                  "stage": "COLLSCAN",
+                  "nReturned": 2000,
+                  "executionTimeMillisEstimate": 3,
+                  "direction": "forward",
+                  "docsExamined": 2000
+                }
+              }
+            }
+          },
+          "nReturned": 2000,
+          "executionTimeMillisEstimate": 6
+        },
+        {
+          "$group": { "_id": "$page", "n": { "$sum": { "$const": 1 } } },
+          "nReturned": 40,
+          "executionTimeMillisEstimate": 9,
+          "usedDisk": false,
+          "spills": 0
+        }
+      ]
+    },
+    "shardB": {
+      "host": "host-b:27018",
+      "explainVersion": "2",
+      "queryPlanner": {
+        "winningPlan": {
+          "queryPlan": {
+            "stage": "GROUP",
+            "planNodeId": 2,
+            "inputStage": { "stage": "COLLSCAN", "planNodeId": 1, "direction": "forward" }
+          },
+          "slotBasedPlan": { "slots": "", "stages": "" }
+        },
+        "rejectedPlans": []
+      },
+      "executionStats": {
+        "nReturned": 35,
+        "executionTimeMillis": 4,
+        "totalKeysExamined": 0,
+        "totalDocsExamined": 800,
+        "executionStages": {
+          "stage": "group",
+          "planNodeId": 2,
+          "nReturned": 35,
+          "executionTimeMillisEstimate": 4,
+          "usedDisk": false,
+          "spills": 0,
+          "inputStage": {
+            "stage": "scan",
+            "planNodeId": 1,
+            "nReturned": 800,
+            "executionTimeMillisEstimate": 1,
+            "numReads": 800
+          }
+        }
+      }
+    }
+  },
+  "ok": 1
+}

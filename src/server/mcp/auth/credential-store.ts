@@ -9,7 +9,7 @@ import {
   type McpTokenInfo
 } from '@shared/types/mcp'
 import { IpcRequestError, invalidRequest } from '../../../main/ipc/errors'
-import { JsonStore } from '../../../main/storage/json-store'
+import { FileDocumentBackend, type DocumentBackend } from '../../state/document-backend'
 import { MAX_SUB_LENGTH } from '../../config'
 import {
   ACCESS_TOKEN_PREFIX,
@@ -143,6 +143,8 @@ interface CredentialsFile {
   accessTokens: StoredAccessToken[]
   refreshTokens: StoredRefreshToken[]
   tokens: StoredToken[]
+  /** Shared state only: the pending authorization codes, by hash. */
+  codes?: StoredCode[]
 }
 
 interface AuthorizationCode {
@@ -151,6 +153,10 @@ interface AuthorizationCode {
   grantId: string
   expiresAt: number
   used: boolean
+}
+
+interface StoredCode extends AuthorizationCode {
+  hash: string
 }
 
 interface PendingAuthorization {
@@ -164,6 +170,12 @@ export interface McpCredentialStoreOptions {
   now?: () => number
   /** Delay of the write after a last-use update (default 2 s). */
   lastUseWriteDelayMs?: number
+  /**
+   * The shared state database (several replicas, features/server-replicas.md); absent = the
+   * data folder. Shared, authorization codes are stored too (as hashes), since the token
+   * request may reach another replica than the consent.
+   */
+  documents?: DocumentBackend
 }
 
 export type CredentialsListener = (subs: ReadonlySet<string>) => void
@@ -182,7 +194,7 @@ const iso = (ms: number): string => new Date(ms).toISOString()
  * live in memory.
  */
 export class McpCredentialStore {
-  private readonly store: JsonStore
+  private readonly store: DocumentBackend
   private readonly now: () => number
   private readonly lastUseWriteDelayMs: number
   private clients = new Map<string, OAuthClient>()
@@ -198,7 +210,7 @@ export class McpCredentialStore {
   private writeTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor(dataDir: string, options: McpCredentialStoreOptions = {}) {
-    this.store = new JsonStore(dataDir)
+    this.store = options.documents ?? new FileDocumentBackend(dataDir)
     this.now = options.now ?? (() => Date.now())
     this.lastUseWriteDelayMs = options.lastUseWriteDelayMs ?? LAST_USE_WRITE_DELAY_MS
   }
@@ -232,7 +244,69 @@ export class McpCredentialStore {
         .map((t) => [t.id, t])
     )
     this.tokenByHash = new Map([...this.tokens.values()].map((t) => [t.hash, t.id]))
+    if (this.store.shared) {
+      this.codes.clear()
+      for (const code of list<StoredCode>(raw?.codes)) {
+        if (typeof code?.hash === 'string' && this.grants.has(code.grantId)) {
+          const { hash, ...entry } = code
+          this.codes.set(hash, entry)
+        }
+      }
+    }
     this.prune()
+  }
+
+  /**
+   * Takes the latest version if another replica changed the credentials (shared state; call
+   * before `authenticate`). Last-use times not written yet are kept.
+   */
+  async sync(): Promise<void> {
+    if (!(await this.store.isStale(CREDENTIALS_FILE))) return
+    // Again under the lock: a write of this process may have been in flight.
+    await this.store.exclusive(CREDENTIALS_FILE, () => this.syncNow())
+  }
+
+  private async syncNow(): Promise<void> {
+    if (!(await this.store.isStale(CREDENTIALS_FILE))) return
+    const before = this.subs()
+    const tokens = new Map([...this.tokens].map(([id, t]) => [id, { ...t }]))
+    const grants = new Map([...this.grants].map(([id, g]) => [id, g.lastUsedAt]))
+    const clients = new Map([...this.clients].map(([id, c]) => [id, c.lastUsedAt]))
+    await this.load()
+    const later = (a: string | null, b: string | null | undefined): boolean =>
+      b !== undefined && b !== null && (a === null || b > a)
+    for (const token of this.tokens.values()) {
+      const old = tokens.get(token.id)
+      if (old && later(token.lastUsedAt, old.lastUsedAt)) {
+        token.lastUsedAt = old.lastUsedAt
+        token.lastUsedBy = old.lastUsedBy
+      }
+    }
+    for (const grant of this.grants.values()) {
+      const old = grants.get(grant.id)
+      if (later(grant.lastUsedAt, old)) grant.lastUsedAt = old ?? null
+    }
+    for (const client of this.clients.values()) {
+      const old = clients.get(client.clientId)
+      if (later(client.lastUsedAt, old)) client.lastUsedAt = old ?? null
+    }
+    this.emit(new Set([...before, ...this.subs()]))
+  }
+
+  private subs(): Set<string> {
+    const subs = new Set<string>()
+    for (const token of this.tokens.values()) subs.add(token.sub)
+    for (const grant of this.grants.values()) subs.add(grant.sub)
+    return subs
+  }
+
+  /** Runs a change on the latest credentials: shared, under the cross-replica lock. */
+  private atomically<T>(fn: () => Promise<T>): Promise<T> {
+    if (!this.store.shared) return fn()
+    return this.store.exclusive(CREDENTIALS_FILE, async () => {
+      await this.syncNow()
+      return fn()
+    })
   }
 
   /** Writes a pending last-use update now (shutdown). */
@@ -240,13 +314,16 @@ export class McpCredentialStore {
     if (this.writeTimer === undefined) return
     clearTimeout(this.writeTimer)
     this.writeTimer = undefined
-    await this.persist()
+    await this.atomically(() => this.persist())
   }
 
   // -------------------------------------------------------------------------------------
   // Personal access tokens
 
-  async createToken(sub: string, request: CreateMcpTokenRequest): Promise<CreateMcpTokenResponse> {
+  private async createTokenNow(
+    sub: string,
+    request: CreateMcpTokenRequest
+  ): Promise<CreateMcpTokenResponse> {
     const name = typeof request.name === 'string' ? request.name.trim() : ''
     if (name === '' || name.length > MCP_TOKEN_NAME_MAX) {
       throw invalidRequest(`name must be 1 to ${MCP_TOKEN_NAME_MAX} characters`)
@@ -305,7 +382,7 @@ export class McpCredentialStore {
   }
 
   /** Revokes a token; with `ownerSub`, only one of that user's. */
-  async revokeToken(id: string, ownerSub?: string): Promise<void> {
+  private async revokeTokenNow(id: string, ownerSub?: string): Promise<void> {
     const token = this.tokens.get(id)
     if (!token || (ownerSub !== undefined && token.sub !== ownerSub)) {
       throw new IpcRequestError(MCP_ERROR_CODES.notFound, 'Unknown token')
@@ -334,7 +411,7 @@ export class McpCredentialStore {
   }
 
   /** Revokes a grant with every access and refresh token issued under it. */
-  async revokeGrant(id: string, ownerSub?: string): Promise<void> {
+  private async revokeGrantNow(id: string, ownerSub?: string): Promise<void> {
     const grant = this.grants.get(id)
     if (!grant || (ownerSub !== undefined && grant.sub !== ownerSub)) {
       throw new IpcRequestError(MCP_ERROR_CODES.notFound, 'Unknown client')
@@ -343,7 +420,7 @@ export class McpCredentialStore {
   }
 
   /** A removed user: every grant and token of theirs is revoked. */
-  async revokeAllFor(sub: string): Promise<void> {
+  private async revokeAllForNow(sub: string): Promise<void> {
     await this.mutate([sub], () => {
       for (const grant of [...this.grants.values()]) if (grant.sub === sub) this.dropGrant(grant.id)
       for (const token of [...this.tokens.values()]) {
@@ -422,7 +499,10 @@ export class McpCredentialStore {
   // OAuth: clients, consent, codes, tokens
 
   /** Dynamic client registration (RFC 7591); redirect URIs are already validated. */
-  async registerClient(clientName: string, redirectUris: string[]): Promise<OAuthClient> {
+  private async registerClientNow(
+    clientName: string,
+    redirectUris: string[]
+  ): Promise<OAuthClient> {
     if (this.clients.size >= MAX_CLIENTS) {
       // Evict the oldest client nobody granted.
       const granted = new Set([...this.grants.values()].map((g) => g.clientId))
@@ -480,7 +560,7 @@ export class McpCredentialStore {
    * Issues an authorization code for a consented request: creates the user's grant for the
    * client if needed (one per user and client).
    */
-  async issueCode(sub: string, params: AuthorizationParams): Promise<string> {
+  private async issueCodeNow(sub: string, params: AuthorizationParams): Promise<string> {
     if (!this.clients.has(params.clientId)) {
       throw new OAuthError('invalid_client', 'Unknown client', 401)
     }
@@ -507,11 +587,12 @@ export class McpCredentialStore {
       expiresAt: this.now() + AUTHORIZATION_CODE_TTL_MS,
       used: false
     })
+    if (this.store.shared) await this.persist()
     return code
   }
 
   /** `grant_type=authorization_code` with PKCE (S256). */
-  async exchangeCode(input: {
+  private async exchangeCodeNow(input: {
     code: string
     clientId: string
     redirectUri: string
@@ -523,11 +604,14 @@ export class McpCredentialStore {
     if (entry.used) {
       // A code used twice: whatever it issued is revoked.
       this.codes.delete(hashToken(input.code))
+      if (this.store.shared) await this.persist()
       const grant = this.grants.get(entry.grantId)
       if (grant) await this.mutate([grant.sub], () => this.dropGrantTokens(grant.id))
       throw new OAuthError('invalid_grant', 'Authorization code already used')
     }
     entry.used = true
+    // Shared: the use is recorded at once, so a second use on another replica is detected.
+    if (this.store.shared) await this.persist()
     if (entry.expiresAt <= this.now()) {
       throw new OAuthError('invalid_grant', 'Unknown or expired authorization code')
     }
@@ -551,7 +635,7 @@ export class McpCredentialStore {
   }
 
   /** `grant_type=refresh_token` with rotation; a reused refresh token revokes the grant. */
-  async refresh(input: {
+  private async refreshNow(input: {
     refreshToken: string
     clientId?: string
     resource?: string
@@ -582,7 +666,7 @@ export class McpCredentialStore {
    * token of its grant with it (the grant itself, i.e. the consent, stays). Unknown values
    * are ignored.
    */
-  async revokeTokenValue(value: string): Promise<void> {
+  private async revokeTokenValueNow(value: string): Promise<void> {
     const hash = hashToken(value)
     const access = this.accessTokens.get(hash)
     if (access) {
@@ -595,6 +679,58 @@ export class McpCredentialStore {
       const sub = this.grants.get(refresh.grantId)?.sub
       await this.mutate(sub ? [sub] : [], () => this.dropGrantTokens(refresh.grantId))
     }
+  }
+
+  createToken(sub: string, request: CreateMcpTokenRequest): Promise<CreateMcpTokenResponse> {
+    return this.atomically(() => this.createTokenNow(sub, request))
+  }
+
+  /** Revokes a token; with `ownerSub`, only one of that user's. */
+  revokeToken(id: string, ownerSub?: string): Promise<void> {
+    return this.atomically(() => this.revokeTokenNow(id, ownerSub))
+  }
+
+  revokeGrant(id: string, ownerSub?: string): Promise<void> {
+    return this.atomically(() => this.revokeGrantNow(id, ownerSub))
+  }
+
+  revokeAllFor(sub: string): Promise<void> {
+    return this.atomically(() => this.revokeAllForNow(sub))
+  }
+
+  /** Dynamic client registration (RFC 7591); redirect URIs are already validated. */
+  registerClient(clientName: string, redirectUris: string[]): Promise<OAuthClient> {
+    return this.atomically(() => this.registerClientNow(clientName, redirectUris))
+  }
+
+  /** Issues an authorization code for a consented request (see `issueCodeNow`). */
+  issueCode(sub: string, params: AuthorizationParams): Promise<string> {
+    return this.atomically(() => this.issueCodeNow(sub, params))
+  }
+
+  /** `grant_type=authorization_code` with PKCE (S256). */
+  exchangeCode(input: {
+    code: string
+    clientId: string
+    redirectUri: string
+    codeVerifier: string
+    resource?: string
+  }): Promise<TokenSet> {
+    return this.atomically(() => this.exchangeCodeNow(input))
+  }
+
+  /** `grant_type=refresh_token` with rotation; a reused refresh token revokes the grant. */
+  refresh(input: {
+    refreshToken: string
+    clientId?: string
+    resource?: string
+  }): Promise<TokenSet> {
+    return this.atomically(() => this.refreshNow(input))
+  }
+
+  /** Token revocation (RFC 7009), see `revokeTokenValueNow`. */
+  revokeTokenValue(value: string): Promise<void> {
+    return this.atomically(() => this.revokeTokenValueNow(value))
   }
 
   onChange(listener: CredentialsListener): () => void {
@@ -671,7 +807,10 @@ export class McpCredentialStore {
       grants: [...this.grants.values()],
       accessTokens: [...this.accessTokens.values()],
       refreshTokens: [...this.refreshTokens.values()],
-      tokens: [...this.tokens.values()]
+      tokens: [...this.tokens.values()],
+      ...(this.store.shared
+        ? { codes: [...this.codes].map(([hash, code]): StoredCode => ({ hash, ...code })) }
+        : {})
     }
   }
 
@@ -683,7 +822,7 @@ export class McpCredentialStore {
     if (this.writeTimer !== undefined) return
     this.writeTimer = setTimeout(() => {
       this.writeTimer = undefined
-      this.persist().catch((error: unknown) => {
+      this.atomically(() => this.persist()).catch((error: unknown) => {
         console.error('[mcp] cannot write the credentials', error)
       })
     }, this.lastUseWriteDelayMs)
@@ -699,8 +838,11 @@ export class McpCredentialStore {
       this.writeTimer = undefined
     }
     await this.persist()
-    if (subs.length === 0) return
-    const affected = new Set(subs)
+    if (subs.length > 0) this.emit(new Set(subs))
+  }
+
+  private emit(affected: ReadonlySet<string>): void {
+    if (affected.size === 0) return
     for (const listener of [...this.listeners]) {
       try {
         listener(affected)

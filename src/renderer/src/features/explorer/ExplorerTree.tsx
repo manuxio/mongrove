@@ -39,6 +39,7 @@ import { BulkTreeMenuItems } from '../bulk/BulkTreeMenuItems'
 import { OpenShellMenuItem } from '../shell/OpenShellMenuItem'
 import { ServerStatusMenuItems } from '../server-status/ServerStatusMenuItems'
 import { openUsers, UsersMenuItem } from '../users/UsersMenuItem'
+import { InsightsMenuItems } from '../insights/InsightsMenuItems'
 
 type NodeRow = Extract<TreeRow, { type: 'node' }>
 
@@ -400,6 +401,7 @@ function TreeContextMenu({
           {t('indexes:menu.manage')}
         </ContextMenu.Item>
       )}
+      <InsightsMenuItems node={node} />
       <UsersMenuItem node={node} />
       <ContextMenu.Item className={MENU_ITEM} onSelect={() => onRefresh(node)}>
         {t('menu.refresh')}

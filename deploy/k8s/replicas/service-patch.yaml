@@ -1,0 +1,13 @@
+# Sticky sessions with Traefik (the default ingress controller of k3s): Traefik reads the
+# sticky cookie from the Service's annotations. Ignored by other controllers.
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongrove
+  namespace: mongrove
+  annotations:
+    traefik.ingress.kubernetes.io/service.sticky.cookie: 'true'
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: mongrove_route
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: 'true'
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: 'true'
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax

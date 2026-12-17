@@ -1,0 +1,176 @@
+{
+  "explainVersion": "1",
+  "queryPlanner": {
+    "namespace": "t.orders",
+    "parsedQuery": {
+      "i": {
+        "$gte": {
+          "$numberInt": "100"
+        }
+      }
+    },
+    "indexFilterSet": false,
+    "queryHash": "FA1FBBE9",
+    "planCacheShapeHash": "FA1FBBE9",
+    "planCacheKey": "F79BDE32",
+    "optimizationTimeMillis": {
+      "$numberInt": "0"
+    },
+    "maxIndexedOrSolutionsReached": false,
+    "maxIndexedAndSolutionsReached": false,
+    "maxScansToExplodeReached": false,
+    "prunedSimilarIndexes": false,
+    "winningPlan": {
+      "isCached": false,
+      "stage": "SORT",
+      "sortPattern": {
+        "i": {
+          "$numberInt": "-1"
+        }
+      },
+      "memLimit": {
+        "$numberInt": "104857600"
+      },
+      "limitAmount": {
+        "$numberInt": "20"
+      },
+      "type": "simple",
+      "inputStage": {
+        "stage": "COLLSCAN",
+        "filter": {
+          "i": {
+            "$gte": {
+              "$numberInt": "100"
+            }
+          }
+        },
+        "nss": "t.orders",
+        "direction": "forward"
+      }
+    },
+    "rejectedPlans": []
+  },
+  "executionStats": {
+    "executionSuccess": true,
+    "nReturned": {
+      "$numberInt": "20"
+    },
+    "executionTimeMillis": {
+      "$numberInt": "5"
+    },
+    "totalKeysExamined": {
+      "$numberInt": "0"
+    },
+    "totalDocsExamined": {
+      "$numberInt": "3000"
+    },
+    "executionStages": {
+      "isCached": false,
+      "stage": "SORT",
+      "nReturned": {
+        "$numberInt": "20"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "0"
+      },
+      "works": {
+        "$numberInt": "3022"
+      },
+      "advanced": {
+        "$numberInt": "20"
+      },
+      "needTime": {
+        "$numberInt": "3001"
+      },
+      "needYield": {
+        "$numberInt": "0"
+      },
+      "saveState": {
+        "$numberInt": "0"
+      },
+      "restoreState": {
+        "$numberInt": "0"
+      },
+      "isEOF": {
+        "$numberInt": "1"
+      },
+      "sortPattern": {
+        "i": {
+          "$numberInt": "-1"
+        }
+      },
+      "memLimit": {
+        "$numberInt": "104857600"
+      },
+      "limitAmount": {
+        "$numberInt": "20"
+      },
+      "type": "simple",
+      "totalDataSizeSorted": {
+        "$numberInt": "2060"
+      },
+      "usedDisk": false,
+      "spills": {
+        "$numberInt": "0"
+      },
+      "spilledRecords": {
+        "$numberInt": "0"
+      },
+      "spilledBytes": {
+        "$numberInt": "0"
+      },
+      "spilledDataStorageSize": {
+        "$numberInt": "0"
+      },
+      "peakTrackedMemBytes": {
+        "$numberInt": "2060"
+      },
+      "inputStage": {
+        "stage": "COLLSCAN",
+        "filter": {
+          "i": {
+            "$gte": {
+              "$numberInt": "100"
+            }
+          }
+        },
+        "nReturned": {
+          "$numberInt": "2900"
+        },
+        "executionTimeMillisEstimate": {
+          "$numberInt": "0"
+        },
+        "works": {
+          "$numberInt": "3001"
+        },
+        "advanced": {
+          "$numberInt": "2900"
+        },
+        "needTime": {
+          "$numberInt": "100"
+        },
+        "needYield": {
+          "$numberInt": "0"
+        },
+        "saveState": {
+          "$numberInt": "0"
+        },
+        "restoreState": {
+          "$numberInt": "0"
+        },
+        "isEOF": {
+          "$numberInt": "1"
+        },
+        "nss": "t.orders",
+        "direction": "forward",
+        "docsExamined": {
+          "$numberInt": "3000"
+        }
+      }
+    }
+  },
+  "queryShapeHash": "998C7819799E1036440B3C5B7AD7834607A22A80B2D4D560C6C4A4EBE43C98E4",
+  "ok": {
+    "$numberInt": "1"
+  }
+}

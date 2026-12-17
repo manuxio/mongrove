@@ -7,10 +7,13 @@
  * whose id is not the current one belongs to a superseded call and is ignored.
  */
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
+import type { ExplainPlan } from '@shared/types/explain'
 import type { ExplainSummary, QueryText } from '@shared/types/query'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 import { createChartSettings, normalizeChartSettings, type ChartSettings } from '../charts/settings'
 import { indexMap, remapTree } from '../auto-refresh/keep-view'
 import { parseAutoRefreshSetting, type AutoRefreshSetting } from '../auto-refresh/setting'
+import { DEFAULT_EXPLAIN_DISPLAY, type ExplainDisplay } from '../explain/display'
 
 export type ViewMode = 'tree' | 'table'
 export type ResultTab = 'result' | 'chart' | 'code' | 'explain'
@@ -41,6 +44,8 @@ export const EMPTY_FIELDS: QueryFields = {
 export interface OperationError {
   code: string
   message: string
+  /** A write refused by the server (`$out` / `$merge`, bulk changes): index or rules. */
+  details?: WriteErrorDetails
 }
 
 export interface FindResult {
@@ -91,6 +96,8 @@ export interface CountState extends OperationState {
 
 export interface ExplainResult {
   summary: ExplainSummary
+  /** Visual plan (features/visual-explain.md). */
+  plan: ExplainPlan
   /** Decoded raw explain output. */
   raw: unknown
 }
@@ -119,6 +126,8 @@ export interface QueryTabState {
   find: FindState
   count: CountState
   explain: ExplainState
+  /** Plan / raw view and verbosity of the Explain view (not saved in snapshots). */
+  explainDisplay: ExplainDisplay
   tree: TreeUiState
   /** Auto-refresh interval (features/auto-refresh.md); whether it runs is not kept here. */
   autoRefresh: AutoRefreshSetting | null
@@ -152,6 +161,7 @@ export function createQueryTabState(defaults: QueryTabDefaults = {}): QueryTabSt
     find: { ...IDLE, request: null, result: null },
     count: { ...IDLE, query: null, value: null, durationMs: null },
     explain: { ...IDLE, query: null, result: null },
+    explainDisplay: DEFAULT_EXPLAIN_DISPLAY,
     tree: { expanded: new Set(), selectedId: null },
     autoRefresh: null
   }

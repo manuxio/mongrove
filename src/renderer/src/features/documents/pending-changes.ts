@@ -9,6 +9,7 @@
 import { sameValue } from '@shared/documents/diff'
 import { toIpc } from '@shared/bson-serialize'
 import type { ReplaceResult } from '@shared/types/documents'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 
 export type DocumentRecord = Record<string, unknown>
 
@@ -16,6 +17,8 @@ export type DocumentRecord = Record<string, unknown>
 export interface PendingError {
   code: string
   message?: string
+  /** Duplicate key index and value, or failed validation rules. */
+  details?: WriteErrorDetails
 }
 
 export interface PendingDocument {
@@ -100,7 +103,8 @@ export function outcomeError(result: ReplaceResult): PendingError | null {
     case 'error':
       return {
         code: result.errorCode ?? 'errors:documents.writeFailed',
-        ...(result.errorMessage ? { message: result.errorMessage } : {})
+        ...(result.errorMessage ? { message: result.errorMessage } : {}),
+        ...(result.errorDetails ? { details: result.errorDetails } : {})
       }
   }
 }

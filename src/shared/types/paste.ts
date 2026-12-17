@@ -2,6 +2,7 @@
  * Paste documents (features/paste-documents.md). Documents travel as canonical EJSON, as in
  * every other documents channel.
  */
+import type { WriteErrorDetails } from './write-errors'
 import type { EjsonPayload } from '../bson-serialize'
 import type { CollectionRef } from './explorer'
 
@@ -49,6 +50,8 @@ export interface PasteFailure {
   errorCode: string
   /** Server message, shown as it is. */
   errorMessage: string
+  /** Duplicate key index and value, or validation `errInfo`, when the server gave them. */
+  errorDetails?: WriteErrorDetails
 }
 
 export interface PasteDocumentsResponse {

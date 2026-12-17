@@ -99,7 +99,57 @@
     "time": "Tempo di esecuzione",
     "timeValue": "{ms, number} ms",
     "raw": "Output completo",
-    "rawLabel": "explain(\"executionStats\")"
+    "rawLabel": "explain(\"{verbosity}\")",
+    "viewLabel": "Vista di Explain",
+    "viewPlan": "Piano visuale",
+    "viewRaw": "Output completo",
+    "allPlans": "Statistiche di prova dei piani scartati",
+    "allPlansHint": "Esegue explain(\"allPlansExecution\"): il server prova per poco tempo ogni piano candidato.",
+    "planTree": "Piano vincente",
+    "planOrder": "Fase finale in alto: ogni fase legge i documenti delle fasi sottostanti.",
+    "noPlan": "Questo output di explain non contiene un piano da disegnare. L'output completo mostra tutto ciò che il server ha restituito.",
+    "engine": {
+      "classic": "Motore classico",
+      "sbe": "Motore slot-based"
+    },
+    "sharded": "Cluster con sharding",
+    "issuesFound": "{count, plural, one {# problema trovato} other {# problemi trovati}}",
+    "noIssues": "Nessun problema trovato nel piano.",
+    "issue": {
+      "collectionScan": "Scansione della collezione",
+      "inMemorySort": "Ordinamento in memoria",
+      "highExaminedRatio": "Esaminati ≫ restituiti",
+      "diskUse": "Uso del disco"
+    },
+    "issueHint": {
+      "collectionScan": "Vengono letti tutti i documenti della collezione: un indice sui campi filtrati lo eviterebbe.",
+      "inMemorySort": "I documenti vengono ordinati in memoria: un indice adatto all'ordinamento li restituirebbe già in ordine.",
+      "highExaminedRatio": "Questa fase ha esaminato molte più chiavi o documenti di quanti ne abbia restituiti: l'indice non corrisponde bene al filtro.",
+      "diskUse": "La fase ha esaurito la memoria e ha scritto dati temporanei su disco, molto più lento."
+    },
+    "stage": {
+      "returned": "Restituiti",
+      "docsExamined": "Documenti esaminati",
+      "keysExamined": "Chiavi esaminate",
+      "time": "Tempo (stima)",
+      "timeValue": "{ms, number} ms",
+      "share": "{share, number, percent} del tempo in questa fase",
+      "shareShort": "{share, number, percent}",
+      "shard": "Shard {name}",
+      "branch": "Ramo {name}",
+      "index": "Indice",
+      "keyPattern": "Chiavi dell'indice",
+      "bounds": "Intervalli",
+      "spec": "Specifica",
+      "spills": "{count, plural, one {Scritto su disco una volta} other {Scritto su disco # volte}}",
+      "toggle": "Mostra o nascondi le fasi in ingresso",
+      "metric": "{label}: {value}",
+      "issues": "problemi: {list}"
+    },
+    "rejected": "{count, plural, one {# piano scartato} other {# piani scartati}}",
+    "rejectedNoStats": "Senza statistiche di prova: attivale per confrontare i piani.",
+    "rejectedPlan": "Piano scartato {index, number}",
+    "rejectedShard": "Piano scartato {index, number} (shard {name})"
   },
   "autoRefresh": {
     "button": "Aggiornamento automatico",

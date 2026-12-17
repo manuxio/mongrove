@@ -6,6 +6,7 @@
  * shared parser (never trusts the renderer, never evaluates them). Documents in responses are
  * canonical EJSON payloads.
  */
+import type { WriteErrorDetails } from './write-errors'
 import type { EjsonPayload } from '../bson-serialize'
 import type { CollectionRef } from './explorer'
 import type { JobDownload } from './import-export'
@@ -118,6 +119,8 @@ export interface BulkBatchError {
   message: string
   /** Documents in the failed batch (some of them may have been changed). */
   documents: number
+  /** Duplicate key index and value, or validation `errInfo`, when the server gave them. */
+  details?: WriteErrorDetails
 }
 
 /** Batched runs only: what happened batch by batch. */
