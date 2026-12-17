@@ -1,0 +1,336 @@
+{
+  "explainVersion": "1",
+  "stages": [
+    {
+      "$cursor": {
+        "queryPlanner": {
+          "namespace": "t.orders",
+          "parsedQuery": {
+            "cat": {
+              "$eq": "c1"
+            }
+          },
+          "indexFilterSet": false,
+          "queryHash": "3191DDA7",
+          "planCacheShapeHash": "3191DDA7",
+          "planCacheKey": "050AD210",
+          "optimizationTimeMillis": {
+            "$numberInt": "0"
+          },
+          "cursorType": "regular",
+          "maxIndexedOrSolutionsReached": false,
+          "maxIndexedAndSolutionsReached": false,
+          "maxScansToExplodeReached": false,
+          "prunedSimilarIndexes": false,
+          "winningPlan": {
+            "isCached": false,
+            "stage": "PROJECTION_SIMPLE",
+            "transformBy": {
+              "tags": {
+                "$numberInt": "1"
+              },
+              "_id": {
+                "$numberInt": "0"
+              }
+            },
+            "inputStage": {
+              "stage": "FETCH",
+              "nss": "t.orders",
+              "inputStage": {
+                "stage": "IXSCAN",
+                "nss": "t.orders",
+                "keyPattern": {
+                  "cat": {
+                    "$numberInt": "1"
+                  },
+                  "qty": {
+                    "$numberInt": "-1"
+                  }
+                },
+                "indexName": "cat_1_qty_-1",
+                "isMultiKey": false,
+                "multiKeyPaths": {
+                  "cat": [],
+                  "qty": []
+                },
+                "isUnique": false,
+                "isSparse": false,
+                "isPartial": false,
+                "indexVersion": {
+                  "$numberInt": "2"
+                },
+                "direction": "forward",
+                "indexBounds": {
+                  "cat": ["[\"c1\", \"c1\"]"],
+                  "qty": ["[MaxKey, MinKey]"]
+                }
+              }
+            }
+          },
+          "rejectedPlans": []
+        },
+        "executionStats": {
+          "executionSuccess": true,
+          "nReturned": {
+            "$numberInt": "300"
+          },
+          "executionTimeMillis": {
+            "$numberInt": "1"
+          },
+          "totalKeysExamined": {
+            "$numberInt": "300"
+          },
+          "totalDocsExamined": {
+            "$numberInt": "300"
+          },
+          "executionStages": {
+            "isCached": false,
+            "stage": "PROJECTION_SIMPLE",
+            "nReturned": {
+              "$numberInt": "300"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "0"
+            },
+            "works": {
+              "$numberInt": "301"
+            },
+            "advanced": {
+              "$numberInt": "300"
+            },
+            "needTime": {
+              "$numberInt": "0"
+            },
+            "needYield": {
+              "$numberInt": "0"
+            },
+            "saveState": {
+              "$numberInt": "5"
+            },
+            "restoreState": {
+              "$numberInt": "4"
+            },
+            "isEOF": {
+              "$numberInt": "1"
+            },
+            "transformBy": {
+              "tags": {
+                "$numberInt": "1"
+              },
+              "_id": {
+                "$numberInt": "0"
+              }
+            },
+            "inputStage": {
+              "stage": "FETCH",
+              "nReturned": {
+                "$numberInt": "300"
+              },
+              "executionTimeMillisEstimate": {
+                "$numberInt": "0"
+              },
+              "works": {
+                "$numberInt": "301"
+              },
+              "advanced": {
+                "$numberInt": "300"
+              },
+              "needTime": {
+                "$numberInt": "0"
+              },
+              "needYield": {
+                "$numberInt": "0"
+              },
+              "saveState": {
+                "$numberInt": "5"
+              },
+              "restoreState": {
+                "$numberInt": "4"
+              },
+              "isEOF": {
+                "$numberInt": "1"
+              },
+              "nss": "t.orders",
+              "docsExamined": {
+                "$numberInt": "300"
+              },
+              "alreadyHasObj": {
+                "$numberInt": "0"
+              },
+              "inputStage": {
+                "stage": "IXSCAN",
+                "nReturned": {
+                  "$numberInt": "300"
+                },
+                "executionTimeMillisEstimate": {
+                  "$numberInt": "0"
+                },
+                "works": {
+                  "$numberInt": "301"
+                },
+                "advanced": {
+                  "$numberInt": "300"
+                },
+                "needTime": {
+                  "$numberInt": "0"
+                },
+                "needYield": {
+                  "$numberInt": "0"
+                },
+                "saveState": {
+                  "$numberInt": "5"
+                },
+                "restoreState": {
+                  "$numberInt": "4"
+                },
+                "isEOF": {
+                  "$numberInt": "1"
+                },
+                "nss": "t.orders",
+                "keyPattern": {
+                  "cat": {
+                    "$numberInt": "1"
+                  },
+                  "qty": {
+                    "$numberInt": "-1"
+                  }
+                },
+                "indexName": "cat_1_qty_-1",
+                "isMultiKey": false,
+                "multiKeyPaths": {
+                  "cat": [],
+                  "qty": []
+                },
+                "isUnique": false,
+                "isSparse": false,
+                "isPartial": false,
+                "indexVersion": {
+                  "$numberInt": "2"
+                },
+                "direction": "forward",
+                "indexBounds": {
+                  "cat": ["[\"c1\", \"c1\"]"],
+                  "qty": ["[MaxKey, MinKey]"]
+                },
+                "keysExamined": {
+                  "$numberInt": "300"
+                },
+                "seeks": {
+                  "$numberInt": "1"
+                },
+                "dupsTested": {
+                  "$numberInt": "0"
+                },
+                "dupsDropped": {
+                  "$numberInt": "0"
+                },
+                "peakTrackedMemBytes": {
+                  "$numberInt": "0"
+                }
+              }
+            }
+          }
+        }
+      },
+      "nReturned": {
+        "$numberInt": "300"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "1"
+      }
+    },
+    {
+      "$unwind": {
+        "path": "$tags"
+      },
+      "nReturned": {
+        "$numberInt": "300"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "1"
+      }
+    },
+    {
+      "$facet": {
+        "a": [
+          {
+            "$internalFacetTeeConsumer": {},
+            "nReturned": {
+              "$numberInt": "300"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "2"
+            }
+          },
+          {
+            "$group": {
+              "_id": {
+                "$const": null
+              },
+              "n": {
+                "$sum": {
+                  "$const": {
+                    "$numberInt": "1"
+                  }
+                }
+              },
+              "$willBeMerged": false
+            },
+            "nReturned": {
+              "$numberInt": "1"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "2"
+            },
+            "maxAccumulatorMemoryUsageBytes": {
+              "n": {
+                "$numberInt": "224"
+              }
+            },
+            "totalOutputDataSizeBytes": {
+              "$numberInt": "237"
+            },
+            "usedDisk": false,
+            "spills": {
+              "$numberInt": "0"
+            },
+            "spilledDataStorageSize": {
+              "$numberInt": "0"
+            },
+            "spilledBytes": {
+              "$numberInt": "0"
+            },
+            "spilledRecords": {
+              "$numberInt": "0"
+            },
+            "peakTrackedMemBytes": {
+              "$numberInt": "240"
+            }
+          },
+          {
+            "$project": {
+              "n": true,
+              "_id": false
+            },
+            "nReturned": {
+              "$numberInt": "1"
+            },
+            "executionTimeMillisEstimate": {
+              "$numberInt": "2"
+            }
+          }
+        ]
+      },
+      "nReturned": {
+        "$numberInt": "1"
+      },
+      "executionTimeMillisEstimate": {
+        "$numberInt": "2"
+      }
+    }
+  ],
+  "queryShapeHash": "93FC4A4C697C65AA5B7E7303BE2B02B0B765FDDF5007CF22FE0208CBABA38E79",
+  "ok": {
+    "$numberInt": "1"
+  }
+}

@@ -110,7 +110,8 @@ Three tabs:
 - **Query code**: the pipeline as mongosh code and in the driver languages of the query tab
   (Node.js, Python, PHP, C#, Java, Rust, Go, C, C++).
 - **Explain**: runs `explain('executionStats')` after a run and shows the same summary as
-  the query tab (winning plan, stages, keys and documents examined, time).
+  the query tab (winning plan, stages, keys and documents examined, time), the visual plan
+  and the raw output (features/visual-explain.md).
 
 ### Load, save, copy and paste
 
@@ -251,3 +252,4 @@ placeholders, and language names in the code view.
 - 2026-12-16 — saved pipelines keep a description (editable from Load pipeline) and the Options (@manuxio)
 - 2026-12-16 — resizable columns and result panel (@manuxio)
 - 2026-12-16 — deleting a stage asks for confirmation (@manuxio)
+- 2026-12-17 — Explain shows the visual plan (stage cards, problems, rejected plans) with the raw output as a toggle, and can ask for `allPlansExecution` (features/visual-explain.md) (@manuxio)

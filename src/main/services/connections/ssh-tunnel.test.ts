@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   SSH_ERROR_CODES,
   SshTunnelError,
+  describeHostKey,
   mapSshError,
   openSshTunnel,
   type SshTunnel
@@ -117,6 +118,46 @@ describe('openSshTunnel', () => {
     expect(error.message).not.toContain('wrong-secret')
   })
 
+  it('checks the host key before authenticating', async () => {
+    const seen: unknown[] = []
+    const accepted = await openSshTunnel({
+      host: '127.0.0.1',
+      port: ssh.port,
+      username: ssh.username,
+      auth: 'password',
+      password: ssh.password,
+      target: { host: '127.0.0.1', port: mongoPort },
+      verifyHostKey: (key) => {
+        seen.push(key)
+        return null
+      }
+    })
+    await accepted.close()
+    expect(seen).toEqual([ssh.hostKey])
+
+    const refusal = new SshTunnelError(SSH_ERROR_CODES.hostKeyUnknown, 'not trusted', {
+      host: '127.0.0.1',
+      port: ssh.port,
+      ...ssh.hostKey
+    })
+    const before = ssh.authAttempts()
+    const error = await expectCode(
+      openSshTunnel({
+        host: '127.0.0.1',
+        port: ssh.port,
+        username: ssh.username,
+        auth: 'password',
+        password: ssh.password,
+        target: { host: '127.0.0.1', port: mongoPort },
+        verifyHostKey: () => refusal
+      }),
+      SSH_ERROR_CODES.hostKeyUnknown
+    )
+    expect(error).toBe(refusal)
+    // No credential was offered to the refused host.
+    expect(ssh.authAttempts()).toBe(before)
+  })
+
   it('maps a closed port to unreachable', async () => {
     await expectCode(
       openSshTunnel({
@@ -200,6 +241,17 @@ describe('openSshTunnel', () => {
     ssh.dropClients()
     expect((await closed).code).toBe(SSH_ERROR_CODES.closed)
     await tunnel.close()
+  })
+})
+
+describe('describeHostKey', () => {
+  it('reads the key type and the OpenSSH SHA-256 fingerprint', () => {
+    const type = Buffer.from('ssh-ed25519')
+    const blob = Buffer.concat([Buffer.from([0, 0, 0, type.length]), type, Buffer.alloc(36, 7)])
+    const { keyType, fingerprint } = describeHostKey(blob)
+    expect(keyType).toBe('ssh-ed25519')
+    expect(fingerprint).toMatch(/^SHA256:[A-Za-z0-9+/]{43}$/)
+    expect(describeHostKey(Buffer.from([1, 2])).keyType).toBe('unknown')
   })
 })
 
