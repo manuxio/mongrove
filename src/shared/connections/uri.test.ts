@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
+import type { AuthConfig } from '../types/connection'
+import { usesAmbientIdentity } from './auth-mechanisms'
 import {
   URI_ERROR_CODES,
   describeUri,
+  disallowedStoredUriOptions,
+  effectiveAuth,
+  liftUriOptions,
   parseConnectionUri,
+  storedUriOnly,
   stripUriCredentials,
   uriHasPassword,
   type ParseUriResult
@@ -59,7 +65,9 @@ describe('parseConnectionUri', () => {
   it('keeps several hosts without replica set as a uri connection', () => {
     const { config } = ok('mongodb://u:p@m1:27017,m2:27018/?tls=true')
     expect(config.kind).toBe('uri')
-    expect(config.uri).toBe('mongodb://m1:27017,m2:27018/?tls=true')
+    // TLS is a structured setting: it never stays in the stored string.
+    expect(config.uri).toBe('mongodb://m1:27017,m2:27018/')
+    expect(config.tls.enabled).toBe(true)
     expect(config.hosts).toEqual([])
   })
 
@@ -195,5 +203,128 @@ describe('uri helpers', () => {
     })
     expect(describeUri('mongodb+srv://c.example.net')?.srv).toBe(true)
     expect(describeUri('x')).toBeNull()
+  })
+})
+
+describe('connection string options of saved uri connections', () => {
+  it('keeps only the allowed options and maps TLS files into the settings', () => {
+    const { config, secrets } = ok(
+      'mongodb+srv://h.example.net/app?tlsCAFile=/etc/passwd&tlsCertificateKeyFile=/srv/key.pem&tlsCertificateKeyFilePassword=kp&tlsAllowInvalidHostnames=true&retryWrites=true&w=majority'
+    )
+    expect(config.uri).toBe('mongodb+srv://h.example.net/app?retryWrites=true&w=majority')
+    expect(config.tls).toEqual({
+      enabled: true,
+      allowInvalidCertificates: false,
+      allowInvalidHostnames: true,
+      caFile: '/etc/passwd',
+      certificateFile: '/srv/key.pem'
+    })
+    expect(secrets).toEqual({ tlsKeyPassphrase: 'kp' })
+  })
+
+  it('refuses options without a structured equivalent, naming them', () => {
+    const result = parseConnectionUri(
+      'mongodb+srv://h.example.net/?proxyHost=p&proxyPort=1080&tlsCRLFile=/etc/shadow'
+    )
+    expect(result).toEqual({
+      ok: false,
+      code: URI_ERROR_CODES.unsupportedOption,
+      detail: 'proxyhost, proxyport, tlscrlfile'
+    })
+    // Same rule for strings that become direct or replica set connections.
+    expect(code('mongodb://h/?proxyHost=p')).toBe(URI_ERROR_CODES.unsupportedOption)
+  })
+
+  it('lists the options a saved string must not carry', () => {
+    expect(disallowedStoredUriOptions('mongodb://a,b/?w=1&retryWrites=true')).toEqual([])
+    expect(
+      disallowedStoredUriOptions('mongodb://a,b/?tls=true&authMechanism=PLAIN&proxyHost=x')
+    ).toEqual(['tls', 'authmechanism', 'proxyhost'])
+    expect(disallowedStoredUriOptions('http://x')).toBeNull()
+  })
+
+  it('storedUriOnly drops user info and every option outside the list', () => {
+    expect(
+      storedUriOnly(
+        'mongodb://u@a,b/db?tlsCertificateKeyFilePassword=kp&authMechanismProperties=AWS_SESSION_TOKEN:t&w=1'
+      )
+    ).toBe('mongodb://a,b/db?w=1')
+    expect(storedUriOnly('mongodb://a,b?tls=true')).toBe('mongodb://a,b')
+  })
+})
+
+describe('effectiveAuth', () => {
+  const uriConfig = (uri: string, auth: AuthConfig = { mechanism: 'none' }) => ({
+    kind: 'uri' as const,
+    uri,
+    auth
+  })
+
+  it('takes the mechanism from the string when it names one', () => {
+    const aws = effectiveAuth(uriConfig('mongodb://a,b/?authMechanism=MONGODB-AWS'))
+    expect(aws).toEqual({ mechanism: 'MONGODB-AWS', aws: { source: 'environment' } })
+    expect(usesAmbientIdentity(aws)).toBe(true)
+    const oidc = effectiveAuth(
+      uriConfig(
+        'mongodb://a,b/?authMechanism=MONGODB-OIDC&authMechanismProperties=ENVIRONMENT:azure,TOKEN_RESOURCE:api://x'
+      )
+    )
+    expect(usesAmbientIdentity(oidc)).toBe(true)
+  })
+
+  it('keeps the settings otherwise', () => {
+    const auth: AuthConfig = { mechanism: 'SCRAM-SHA-256', username: 'bob' }
+    expect(effectiveAuth(uriConfig('mongodb://a,b/?w=1', auth))).toBe(auth)
+    expect(effectiveAuth({ kind: 'direct', auth })).toBe(auth)
+  })
+})
+
+describe('liftUriOptions (connection strings saved before the allow list)', () => {
+  const tls = { enabled: false, allowInvalidCertificates: false, allowInvalidHostnames: false }
+
+  it('moves TLS, secrets and authentication out of the string', () => {
+    const lifted = liftUriOptions({
+      kind: 'uri',
+      uri: 'mongodb://a,b/?tls=true&tlsAllowInvalidCertificates=true&tlsCAFile=/ca.pem&tlsCertificateKeyFilePassword=kp&authMechanism=MONGODB-AWS&proxyHost=p&w=1',
+      auth: { mechanism: 'none' },
+      tls
+    })
+    expect(lifted.config.uri).toBe('mongodb://a,b/?w=1')
+    // TLS on/off follows the settings (the driver gave them precedence), checks off wins.
+    expect(lifted.config.tls).toEqual({ ...tls, allowInvalidCertificates: true, caFile: '/ca.pem' })
+    expect(lifted.config.auth).toEqual({ mechanism: 'MONGODB-AWS', aws: { source: 'environment' } })
+    expect(lifted.secrets).toEqual({ tlsKeyPassphrase: 'kp' })
+    expect(lifted.unsupported).toEqual(['proxyhost'])
+  })
+
+  it('keeps the structured authentication of older dialogs', () => {
+    const lifted = liftUriOptions({
+      kind: 'uri',
+      uri: 'mongodb://a,b/app?authMechanism=MONGODB-AWS',
+      auth: { mechanism: 'MONGODB-AWS', aws: { source: 'accessKey' }, username: 'AKID' },
+      tls
+    })
+    expect(lifted.config.auth).toEqual({
+      mechanism: 'MONGODB-AWS',
+      aws: { source: 'accessKey' },
+      username: 'AKID'
+    })
+    const scram = liftUriOptions({
+      kind: 'uri',
+      uri: 'mongodb://a,b/app?authMechanism=SCRAM-SHA-1',
+      auth: { mechanism: 'DEFAULT', username: 'bob', authSource: 'admin' },
+      tls
+    })
+    expect(scram.config.auth).toEqual({
+      mechanism: 'SCRAM-SHA-1',
+      username: 'bob',
+      authSource: 'admin'
+    })
+    expect(scram.config.uri).toBe('mongodb://a,b/app')
+  })
+
+  it('leaves other kinds unchanged', () => {
+    const config = { kind: 'direct' as const, auth: { mechanism: 'none' as const }, tls }
+    expect(liftUriOptions(config).config).toBe(config)
   })
 })

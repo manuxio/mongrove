@@ -239,6 +239,19 @@ describe('ConnectionManager.connect', () => {
 
     await manager.disconnect('tun')
     expect(events.at(-1)).toEqual({ connectionId: 'tun', state: 'disconnected' })
+    // The tunnel lives exactly as long as the connection: its local port is closed.
+    const { connect } = await import('node:net')
+    const port = tunnels[0]!.localPort
+    await expect(
+      new Promise((resolve, reject) => {
+        const s = connect(port, '127.0.0.1')
+        s.once('connect', () => {
+          s.destroy()
+          resolve(true)
+        })
+        s.once('error', reject)
+      })
+    ).rejects.toThrow()
   })
 
   it('reports SSH auth failures', async () => {

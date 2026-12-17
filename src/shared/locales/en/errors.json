@@ -14,6 +14,7 @@
     "unknown": "The connection failed.",
     "mechanismUnavailable": "This authentication method is not available in this build of Mongrove: a module it needs is not installed.",
     "x509NeedsCertificate": "X.509 authentication needs TLS with a client certificate.",
+    "uriOptionNotAllowed": "The connection string contains options that a saved connection cannot use (files, credentials, authentication or TLS checks). Edit the connection and set them in its tabs.",
     "oidcBrowserUnavailable": "OIDC browser sign-in is available only in the desktop app."
   },
   "ssh": {
@@ -54,7 +55,8 @@
     "srvHost": "A mongodb+srv connection string must have exactly one host name and no port.",
     "invalidEncoding": "The connection string contains invalid percent-encoding.",
     "invalidOption": "The connection string contains an invalid option value.",
-    "unsupportedAuthMechanism": "The authentication mechanism in the connection string is not supported."
+    "unsupportedAuthMechanism": "The authentication mechanism in the connection string is not supported.",
+    "unsupportedOption": "The connection string contains an option Mongrove does not support (for example a proxy or a certificate revocation list). Remove it and try again."
   },
   "state": {
     "conflict": "This was changed at the same time on another server instance. Try again."

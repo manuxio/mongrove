@@ -201,3 +201,25 @@ describe('parseImportText', () => {
     expect(() => parseImportText(text)).toThrow(TransferError)
   })
 })
+
+describe('parseUriList: connection string options', () => {
+  it('refuses strings with unsupported options and names them', () => {
+    const { entries, problems } = parseUriList(
+      'mongodb+srv://h.example.com/?proxyHost=p&tlsCRLFile=%2Fetc%2Fshadow\nmongodb+srv://ok.example.com/?w=1'
+    )
+    expect(entries).toHaveLength(1)
+    expect(problems).toEqual([
+      { code: 'errors:uri.unsupportedOption', line: 1, detail: 'proxyhost, tlscrlfile' }
+    ])
+  })
+
+  it('keeps no secret or TLS option in a stored uri', () => {
+    const { entries } = parseUriList(
+      'mongodb+srv://h.example.com/?tlsAllowInvalidCertificates=true&tlsCertificateKeyFilePassword=kp&w=1'
+    )
+    const entry = entries[0]
+    expect(entry?.config.uri).toBe('mongodb+srv://h.example.com/?w=1')
+    expect(entry?.config.tls.allowInvalidCertificates).toBe(true)
+    expect(entry?.secrets).toEqual({ tlsKeyPassphrase: 'kp' })
+  })
+})
