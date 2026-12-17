@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PAGE_CSP, appCsp } from './security-headers'
+import type { ServerResponse } from 'node:http'
+import { PAGE_CSP, PERMISSIONS_POLICY, appCsp, setSecurityHeaders } from './security-headers'
 
 /** Directive name → value of a CSP string. */
 function directives(csp: string): Map<string, string> {
@@ -63,5 +64,19 @@ describe('PAGE_CSP', () => {
     const page = directives(PAGE_CSP)
     expect(page.get('default-src')).toBe("'none'")
     expect(page.has('script-src')).toBe(false)
+  })
+})
+
+describe('setSecurityHeaders', () => {
+  it('sends a Permissions-Policy that turns off unused features and keeps the clipboard', () => {
+    const headers = new Map<string, string>()
+    const response = {
+      setHeader: (name: string, value: string) => headers.set(name, value)
+    } as unknown as ServerResponse
+    setSecurityHeaders(response, PAGE_CSP)
+    expect(headers.get('Permissions-Policy')).toBe(PERMISSIONS_POLICY)
+    expect(PERMISSIONS_POLICY).toContain('camera=()')
+    expect(PERMISSIONS_POLICY).toContain('microphone=()')
+    expect(PERMISSIONS_POLICY).toContain('clipboard-write=(self)')
   })
 })
