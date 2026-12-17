@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import type { JsonValue } from '@shared/bson-serialize'
+import { chartSettingsToJson } from '../charts/settings'
 import { useSettingsStore } from '../settings/settings-store'
 import {
   createAggregationTabState,
@@ -70,7 +71,8 @@ export function toAggregationSnapshotState(tabId: string): JsonValue {
   return {
     ...snapshot,
     options: { ...snapshot.options },
-    stages: snapshot.stages.map((stage) => ({ ...stage }))
+    stages: snapshot.stages.map((stage) => ({ ...stage })),
+    chart: chartSettingsToJson(snapshot.chart)
   }
 }
 

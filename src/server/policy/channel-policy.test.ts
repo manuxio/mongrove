@@ -264,6 +264,16 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     stages: [{ operator: '$out', body: '"target"' }]
   },
   [IPC.aggregation.cancel]: { operationId: 'op' },
+  [IPC.charts.read]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    source: { kind: 'find', query },
+    fields: ['a'],
+    limit: 10
+  },
+  [IPC.charts.cancel]: { operationId: 'op' },
   [IPC.databaseAdmin.createCollection]: {
     connectionId: CONNECTION_ID,
     database: 'db',
@@ -570,6 +580,12 @@ describe('CHANNEL_POLICY', () => {
     const write = CHANNEL_POLICY[IPC.aggregation.write]
     expect(isConnectionPolicy(write) && write.connection).toBe('write')
     expect(CHANNEL_POLICY[IPC.aggregation.cancel]).toBe('user')
+  })
+
+  it('needs the same read access as query:find for chart reads', () => {
+    const policy = CHANNEL_POLICY[IPC.charts.read]
+    expect(isConnectionPolicy(policy) && policy.connection).toBe('read')
+    expect(CHANNEL_POLICY[IPC.charts.cancel]).toBe('user')
   })
 
   it('needs write access for database and collection changes', () => {

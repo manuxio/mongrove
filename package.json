@@ -43,6 +43,7 @@
     "bson": "^7.3.4",
     "csv-parse": "^7.0.3",
     "csv-stringify": "^6.9.0",
+    "echarts": "^6.1.0",
     "ejson-shell-parser": "^2.0.1",
     "i18next": "^27.2.12",
     "i18next-icu": "^2.7.1",

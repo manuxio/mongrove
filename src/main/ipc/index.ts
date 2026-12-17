@@ -10,6 +10,7 @@ import { DocumentService } from '../services/documents/document-service'
 import { grantedPathBackupTarget } from '../services/bulk/backup-target'
 import { BulkService } from '../services/bulk/bulk-service'
 import { AggregationService } from '../services/aggregation/aggregation-service'
+import { ChartDataService } from '../services/charts/chart-data-service'
 import { ExplorerService } from '../services/explorer/explorer-service'
 import { SchemaService } from '../services/schema/schema-service'
 import { IndexService } from '../services/indexes/index-service'
@@ -161,6 +162,7 @@ export interface RegisterIpcOptions {
   documentService: DocumentService
   bulkService: BulkService
   aggregationService: AggregationService
+  chartDataService: ChartDataService
   databaseAdminService: DatabaseAdminService
   indexService: IndexService
   serverStatus: ServerStatusIpcServices
@@ -256,6 +258,9 @@ export async function setupMainProcess(
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
   })
+  const chartDataService = new ChartDataService(connections.manager, {
+    defaultMaxTimeMS: () => settingsService.get().query.defaultTimeoutMs
+  })
   const indexService = new IndexService(connections.manager, {
     typedConfirmationRequired: (connectionId) =>
       connections.store.require(connectionId).appearance.typedConfirmation
@@ -339,6 +344,7 @@ export async function setupMainProcess(
     documentService,
     bulkService,
     aggregationService,
+    chartDataService,
     databaseAdminService,
     indexService,
     serverStatus,

@@ -29,7 +29,7 @@ interface RunningOperation {
   controller: AbortController
 }
 
-interface ParsedQuery {
+export interface ParsedQuery {
   filter: Document
   projection: Document | undefined
   sort: Document | undefined
@@ -65,7 +65,7 @@ function nonEmpty(doc: Document): Document | undefined {
   return Object.keys(doc).length > 0 ? doc : undefined
 }
 
-function parseQuery(query: QueryText): ParsedQuery {
+export function parseQuery(query: QueryText): ParsedQuery {
   return {
     filter: parseField(query.filter, 'filter'),
     projection: nonEmpty(parseField(query.projection, 'projection')),

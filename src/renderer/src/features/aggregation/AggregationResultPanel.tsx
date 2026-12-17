@@ -4,6 +4,7 @@ import type { TabLock } from '../documents/useTabLock'
 import { AutoRefreshStatus } from '../auto-refresh/AutoRefreshStatus'
 import { ExportResultButton } from '../import-export/ExportResultButton'
 import type { ExportInit } from '../import-export/export-model'
+import { AggregationChart } from '../charts/AggregationChart'
 import { AggregationCodeView } from './AggregationCodeView'
 import { AggregationExplainView } from './AggregationExplainView'
 import { AggregationResultView } from './AggregationResultView'
@@ -14,7 +15,7 @@ const TAB_TRIGGER =
   'inline-flex h-control-sm items-center rounded-control px-3 text-fg-muted hover:text-fg data-[state=active]:bg-hover data-[state=active]:font-medium data-[state=active]:text-fg'
 
 function isResultTab(value: string): value is ResultTab {
-  return value === 'result' || value === 'code' || value === 'explain'
+  return value === 'result' || value === 'chart' || value === 'code' || value === 'explain'
 }
 
 /** Overall result of the pipeline: Result / Query code / Explain, with "Took N ms". */
@@ -59,6 +60,9 @@ export function AggregationResultPanel({
           <Tabs.Trigger value="result" className={TAB_TRIGGER}>
             {t('tabs.result')}
           </Tabs.Trigger>
+          <Tabs.Trigger value="chart" className={TAB_TRIGGER}>
+            {t('charts:tab')}
+          </Tabs.Trigger>
           <Tabs.Trigger value="code" className={TAB_TRIGGER}>
             {t('tabs.queryCode')}
           </Tabs.Trigger>
@@ -76,6 +80,9 @@ export function AggregationResultPanel({
       </div>
       <Tabs.Content value="result" className="min-h-0 flex-1 focus-visible:outline-none">
         <AggregationResultView controller={controller} lock={lock} />
+      </Tabs.Content>
+      <Tabs.Content value="chart" className="min-h-0 flex-1 focus-visible:outline-none">
+        <AggregationChart controller={controller} />
       </Tabs.Content>
       <Tabs.Content value="code" className="min-h-0 flex-1 focus-visible:outline-none">
         <AggregationCodeView controller={controller} />

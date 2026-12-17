@@ -62,7 +62,9 @@ interface CommonOptions {
  * The Options panel parsed again (never trusted from the renderer). `bypassDocumentValidation`
  * is returned apart: only write runs send it.
  */
-function parseOptions(request: AggregationRequestBase): ParsedAggregationOptions {
+export function parseOptions(
+  request: Pick<AggregationRequestBase, 'options'>
+): ParsedAggregationOptions {
   const result = parseAggregationOptions(request.options)
   if (!result.ok) {
     throw new IpcRequestError(
@@ -89,7 +91,7 @@ function parseStages(stages: readonly PipelineStageText[]): Document[] {
 }
 
 /** A pipeline that must not write: `$out` / `$merge` are refused. */
-function readPipeline(stages: readonly PipelineStageText[]): Document[] {
+export function readPipeline(stages: readonly PipelineStageText[]): Document[] {
   if (stages.some((stage) => isWriteOperator(stage.operator))) {
     throw new IpcRequestError(
       AGGREGATION_ERROR_CODES.writeNotAllowed,

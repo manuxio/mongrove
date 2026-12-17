@@ -117,3 +117,5 @@ keeps page, view state and selection and does not add a history entry.
   it goes on from where it was; after a restore the menu offers *Start again every N*
   (the kept interval) but nothing runs on its own; a silent run whose whole result fits in
   the first page updates a known count for free (no count query).
+- 2026-12-17 — Chart view wired: its toolbar shows the same *Auto-refresh* button after
+  *Refresh*, and every silent run re-reads the chart's data through `refreshSignal`.

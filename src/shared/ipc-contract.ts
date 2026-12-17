@@ -79,6 +79,7 @@ import type {
   StagePreviewRequest,
   StagePreviewResponse
 } from './types/aggregation'
+import type { ChartCancelRequest, ChartReadRequest, ChartReadResponse } from './types/charts'
 import type {
   BulkBackupRequest,
   BulkBackupResponse,
@@ -405,6 +406,11 @@ export const IPC = {
     /** Pipelines ending with $out / $merge, after confirmation (write access). */
     write: 'aggregation:write',
     cancel: 'aggregation:cancel'
+  },
+  /** Documents of the Chart view (features/query-charts.md). */
+  charts: {
+    read: 'charts:read',
+    cancel: 'charts:cancel'
   },
   /** Bulk changes by query (features/bulk-changes.md). */
   bulk: {
@@ -770,6 +776,10 @@ export interface InvokeContract {
   [IPC.aggregation.write]: { request: AggregateWriteRequest; response: AggregateWriteResponse }
   /** Stops a running aggregation operation; resolves even if it already finished. */
   [IPC.aggregation.cancel]: { request: AggregationCancelRequest; response: void }
+  /** Documents of a chart (projection, sort, limit); refuses $out / $merge. */
+  [IPC.charts.read]: { request: ChartReadRequest; response: ChartReadResponse }
+  /** Stops a running chart read; resolves even if it already finished. */
+  [IPC.charts.cancel]: { request: ChartCancelRequest; response: void }
 
   /** Count and before/after samples of a bulk change; never writes. */
   [IPC.bulk.preview]: { request: BulkPreviewRequest; response: BulkPreviewResponse }
@@ -1063,6 +1073,10 @@ export interface MongroveApi {
     count(request: AggregateCountRequest): Promise<AggregateCountResponse>
     explain(request: AggregateExplainRequest): Promise<AggregateExplainResponse>
     write(request: AggregateWriteRequest): Promise<AggregateWriteResponse>
+    cancel(operationId: string): Promise<void>
+  }
+  charts: {
+    read(request: ChartReadRequest): Promise<ChartReadResponse>
     cancel(operationId: string): Promise<void>
   }
   bulk: {

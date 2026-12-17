@@ -13,6 +13,7 @@ import { useImportExportDialog } from '../import-export/dialog-store'
 import { useJobsStore } from '../import-export/jobs-store'
 import { useMcpDialog } from '../mcp/dialog-store'
 import { updateQueryTab } from '../query/store'
+import { updateAggregationTab } from '../aggregation/store'
 import { useSettingsDialog } from '../settings/dialog-store'
 import { openShell } from '../shell/open'
 import { useActiveShellTarget } from '../shell/useActiveShellTarget'
@@ -70,6 +71,19 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
       // The query tab runs its query when `autoRun` is set (as when opened from the tree).
       () => updateQueryTab(tabId, (state) => ({ ...state, autoRun: true })),
       t('shortcut.runQuery')
+    )
+  }
+  // Chart view of the active query or aggregation tab (features/query-charts.md).
+  if (active?.kind === 'query') {
+    const tabId = active.id
+    add('showChart', t('charts:palette.show'), () =>
+      updateQueryTab(tabId, (state) => ({ ...state, resultTab: 'chart' }))
+    )
+  }
+  if (active?.kind === 'aggregation') {
+    const tabId = active.id
+    add('showChart', t('charts:palette.show'), () =>
+      updateAggregationTab(tabId, (state) => ({ ...state, resultTab: 'chart' }))
     )
   }
   // Import / export (features/import-export.md) of the active tab's collection.
