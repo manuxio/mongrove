@@ -36,7 +36,13 @@ export type ShellFieldName = 'filter' | 'projection' | 'sort'
 export const SHELL_FIELDS: readonly ShellFieldName[] = ['filter', 'projection', 'sort']
 
 export function toOperationError(error: unknown): OperationError {
-  if (isIpcError(error)) return { code: error.code, message: error.message }
+  if (isIpcError(error)) {
+    return {
+      code: error.code,
+      message: error.message,
+      ...(error.details ? { details: error.details } : {})
+    }
+  }
   return { code: IPC_ERROR_CODES.internal, message: '' }
 }
 

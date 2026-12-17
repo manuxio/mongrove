@@ -27,12 +27,15 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
 | `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
 | `MONGROVE_MCP` | `on` / `off`: initial state of the MCP server switch (default `off`). Once an admin changes it in **Administration › MCP**, the choice is kept in the data folder and wins. |
+| `MONGROVE_STATE_MONGODB_URI` | Optional, a Secret: connection string of a MongoDB database shared by several replicas (see [Several replicas](#several-replicas)). Unset: the data folder (one replica). Or `MONGROVE_STATE_MONGODB_URI_FILE` with a file holding it. Never logged. |
+| `MONGROVE_STATE_DATABASE` | Database of the shared state (default `mongrove_state`). |
+| `MONGROVE_STATE_POLL_MS` | Without a replica set: how often each replica looks for changes made by the others, in ms (default `2000`). With a replica set, a change stream is used instead. |
 | `MONGROVE_GRIDFS_MAX_UPLOAD_MB` | Largest file a user can upload to a GridFS bucket, in MB (default `1024`). Larger uploads are refused (`413`). Behind an ingress, raise its body size limit to match. |
 
 The server refuses to start, listing every problem, when a value is missing or invalid.
 
 Health probes: `GET /healthz` (process up) and `GET /readyz` (data folder writable, key
-loaded).
+loaded and, with a shared state database, the database answering).
 
 ## Sign-in with OpenID Connect
 
@@ -186,6 +189,8 @@ The manifests in `k8s/` are applied with kustomize:
   replica, `Recreate` strategy, probes, non-root, read-only root filesystem with writable
   `/data` and `/tmp`), Service and Ingress.
 - `k8s/demo/`: optional component with the two demo MongoDB StatefulSets.
+- `k8s/replicas/`: overlay with 2 replicas and a shared state database (see
+  [Several replicas](#several-replicas)).
 - `k8s/secret.example.yaml`: the Secret with `MONGROVE_SECRET_KEY` (not applied by
   kustomize).
 
@@ -208,8 +213,8 @@ With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
 
 ### Notes
 
-- **One replica only.** Sessions, cursors and running operations live in memory; scaling
-  out needs an external session store (an open question in the feature file).
+- **One replica with the base.** Sessions live in memory and the state in the data
+  folder. For more replicas use the `k8s/replicas/` overlay (next section).
 - **WebSockets.** The interface uses one long-lived WebSocket (`/api/ws`): the Ingress must
   allow upgrades and long read timeouts (the example sets them for ingress-nginx).
 - **Least privilege.** Access is decided by Mongrove; the MongoDB user of each connection
@@ -221,6 +226,71 @@ With the demo component, the connections are `mongo-ro.mongrove.svc:27017` and
   production database that must stay read-only). See `features/smartshell.md`, rule 6.
   Nobody has SmartShell by default: an admin grants it to users or groups in
   Administration (Access → Users, or Groups), and global admins always have it.
+
+### Several replicas
+
+With a shared state database (`MONGROVE_STATE_MONGODB_URI`), any number of replicas can
+run behind one Ingress (`features/server-replicas.md`):
+
+- **State.** Sessions, local accounts and the setup code, sign-in rate limits, users,
+  groups and assignments, connections (secrets stay encrypted with `MONGROVE_SECRET_KEY`,
+  which must be the same on every replica), MCP credentials, per-user settings, history,
+  saved queries and uploaded TLS / SSH files live in the database. On first start with an
+  empty database, the data folder (if any) is copied into it once; the files are left
+  unchanged.
+- **Changes** made on one replica reach the others through a change stream (replica set or
+  sharded cluster: immediately) or by polling every `MONGROVE_STATE_POLL_MS` (standalone
+  server). Use a replica set in production.
+- **Sticky sessions are required.** The WebSocket of a tab, its open MongoDB connections,
+  running queries, SmartShell sessions, import / export transfers (files under `/data`) and
+  GridFS links live in the replica the browser talks to. Configure cookie affinity:
+  - ingress-nginx, on the Ingress:
+    ```yaml
+    nginx.ingress.kubernetes.io/affinity: cookie
+    nginx.ingress.kubernetes.io/affinity-mode: persistent
+    nginx.ingress.kubernetes.io/session-cookie-name: mongrove_route
+    nginx.ingress.kubernetes.io/session-cookie-path: /
+    nginx.ingress.kubernetes.io/session-cookie-samesite: Lax
+    nginx.ingress.kubernetes.io/session-cookie-secure: 'true'
+    nginx.ingress.kubernetes.io/session-cookie-change-on-failure: 'true'
+    ```
+  - Traefik (the k3s default), on the **Service**:
+    ```yaml
+    traefik.ingress.kubernetes.io/service.sticky.cookie: 'true'
+    traefik.ingress.kubernetes.io/service.sticky.cookie.name: mongrove_route
+    traefik.ingress.kubernetes.io/service.sticky.cookie.secure: 'true'
+    traefik.ingress.kubernetes.io/service.sticky.cookie.httponly: 'true'
+    traefik.ingress.kubernetes.io/service.sticky.cookie.samesite: lax
+    ```
+    (With Traefik's `IngressRoute` CRD: `sticky.cookie` on the route's service.) Set the
+    `secure` flags to `false` only when testing over plain http.
+- **Failover.** When a replica goes away, its browsers reconnect to another one: the
+  session stays valid, the tab reloads its state and the connections it had open are opened
+  again. Queries in progress, SmartShell sessions and transfers of the lost replica fail and
+  must be started again.
+- **MCP** clients need no affinity (the endpoint is stateless, credentials are shared).
+  Write confirmations only reach browser tabs on the replica serving the MCP request; the
+  activity log is per replica.
+- **Data folder.** Each replica still needs a writable `/data` for transfers in progress
+  and the MCP activity log; an `emptyDir` is enough.
+
+The `k8s/replicas/` overlay sets this up: 2 replicas with rolling updates and preferred
+anti-affinity, a PodDisruptionBudget (`minAvailable: 1`), `/data` as an `emptyDir`,
+readiness checking the state database, the affinity annotations above, and an **example**
+state database (one `mongo:8` pod with a password, reachable only from Mongrove's pods;
+not highly available: use a managed or operator-run replica set in production).
+
+```bash
+kubectl create namespace mongrove
+PASSWORD="$(openssl rand -hex 24)"
+kubectl -n mongrove create secret generic mongrove-state-secret \
+  --from-literal=MONGO_INITDB_ROOT_USERNAME=mongrove \
+  --from-literal=MONGO_INITDB_ROOT_PASSWORD="$PASSWORD"
+kubectl -n mongrove create secret generic mongrove-secret \
+  --from-literal=MONGROVE_SECRET_KEY="$(openssl rand -base64 32)" \
+  --from-literal=MONGROVE_STATE_MONGODB_URI="mongodb://mongrove:$PASSWORD@mongrove-state-0.mongrove-state.mongrove.svc.cluster.local:27017/?authSource=admin"
+kubectl apply -k deploy/k8s/replicas
+```
 
 ## MCP server
 

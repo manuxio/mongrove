@@ -6,5 +6,10 @@
     "cancel": "Cancel",
     "failed": "The operation failed. Please try again.",
     "typeLabel": "Type this to confirm:"
+  },
+  "discard": {
+    "title": "Discard changes?",
+    "message": "What you entered has not been used and will be lost.",
+    "confirm": "Discard changes"
   }
 }

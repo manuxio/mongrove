@@ -67,7 +67,10 @@ export function createAuthProvider(
         publicUrl: app.config.publicUrl,
         cookieSecure: app.config.cookieSecure,
         trustProxy: app.config.trustProxy,
-        log
+        log,
+        // Several replicas: one attempt counter and one setup code for all of them.
+        ...(app.state.limiter ? { limiter: app.state.limiter } : {}),
+        ...(app.state.setupCode ? { setupCode: app.state.setupCode } : {})
       })
     }
   }
@@ -139,15 +142,18 @@ export function transferRouteContext(
   }
 }
 
-/** True when the data folder is usable and the key loaded (`/readyz`). */
+/**
+ * True when the data folder is usable, the key loaded and, with a shared state database, the
+ * database answers (`/readyz`).
+ */
 export async function isReady(app: ServerApp): Promise<boolean> {
   if (app.config.secretKey.length !== 32) return false
   try {
     await access(app.config.dataDir, constants.R_OK | constants.W_OK)
-    return true
   } catch {
     return false
   }
+  return app.state.ping()
 }
 
 /**
@@ -200,17 +206,14 @@ export function createRequestHandler(
     await app.access.recordSignIn(identity)
     const user = app.userFor(identity)
     // A new id on every sign-in (no session fixation); the previous session ends.
-    app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
-    const session = app.sessions.create(
-      user,
-      identity.groups ?? [],
-      result.idToken === undefined ? {} : { idToken: result.idToken }
-    )
+    await app.sessions.destroy(cookieOf(request, SESSION_COOKIE), 'signedOut')
     // Back from the identity provider's pages (or the multi-step local sign-in) to the MCP
     // authorization: ask for consent.
-    if (provider.name !== 'mock' && next.split('?')[0] === AUTHORIZE_PATH) {
-      session.consentAfterSignIn = true
-    }
+    const consentAfterSignIn = provider.name !== 'mock' && next.split('?')[0] === AUTHORIZE_PATH
+    const session = await app.sessions.create(user, identity.groups ?? [], {
+      ...(result.idToken === undefined ? {} : { idToken: result.idToken }),
+      ...(consentAfterSignIn ? { consentAfterSignIn } : {})
+    })
     // The session cookie first; a provider may have set its own (local: the pending state).
     const others = response.getHeader('Set-Cookie')
     response.removeHeader('Set-Cookie')
@@ -295,8 +298,8 @@ export function createRequestHandler(
         return refuseCrossOrigin(request, response)
       }
       const sessionId = cookieOf(request, SESSION_COOKIE)
-      const idToken = app.sessions.get(sessionId)?.idToken
-      app.sessions.destroy(sessionId, 'signedOut')
+      const idToken = (await app.sessions.get(sessionId))?.idToken
+      await app.sessions.destroy(sessionId, 'signedOut')
       response.setHeader('Set-Cookie', sessionCookie(app, '', 0))
       const target = await provider.signOutTarget?.(
         idToken === undefined ? { language } : { language, idToken }
@@ -341,7 +344,7 @@ export function createRequestHandler(
     if (!file && (path.startsWith('/assets/') || extname(path) !== '')) {
       return sendText(response, 404, 'Not Found')
     }
-    if (!app.sessions.touch(cookieOf(request, SESSION_COOKIE))) {
+    if (!(await app.sessions.touch(cookieOf(request, SESSION_COOKIE)))) {
       const target = `${path}${url.search}`
       return redirect(
         response,

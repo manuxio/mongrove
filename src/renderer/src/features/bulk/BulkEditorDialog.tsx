@@ -5,7 +5,8 @@ import {
   useReducer,
   useRef,
   useState,
-  type KeyboardEvent
+  type KeyboardEvent,
+  type RefObject
 } from 'react'
 import { useTranslation } from 'react-i18next'
 import { bulkShellCode } from '@shared/bulk/builder'
@@ -13,11 +14,18 @@ import { parseShellField } from '@shared/query/parse-shell'
 import type { BulkKind } from '@shared/types/bulk'
 import type { CollectionRef } from '@shared/types/explorer'
 import { Button } from '@renderer/components/ui/Button'
+import {
+  useCloseGuard,
+  useDiscardChanges,
+  useRegisterCloseGuard,
+  type CloseGuard
+} from '@renderer/components/ui/DiscardChanges'
 import { Dialog, DialogFooter, DialogForm } from '@renderer/components/ui/Dialog'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { randomId } from '@renderer/lib/random-id'
 import { useOperationErrorText } from '../query/use-query-controller'
+import { WriteErrorDetails } from '../documents/WriteErrorDetails'
 import { StopIcon } from '../results/icons'
 import { openShell } from '../shell/open'
 import { confirmBlocker, needsRunAnyway, type ConfirmBlocker } from './bulk-model'
@@ -29,6 +37,7 @@ import {
   computedPaths,
   currentChange,
   editorReducer,
+  hasUnsavedInput,
   initialEditorState,
   type EditorMode
 } from './editor-reducer'
@@ -75,10 +84,15 @@ export function BulkEditorDialog(props: BulkEditorDialogProps): React.JSX.Elemen
       setMode((current) => (current.mode === applied ? current : { ...current, mode: applied })),
     []
   )
+  // Escape, the close button and a click outside go through the body, which asks before
+  // discarding what was typed.
+  const { guardRef: closeGuardRef, onOpenChange: onDialogOpenChange } = useCloseGuard(
+    props.onOpenChange
+  )
   return (
     <Dialog
       open={props.open}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={onDialogOpenChange}
       title={props.kind === 'update' ? t('editor.updateTitle') : t('editor.deleteTitle')}
       description={`${props.target.database}.${props.target.collection}`}
       size="workspace"
@@ -103,7 +117,14 @@ export function BulkEditorDialog(props: BulkEditorDialogProps): React.JSX.Elemen
       {/* Remounted on every opening: everything starts fresh. Keys, pastes and drops stay in
           the dialog: the portal bubbles React events to the tab, whose Ctrl+Enter runs the
           query and whose paste handler adds documents. */}
-      {props.open && <EditorBody {...props} modeRequest={mode} onModeApplied={onModeApplied} />}
+      {props.open && (
+        <EditorBody
+          {...props}
+          modeRequest={mode}
+          onModeApplied={onModeApplied}
+          closeGuardRef={closeGuardRef}
+        />
+      )}
     </Dialog>
   )
 }
@@ -120,10 +141,12 @@ function EditorBody({
   maxTimeMS,
   onChanged,
   modeRequest,
-  onModeApplied
+  onModeApplied,
+  closeGuardRef
 }: BulkEditorDialogProps & {
   modeRequest: { mode: EditorMode; request: number }
   onModeApplied: (mode: EditorMode) => void
+  closeGuardRef: RefObject<CloseGuard | null>
 }): React.JSX.Element {
   const { t } = useTranslation('bulk')
   const errorText = useOperationErrorText()
@@ -140,6 +163,19 @@ function EditorBody({
   })
   const run = useBulkRun(onChanged)
   const busy = run.phase !== 'idle'
+
+  // Closing with typed input asks first, as the document editor does; once the change ran
+  // (or while it runs) there is nothing left to lose.
+  const [initialState] = useState(state)
+  const close = useCallback(() => onOpenChange(false), [onOpenChange])
+  const discard = useDiscardChanges({
+    dirty: !busy && run.outcome === null && hasUnsavedInput(initialState, state),
+    close,
+    title: t('discard.title'),
+    message: t('discard.message'),
+    confirmLabel: t('discard.confirm')
+  })
+  useRegisterCloseGuard(closeGuardRef, discard.guard)
 
   // The header's Builder | Code switch drives the reducer; the mode actually shown (a
   // refused switch to the builder stays on Code) goes back up to the switch.
@@ -304,7 +340,17 @@ function EditorBody({
     status = <span className="text-fg-muted">{blockerText[blocker]}</span>
   }
 
-  const result = run.outcome ? <RunResult outcome={run.outcome} kind={kind} /> : undefined
+  // A refused change (duplicate key, validation rules): which index or rules, over the preview.
+  const result = run.outcome ? (
+    <RunResult outcome={run.outcome} kind={kind} />
+  ) : run.error?.details ? (
+    <section
+      aria-label={t('result.label')}
+      className="rounded-panel border border-danger bg-panel px-4 py-3"
+    >
+      <WriteErrorDetails details={run.error.details} />
+    </section>
+  ) : undefined
 
   return (
     <div
@@ -381,7 +427,7 @@ function EditorBody({
                   {t('editor.stop')}
                 </Button>
               ) : (
-                <Button variant="subtle" onClick={() => onOpenChange(false)}>
+                <Button variant="subtle" onClick={discard.requestClose}>
                   {t('editor.cancel')}
                 </Button>
               )}
@@ -396,6 +442,7 @@ function EditorBody({
           )}
         </DialogFooter>
       </DialogForm>
+      {discard.confirmDialog}
     </div>
   )
 }

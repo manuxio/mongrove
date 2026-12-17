@@ -527,7 +527,33 @@ describe('BulkService batched changes', () => {
     })
     expect(result.batch).toMatchObject({ batches: 3, failedBatches: 1, failedDocuments: 1 })
     expect(result.batch?.errors[0]?.code).toBe(DOCUMENT_ERROR_CODES.validationFailed)
+    // The server's errInfo (the failing $expr) travels with the batch error.
+    expect(result.batch?.errors[0]?.details?.errInfo).toMatchObject({
+      details: { operatorName: '$expr' }
+    })
     expect(result.matchedCount).toBe(2)
+  })
+
+  it('names the unique index and the duplicated value of a refused update', async () => {
+    const name = `${collectionName}-unique`
+    const uniqueColl = env.client.db(DB).collection(name)
+    await uniqueColl.createIndex({ code: 1 }, { unique: true, name: 'code_unique' })
+    await uniqueColl.insertMany([
+      { _id: 1, code: 'a' },
+      { _id: 2, code: 'b' }
+    ] as Document[])
+    await expect(
+      service.update({
+        ...ref(),
+        collection: name,
+        operationId: op(),
+        filter: '{}',
+        update: '{ $set: { code: "same" } }'
+      })
+    ).rejects.toMatchObject({
+      code: DOCUMENT_ERROR_CODES.duplicateKey,
+      details: { indexName: 'code_unique', keyValue: { code: 'same' } }
+    })
   })
 
   it('stops between batches on cancel and resolves with the partial counts', async () => {

@@ -1,0 +1,18 @@
+# Sticky sessions with ingress-nginx: a cookie pins each browser to one replica. The
+# WebSocket, the import / export transfers and the GridFS links of a tab stay on the replica
+# that holds them; if that replica goes away, the cookie moves to another one and the tab
+# reconnects there (features/server-replicas.md, "Failover").
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: mongrove
+  namespace: mongrove
+  annotations:
+    nginx.ingress.kubernetes.io/affinity: cookie
+    nginx.ingress.kubernetes.io/affinity-mode: persistent
+    nginx.ingress.kubernetes.io/session-cookie-name: mongrove_route
+    nginx.ingress.kubernetes.io/session-cookie-path: /
+    nginx.ingress.kubernetes.io/session-cookie-samesite: Lax
+    nginx.ingress.kubernetes.io/session-cookie-secure: 'true'
+    nginx.ingress.kubernetes.io/session-cookie-max-age: '86400'
+    nginx.ingress.kubernetes.io/session-cookie-change-on-failure: 'true'

@@ -40,15 +40,15 @@ function rejectUpgrade(socket: Duplex, status: number): void {
  * Why an upgrade is refused, or null to accept it (features/server-mode.md, "Upgrade
  * checks"): wrong path 404, foreign `Origin` 403, no valid session 401.
  */
-export function checkUpgrade(
+export async function checkUpgrade(
   app: Pick<ServerApp, 'config' | 'sessions'>,
   request: IncomingMessage
-): { status: number } | { session: Session } {
+): Promise<{ status: number } | { session: Session }> {
   const url = new URL(request.url ?? '/', 'http://localhost')
   if (url.pathname !== SERVER_WS_PATH) return { status: 404 }
   const origin = request.headers.origin
   if (origin === undefined || !app.config.allowedOrigins.has(origin)) return { status: 403 }
-  const session = app.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await app.sessions.touch(cookieOf(request, SESSION_COOKIE))
   if (!session) return { status: 401 }
   return { session }
 }
@@ -155,7 +155,7 @@ export function createWebSocketEndpoint(
       if (frame === 'invalidJson') return ws.close(CLOSE_INVALID_PAYLOAD, 'Invalid JSON')
       if (frame === null) return ws.close(CLOSE_POLICY_VIOLATION, 'Invalid frame')
       client.lastActiveAt = Date.now()
-      const current = app.sessions.touch(session.id)
+      const current = await app.sessions.touch(session.id)
       if (!current) {
         send({
           type: 'result',
@@ -209,12 +209,19 @@ export function createWebSocketEndpoint(
 
   return {
     handleUpgrade(request, socket, head) {
-      const check = checkUpgrade(app, request)
-      if ('status' in check) {
-        rejectUpgrade(socket, check.status)
-        return
-      }
-      wss.handleUpgrade(request, socket, head, (ws) => onConnection(ws, request, check.session))
+      checkUpgrade(app, request)
+        .then((check) => {
+          if ('status' in check) {
+            rejectUpgrade(socket, check.status)
+            return
+          }
+          if (socket.destroyed) return
+          wss.handleUpgrade(request, socket, head, (ws) => onConnection(ws, request, check.session))
+        })
+        .catch((error: unknown) => {
+          console.error('[ws] upgrade failed', error)
+          rejectUpgrade(socket, 503)
+        })
     },
     close() {
       clearInterval(pinger)

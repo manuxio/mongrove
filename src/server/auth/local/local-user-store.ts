@@ -3,12 +3,18 @@
  * `<dataDir>/local-users.json`: password hashes (scrypt), TOTP secrets (encrypted with the
  * server key), recovery code hashes, and the failed attempts / lockout of each account.
  * Written atomically (temporary file + rename) with mode 0600.
+ *
+ * With a shared state database (features/server-replicas.md) the same file is a document of
+ * the state database instead, and every change runs under a cross-replica lock after taking
+ * the latest version, so lockout counters and the TOTP replay protection hold across
+ * replicas.
  */
 import { randomBytes } from 'node:crypto'
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { LocalAccountState } from '@shared/types/auth'
 import type { BinaryEncryptor } from '../../secrets/aes-gcm-encryptor'
+import type { DocumentBackend } from '../../state/document-backend'
 import {
   DEFAULT_SCRYPT,
   generateTemporaryPassword,
@@ -19,7 +25,14 @@ import {
   type PasswordHash,
   type ScryptParams
 } from './passwords'
-import { NO_LOCKOUT, afterFailure, isLocked, type LockoutState } from './rate-limit'
+import {
+  MemoryLockouts,
+  NO_LOCKOUT,
+  afterFailure,
+  isLocked,
+  type LockoutState,
+  type UnknownLockouts
+} from './rate-limit'
 import { verifyTotp } from './totp'
 
 export const LOCAL_USERS_FILE = 'local-users.json'
@@ -68,6 +81,10 @@ export interface LocalUserStoreOptions {
   now?: () => number
   /** scrypt cost of new hashes (tests lower it). */
   scrypt?: ScryptParams
+  /** The shared state database (several replicas); absent = the data folder. */
+  documents?: DocumentBackend
+  /** Lockouts of unknown usernames (default: in memory). */
+  lockouts?: UnknownLockouts
 }
 
 export class LocalAccountError extends Error {
@@ -118,11 +135,12 @@ function parseRecord(raw: unknown): LocalUserRecord | null {
 
 export class LocalUserStore {
   private users = new Map<string, LocalUserRecord>()
-  /** Lockouts of usernames without an account (in memory only), so they look like real ones. */
-  private readonly unknownLockouts = new Map<string, LockoutState>()
+  /** Lockouts of usernames without an account, so they look like real ones. */
+  private readonly unknownLockouts: UnknownLockouts
   private writing: Promise<void> = Promise.resolve()
   private readonly now: () => number
   private readonly scrypt: ScryptParams
+  private readonly documents: DocumentBackend | undefined
   /** A hash to check unknown usernames against (same cost as real ones). */
   private dummyHash: Promise<PasswordHash> | undefined
 
@@ -133,6 +151,8 @@ export class LocalUserStore {
   ) {
     this.now = options.now ?? (() => Date.now())
     this.scrypt = options.scrypt ?? DEFAULT_SCRYPT
+    this.documents = options.documents
+    this.unknownLockouts = options.lockouts ?? new MemoryLockouts()
   }
 
   get path(): string {
@@ -140,6 +160,11 @@ export class LocalUserStore {
   }
 
   async load(): Promise<void> {
+    if (this.documents) {
+      const raw = (await this.documents.read(LOCAL_USERS_FILE, null)) as { users?: unknown } | null
+      this.setRecords(raw?.users)
+      return
+    }
     let text: string
     try {
       text = await readFile(this.path, 'utf8')
@@ -157,11 +182,37 @@ export class LocalUserStore {
       // A corrupted file must not let anybody in, nor lose the accounts silently: refuse.
       throw new Error(`${LOCAL_USERS_FILE} is not valid JSON`)
     }
-    const users = (parsed as { users?: unknown } | null)?.users
+    this.setRecords((parsed as { users?: unknown } | null)?.users)
+  }
+
+  /** Takes the latest version when another replica changed the accounts (shared state). */
+  async refresh(): Promise<void> {
+    const documents = this.documents
+    if (!documents || !(await documents.isStale(LOCAL_USERS_FILE))) return
+    // Again under the lock: a write of this process may have been in flight.
+    await documents.exclusive(LOCAL_USERS_FILE, async () => {
+      if (await documents.isStale(LOCAL_USERS_FILE)) await this.load()
+    })
+  }
+
+  private setRecords(users: unknown): void {
     const records = (Array.isArray(users) ? users : [])
       .map(parseRecord)
       .filter((r): r is LocalUserRecord => r !== null)
     this.users = new Map(records.map((record) => [record.username, record]))
+  }
+
+  /**
+   * Runs a read-modify-write on the latest accounts: with shared state, under the
+   * cross-replica lock of the document (reentrant).
+   */
+  private atomically<T>(fn: () => Promise<T>): Promise<T> {
+    const documents = this.documents
+    if (!documents) return fn()
+    return documents.exclusive(LOCAL_USERS_FILE, async () => {
+      await this.refresh()
+      return fn()
+    })
   }
 
   get(username: string): LocalUserRecord | undefined {
@@ -222,7 +273,19 @@ export class LocalUserStore {
     if (this.users.has(username)) throw new LocalAccountError('exists')
     const password = generateTemporaryPassword()
     const hash = await hashPassword(password, this.scrypt)
-    if (this.users.has(username)) throw new LocalAccountError('exists')
+    await this.atomically(async () => {
+      if (this.users.has(username)) throw new LocalAccountError('exists')
+      await this.insert(username, name, hash, email)
+    })
+    return password
+  }
+
+  private async insert(
+    username: string,
+    name: string,
+    hash: PasswordHash,
+    email: string | undefined
+  ): Promise<void> {
     const at = new Date(this.now()).toISOString()
     const record: LocalUserRecord = {
       username,
@@ -241,7 +304,6 @@ export class LocalUserStore {
     if (email !== undefined) record.email = email
     this.users.set(username, record)
     await this.persist()
-    return password
   }
 
   /** A new temporary password; the authenticator stays. Clears the lockout. */
@@ -267,17 +329,26 @@ export class LocalUserStore {
     return this.update(username, { disabled })
   }
 
-  async remove(username: string): Promise<void> {
-    if (!this.users.delete(username)) return
-    await this.persist()
+  remove(username: string): Promise<void> {
+    return this.atomically(async () => {
+      if (!this.users.delete(username)) return
+      await this.persist()
+    })
   }
 
   /**
    * The reset switch: deletes the configured administrator's password, authenticator and
    * recovery codes (the account itself stays). False when there was nothing to reset.
    */
-  async resetAdministrator(username: string): Promise<boolean> {
-    if (!this.users.has(username)) return false
+  resetAdministrator(username: string): Promise<boolean> {
+    return this.atomically(async () => {
+      if (!this.users.has(username)) return false
+      await this.resetAdministratorFields(username)
+      return true
+    })
+  }
+
+  private async resetAdministratorFields(username: string): Promise<void> {
     await this.update(username, {
       passwordHash: null,
       mustChangePassword: false,
@@ -288,7 +359,6 @@ export class LocalUserStore {
       disabled: false,
       ...NO_LOCKOUT_FIELDS
     })
-    return true
   }
 
   /** Hashes a new password (a setup keeps the hash until it completes). */
@@ -326,7 +396,14 @@ export class LocalUserStore {
   }
 
   /** Completes the first administrator's setup: everything is saved at once. */
-  async completeSetup(
+  completeSetup(
+    username: string,
+    setup: { passwordHash: PasswordHash; secret: Buffer; usedStep: number; recoveryCodes: string[] }
+  ): Promise<void> {
+    return this.atomically(() => this.saveSetup(username, setup))
+  }
+
+  private async saveSetup(
     username: string,
     setup: { passwordHash: PasswordHash; secret: Buffer; usedStep: number; recoveryCodes: string[] }
   ): Promise<void> {
@@ -357,6 +434,7 @@ export class LocalUserStore {
    * the lockout. "disabled" and "expired" are only told after a right password.
    */
   async checkPassword(username: string, password: string): Promise<PasswordCheck> {
+    await this.refresh()
     const user = this.users.get(username)
     if (!user || user.passwordHash === null) {
       this.dummyHash ??= hashPassword(randomBytes(16).toString('hex'), this.scrypt)
@@ -383,55 +461,63 @@ export class LocalUserStore {
   /** True when the account is locked now (e.g. to stop a pending sign-in). */
   isLocked(username: string): boolean {
     const user = this.users.get(username)
-    const state = user ? this.lockoutOf(user) : this.unknownLockouts.get(username)
+    const state = user ? this.lockoutOf(user) : this.unknownLockouts.peek(username)
     return state !== undefined && isLocked(state, this.now())
   }
 
   /** Checks an authenticator code (not reusable: its step is recorded). */
-  async checkCode(username: string, code: string): Promise<CodeCheck> {
-    const user = this.users.get(username)
-    if (!user || user.totpSecret === null) return 'invalid'
-    if (isLocked(this.lockoutOf(user), this.now())) return 'locked'
-    const step = verifyTotp(this.secretOf(user), code, this.now(), user.lastTotpStep)
-    if (step === null) return (await this.recordFailure(username)) ? 'locked' : 'invalid'
-    await this.update(username, { lastTotpStep: step })
-    return 'ok'
+  checkCode(username: string, code: string): Promise<CodeCheck> {
+    return this.atomically(async () => {
+      const user = this.users.get(username)
+      if (!user || user.totpSecret === null) return 'invalid'
+      if (isLocked(this.lockoutOf(user), this.now())) return 'locked'
+      const step = verifyTotp(this.secretOf(user), code, this.now(), user.lastTotpStep)
+      if (step === null) return (await this.recordFailure(username)) ? 'locked' : 'invalid'
+      await this.update(username, { lastTotpStep: step })
+      return 'ok'
+    })
   }
 
   /** Uses a recovery code (it stops working). */
-  async useRecoveryCode(username: string, code: string): Promise<CodeCheck> {
-    const user = this.users.get(username)
-    if (!user) return 'invalid'
-    if (isLocked(this.lockoutOf(user), this.now())) return 'locked'
-    const hash = hashRecoveryCode(code)
-    if (!user.recoveryCodes.includes(hash)) {
-      return (await this.recordFailure(username)) ? 'locked' : 'invalid'
-    }
-    await this.update(username, {
-      recoveryCodes: user.recoveryCodes.filter((stored) => stored !== hash)
+  useRecoveryCode(username: string, code: string): Promise<CodeCheck> {
+    return this.atomically(async () => {
+      const user = this.users.get(username)
+      if (!user) return 'invalid'
+      if (isLocked(this.lockoutOf(user), this.now())) return 'locked'
+      const hash = hashRecoveryCode(code)
+      if (!user.recoveryCodes.includes(hash)) {
+        return (await this.recordFailure(username)) ? 'locked' : 'invalid'
+      }
+      await this.update(username, {
+        recoveryCodes: user.recoveryCodes.filter((stored) => stored !== hash)
+      })
+      return 'ok'
     })
-    return 'ok'
   }
 
   /** Counts a failure (a wrong code of a pending sign-in, for example). True if now locked. */
-  async recordFailure(username: string): Promise<boolean> {
-    const user = this.users.get(username)
-    if (!user) return this.failUnknown(username).reason === 'locked'
-    const next = afterFailure(this.lockoutOf(user), this.now())
-    await this.update(username, {
-      failedAttempts: next.failedAttempts,
-      lockedUntil: next.lockedUntil === null ? null : new Date(next.lockedUntil).toISOString(),
-      lockouts: next.lockouts
+  recordFailure(username: string): Promise<boolean> {
+    return this.atomically(async () => {
+      const user = this.users.get(username)
+      if (!user) return (await this.failUnknown(username)).reason === 'locked'
+      const next = afterFailure(this.lockoutOf(user), this.now())
+      await this.update(username, {
+        failedAttempts: next.failedAttempts,
+        lockedUntil: next.lockedUntil === null ? null : new Date(next.lockedUntil).toISOString(),
+        lockouts: next.lockouts
+      })
+      return isLocked(next, this.now())
     })
-    return isLocked(next, this.now())
   }
 
   /** A complete sign-in clears the failures and the lock history. */
-  async recordSuccess(username: string): Promise<void> {
-    const user = this.users.get(username)
-    if (!user) return
-    if (user.failedAttempts === 0 && user.lockedUntil === null && user.lockouts === 0) return
-    await this.update(username, { ...NO_LOCKOUT_FIELDS })
+  recordSuccess(username: string): Promise<void> {
+    return this.atomically(async () => {
+      const user = this.users.get(username)
+      if (!user) return
+      if (user.failedAttempts === 0 && user.lockedUntil === null && user.lockouts === 0) return
+      await this.update(username, { ...NO_LOCKOUT_FIELDS })
+    })
   }
 
   /** The decrypted TOTP secret. */
@@ -440,17 +526,14 @@ export class LocalUserStore {
     return this.encryptor.decryptBytes(Buffer.from(user.totpSecret, 'base64'))
   }
 
-  private failUnknown(username: string): { ok: false; reason: 'invalid' | 'locked' } {
+  private async failUnknown(
+    username: string
+  ): Promise<{ ok: false; reason: 'invalid' | 'locked' }> {
     const now = this.now()
-    const state = this.unknownLockouts.get(username) ?? NO_LOCKOUT
+    const state = (await this.unknownLockouts.get(username)) ?? NO_LOCKOUT
     if (isLocked(state, now)) return { ok: false, reason: 'locked' }
     const next = afterFailure(state, now)
-    this.unknownLockouts.set(username, next)
-    if (this.unknownLockouts.size > 10_000) {
-      for (const [name, value] of this.unknownLockouts) {
-        if (!isLocked(value, now) && value.failedAttempts === 0) this.unknownLockouts.delete(name)
-      }
-    }
+    await this.unknownLockouts.set(username, next, now)
     return { ok: false, reason: isLocked(next, now) ? 'locked' : 'invalid' }
   }
 
@@ -468,14 +551,16 @@ export class LocalUserStore {
     return user
   }
 
-  private async update(username: string, changes: Partial<LocalUserRecord>): Promise<void> {
-    const user = this.require(username)
-    this.users.set(username, {
-      ...user,
-      ...changes,
-      updatedAt: new Date(this.now()).toISOString()
+  private update(username: string, changes: Partial<LocalUserRecord>): Promise<void> {
+    return this.atomically(async () => {
+      const user = this.require(username)
+      this.users.set(username, {
+        ...user,
+        ...changes,
+        updatedAt: new Date(this.now()).toISOString()
+      })
+      await this.persist()
     })
-    await this.persist()
   }
 
   /** Writes the whole file, serialised: temporary file (mode 0600), then rename. */
@@ -484,8 +569,11 @@ export class LocalUserStore {
       version: LOCAL_USERS_FILE_VERSION,
       users: [...this.users.values()].sort((a, b) => a.username.localeCompare(b.username))
     }
+    const documents = this.documents
     const text = `${JSON.stringify(file, null, 2)}\n`
-    const next = this.writing.catch(() => undefined).then(() => this.writeAtomic(text))
+    const next = this.writing
+      .catch(() => undefined)
+      .then(() => (documents ? documents.write(LOCAL_USERS_FILE, file) : this.writeAtomic(text)))
     this.writing = next
     return next
   }

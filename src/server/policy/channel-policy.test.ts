@@ -112,6 +112,17 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.explorer.listIndexes]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
   [IPC.explorer.estimatedCount]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
   [IPC.schema.sample]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
+  [IPC.schema.analyze]: {
+    connectionId: CONNECTION_ID,
+    database: 'db',
+    collection: 'c',
+    operationId: 'op',
+    sampleSize: 10
+  },
+  [IPC.schema.analysisProgress]: { operationId: 'op' },
+  [IPC.schema.cancelAnalysis]: { operationId: 'op' },
+  [IPC.stats.database]: { connectionId: CONNECTION_ID, database: 'db' },
+  [IPC.stats.collection]: { connectionId: CONNECTION_ID, database: 'db', collection: 'c' },
   [IPC.windows.current]: undefined,
   [IPC.windows.open]: {},
   [IPC.windows.tabMoved]: { sourceWindowId: 1, tabId: 't1' },
@@ -596,6 +607,15 @@ describe('CHANNEL_POLICY', () => {
     expect(CHANNEL_POLICY[IPC.aggregation.cancel]).toBe('user')
   })
 
+  it('needs read access for statistics and schema analysis', () => {
+    for (const channel of [IPC.schema.analyze, IPC.stats.database, IPC.stats.collection]) {
+      const policy = CHANNEL_POLICY[channel]
+      expect(isConnectionPolicy(policy) && policy.connection, channel).toBe('read')
+    }
+    expect(CHANNEL_POLICY[IPC.schema.analysisProgress]).toBe('user')
+    expect(CHANNEL_POLICY[IPC.schema.cancelAnalysis]).toBe('user')
+  })
+
   it('needs the same read access as query:find for chart reads', () => {
     const policy = CHANNEL_POLICY[IPC.charts.read]
     expect(isConnectionPolicy(policy) && policy.connection).toBe('read')
@@ -853,7 +873,7 @@ describe('policy matrix through the ServerRegistrar', () => {
     if (role !== 'anonymous') {
       // As the HTTP sign-in does: admin status and groups come from the access store.
       const user = app.userFor(USERS[role])
-      const session = app.sessions.create(user, USERS[role].groups ?? [])
+      const session = await app.sessions.create(user, USERS[role].groups ?? [])
       context = { user: session.user, sessionId: session.id, socketId: 0 }
     }
     const result = await app.registrar.invoke(channel, REQUESTS[channel], context)

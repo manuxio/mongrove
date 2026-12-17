@@ -1,8 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { USER_MECHANISMS, type RoleRef, type UserMechanism } from '@shared/types/users'
 import { Button } from '@renderer/components/ui/Button'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from '@renderer/components/ui/Dialog'
+import {
+  useCloseGuard,
+  useDiscardChanges,
+  useRegisterCloseGuard,
+  type CloseGuard
+} from '@renderer/components/ui/DiscardChanges'
 import { Field } from '@renderer/components/ui/Field'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { NativeSelect } from '@renderer/components/ui/Select'
@@ -33,15 +39,17 @@ interface CreateUserDialogProps {
  */
 export function CreateUserDialog(props: CreateUserDialogProps): React.JSX.Element {
   const { t } = useTranslation('users')
+  // Closing with something typed asks first.
+  const { guardRef, onOpenChange } = useCloseGuard(props.onOpenChange)
   return (
     <Dialog
       open={props.open}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={onOpenChange}
       title={t('create.title')}
       size="lg"
       layout="custom"
     >
-      {props.open && <CreateUserForm {...props} />}
+      {props.open && <CreateUserForm {...props} closeGuardRef={guardRef} />}
     </Dialog>
   )
 }
@@ -49,8 +57,9 @@ export function CreateUserDialog(props: CreateUserDialogProps): React.JSX.Elemen
 function CreateUserForm({
   onOpenChange,
   context,
-  onCreated
-}: CreateUserDialogProps): React.JSX.Element {
+  onCreated,
+  closeGuardRef
+}: CreateUserDialogProps & { closeGuardRef: RefObject<CloseGuard | null> }): React.JSX.Element {
   const { t } = useTranslation('users')
   const customDataError = useCustomDataError()
   const { tab, databases, customRoles } = context
@@ -64,6 +73,19 @@ function CreateUserForm({
   const [submitted, setSubmitted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ErrorInfo | null>(null)
+  const close = useCallback(() => onOpenChange(false), [onOpenChange])
+  const discard = useDiscardChanges({
+    dirty:
+      !busy &&
+      (name !== '' ||
+        database !== initialDb ||
+        password !== '' ||
+        roles.length > 0 ||
+        mechanisms.length !== USER_MECHANISMS.length ||
+        customData !== ''),
+    close
+  })
+  useRegisterCloseGuard(closeGuardRef, discard.guard)
 
   const parsed = useMemo(() => parseCustomData(customData), [customData])
   const names = useMemo(
@@ -157,13 +179,14 @@ function CreateUserForm({
       <DialogFooter
         start={busy ? <InlineStatus tone="busy">{t('create.creating')}</InlineStatus> : undefined}
       >
-        <Button variant="subtle" onClick={() => onOpenChange(false)} disabled={busy}>
+        <Button variant="subtle" onClick={discard.requestClose} disabled={busy}>
           {t('dialog.cancel')}
         </Button>
         <Button type="submit" variant="primary" disabled={busy || (submitted && !valid)}>
           {t('create.confirm')}
         </Button>
       </DialogFooter>
+      {discard.confirmDialog}
     </DialogForm>
   )
 }

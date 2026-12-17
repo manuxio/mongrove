@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BulkKind } from '@shared/types/bulk'
 import type { CollectionRef } from '@shared/types/explorer'
@@ -7,6 +7,7 @@ import type { DocumentViewHandlers } from '../results/document-view'
 import { fromField } from '../results/document-view'
 import {
   addFieldAfter,
+  clearLastCommit,
   commitPending,
   deleteDocuments,
   discardPending,
@@ -26,6 +27,7 @@ import { pendingCount, type DocumentRecord } from './pending-changes'
 import { clickDocument, selectAll, selectedIndexes, EMPTY_SELECTION } from './selection'
 import { resultKeyAction } from './shortcuts'
 import { selectionFor, setSelection, useDocumentsTab } from './store'
+import { useWriteErrorText } from './WriteErrorDetails'
 import {
   originalDocument,
   readDocument,
@@ -33,6 +35,9 @@ import {
   usePageDocuments,
   type PageDocuments
 } from './use-page-documents'
+
+/** How long "N documents saved" stays after a commit (as the shell's "saved" notice). */
+export const COMMIT_NOTICE_MS = 2500
 
 export interface EditorState {
   mode: DocumentEditorMode
@@ -89,6 +94,7 @@ function idOf(document: DocumentRecord | null): { present: boolean; id: unknown 
 export function useDocumentEditing(options: DocumentEditingOptions): DocumentEditing {
   const { tabId, target, result, documents, readOnly, reload } = options
   const { t } = useTranslation(['documents', 'errors'])
+  const writeErrorText = useWriteErrorText()
   const tabState = useDocumentsTab(tabId)
   const page = usePageDocuments(documents, tabState.pending)
   const selection = selectionFor(tabState, result)
@@ -132,7 +138,17 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
   const one = selected.length === 1 ? selected[0] : undefined
   // Bulk changes (features/bulk-changes.md): the selected `_id`s go to the editor, which
   // starts on them from the context menu and on the tab's filter from the toolbar.
+  // "N documents saved" is a passing confirmation, like the other "saved" notices: it goes
+  // away after a while. A partial commit stays while its failed documents are pending.
+  const lastCommit = tabState.lastCommit
+  useEffect(() => {
+    if (!lastCommit || lastCommit.failed > 0) return
+    const timer = window.setTimeout(() => clearLastCommit(tabId, lastCommit), COMMIT_NOTICE_MS)
+    return () => window.clearTimeout(timer)
+  }, [tabId, lastCommit])
+
   const bulk = (kind: BulkKind, onSelection: boolean): void => {
+    clearLastCommit(tabId)
     const ids = deletable.map((i) => idOf(readDocument(page, i)).id)
     requestBulk({ tabId, kind, selection: ids, scope: onSelection ? 'selection' : 'filter' })
   }
@@ -158,8 +174,7 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
     rootError: (index) => {
       const error = page.pending[index]?.error
       if (!error) return null
-      const text = t(error.code)
-      return error.message ? `${text} ${error.message}` : text
+      return [t(error.code), error.message, writeErrorText(error.details)].filter(Boolean).join(' ')
     },
     onEditValue: (index, path, value) => {
       const original = readDocument(page, index)
@@ -238,6 +253,7 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
 
   const saveEditor = async (edited: Record<string, unknown>): Promise<void> => {
     if (!editor || editor.mode === 'view') return
+    clearLastCommit(tabId)
     if (editor.mode === 'add' || editor.index === null) {
       await insertDocument(target, edited)
       reload()
@@ -267,6 +283,7 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
 
   const confirmDelete = async (): Promise<void> => {
     if (!deleting) return
+    clearLastCommit(tabId)
     const typed = options.typedConfirmation
     await deleteDocuments(target, deleteIds, typed ? target.collection : undefined)
     dropPending(

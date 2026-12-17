@@ -19,7 +19,7 @@ export interface Session {
   claimGroups: string[]
   /**
    * OIDC only: the ID token, kept in memory as the `id_token_hint` of RP-initiated logout.
-   * Never logged, never written to disk.
+   * Never logged; with a shared state database, stored encrypted with the server key.
    */
   idToken?: string
   /**
@@ -35,35 +35,94 @@ export interface Session {
 export type SessionEndReason = 'signedOut' | 'expired'
 export type SessionEndListener = (session: Session, reason: SessionEndReason) => void
 
+/**
+ * Where sessions are shared between replicas (features/server-replicas.md). Without one,
+ * sessions live in this process only (one replica; they end with a restart).
+ */
+export interface SessionBackend {
+  /** Stores a new session (or replaces it). `expiresAt` is when it expires at the latest. */
+  save(session: Session, expiresAt: number): Promise<void>
+  /** A stored session, as a new object; undefined if unknown. */
+  load(id: string): Promise<Session | undefined>
+  /** Records activity. */
+  touch(id: string, lastSeenAt: number, expiresAt: number): Promise<void>
+  remove(id: string): Promise<void>
+  /** Removes every session of `sub` except `exceptId`; returns how many. */
+  removeOf(sub: string, exceptId?: string): Promise<number>
+  /** Of `ids`, the sessions that still exist, with their last activity. */
+  existing(ids: readonly string[]): Promise<Map<string, number>>
+  /** Remembers which connections the session's user had open (to reopen them elsewhere). */
+  setOpenConnection(id: string, connectionId: string, open: boolean): Promise<void>
+  openConnections(id: string): Promise<string[]>
+}
+
 export interface SessionStoreOptions {
   idleMs?: number
   absoluteMs?: number
   now?: () => number
+  /** Shared storage (several replicas); absent = in memory. */
+  backend?: SessionBackend
+  /**
+   * Called for a session loaded from the backend (signed in on another replica), before it
+   * is used: refreshes its user's admin status and groups.
+   */
+  onLoad?: (session: Session) => void
+  /** With a backend, activity is written at most this often per session (default 1 min). */
+  touchWriteMs?: number
 }
 
+const TOUCH_WRITE_MS = 60 * 1000
+
 /**
- * Server-side sessions, in memory (one replica, features/server-mode.md "Limits"). A session
- * expires after `idleMs` without activity or `absoluteMs` after sign-in, whichever comes
- * first. Listeners are told when a session ends, so its sockets can be closed.
+ * Server-side sessions. A session expires after `idleMs` without activity or `absoluteMs`
+ * after sign-in, whichever comes first. Listeners are told when a session ends, so its
+ * sockets can be closed.
+ *
+ * Without a backend, sessions live in memory (one replica). With one (a shared state
+ * database), this store is a cache: unknown ids are looked up in the backend (the session may
+ * come from another replica), and `sweep` checks that cached sessions still exist there, so
+ * a sign-out on one replica closes the sockets on the others within one sweep interval.
  */
 export class SessionStore {
   private readonly sessions = new Map<string, Session>()
+  /** Session id → last activity written to the backend. */
+  private readonly written = new Map<string, number>()
   private readonly listeners = new Set<SessionEndListener>()
   private readonly idleMs: number
   private readonly absoluteMs: number
   private readonly now: () => number
+  private readonly backend: SessionBackend | undefined
+  private readonly onLoad: ((session: Session) => void) | undefined
+  private readonly touchWriteMs: number
   private sweeper: ReturnType<typeof setInterval> | undefined
+  private sweeping: Promise<void> | undefined
 
   constructor(options: SessionStoreOptions = {}) {
     this.idleMs = options.idleMs ?? SESSION_IDLE_MS
     this.absoluteMs = options.absoluteMs ?? SESSION_ABSOLUTE_MS
     this.now = options.now ?? (() => Date.now())
+    this.backend = options.backend
+    this.onLoad = options.onLoad
+    this.touchWriteMs = options.touchWriteMs ?? TOUCH_WRITE_MS
+  }
+
+  /** True when sessions are shared with other replicas. */
+  get shared(): boolean {
+    return this.backend !== undefined
   }
 
   /** Periodically ends expired sessions (and closes their sockets through the listeners). */
   startSweeping(intervalMs = SWEEP_INTERVAL_MS): void {
     this.stopSweeping()
-    this.sweeper = setInterval(() => this.sweep(), intervalMs)
+    this.sweeper = setInterval(() => {
+      this.sweeping ??= this.sweep()
+        .catch((error: unknown) => {
+          console.error('[sessions] sweep failed', error)
+        })
+        .finally(() => {
+          this.sweeping = undefined
+        })
+    }, intervalMs)
     this.sweeper.unref()
   }
 
@@ -72,11 +131,11 @@ export class SessionStore {
     this.sweeper = undefined
   }
 
-  create(
+  async create(
     user: CurrentUser,
     claimGroups: readonly string[] = [],
-    extra: { idToken?: string } = {}
-  ): Session {
+    extra: { idToken?: string; consentAfterSignIn?: boolean } = {}
+  ): Promise<Session> {
     const id = randomBytes(32).toString('base64url')
     const at = this.now()
     const session: Session = {
@@ -87,61 +146,114 @@ export class SessionStore {
       lastSeenAt: at
     }
     if (extra.idToken !== undefined) session.idToken = extra.idToken
+    if (extra.consentAfterSignIn === true) session.consentAfterSignIn = true
+    if (this.backend) {
+      await this.backend.save(session, this.expiresAt(session))
+      this.written.set(id, at)
+    }
     this.sessions.set(id, session)
     return session
   }
 
   /** The live session with this id, or undefined (unknown or expired: expired ones end). */
-  get(id: string | undefined): Session | undefined {
+  async get(id: string | undefined): Promise<Session | undefined> {
     if (id === undefined || !SESSION_ID_PATTERN.test(id)) return undefined
-    const session = this.sessions.get(id)
+    let session = this.sessions.get(id)
+    if (!session && this.backend) {
+      const loaded = await this.backend.load(id)
+      // Loaded meanwhile by a concurrent request: keep the first object (sockets share it).
+      session = this.sessions.get(id)
+      if (!session && loaded) {
+        this.onLoad?.(loaded)
+        this.sessions.set(id, loaded)
+        this.written.set(id, loaded.lastSeenAt)
+        session = loaded
+      }
+    }
     if (!session) return undefined
+    if (this.isExpired(session) && this.backend) await this.refreshActivity([session])
     if (this.isExpired(session)) {
-      this.end(session, 'expired')
+      await this.end(session, 'expired')
       return undefined
     }
     return session
   }
 
   /** Like `get`, and records activity (pushes the idle timeout back). */
-  touch(id: string | undefined): Session | undefined {
-    const session = this.get(id)
-    if (session) session.lastSeenAt = this.now()
+  async touch(id: string | undefined): Promise<Session | undefined> {
+    const session = await this.get(id)
+    if (!session) return undefined
+    const at = this.now()
+    session.lastSeenAt = at
+    if (this.backend && at - (this.written.get(session.id) ?? 0) >= this.touchWriteMs) {
+      this.written.set(session.id, at)
+      await this.backend.touch(session.id, at, this.expiresAt(session)).catch((error: unknown) => {
+        console.error('[sessions] cannot record the activity', error)
+      })
+    }
     return session
   }
 
-  destroy(id: string | undefined, reason: SessionEndReason = 'signedOut'): void {
-    if (id === undefined) return
+  async destroy(id: string | undefined, reason: SessionEndReason = 'signedOut'): Promise<void> {
+    if (id === undefined || !SESSION_ID_PATTERN.test(id)) return
     const session = this.sessions.get(id)
-    if (session) this.end(session, reason)
+    if (session) return this.end(session, reason)
+    await this.backend?.remove(id)
   }
 
-  /** Ends every expired session. */
-  sweep(): void {
+  /**
+   * Ends every expired session. With a backend, also ends the cached sessions that no longer
+   * exist there (signed out, or ended, on another replica).
+   */
+  async sweep(): Promise<void> {
+    const cached = [...this.sessions.values()]
+    if (this.backend && cached.length > 0) {
+      const existing = await this.backend.existing(cached.map((session) => session.id))
+      for (const session of cached) {
+        const lastSeenAt = existing.get(session.id)
+        if (lastSeenAt === undefined) {
+          this.endLocally(session, this.isExpired(session) ? 'expired' : 'signedOut')
+        } else if (lastSeenAt > session.lastSeenAt) {
+          session.lastSeenAt = lastSeenAt
+        }
+      }
+    }
     for (const session of [...this.sessions.values()]) {
-      if (this.isExpired(session)) this.end(session, 'expired')
+      if (this.isExpired(session)) await this.end(session, 'expired')
     }
   }
 
-  /** Sessions of one user (e.g. to refresh their sockets). */
+  /** Sessions of one user known to this replica (e.g. to refresh their sockets). */
   sessionsOf(sub: string): Session[] {
     return [...this.sessions.values()].filter((session) => session.user.sub === sub)
   }
 
   /**
    * Ends every session of one user except `exceptId` (e.g. after a password change, the
-   * session that made it stays). Returns how many ended.
+   * session that made it stays), on every replica. Returns how many ended.
    */
-  endSessionsOf(sub: string, exceptId?: string): number {
+  async endSessionsOf(sub: string, exceptId?: string): Promise<number> {
     let ended = 0
     for (const session of this.sessionsOf(sub)) {
       if (session.id === exceptId) continue
-      this.end(session, 'signedOut')
+      this.endLocally(session, 'signedOut')
       ended++
     }
+    if (this.backend) ended = Math.max(ended, await this.backend.removeOf(sub, exceptId))
     return ended
   }
 
+  /** Records that the session's user opened (or closed) a connection. */
+  async rememberConnection(id: string, connectionId: string, open: boolean): Promise<void> {
+    await this.backend?.setOpenConnection(id, connectionId, open)
+  }
+
+  /** Connections the session's user had open (on any replica); empty without a backend. */
+  async rememberedConnections(id: string): Promise<string[]> {
+    return this.backend ? this.backend.openConnections(id) : []
+  }
+
+  /** Sessions cached by this replica. */
   get size(): number {
     return this.sessions.size
   }
@@ -153,13 +265,39 @@ export class SessionStore {
     }
   }
 
+  private expiresAt(session: Session): number {
+    return Math.min(session.lastSeenAt + this.idleMs, session.createdAt + this.absoluteMs)
+  }
+
   private isExpired(session: Session): boolean {
     const at = this.now()
     return at - session.lastSeenAt >= this.idleMs || at - session.createdAt >= this.absoluteMs
   }
 
-  private end(session: Session, reason: SessionEndReason): void {
-    if (!this.sessions.delete(session.id)) return
+  /** Takes the latest activity recorded by other replicas. */
+  private async refreshActivity(sessions: Session[]): Promise<void> {
+    if (!this.backend) return
+    const existing = await this.backend.existing(sessions.map((session) => session.id))
+    for (const session of sessions) {
+      const lastSeenAt = existing.get(session.id)
+      if (lastSeenAt !== undefined && lastSeenAt > session.lastSeenAt) {
+        session.lastSeenAt = lastSeenAt
+      }
+    }
+  }
+
+  /** Ends a session here and in the backend. */
+  private async end(session: Session, reason: SessionEndReason): Promise<void> {
+    if (!this.endLocally(session, reason)) return
+    await this.backend?.remove(session.id).catch((error: unknown) => {
+      console.error('[sessions] cannot remove a session', error)
+    })
+  }
+
+  /** Forgets a session in this replica and tells the listeners. False if unknown. */
+  private endLocally(session: Session, reason: SessionEndReason): boolean {
+    if (!this.sessions.delete(session.id)) return false
+    this.written.delete(session.id)
     for (const listener of [...this.listeners]) {
       try {
         listener(session, reason)
@@ -167,5 +305,6 @@ export class SessionStore {
         console.error('[sessions] end listener failed', error)
       }
     }
+    return true
   }
 }

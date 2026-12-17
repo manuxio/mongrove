@@ -32,6 +32,7 @@ import {
 } from '../gridfs/store'
 import type { BucketRef } from '@shared/types/gridfs'
 import { removeTabTransfers } from '../gridfs/transfers'
+import { disposeInsightsTab, setSchemaFilter } from '../insights/tab-state'
 import { resolveIdCollisions, tabToJson, type ValidSnapshot } from './snapshot'
 import {
   addTab,
@@ -46,15 +47,19 @@ import {
 } from './tabs-logic'
 import type {
   AggregationTab,
+  CollectionStatsTab,
+  DatabaseStatsTab,
   GridFsTab,
   IndexesTab,
   ProfilerTab,
   QueryTab,
+  SchemaTab,
   ServerStatusTab,
   ShellTab,
   Tab,
   UsersTab
 } from './types'
+import { STATELESS_TAB_KINDS } from './types'
 import { randomId } from '@renderer/lib/random-id'
 
 export interface TabsState {
@@ -99,6 +104,18 @@ export interface TabsState {
    * open on it. Locked like a query tab. Returns the tab id.
    */
   openGridFsTab: (ref: BucketRef) => string
+  /**
+   * Opens the statistics of a database (features/database-statistics.md), or activates the
+   * one already open. Returns the tab id.
+   */
+  openDatabaseStatsTab: (ref: DatabaseRef) => string
+  /** Opens the statistics of a collection, or activates the one already open. */
+  openCollectionStatsTab: (ref: CollectionRef) => string
+  /**
+   * Opens the schema analysis of a collection (features/schema-analysis.md), or activates
+   * the one already open. `filter` (a query tab's filter) fills its Filter field. Nothing runs.
+   */
+  openSchemaTab: (ref: CollectionRef, options?: { filter?: string }) => string
   /** The shell's current database changed (`use`): the tab follows it. */
   setShellDatabase: (id: string, database: string) => void
   /**
@@ -152,6 +169,8 @@ function cleanUpClosedTab(id: string): void {
   // Chart samples and filters of a server status tab.
   useServerStatusStore.getState().removeTab(id)
   disposeAutoRefresh(id)
+  // Cached statistics and a running schema analysis (stopped).
+  disposeInsightsTab(id)
 }
 
 /** A new tab's lock: the connection's "open read-only" default, or read-only access. */
@@ -329,6 +348,78 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     return tab.id
   },
 
+  openDatabaseStatsTab(ref) {
+    const open = get().tabs.find(
+      (t) =>
+        t.kind === 'databaseStats' &&
+        t.connectionId === ref.connectionId &&
+        t.database === ref.database
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const tab: DatabaseStatsTab = {
+      id: newTabId(),
+      kind: 'databaseStats',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      readOnly: initialReadOnly(ref.connectionId)
+    }
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
+  openCollectionStatsTab(ref) {
+    const open = get().tabs.find(
+      (t) =>
+        t.kind === 'collectionStats' &&
+        t.connectionId === ref.connectionId &&
+        t.database === ref.database &&
+        t.collection === ref.collection
+    )
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const tab: CollectionStatsTab = {
+      id: newTabId(),
+      kind: 'collectionStats',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      collection: ref.collection,
+      readOnly: initialReadOnly(ref.connectionId)
+    }
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
+  openSchemaTab(ref, options = {}) {
+    const open = get().tabs.find(
+      (t) =>
+        t.kind === 'schema' &&
+        t.connectionId === ref.connectionId &&
+        t.database === ref.database &&
+        t.collection === ref.collection
+    )
+    const id = open?.id ?? newTabId()
+    if (options.filter !== undefined) setSchemaFilter(id, options.filter)
+    if (open) {
+      set({ activeTabId: open.id })
+      return open.id
+    }
+    const tab: SchemaTab = {
+      id,
+      kind: 'schema',
+      connectionId: ref.connectionId,
+      database: ref.database,
+      collection: ref.collection,
+      readOnly: initialReadOnly(ref.connectionId)
+    }
+    set((state) => addTab(state, tab))
+    return tab.id
+  },
+
   setShellDatabase(id, database) {
     set((state) => {
       const tabs = state.tabs.map((t) =>
@@ -429,13 +520,9 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
         restoreShellSnapshot(snapshot.tab.id, snapshot.state)
       } else if (snapshot.tab.kind === 'gridfs') {
         restoreGridFsSnapshot(snapshot.tab.id, snapshot.state)
-      } else if (
-        snapshot.tab.kind !== 'users' &&
-        snapshot.tab.kind !== 'serverStatus' &&
-        snapshot.tab.kind !== 'profiler'
-      ) {
-        // Users and roles, server status and profiler tabs keep no per-tab state: their
-        // scope is in the tab itself and they load fresh data when shown.
+      } else if (!STATELESS_TAB_KINDS.includes(snapshot.tab.kind)) {
+        // Users and roles, server status, profiler, statistics and schema tabs keep no
+        // per-tab state: their scope is in the tab itself.
         restoreFromSnapshot(snapshot.tab.id, snapshot.state)
       }
     }
@@ -458,6 +545,7 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     // The other window starts its own shell (session variables are not carried over).
     closeShellSession(id)
     disposeAutoRefresh(id)
+    disposeInsightsTab(id)
   }
 }))
 
@@ -470,7 +558,7 @@ export function snapshotTab(id: string): TabSnapshot | null {
       ? toAggregationSnapshotState(tab.id)
       : tab.kind === 'shell'
         ? toShellSnapshotState(tab.id)
-        : tab.kind === 'users' || tab.kind === 'serverStatus' || tab.kind === 'profiler'
+        : STATELESS_TAB_KINDS.includes(tab.kind)
           ? null
           : tab.kind === 'gridfs'
             ? toGridFsSnapshotState(tab.id)

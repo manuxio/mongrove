@@ -30,6 +30,11 @@
     "stop": "Interrompi",
     "runAnyway": "Esegui comunque"
   },
+  "discard": {
+    "title": "Scartare le modifiche?",
+    "message": "Il filtro e le modifiche inserite andranno persi.",
+    "confirm": "Scarta le modifiche"
+  },
   "section": {
     "documents": "Documenti",
     "changes": "Modifiche",

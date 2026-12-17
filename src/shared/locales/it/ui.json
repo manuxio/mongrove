@@ -6,5 +6,10 @@
     "cancel": "Annulla",
     "failed": "L'operazione non è riuscita. Riprova.",
     "typeLabel": "Per confermare, digita:"
+  },
+  "discard": {
+    "title": "Scartare le modifiche?",
+    "message": "Quanto inserito non è stato usato e andrà perso.",
+    "confirm": "Scarta le modifiche"
   }
 }

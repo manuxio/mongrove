@@ -3,6 +3,7 @@ import type { JobInfo } from '@shared/types/import-export'
 import { isServerMode } from '@renderer/platform/mode'
 import { startDownload } from '@renderer/platform/transfers'
 import { applyJobChange, isFinished, removeJob, type JobsById } from './jobs-model'
+import { reloadAfterImport } from './reload-after-import'
 
 /** How long a completion notification stays (ms). */
 export const TOAST_MS = 8000
@@ -59,6 +60,8 @@ export function receiveJob(job: JobInfo): void {
   }))
   if (justFinished) {
     maybeDownload(job)
+    // Partial imports wrote documents too: the open tabs of the collection read them.
+    reloadAfterImport(job)
     setTimeout(() => useJobsStore.getState().dismissToast(job.id), TOAST_MS)
   }
 }

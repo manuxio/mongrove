@@ -8,7 +8,11 @@ import {
   type NewHistoryEntry,
   type UpdateHistoryEntryRequest
 } from '@shared/types/history'
-import { JsonStore } from '../../storage/json-store'
+import {
+  documentStoreOf,
+  type DocumentLocation,
+  type DocumentStore
+} from '../../storage/json-store'
 import { isPlainObject } from '../settings/settings-validation'
 import { sanitizeHistoryEntry } from './history-validation'
 
@@ -35,7 +39,7 @@ function byNewest(a: HistoryEntry, b: HistoryEntry): number {
  * after it. Never stores connection strings or secrets: entries carry the query text only.
  */
 export class HistoryService {
-  private readonly store: JsonStore
+  private readonly store: DocumentStore
   private entries: HistoryEntry[] = []
   private readonly listeners = new Set<HistoryListener>()
   private writing: Promise<void> | null = null
@@ -44,8 +48,8 @@ export class HistoryService {
   private readonly now: () => Date
   private readonly newId: () => string
 
-  constructor(dir: string, options: HistoryServiceOptions = {}) {
-    this.store = new JsonStore(dir)
+  constructor(dir: DocumentLocation, options: HistoryServiceOptions = {}) {
+    this.store = documentStoreOf(dir)
     this.limitOf = options.limit ?? (() => DEFAULT_HISTORY_LIMIT)
     this.now = options.now ?? (() => new Date())
     this.newId = options.newId ?? randomUUID

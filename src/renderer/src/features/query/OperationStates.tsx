@@ -4,6 +4,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { CodeBlock } from '@renderer/components/ui/CodeBlock'
 import { EmptyState } from '@renderer/components/ui/EmptyState'
 import { QUERY_ERROR_CODES } from '@shared/query/error-codes'
+import { WriteErrorDetails } from '../documents/WriteErrorDetails'
 import { ConnectionLostState } from '../states/ConnectionLostState'
 import { NotAllowedState } from '../states/NotAllowedState'
 import { AlertIcon, SpinnerIcon } from '../results/icons'
@@ -104,6 +105,7 @@ function GenericErrorState({
         message={title ? errorText.title : undefined}
       >
         {errorText.detail && <CodeBlock>{errorText.detail}</CodeBlock>}
+        <WriteErrorDetails details={error.details} className="w-full max-w-2xl text-left" />
         {children}
       </EmptyState>
     </div>

@@ -165,6 +165,22 @@ export function usePaletteCommands(theme: ThemeState): CommandItem[] {
     add('profiler', t('command.profiler', { database: ref.database }), () => {
       useTabsStore.getState().openProfilerTab(ref)
     })
+    // Statistics and schema analysis (features/database-statistics.md,
+    // features/schema-analysis.md): they only open a tab.
+    add('databaseStats', t('insights:palette.databaseStats', { database: ref.database }), () => {
+      useTabsStore.getState().openDatabaseStatsTab(ref)
+    })
+    if (isCollectionTab(active)) {
+      const collectionRef = { ...ref, collection: active.collection }
+      add(
+        'collectionStats',
+        t('insights:palette.collectionStats', { collection: active.collection }),
+        () => useTabsStore.getState().openCollectionStatsTab(collectionRef)
+      )
+      add('schema', t('insights:palette.schema', { collection: active.collection }), () =>
+        useTabsStore.getState().openSchemaTab(collectionRef)
+      )
+    }
   }
   add('treeTextSize', t('command.treeTextSize'), () => useExplorerStore.getState().cycleTextSize())
   add(
