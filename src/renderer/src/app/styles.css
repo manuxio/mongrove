@@ -297,6 +297,18 @@
   );
 }
 
+/*
+ * Space at the top of the window that dialogs keep clear: with the caption-button overlay
+ * (Windows, Linux) a tall dialog would otherwise slide under minimize/maximize/close.
+ */
+:root {
+  --mg-safe-top: 0px;
+}
+
+:root:has([data-title-bar]) {
+  --mg-safe-top: 3rem;
+}
+
 [data-title-bar='traffic-lights'] {
   padding-left: 76px;
 }

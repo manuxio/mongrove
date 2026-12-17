@@ -83,7 +83,7 @@ export function Dialog({
           onFocusOutside={(event) => event.preventDefault()}
           onEscapeKeyDown={onEscapeKeyDown}
           className={cx(
-            'fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-panel border border-border bg-surface text-fg shadow-2xl focus:outline-none',
+            'fixed top-[calc(50%+var(--mg-safe-top)/2)] left-1/2 z-50 flex max-h-[calc(100vh-2rem-var(--mg-safe-top))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-panel border border-border bg-surface text-fg shadow-2xl focus:outline-none',
             SIZES[size]
           )}
         >

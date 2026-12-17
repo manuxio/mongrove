@@ -41,7 +41,8 @@ title, in the OS colours (a light bar over a dark app, for example), and took ve
   "double-click a window's title bar" setting). Snap layouts and the window border resizing
   keep working on Windows.
 - Buttons, menus and fields in the top bar stay clickable; menus, popovers and dialogs that
-  open over the top bar are clickable too.
+  open over the top bar are clickable too. Dialogs are centred in the space below the top
+  bar and never taller than it, so their header never slides under the caption buttons.
 - **Server mode** (the app in a browser) is unchanged: the browser draws its own frame; the top
   bar is not a drag area.
 
@@ -119,3 +120,5 @@ None.
 - 2026-12-17 — first version (@manuxio)
 - 2026-12-17 — no menu button: the hidden application menu keeps only its shortcuts on
   Windows and Linux; `windows:showAppMenu` removed (@manuxio)
+- 2026-12-17 — dialogs stay below the top bar (`--mg-safe-top`): a tall dialog no longer
+  slides under the caption buttons (@manuxio)
