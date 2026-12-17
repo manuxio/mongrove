@@ -451,6 +451,8 @@ describe('groups', () => {
       { connectionId: 'c2', state: 'disconnected', reason: 'accessRevoked' }
     ])
     expect(dave.socket.events(IPC_EVENTS.access.changed)).toEqual([null])
+    // Their sessions end too (any sign-in mode).
+    expect(await test.app.sessions.get(dave.sessionId)).toBeUndefined()
   })
 
   it('linking a sign-in value to a group gives its users access live', async () => {

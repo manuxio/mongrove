@@ -24,8 +24,9 @@ and makes every MongoDB connection itself. See `features/server-mode.md` for the
 | `MONGROVE_MOCK_USERS` | JSON list of test users: `[{"sub":"alice","name":"Alice","email":"alice@example.com","groups":["dba"]}]`. `groups` (optional) simulates the provider's groups claim: any strings, such as group ids, GUIDs or LDAP DNs (`"CN=DBA,OU=Groups,DC=example,DC=com"`). A value that matches no group's id or provider names shows under **Administration › Groups › From sign-in**, where it can be linked to a group. |
 | `MONGROVE_ADMINS` | Comma-separated `sub` values of the global admins (with OIDC, the provider's `sub` claim: often an opaque id, shown in **Administration › Access** after the first sign-in). |
 | `MONGROVE_ADMIN_GROUPS` | Comma-separated Mongrove group ids (lowercase letters, digits, `-`, `_`, `.`). Members of these groups — from the sign-in claim (through the group's provider names, or a value equal to the id) or added in **Administration › Groups** — are global admins too. Empty by default. |
-| `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). |
-| `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`). |
+| `MONGROVE_COOKIE_SECURE` | `true` / `false` (default: `true` when the public URL is https). With `true` the session cookie is `__Host-mongrove_sid` (changing this setting signs everybody out once), and with `true` or an https public URL responses carry `Strict-Transport-Security` (one year, this host only). |
+| `MONGROVE_TRUST_PROXY` | `true` behind an ingress or reverse proxy (reads `X-Forwarded-Proto` / `X-Forwarded-Host`, and `X-Forwarded-For` for the client address used by sign-in rate limiting). |
+| `MONGROVE_TRUSTED_PROXIES` | With `MONGROVE_TRUST_PROXY=true`: which proxies in front of Mongrove are trusted to report the client address in `X-Forwarded-For`. A hop count (`1` to `10`, default `1`: only the proxy that connects to Mongrove), or a comma-separated list of addresses and CIDR ranges, e.g. `10.0.0.0/8,203.0.113.0/24` for an ingress behind a CDN. The client address is the right-most address that is not a trusted proxy; entries further left are written by the client and never used. With too few hops, every client looks like your proxy and shares one rate limit. |
 | `MONGROVE_MCP` | `on` / `off`: initial state of the MCP server switch (default `off`). Once an admin changes it in **Administration › MCP**, the choice is kept in the data folder and wins. |
 | `MONGROVE_STATE_MONGODB_URI` | Optional, a Secret: connection string of a MongoDB database shared by several replicas (see [Several replicas](#several-replicas)). Unset: the data folder (one replica). Or `MONGROVE_STATE_MONGODB_URI_FILE` with a file holding it. Never logged. |
 | `MONGROVE_STATE_DATABASE` | Database of the shared state (default `mongrove_state`). |
@@ -141,10 +142,13 @@ Notes:
 - **Lost administrator access.** Set `MONGROVE_LOCAL_ADMIN_RESET=true`, restart, set up
   the administrator again with the new setup code from the log, then set it back to
   `false` and restart.
-- **Brute force.** Five failed attempts (password or code) lock an account for 15 minutes,
-  doubling up to 24 hours on repeated locks; at most 30 attempts per client address in 10
-  minutes. Behind an ingress set `MONGROVE_TRUST_PROXY=true`, so the client address comes
-  from `X-Forwarded-For` (the hop added by the proxy).
+- **Brute force.** Five wrong passwords lock an account's password step for 15 minutes,
+  doubling up to 24 hours on repeated locks; while it is locked, only the right password
+  together with a right authenticator or recovery code gets in, so nobody can lock a user
+  out on purpose. Five wrong codes lock the codes the same way. At most 30 failed attempts
+  per client address in 10 minutes. Behind an ingress set `MONGROVE_TRUST_PROXY=true`, so
+  the client address comes from `X-Forwarded-For`, and `MONGROVE_TRUSTED_PROXIES` when
+  there is more than one proxy (for example a CDN in front of the ingress).
 - **MCP.** The MCP OAuth flow sends users through the same local sign-in before the
   consent page.
 

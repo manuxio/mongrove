@@ -1,3 +1,4 @@
+import { hkdfSync } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IPC_EVENTS } from '@shared/ipc-contract'
@@ -149,12 +150,19 @@ export async function createServerApp(
   const knownHosts = new KnownHostsStore(documents)
   const access = new AccessStore(config.dataDir, config.admins, config.adminGroups, documents)
   const mcpSwitch = new McpSwitch(config.dataDir, config.mcp, documents)
-  const credentials = new McpCredentialStore(config.dataDir, { ...options.credentials, documents })
+  const credentials = new McpCredentialStore(config.dataDir, {
+    isUserActive: (sub) => isUserActive(sub),
+    ...options.credentials,
+    documents
+  })
   // The activity log stays in each replica's data folder.
   const mcpAudit = new McpAuditLog(config.dataDir)
   const localUsers =
     config.auth === 'local'
       ? new LocalUserStore(config.dataDir, encryptor, {
+          recoveryCodeKey: Buffer.from(
+            hkdfSync('sha256', config.secretKey, '', 'mongrove recovery codes', 32)
+          ),
           ...options.localUsers,
           ...(state.shared
             ? { documents, ...(state.lockouts ? { lockouts: state.lockouts } : {}) }
@@ -190,7 +198,21 @@ export async function createServerApp(
   })
   const connections: ConnectionServices = { store, secrets, manager, knownHosts }
   const hub = new SocketHub()
+  /**
+   * Whether a user may use anything (MCP credentials, connections): a local account that
+   * exists, has a password and is not disabled; with the other sign-in modes, a known user.
+   */
+  function isUserActive(sub: string): boolean {
+    if (localUsers) {
+      const account = localUsers.get(sub)
+      return account !== undefined && !account.disabled && account.passwordHash !== null
+    }
+    return access.hasUser(sub)
+  }
+  if (localUsers) access.setUserCheck(isUserActive)
+
   const sessions = new SessionStore({
+    cookieSecure: config.cookieSecure,
     ...options.sessions,
     ...(state.sessions ? { backend: state.sessions } : {}),
     // A session signed in on another replica: its user's rights as this replica knows them.
@@ -200,6 +222,11 @@ export async function createServerApp(
       session.user.canUseShell = access.canUseShell(session.user.sub)
     }
   })
+  if (localUsers && config.local?.reset) {
+    // The reset administrator's sessions (other replicas included) and MCP credentials end.
+    await sessions.endSessionsOf(config.local.admin)
+    await credentials.revokeAllFor(config.local.admin)
+  }
 
   const users = new UserDataRegistry(config.dataDir, {
     ...(state.shared ? { documents } : {}),
@@ -341,7 +368,11 @@ export async function createServerApp(
     cancelUserOperations: (sub, connectionId) => cancelWhere((s) => s === sub, connectionId),
     ...(sessions.shared ? { openConnections: openConnectionsOf() } : {}),
     cancelConnectionOperations: (connectionId) => cancelWhere(() => true, connectionId),
-    revokeUserCredentials: (sub) => credentials.revokeAllFor(sub),
+    // A removed user: credentials revoked and sessions ended (any sign-in mode).
+    revokeUserCredentials: async (sub) => {
+      await credentials.revokeAllFor(sub)
+      await sessions.endSessionsOf(sub)
+    },
     authMode: config.auth,
     ...(localUsers
       ? {
@@ -360,6 +391,7 @@ export async function createServerApp(
     configuredAdmin: config.local?.admin ?? null,
     access,
     sessions,
+    revokeCredentials: (sub) => credentials.revokeAllFor(sub),
     log
   })
   // GridFS (features/gridfs.md): links bound to the session that created them.

@@ -132,6 +132,27 @@ describe('loadConfig', () => {
     expect([...config.adminGroups]).toEqual(['dba', 'ops.team'])
   })
 
+  it('reads MONGROVE_TRUSTED_PROXIES, only with MONGROVE_TRUST_PROXY', () => {
+    const base = { MONGROVE_AUTH: 'mock', MONGROVE_SECRET_KEY: key }
+    expect(loadConfig(base, defaults).trustedProxies).toBeUndefined()
+    const hops = loadConfig(
+      { ...base, MONGROVE_TRUST_PROXY: 'true', MONGROVE_TRUSTED_PROXIES: '2' },
+      defaults
+    )
+    expect(hops.trustedProxies).toEqual({ hops: 2 })
+    const list = loadConfig(
+      { ...base, MONGROVE_TRUST_PROXY: 'true', MONGROVE_TRUSTED_PROXIES: '10.0.0.0/8,::1' },
+      defaults
+    )
+    expect(list.trustedProxies).toMatchObject({ text: '10.0.0.0/8,::1' })
+    expect(problemsOf({ ...base, MONGROVE_TRUSTED_PROXIES: '1' }).join()).toContain(
+      'needs MONGROVE_TRUST_PROXY=true'
+    )
+    expect(
+      problemsOf({ ...base, MONGROVE_TRUST_PROXY: 'true', MONGROVE_TRUSTED_PROXIES: 'x' }).join()
+    ).toContain('MONGROVE_TRUSTED_PROXIES')
+  })
+
   it('refuses to start without a valid secret key, and never echoes it', () => {
     expect(problemsOf({ MONGROVE_AUTH: 'mock' }).join()).toContain(
       'MONGROVE_SECRET_KEY is required'

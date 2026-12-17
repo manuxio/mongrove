@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { aesGcmEncryptor } from '../../secrets/aes-gcm-encryptor'
 import { LOCAL_USERS_FILE, LocalAccountError, LocalUserStore } from './local-user-store'
-import { generateRecoveryCodes } from './passwords'
+import { generateRecoveryCodes, hashRecoveryCode } from './passwords'
 import { BASE_LOCK_MS } from './rate-limit'
 import { generateTotpSecret, hotp, totpStep } from './totp'
 
@@ -89,7 +89,11 @@ describe('LocalUserStore', () => {
         reason: 'invalid'
       })
     }
-    expect(await store.checkPassword('ghost', 'whatever')).toEqual({ ok: false, reason: 'locked' })
+    expect(await store.checkPassword('ghost', 'whatever')).toEqual({
+      ok: false,
+      reason: 'locked',
+      passwordOk: false
+    })
   })
 
   it('locks after 5 failures for 15 minutes, doubling, persisted across restarts', async () => {
@@ -98,14 +102,22 @@ describe('LocalUserStore', () => {
     for (let i = 0; i < 4; i++) await store.checkPassword('fay', 'wrong password!!')
     expect(await store.checkPassword('fay', 'wrong password!!')).toEqual({
       ok: false,
-      reason: 'locked'
+      reason: 'locked',
+      passwordOk: false
     })
-    // Even the right password is refused while locked, also after a restart.
+    // Even the right password is not accepted on its own while locked, also after a restart:
+    // only `passwordOk` (for the second factor) tells it apart.
     const restarted = newStore()
     await restarted.load()
     expect(await restarted.checkPassword('fay', 'a long enough password')).toEqual({
       ok: false,
-      reason: 'locked'
+      reason: 'locked',
+      passwordOk: true
+    })
+    expect(await restarted.checkPassword('fay', 'wrong password!!')).toEqual({
+      ok: false,
+      reason: 'locked',
+      passwordOk: false
     })
     expect(restarted.stateOf('fay', false)?.locked).toBe(true)
     clock += BASE_LOCK_MS
@@ -126,7 +138,36 @@ describe('LocalUserStore', () => {
     const code = hotp(secret, totpStep(clock))
     expect(await store.checkCode('gus', code)).toBe('ok')
     expect(await store.checkCode('gus', code)).toBe('invalid')
-    expect(store.get('gus')?.failedAttempts).toBe(1)
+    // Wrong codes lock the second factor, not the password step.
+    expect(store.get('gus')).toMatchObject({ codeFailedAttempts: 1, failedAttempts: 0 })
+    for (let i = 0; i < 3; i++) await store.checkCode('gus', '000000')
+    expect(await store.checkCode('gus', '000000')).toBe('locked')
+    expect(store.isCodeLocked('gus')).toBe(true)
+    expect(await store.checkCode('gus', hotp(secret, totpStep(clock) + 1))).toBe('locked')
+    expect((await store.checkPassword('gus', 'a long enough password')).ok).toBe(true)
+    await store.recordSuccess('gus')
+    expect(store.isCodeLocked('gus')).toBe(false)
+  })
+
+  it('counts parallel wrong passwords before checking them (no race past the lockout)', async () => {
+    const store = newStore()
+    await enrolled(store, 'kim')
+    const results = await Promise.all(
+      Array.from({ length: 20 }, () => store.checkPassword('kim', 'wrong password!!'))
+    )
+    expect(results.filter((r) => !r.ok && r.reason === 'invalid')).toHaveLength(4)
+    expect(results.filter((r) => !r.ok && r.reason === 'locked')).toHaveLength(16)
+    expect(store.isLocked('kim')).toBe(true)
+    expect(store.get('kim')?.lockouts).toBe(1)
+  })
+
+  it('gives back the attempt of a right password, also the one that would lock', async () => {
+    const store = newStore()
+    await enrolled(store, 'lea')
+    for (let i = 0; i < 4; i++) await store.checkPassword('lea', 'wrong password!!')
+    expect((await store.checkPassword('lea', 'a long enough password')).ok).toBe(true)
+    expect(store.get('lea')).toMatchObject({ failedAttempts: 4, lockedUntil: null, lockouts: 0 })
+    expect(store.isLocked('lea')).toBe(false)
   })
 
   it('accepts each recovery code once', async () => {
@@ -138,6 +179,18 @@ describe('LocalUserStore', () => {
     expect(await store.useRecoveryCode('hal', first.toLowerCase())).toBe('ok')
     expect(await store.useRecoveryCode('hal', first)).toBe('invalid')
     expect(store.get('hal')?.recoveryCodes).toHaveLength(9)
+    // Stored as HMACs with the server-derived key, never as plain SHA-256.
+    for (const stored of store.get('hal')?.recoveryCodes ?? []) expect(stored).toMatch(/^hmac:/)
+    expect(store.get('hal')?.recoveryCodes).not.toContain(hashRecoveryCode(codes[1] ?? ''))
+  })
+
+  it('still accepts recovery codes saved as plain SHA-256 by older versions', async () => {
+    const store = newStore()
+    await enrolled(store, 'max')
+    store.get('max')?.recoveryCodes.push(hashRecoveryCode('ABCDE-FGHJK'))
+    expect(await store.useRecoveryCode('max', 'abcde fghjk')).toBe('ok')
+    expect(await store.useRecoveryCode('max', 'ABCDE-FGHJK')).toBe('invalid')
+    expect(store.get('max')?.recoveryCodes).toHaveLength(10)
   })
 
   it('reports disabled accounts only after a right password', async () => {

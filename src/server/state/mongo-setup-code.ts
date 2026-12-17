@@ -2,14 +2,15 @@
  * The first administrator's setup code shared between replicas (features/server-replicas.md):
  * one code for the whole deployment, so the code printed in any replica's log works on every
  * replica. Stored encrypted with the server key in the `meta` collection; wrong attempts are
- * counted atomically and the fifth one replaces the code.
+ * counted atomically (for the log warning) and never replace the code.
  */
 import {
   SETUP_CODE_LOG_INTERVAL_MS,
-  SETUP_CODE_MAX_ATTEMPTS,
+  SETUP_CODE_WARN_EVERY,
   formatSetupCode,
   generateSetupCode,
   setupCodeMatches,
+  warnWrongCodes,
   type SetupCodeCheck,
   type SetupCodeOptions,
   type SetupCodeSource
@@ -78,16 +79,10 @@ export class MongoSetupCode implements SetupCodeSource {
       { $inc: { failures: 1 } },
       { returnDocument: 'after' }
     )
-    if (!after || after.failures < SETUP_CODE_MAX_ATTEMPTS) return 'wrong'
-    const replaced = await this.records.updateOne(
-      { _id: SETUP_CODE_ID, code: record.code },
-      { $set: { code: this.encrypt(generateSetupCode()), failures: 0 } }
-    )
-    if (replaced.modifiedCount === 1) {
-      this.options.log('[auth] too many wrong setup codes: a new one was generated')
-      await this.announce()
+    if (after && after.failures % SETUP_CODE_WARN_EVERY === 0) {
+      warnWrongCodes(this.options, after.failures)
     }
-    return 'replaced'
+    return 'wrong'
   }
 
   current(): string {

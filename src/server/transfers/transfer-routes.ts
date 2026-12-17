@@ -8,8 +8,8 @@ import { createReadStream } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { pipeline } from 'node:stream/promises'
 import { SERVER_HTTP, type TransferUploadResponse } from '@shared/server-protocol'
-import { SESSION_COOKIE, type SessionStore } from '../auth/session-store'
-import { cookieOf, isSameOrigin } from '../http/request'
+import type { SessionStore } from '../auth/session-store'
+import { isSameOrigin } from '../http/request'
 import { PAGE_CSP, setSecurityHeaders } from '../http/security-headers'
 import { UploadTooLargeError, type TransferStore } from './transfer-store'
 
@@ -47,7 +47,7 @@ async function upload(
   url: URL
 ): Promise<void> {
   if (request.method !== 'POST') return sendStatus(response, 405, 'Method Not Allowed')
-  const session = await context.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await context.sessions.touch(context.sessions.idOf(request))
   if (!session) return sendStatus(response, 401, 'Unauthorized')
   if (!isSameOrigin(request, context.allowedOrigins)) return sendStatus(response, 403, 'Forbidden')
   if (!context.canImport(session.user.sub)) return sendStatus(response, 403, 'Forbidden')
@@ -89,7 +89,7 @@ async function download(
 ): Promise<void> {
   const method = request.method ?? 'GET'
   if (method !== 'GET' && method !== 'HEAD') return sendStatus(response, 405, 'Method Not Allowed')
-  const session = await context.sessions.touch(cookieOf(request, SESSION_COOKIE))
+  const session = await context.sessions.touch(context.sessions.idOf(request))
   if (!session) return sendStatus(response, 401, 'Unauthorized')
   // Unknown, expired and other users' tokens look the same.
   const file = context.transfers.download(session.user.sub, token)

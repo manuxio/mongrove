@@ -6,7 +6,8 @@
  * groups claim come from the ID token and, when needed, the UserInfo endpoint.
  *
  * Nothing is stored on disk: the pending sign-ins live in memory for 10 minutes, bound to the
- * browser by an HttpOnly cookie. Access and refresh tokens are dropped once the profile is
+ * browser by an HttpOnly cookie, at most `MAX_OIDC_TRANSACTIONS_PER_ADDRESS` per client
+ * address (a flood from one address only pushes out its own). Access and refresh tokens are dropped once the profile is
  * read (Mongrove never calls an API with them); only the ID token stays with the session,
  * in memory, as the `id_token_hint` of RP-initiated logout.
  */
@@ -22,7 +23,7 @@ import {
   OIDC_SIGNED_OUT_PATH,
   type OidcConfig
 } from '../config'
-import { RETURN_TO_PARAM, cookieOf } from '../http/request'
+import { RETURN_TO_PARAM, clientAddress, cookieOf, type TrustedProxies } from '../http/request'
 import { PAGE_CSP, setSecurityHeaders } from '../http/security-headers'
 import type {
   AuthIdentity,
@@ -36,10 +37,14 @@ import { extractGroups, type Claims } from './oidc-groups'
 
 /** Cookie binding a pending sign-in to the browser that started it. */
 export const OIDC_TRANSACTION_COOKIE = 'mongrove_oidc'
+/** The binding cookie with Secure cookies (`__Secure-`: it is scoped to `/auth`). */
+export const SECURE_OIDC_TRANSACTION_COOKIE = '__Secure-mongrove_oidc'
 /** How long the user has to sign in at the provider. */
 export const OIDC_TRANSACTION_TTL_MS = 10 * 60 * 1000
 /** Pending sign-ins kept at most (the oldest are dropped first). */
 export const MAX_OIDC_TRANSACTIONS = 10_000
+/** Pending sign-ins kept per client address (the oldest of that address go first). */
+export const MAX_OIDC_TRANSACTIONS_PER_ADDRESS = 20
 /** After a failed discovery, sign-ins fail at once for this long before trying again. */
 const DISCOVERY_RETRY_MS = 5_000
 /** Timeout of every request to the provider, in seconds. */
@@ -54,11 +59,15 @@ interface Transaction {
   nonce: string
   next: string
   createdAt: number
+  /** The client address that started it. */
+  address: string
 }
 
 export interface OidcProviderOptions {
   config: OidcConfig
   cookieSecure: boolean
+  /** Proxies whose `X-Forwarded-For` is trusted for the client's address (default: none). */
+  trustedProxies?: TrustedProxies | null
   log: (message: string) => void
   now?: () => number
 }
@@ -95,6 +104,7 @@ export class OidcAuthProvider implements AuthProvider {
   readonly name = 'oidc' as const
   private readonly config: OidcConfig
   private readonly cookieSecure: boolean
+  private readonly trustedProxies: TrustedProxies | null
   private readonly log: (message: string) => void
   private readonly now: () => number
   /** Pending sign-ins by `state`. */
@@ -105,6 +115,7 @@ export class OidcAuthProvider implements AuthProvider {
   constructor(options: OidcProviderOptions) {
     this.config = options.config
     this.cookieSecure = options.cookieSecure
+    this.trustedProxies = options.trustedProxies ?? null
     this.log = options.log
     this.now = options.now ?? (() => Date.now())
   }
@@ -191,7 +202,7 @@ export class OidcAuthProvider implements AuthProvider {
       return this.sendError(response, language, 'unavailable', 502, next)
     }
     this.sweep()
-    const existing = cookieOf(request, OIDC_TRANSACTION_COOKIE)
+    const existing = cookieOf(request, this.cookieName)
     // One binding per browser, reused, so sign-ins started in two tabs both complete.
     const binding =
       existing && BINDING_PATTERN.test(existing) ? existing : randomBytes(32).toString('base64url')
@@ -199,12 +210,27 @@ export class OidcAuthProvider implements AuthProvider {
     const nonce = client.randomNonce()
     const codeVerifier = client.randomPKCECodeVerifier()
     const codeChallenge = await client.calculatePKCECodeChallenge(codeVerifier)
+    const address = clientAddress(request, this.trustedProxies)
+    const mine = [...this.transactions].filter(([, t]) => t.address === address)
+    for (const [oldest] of mine.slice(
+      0,
+      Math.max(0, mine.length - MAX_OIDC_TRANSACTIONS_PER_ADDRESS + 1)
+    )) {
+      this.transactions.delete(oldest)
+    }
     while (this.transactions.size >= MAX_OIDC_TRANSACTIONS) {
       const oldest = this.transactions.keys().next().value
       if (oldest === undefined) break
       this.transactions.delete(oldest)
     }
-    this.transactions.set(state, { binding, codeVerifier, nonce, next, createdAt: this.now() })
+    this.transactions.set(state, {
+      binding,
+      codeVerifier,
+      nonce,
+      next,
+      createdAt: this.now(),
+      address
+    })
     const target = client.buildAuthorizationUrl(configuration, {
       redirect_uri: this.config.redirectUri,
       scope: this.config.scopes.join(' '),
@@ -228,7 +254,7 @@ export class OidcAuthProvider implements AuthProvider {
     const transaction = state === null ? undefined : this.transactions.get(state)
     // A pending sign-in is used once, whatever happens next.
     if (state !== null) this.transactions.delete(state)
-    const binding = cookieOf(request, OIDC_TRANSACTION_COOKIE)
+    const binding = cookieOf(request, this.cookieName)
     if (
       state === null ||
       !transaction ||
@@ -423,9 +449,13 @@ export class OidcAuthProvider implements AuthProvider {
     }
   }
 
+  private get cookieName(): string {
+    return this.cookieSecure ? SECURE_OIDC_TRANSACTION_COOKIE : OIDC_TRANSACTION_COOKIE
+  }
+
   private bindingCookie(value: string, maxAgeSeconds: number): string {
     const parts = [
-      `${OIDC_TRANSACTION_COOKIE}=${value}`,
+      `${this.cookieName}=${value}`,
       'Path=/auth',
       'HttpOnly',
       // Lax: the provider sends the browser back with a top-level GET.
