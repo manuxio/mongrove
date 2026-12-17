@@ -91,6 +91,14 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.connections.disconnect]: { connectionId: CONNECTION_ID },
   [IPC.connections.reconnect]: { connectionId: CONNECTION_ID },
   [IPC.connections.statuses]: undefined,
+  [IPC.sshHostKeys.list]: undefined,
+  [IPC.sshHostKeys.trust]: {
+    host: 'ssh.example.test',
+    port: 22,
+    keyType: 'ssh-ed25519',
+    fingerprint: `SHA256:${'A'.repeat(43)}`
+  },
+  [IPC.sshHostKeys.remove]: { host: 'ssh.example.test', port: 22 },
   [IPC.connectionTransfer.openImportFile]: { format: 'auto' },
   [IPC.connectionTransfer.preview]: { text: 'mongodb://localhost:27017' },
   [IPC.connectionTransfer.apply]: { previewId: 'missing', items: [] },

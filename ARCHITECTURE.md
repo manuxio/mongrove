@@ -58,7 +58,8 @@ src/
     ipc/                     # one file per domain, registers the handlers
     windows/                 # WindowManager, single instance, window placement, start-up splash
     services/
-      connections/           # ConnectionManager, connection store, client options, SSH tunnel
+      connections/           # ConnectionManager, connection store, client options, SSH tunnel,
+                             # known SSH host keys (known-hosts.json)
       secrets/               # SecretStore (safeStorage-encrypted secrets.json)
       explorer/              # databases, collections, GridFS buckets, indexes
       query/                 # find, count, explain, cancel

@@ -21,6 +21,7 @@ import { registerConnectionTransferIpc, type TransferFileAccess } from './connec
 import { ConnectionTransferService } from '../services/connections/connection-transfer'
 import { registerDialogIpc } from './dialog-handlers'
 import { registerDatabaseAdminIpc } from './database-admin'
+import { registerSshHostKeysIpc } from './ssh-host-keys'
 import { registerDocumentsIpc } from './documents'
 import { registerExplorerIpc } from './explorer'
 import { registerSchemaIpc } from './schema'
@@ -115,6 +116,7 @@ export function registerIpcWith(deps: IpcDependencies): () => void {
     unsubscribers.push(
       registerConnectionsIpc(deps.registrar, { ...deps.connections, broadcast: deps.broadcast })
     )
+    registerSshHostKeysIpc(deps.registrar, deps.connections.knownHosts)
     if (deps.transferFiles) {
       const ops = createConnectionOps(deps.connections)
       const service = new ConnectionTransferService({

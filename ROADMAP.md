@@ -14,6 +14,7 @@ Each phase ends with an app that starts and has been tried against a real MongoD
 - [x] Connection manager (direct, replica set, URI, auth)
 - [x] TLS (CA, client certificate, "invalid" options)
 - [x] SSH tunnel (password and private key)
+- [x] SSH host key verification (known hosts, trust on first use; features/ssh-host-keys.md)
 - [x] Saved connections with encrypted credentials
 - [x] Connection management (list, groups, duplicate, delete)
 - [x] Environment and colour per connection, workspace tint and warning bar (per window, from the active tab)

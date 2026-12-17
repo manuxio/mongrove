@@ -1,5 +1,6 @@
 import type { AccessLevel } from './auth'
 import type { McpConnectionSettings } from './mcp'
+import type { SshHostKeyInfo } from './ssh-host-keys'
 /**
  * Saved connection model, shared by main and renderer.
  *
@@ -185,7 +186,7 @@ export interface ConnectionStatus {
   replicaSetName?: string
   serverVersion?: string
   /** i18n error code (`errors:…`) or, for server errors, the server message. */
-  error?: { code: string; message: string }
+  error?: ConnectionError
   /**
    * Server mode, with `state: 'disconnected'`: the connection was closed because the user
    * lost access to it. Its tabs stay open and show the "no access" state.
@@ -206,7 +207,18 @@ export interface ConnectionTestResult {
   topology?: TopologyKind
   replicaSetName?: string
   serverVersion?: string
-  error?: { code: string; message: string }
+  error?: ConnectionError
+}
+
+/** A connection failure: i18n `code` and the (scrubbed) original message. */
+export interface ConnectionError {
+  code: string
+  message: string
+  /**
+   * With `errors:ssh.hostKeyUnknown` / `errors:ssh.hostKeyMismatch`: the key the SSH host
+   * presented, to show and trust (features/ssh-host-keys.md).
+   */
+  hostKey?: SshHostKeyInfo
 }
 
 /** Palette offered in the connection dialog (§13). */
