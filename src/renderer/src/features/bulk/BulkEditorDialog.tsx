@@ -18,6 +18,7 @@ import { InlineStatus } from '@renderer/components/ui/InlineStatus'
 import { SegmentedControl } from '@renderer/components/ui/SegmentedControl'
 import { randomId } from '@renderer/lib/random-id'
 import { useOperationErrorText } from '../query/use-query-controller'
+import { WriteErrorDetails } from '../documents/WriteErrorDetails'
 import { StopIcon } from '../results/icons'
 import { openShell } from '../shell/open'
 import { confirmBlocker, needsRunAnyway, type ConfirmBlocker } from './bulk-model'
@@ -304,7 +305,17 @@ function EditorBody({
     status = <span className="text-fg-muted">{blockerText[blocker]}</span>
   }
 
-  const result = run.outcome ? <RunResult outcome={run.outcome} kind={kind} /> : undefined
+  // A refused change (duplicate key, validation rules): which index or rules, over the preview.
+  const result = run.outcome ? (
+    <RunResult outcome={run.outcome} kind={kind} />
+  ) : run.error?.details ? (
+    <section
+      aria-label={t('result.label')}
+      className="rounded-panel border border-danger bg-panel px-4 py-3"
+    >
+      <WriteErrorDetails details={run.error.details} />
+    </section>
+  ) : undefined
 
   return (
     <div

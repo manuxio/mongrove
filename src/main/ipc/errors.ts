@@ -1,4 +1,5 @@
 import { IPC_ERROR_CODES, type IpcError, type IpcErrorCode } from '@shared/types/ipc'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 
 /**
  * An error that is safe to send to the renderer as it is: its `code` is an i18n key and its
@@ -9,7 +10,9 @@ export class IpcRequestError extends Error {
 
   constructor(
     readonly code: IpcErrorCode,
-    message: string
+    message: string,
+    /** Details of a write refused by the server (sent to the renderer as they are). */
+    readonly details?: WriteErrorDetails
   ) {
     super(message)
   }
@@ -26,7 +29,12 @@ export function invalidRequest(message: string): IpcRequestError {
  */
 export function toIpcError(error: unknown): IpcError {
   if (error instanceof IpcRequestError) {
-    return { name: 'MongroveIpcError', code: error.code, message: error.message }
+    return {
+      name: 'MongroveIpcError',
+      code: error.code,
+      message: error.message,
+      ...(error.details ? { details: error.details } : {})
+    }
   }
   return { name: 'MongroveIpcError', code: IPC_ERROR_CODES.internal, message: 'Internal error' }
 }

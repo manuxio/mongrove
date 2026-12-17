@@ -279,3 +279,4 @@ translated.
 - 2026-12-15 — in the editor's Fields tab, Tab on a key being renamed only ends the rename; dialogs no longer close when an edited field drops the focus (@mongrove-maintainers)
 - 2026-12-16 — closing, reloading or quitting a window with uncommitted changes asks first (@manuxio)
 - 2026-12-16 — moving a tab with uncommitted changes to another window asks to commit or discard them first (@manuxio)
+- 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)

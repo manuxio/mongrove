@@ -14,6 +14,7 @@ import {
 import type { CollectionRef } from '@shared/types/explorer'
 import type { ReplaceOutcome } from '@shared/types/documents'
 import { isIpcError } from '@shared/types/ipc'
+import type { WriteErrorDetails } from '@shared/types/write-errors'
 import {
   applyCommitResults,
   documentKey,
@@ -30,7 +31,8 @@ export class DocumentWriteError extends Error {
   override readonly name = 'MongroveIpcError'
   constructor(
     readonly code: string,
-    message: string
+    message: string,
+    readonly details?: WriteErrorDetails
   ) {
     super(message)
   }
@@ -61,7 +63,8 @@ export async function replaceDocument(
     // Thrown as an IPC error so the editor shows it in its footer.
     throw new DocumentWriteError(
       result.errorCode ?? 'errors:documents.writeFailed',
-      result.errorMessage ?? ''
+      result.errorMessage ?? '',
+      result.errorDetails
     )
   }
   return result.outcome
@@ -180,9 +183,10 @@ export async function commitPending(tabId: string): Promise<CommitSummary> {
     return summary
   } catch (error) {
     const code = isIpcError(error) ? error.code : 'errors:documents.writeFailed'
+    const details = isIpcError(error) ? error.details : undefined
     updateDocumentsTab(tabId, (s) => ({
       ...s,
-      pending: failAll(s.pending, keys, { code }),
+      pending: failAll(s.pending, keys, { code, ...(details ? { details } : {}) }),
       lastCommit: { saved: 0, failed: keys.length }
     }))
     return { saved: 0, failed: keys.length }

@@ -348,3 +348,4 @@ toolbar buttons in `bulk` (`toolbar.*`), menu items in `bulk` (`menu.*`).
   and the run options, and is shown in the delete editor too (@manuxio)
 - 2026-12-17 — Run anyway: confirming a change the preview shows the server refusing for some
   sampled documents asks for a second, explicit confirmation (@manuxio)
+- 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)

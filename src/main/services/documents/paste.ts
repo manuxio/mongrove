@@ -21,9 +21,8 @@ import type {
   PasteIdMode
 } from '@shared/types/paste'
 import { invalidRequest } from '../../ipc/errors'
-
-const DUPLICATE_KEY = 11000
-const DOCUMENT_VALIDATION_FAILURE = 121
+import { DuplicateKeyResolver } from '../query/duplicate-key'
+import { DOCUMENT_VALIDATION_FAILURE, DUPLICATE_KEY } from '../query/mongo-errors'
 const MAX_DOCUMENT_BYTES = 16 * 1024 * 1024
 
 function isDocument(value: unknown): value is Document {
@@ -114,16 +113,19 @@ export async function writePasteBatch(
   if (documents.length === 0) return response
 
   const failures: PasteFailure[] = []
-  const fail = (error: WriteErrorLike): void => {
+  const resolver = new DuplicateKeyResolver(collection)
+  const fail = async (error: WriteErrorLike): Promise<void> => {
     const message = error.errmsg ?? ''
     if (idMode === 'skip' && isDuplicateId(error.code, message)) {
       response.skipped++
       return
     }
+    const details = await resolver.details(error)
     failures.push({
       index: positions[error.index] ?? error.index,
       errorCode: errorCodeOf(error.code),
-      errorMessage: message
+      errorMessage: message,
+      ...(details ? { errorDetails: details } : {})
     })
   }
 
@@ -145,7 +147,7 @@ export async function writePasteBatch(
     if (error instanceof MongoBulkWriteError) {
       response.inserted = error.insertedCount + error.upsertedCount
       response.replaced = error.matchedCount
-      writeErrorsOf(error).forEach(fail)
+      for (const writeError of writeErrorsOf(error)) await fail(writeError)
       if (idMode === 'stop') response.stopped = true
     } else if (error instanceof MongoServerError) {
       // A whole-batch refusal (e.g. not authorised): every document failed.

@@ -149,3 +149,4 @@ Option *Numeric types*:
 - 2026-12-14 — first version (@mongrove-maintainers)
 - 2026-12-14 — *Numeric types* option described, aligned with PROJECT.md §23 (@mongrove-maintainers)
 - 2026-12-16 — implemented: tolerant parser, preview dialog, batched writes with progress, stop and summary, file drop, paste into the document editor (@manuxio)
+- 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)

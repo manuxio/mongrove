@@ -26,6 +26,7 @@ import { pendingCount, type DocumentRecord } from './pending-changes'
 import { clickDocument, selectAll, selectedIndexes, EMPTY_SELECTION } from './selection'
 import { resultKeyAction } from './shortcuts'
 import { selectionFor, setSelection, useDocumentsTab } from './store'
+import { useWriteErrorText } from './WriteErrorDetails'
 import {
   originalDocument,
   readDocument,
@@ -89,6 +90,7 @@ function idOf(document: DocumentRecord | null): { present: boolean; id: unknown 
 export function useDocumentEditing(options: DocumentEditingOptions): DocumentEditing {
   const { tabId, target, result, documents, readOnly, reload } = options
   const { t } = useTranslation(['documents', 'errors'])
+  const writeErrorText = useWriteErrorText()
   const tabState = useDocumentsTab(tabId)
   const page = usePageDocuments(documents, tabState.pending)
   const selection = selectionFor(tabState, result)
@@ -158,8 +160,7 @@ export function useDocumentEditing(options: DocumentEditingOptions): DocumentEdi
     rootError: (index) => {
       const error = page.pending[index]?.error
       if (!error) return null
-      const text = t(error.code)
-      return error.message ? `${text} ${error.message}` : text
+      return [t(error.code), error.message, writeErrorText(error.details)].filter(Boolean).join(' ')
     },
     onEditValue: (index, path, value) => {
       const original = readDocument(page, index)

@@ -74,6 +74,17 @@
     "validationFailed": "Il server ha rifiutato il documento: non rispetta le regole di validazione della collezione.",
     "writeFailed": "Il server non è riuscito a scrivere il documento."
   },
+  "writeDetails": {
+    "duplicateKey": "Indice univoco {index}: un altro documento ha già {key}.",
+    "duplicateKeyNoValue": "Indice univoco {index}: un altro documento ha già la stessa chiave.",
+    "rulesTitle": "Regole di validazione non rispettate:",
+    "document": "(documento)",
+    "missing": "mancano {fields}",
+    "notAllowed": "non ammessi: {fields}",
+    "value": "valore {value}",
+    "more": "{count, plural, one {un'altra regola} other {altre # regole}}",
+    "fullDetails": "Dettagli completi"
+  },
   "auth": {
     "unauthenticated": "Non hai effettuato l'accesso. Accedi di nuovo per continuare.",
     "forbidden": "Non hai i permessi per farlo.",

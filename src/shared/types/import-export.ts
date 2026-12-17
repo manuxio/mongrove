@@ -6,6 +6,7 @@
  * the texts typed by the user (shell syntax); main parses them again. Documents of a
  * "this page only" export cross IPC as canonical EJSON.
  */
+import type { WriteErrorDetails } from './write-errors'
 import type { EjsonPayload } from '../bson-serialize'
 import type { AggregationOptionsText, PipelineStageText } from './aggregation'
 import type { ReadPreferenceMode } from './connection'
@@ -268,6 +269,8 @@ export interface JobDocumentError {
   code?: string
   /** MongoDB's message for write errors; a short English message otherwise. */
   message: string
+  /** Write errors: duplicate key index and value, or validation `errInfo`. */
+  details?: WriteErrorDetails
 }
 
 /** Largest number of document errors kept per job. */

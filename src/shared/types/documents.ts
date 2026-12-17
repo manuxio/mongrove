@@ -2,6 +2,7 @@
  * Document editing requests (features/document-editing.md). Documents, `_id`s and filters
  * are canonical EJSON payloads; never plain JS values.
  */
+import type { WriteErrorDetails } from './write-errors'
 import type { EjsonPayload } from '../bson-serialize'
 import type { CollectionRef } from './explorer'
 
@@ -49,6 +50,8 @@ export interface ReplaceResult {
   errorCode?: string
   /** Server message, shown as it is. */
   errorMessage?: string
+  /** Duplicate key index and value, or validation `errInfo`, when the server gave them. */
+  errorDetails?: WriteErrorDetails
 }
 
 export interface ReplaceDocumentsResponse {

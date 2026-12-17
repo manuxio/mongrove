@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { BulkBatchSummary, BulkKind } from '@shared/types/bulk'
 import { InlineStatus } from '@renderer/components/ui/InlineStatus'
+import { WriteErrorDetails } from '../documents/WriteErrorDetails'
 import type { BackupInfo, RunOutcome } from './use-bulk-run'
 
 /** The card shown over the preview once a change ran: counts, batches, backup. */
@@ -67,6 +68,7 @@ function BatchLines({
             {batch.errors.map((error, index) => (
               <li key={index} className="break-words select-text">
                 {t('result.batchError', { documents: error.documents, message: error.message })}
+                <WriteErrorDetails details={error.details} className="mb-1 pl-3 font-sans" />
               </li>
             ))}
           </ul>

@@ -74,6 +74,17 @@
     "validationFailed": "The server refused the document: it does not match the collection's validation rules.",
     "writeFailed": "The server could not write the document."
   },
+  "writeDetails": {
+    "duplicateKey": "Unique index {index}: another document already has {key}.",
+    "duplicateKeyNoValue": "Unique index {index}: another document already has the same key.",
+    "rulesTitle": "Validation rules not satisfied:",
+    "document": "(document)",
+    "missing": "missing {fields}",
+    "notAllowed": "not allowed: {fields}",
+    "value": "value {value}",
+    "more": "{count, plural, one {# more rule} other {# more rules}}",
+    "fullDetails": "Full details"
+  },
   "auth": {
     "unauthenticated": "You are signed out. Sign in again to continue.",
     "forbidden": "You don't have permission to do this.",
