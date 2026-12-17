@@ -82,3 +82,20 @@ export function setSelection(tabId: string, result: unknown, selection: Document
 export function hasPendingChanges(tabId: string): boolean {
   return pendingCount(getDocumentsTab(tabId).pending) > 0
 }
+
+/**
+ * Moves the selection made on page `from` to page `to` (the same page read again by
+ * auto-refresh), with `remap` giving the selection on the new page.
+ */
+export function carrySelection(
+  tabId: string,
+  from: unknown,
+  to: unknown,
+  remap: (selection: DocumentSelection) => DocumentSelection
+): void {
+  updateDocumentsTab(tabId, (s) =>
+    from !== null && s.selectionOf === from
+      ? { ...s, selection: remap(s.selection), selectionOf: to }
+      : s
+  )
+}

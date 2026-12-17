@@ -16,6 +16,7 @@ import type { Tab } from './types'
 import { requestCloseTab } from './close-guard'
 import { TabCloseMenuItems } from './TabCloseMenuItems'
 import { useTabTitle } from './useTabTitle'
+import { AutoRefreshTabMark } from '../auto-refresh/AutoRefreshTabMark'
 
 const BASE = 'flex max-w-64 shrink-0 cursor-default items-center gap-1.5 pr-1 pl-3 select-none'
 const INACTIVE = 'text-fg-muted hover:bg-hover hover:text-fg'
@@ -133,6 +134,7 @@ export const TabItem = memo(function TabItem({ tab, active }: TabItemProps): Rea
           className={look.className}
         >
           {appearance && <EnvironmentBadge environment={appearance.environment} />}
+          <AutoRefreshTabMark tabId={tab.id} />
           <span className="truncate">{title}</span>
           <IconButton
             size="xs"

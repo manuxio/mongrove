@@ -100,5 +100,50 @@
     "timeValue": "{ms, number} ms",
     "raw": "Raw output",
     "rawLabel": "explain(\"executionStats\")"
+  },
+  "autoRefresh": {
+    "button": "Auto-refresh",
+    "menuLabel": "Auto-refresh",
+    "tooltipOff": "Run the query again at regular intervals",
+    "tooltipOn": "Auto-refresh every {interval}: next refresh in {remaining}",
+    "tooltipRunning": "Auto-refresh every {interval}: refreshing…",
+    "tooltipPaused": "Auto-refresh every {interval}: paused",
+    "tooltipStopped": "Auto-refresh stopped after {count, number} errors in a row",
+    "interval": "{unit, select, s {{value, number} s} min {{value, number} min} other {{value, number} h}}",
+    "off": "Off",
+    "custom": "Custom…",
+    "pause": "Pause",
+    "resume": "Resume",
+    "startAgain": "Start again every {interval}",
+    "disabled": {
+      "write": "Auto-refresh is not available for pipelines ending with $out or $merge: they ask for a confirmation at every run",
+      "explain": "Auto-refresh is not available in the Explain view",
+      "connection": "Auto-refresh is not available while the connection is lost"
+    },
+    "pausedBecause": {
+      "inactive": "Paused while another tab is shown",
+      "hidden": "Paused while the window is hidden",
+      "disabled": "Paused: not available now",
+      "dialog": "Paused while a dialog is open",
+      "editing": "Paused while documents are being edited",
+      "typing": "Paused while you type",
+      "notReady": "Paused until the query has a result"
+    },
+    "refreshedAt": "Refreshed at {time}",
+    "refreshing": "Refreshing…",
+    "retryingIn": "{error} — retrying in {remaining}",
+    "stopped": "Auto-refresh stopped after {count, number} errors in a row: {error}",
+    "tabMark": "Auto-refresh on",
+    "customDialog": {
+      "title": "Custom auto-refresh interval",
+      "every": "Refresh every",
+      "unit": "Unit",
+      "seconds": "seconds",
+      "minutes": "minutes",
+      "hint": "From 5 seconds to 24 hours.",
+      "invalid": "Enter a whole number from 5 seconds to 24 hours.",
+      "cancel": "Cancel",
+      "start": "Start"
+    }
   }
 }

@@ -12,6 +12,7 @@ import { useConnectionsStore, type ConnectionsState } from '../connections/store
 import { isServerMode, useAppMode } from '@renderer/platform/mode'
 import { useDocumentsStore } from '../documents/store'
 import { restoreFromSnapshot, toSnapshotState } from '../query/store'
+import { disposeAutoRefresh } from '../auto-refresh/store'
 import {
   restoreAggregationSnapshot,
   toAggregationSnapshotState,
@@ -150,6 +151,7 @@ function cleanUpClosedTab(id: string): void {
   useDocumentsStore.getState().removeTab(id)
   // Chart samples and filters of a server status tab.
   useServerStatusStore.getState().removeTab(id)
+  disposeAutoRefresh(id)
 }
 
 /** A new tab's lock: the connection's "open read-only" default, or read-only access. */
@@ -419,6 +421,8 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     )
     if (resolved.length === 0) return []
     for (const snapshot of resolved) {
+      // A restored tab never refreshes on its own (features/auto-refresh.md).
+      disposeAutoRefresh(snapshot.tab.id)
       if (snapshot.tab.kind === 'aggregation') {
         restoreAggregationSnapshot(snapshot.tab.id, snapshot.state)
       } else if (snapshot.tab.kind === 'shell') {
@@ -453,6 +457,7 @@ export const useTabsStore = create<TabsState>()((set, get) => ({
     set((state) => closeTabById(state, id))
     // The other window starts its own shell (session variables are not carried over).
     closeShellSession(id)
+    disposeAutoRefresh(id)
   }
 }))
 

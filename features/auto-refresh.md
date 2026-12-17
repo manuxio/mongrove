@@ -1,7 +1,7 @@
 ---
 title: Auto-refresh of query, aggregation and chart results
 slug: auto-refresh
-status: accepted
+status: implemented
 area: results
 authors: ["@manuxio"]
 created: 2026-12-17
@@ -79,6 +79,24 @@ with Italian.
   the toolbar instead).
 - The Chart view subscribes to the same tick.
 
+### As built
+
+- `src/renderer/src/features/auto-refresh/`: `scheduler.ts` (pure timer: no overlap,
+  frozen countdown while paused, backoff, stop after 5 errors), `store.ts` (one scheduler
+  per tab id, memory only; disposed when a tab is closed, moved or restored),
+  `use-auto-refresh.ts` (pause conditions, commands), `pause-conditions.ts` (window hidden,
+  dialog or popover open, inline editor focused, typing), `refresh-runs.ts` (the silent
+  runs), `keep-view.ts` (tree nodes and selection follow their documents by `_id`),
+  `AutoRefreshButton.tsx`, `CustomIntervalDialog.tsx`, `AutoRefreshStatus.tsx`,
+  `AutoRefreshTabMark.tsx`.
+- Silent runs: `runFind(..., { silent: true })` and `runPipeline(..., { silent: true })`
+  mark the request and the result `silent`; the views do not fade, the toolbar stays
+  usable, the Stop button does not appear, the table keeps its expanded cells
+  (`useViewKey`), and a failed silent run keeps the shown result (`failOperation`).
+- **Refresh tick for the Chart view**: `refreshSignal` on both `QueryController` and
+  `AggregationController` (from `useRefreshSignal(tabId)` in `auto-refresh/store.ts`), a
+  counter that grows by one at the start of every auto-refresh run.
+
 ## Tests
 
 Unit tests for the scheduler (no overlap, backoff, stop after 5 errors, pause/resume
@@ -88,3 +106,14 @@ keeps page, view state and selection and does not add a history entry.
 ## Changelog
 
 - 2026-12-17 — first version (@manuxio)
+- 2026-12-17 — implemented for query and aggregation tabs. Chart view not wired yet (it
+  is not merged): it will read `refreshSignal`. Differences from the text above: the
+  status (*Refreshed at*, error with *Retrying in*) is in the result header next to *Took
+  N ms*, as there is no separate status bar; the button lives in the Result view's toolbar,
+  so in the Explain view auto-refresh is paused rather than shown disabled; it also pauses
+  while the tab has no result to refresh (before the first run, while a run started by the
+  user is going on, after a failed manual run), while any dialog or popover of the window
+  is open, and while the tab has pending inline changes; a pause freezes the countdown and
+  it goes on from where it was; after a restore the menu offers *Start again every N*
+  (the kept interval) but nothing runs on its own; a silent run whose whole result fits in
+  the first page updates a known count for free (no count query).

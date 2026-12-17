@@ -100,5 +100,50 @@
     "timeValue": "{ms, number} ms",
     "raw": "Output completo",
     "rawLabel": "explain(\"executionStats\")"
+  },
+  "autoRefresh": {
+    "button": "Aggiornamento automatico",
+    "menuLabel": "Aggiornamento automatico",
+    "tooltipOff": "Esegui di nuovo la query a intervalli regolari",
+    "tooltipOn": "Aggiornamento ogni {interval}: prossimo tra {remaining}",
+    "tooltipRunning": "Aggiornamento ogni {interval}: aggiornamento in corso…",
+    "tooltipPaused": "Aggiornamento ogni {interval}: in pausa",
+    "tooltipStopped": "Aggiornamento automatico fermato dopo {count, number} errori di seguito",
+    "interval": "{unit, select, s {{value, number} s} min {{value, number} min} other {{value, number} h}}",
+    "off": "Disattivato",
+    "custom": "Personalizzato…",
+    "pause": "Pausa",
+    "resume": "Riprendi",
+    "startAgain": "Riavvia ogni {interval}",
+    "disabled": {
+      "write": "L'aggiornamento automatico non è disponibile per le pipeline che terminano con $out o $merge: chiedono una conferma a ogni esecuzione",
+      "explain": "L'aggiornamento automatico non è disponibile nella vista Explain",
+      "connection": "L'aggiornamento automatico non è disponibile mentre la connessione è persa"
+    },
+    "pausedBecause": {
+      "inactive": "In pausa mentre è mostrata un'altra scheda",
+      "hidden": "In pausa mentre la finestra è nascosta",
+      "disabled": "In pausa: non disponibile ora",
+      "dialog": "In pausa mentre è aperta una finestra di dialogo",
+      "editing": "In pausa mentre modifichi dei documenti",
+      "typing": "In pausa mentre scrivi",
+      "notReady": "In pausa finché la query non ha un risultato"
+    },
+    "refreshedAt": "Aggiornato alle {time}",
+    "refreshing": "Aggiornamento…",
+    "retryingIn": "{error} — nuovo tentativo tra {remaining}",
+    "stopped": "Aggiornamento automatico fermato dopo {count, number} errori di seguito: {error}",
+    "tabMark": "Aggiornamento automatico attivo",
+    "customDialog": {
+      "title": "Intervallo di aggiornamento personalizzato",
+      "every": "Aggiorna ogni",
+      "unit": "Unità",
+      "seconds": "secondi",
+      "minutes": "minuti",
+      "hint": "Da 5 secondi a 24 ore.",
+      "invalid": "Inserisci un numero intero da 5 secondi a 24 ore.",
+      "cancel": "Annulla",
+      "start": "Avvia"
+    }
   }
 }

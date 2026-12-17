@@ -12,6 +12,9 @@ import { LockToggle } from '../documents/LockToggle'
 import { useDocumentEditing } from '../documents/useDocumentEditing'
 import { useTabLock } from '../documents/useTabLock'
 import type { QueryTab } from '../tabs/types'
+import { AutoRefreshButton } from '../auto-refresh/AutoRefreshButton'
+import { HOLD_ATTRIBUTE } from '../auto-refresh/pause-conditions'
+import { useViewKey } from '../auto-refresh/use-view-key'
 import { CloseIcon, PlayIcon, SearchIcon, SpinnerIcon, StopIcon } from '../results/icons'
 import { TableView } from '../results/TableView'
 import { documentRoots } from '../results/tree-model'
@@ -19,7 +22,7 @@ import { TreeView, type TreeViewState } from '../results/TreeView'
 import { EmptyResultState } from '../states/EmptyResultState'
 import { ErrorState, RunningState } from './OperationStates'
 import { ResultToolbar } from './ResultToolbar'
-import { sameQuery, type CountState } from './state'
+import { sameQuery, silentFindRunning, type CountState } from './state'
 import { useOperationErrorText, type QueryController } from './use-query-controller'
 
 interface ResultViewProps {
@@ -58,6 +61,9 @@ export function ResultView({
     reload: controller.reload
   })
   const shown = editing.page.shown
+  // Auto-refresh reads the same page again: the table keeps its expanded cells.
+  const pageKey = useViewKey(result)
+  const fading = find.status === 'running' && !silentFindRunning(state)
 
   const roots = useMemo(
     () => (result ? documentRoots(shown, result.page * result.pageSize + 1) : []),
@@ -124,8 +130,9 @@ export function ResultView({
   } else {
     body = (
       <div
-        className={`h-full min-h-0 ${find.status === 'running' ? 'opacity-60' : ''}`}
-        aria-busy={find.status === 'running'}
+        className={`h-full min-h-0 ${fading ? 'opacity-60' : ''}`}
+        aria-busy={fading}
+        {...{ [HOLD_ATTRIBUTE]: '' }}
       >
         {state.viewMode === 'tree' ? (
           <TreeView
@@ -138,7 +145,7 @@ export function ResultView({
         ) : (
           <TableView
             documents={shown}
-            pageKey={result}
+            pageKey={pageKey}
             ariaLabel={t('table.label')}
             handlers={editing.handlers}
           />
@@ -154,6 +161,7 @@ export function ResultView({
         state={state}
         documentActions={result ? <DocumentToolbar {...editing.toolbar} /> : undefined}
         lock={<LockToggle lock={lock} />}
+        autoRefresh={<AutoRefreshButton control={controller.autoRefresh} />}
         onRefresh={controller.refresh}
         onGoToPage={controller.goToPage}
         onPageSizeChange={controller.setPageSize}

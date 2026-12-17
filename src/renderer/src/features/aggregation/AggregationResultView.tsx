@@ -28,7 +28,10 @@ import {
 import { TableView } from '../results/TableView'
 import { documentRoots } from '../results/tree-model'
 import { TreeView, type TreeViewState } from '../results/TreeView'
-import { knownTotal, sameStages, type AggregationTabState } from './state'
+import { AutoRefreshButton } from '../auto-refresh/AutoRefreshButton'
+import type { AutoRefreshControl } from '../auto-refresh/use-auto-refresh'
+import { useViewKey } from '../auto-refresh/use-view-key'
+import { knownTotal, sameStages, silentRunRunning, type AggregationTabState } from './state'
 import type { AggregationController } from './use-aggregation-controller'
 
 /**
@@ -48,6 +51,9 @@ export function AggregationResultView({
   const { state, update } = controller
   const { run, count } = state
   const result = run.result
+  // Auto-refresh reads the same page again: the table keeps its expanded cells.
+  const pageKey = useViewKey(result)
+  const fading = run.status === 'running' && !silentRunRunning(state)
 
   const roots = useMemo(
     () => (result ? documentRoots(result.documents, result.firstIndex + 1) : []),
@@ -132,10 +138,7 @@ export function AggregationResultView({
       )
   } else {
     body = (
-      <div
-        className={`h-full min-h-0 ${run.status === 'running' ? 'opacity-60' : ''}`}
-        aria-busy={run.status === 'running'}
-      >
+      <div className={`h-full min-h-0 ${fading ? 'opacity-60' : ''}`} aria-busy={fading}>
         {state.viewMode === 'tree' ? (
           <TreeView
             roots={roots}
@@ -144,7 +147,7 @@ export function AggregationResultView({
             onStateChange={onTreeStateChange}
           />
         ) : (
-          <TableView documents={result.documents} pageKey={result} ariaLabel={t('table.label')} />
+          <TableView documents={result.documents} pageKey={pageKey} ariaLabel={t('table.label')} />
         )}
       </div>
     )
@@ -155,6 +158,7 @@ export function AggregationResultView({
       <ResultToolbar
         state={state}
         lock={<LockToggle lock={lock} />}
+        autoRefresh={controller.autoRefresh}
         onRefresh={controller.refresh}
         onGoToPage={controller.goToPage}
         onPageSizeChange={controller.setPageSize}
@@ -171,6 +175,7 @@ export function AggregationResultView({
 interface ResultToolbarProps {
   state: AggregationTabState
   lock: React.ReactNode
+  autoRefresh: AutoRefreshControl
   onRefresh: () => void
   onGoToPage: (page: number) => void
   onPageSizeChange: (pageSize: number) => void
@@ -183,6 +188,7 @@ interface ResultToolbarProps {
 function ResultToolbar({
   state,
   lock,
+  autoRefresh,
   onRefresh,
   onGoToPage,
   onPageSizeChange,
@@ -194,7 +200,8 @@ function ResultToolbar({
   const { t: ta } = useTranslation('aggregation')
   const { run, count } = state
   const result = run.result
-  const busy = run.status === 'running'
+  // An auto-refresh run keeps the page usable (its spinner is in the Auto-refresh button).
+  const busy = run.status === 'running' && !silentRunRunning(state)
   const page = result?.page ?? 0
   const total = knownTotal(state)
   const last = total === null ? null : lastPage(total, result?.pageSize ?? state.pageSize)
@@ -218,6 +225,7 @@ function ResultToolbar({
         <IconButton label={t('toolbar.refresh')} onClick={onRefresh} disabled={!result || busy}>
           <RefreshIcon />
         </IconButton>
+        <AutoRefreshButton control={autoRefresh} />
         <IconButton
           label={t('toolbar.first')}
           onClick={() => onGoToPage(0)}
