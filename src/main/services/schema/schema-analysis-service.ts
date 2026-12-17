@@ -6,14 +6,20 @@ import type {
 } from '@shared/types/schema-analysis'
 import { invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
-import { killCommentedOperations } from '../query/kill-operations'
+import { killCommentedOperations, newOperationComment } from '../query/kill-operations'
 import { toQueryError } from '../query/mongo-errors'
-import { operationComment, parseQuery } from '../query/query-service'
+import { parseQuery } from '../query/query-service'
+import { capMaxTimeMS } from '../query/time-limit'
 import { SchemaAnalyzer } from './schema-analyzer'
 
 export interface SchemaAnalysisServiceOptions {
   /** Default query timeout from Settings (ms, 0 = none), used when neither request nor connection set one. */
   defaultMaxTimeMS?: () => number
+  /**
+   * Server mode: the longest `maxTimeMS` any operation may have (ms). "No limit" and longer
+   * values become this ceiling. Absent or 0 = no ceiling (desktop).
+   */
+  maxTimeMSCeiling?: number
 }
 
 interface RunningAnalysis {
@@ -36,7 +42,8 @@ export function analysisPipeline(filter: Document | undefined, sampleSize: numbe
  * Schema analysis of a collection (features/schema-analysis.md): reads a random sample with
  * `$sample` (after the user's filter, when given) and summarises it per field path. Runs only
  * when asked; progress can be polled and the operation cancelled (client abort + `killOp` of
- * the operations that carry `comment: "mongrove:<operationId>"`). Read only.
+ * the operations that carry `comment: "mongrove:<nonce>"`, a random nonce of the
+ * running-analysis record). Read only.
  */
 export class SchemaAnalysisService {
   private readonly running = new Map<string, RunningAnalysis>()
@@ -58,11 +65,14 @@ export class SchemaAnalysisService {
         : parseQuery({ filter: filterText, projection: '', sort: '', skip: 0, limit: 0 }).filter
     const client = this.provider.getClient(request.connectionId)
     const config = this.provider.getConfig(request.connectionId)
-    const maxTimeMS = this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS)
+    const maxTimeMS = capMaxTimeMS(
+      this.resolveMaxTimeMS(request.maxTimeMS, config.maxTimeMS),
+      this.options.maxTimeMSCeiling
+    )
     const controller = new AbortController()
     const entry: RunningAnalysis = {
       connectionId: request.connectionId,
-      comment: operationComment(request.operationId),
+      comment: newOperationComment(),
       controller,
       progress: { sampled: 0, sampleSize: request.sampleSize }
     }

@@ -8,7 +8,7 @@ import type { LanguageCode } from '@shared/locales/languages'
 import type { Settings } from '@shared/types/settings'
 import { setupMainProcess } from './ipc'
 import { registerMediaScheme } from './gridfs/media-protocol'
-import { mcpPipePath } from './services/mcp/desktop/pipe-server'
+import { BRIDGE_KEY_ENV, bridgeKeyPath, mcpPipePath } from './services/mcp/desktop/pipe-server'
 import { openSplash } from './windows/splash'
 import type { WindowManager } from './windows/window-manager'
 
@@ -118,7 +118,8 @@ function start(): void {
 /**
  * The command MCP clients run for stdio: this executable in Node mode with the launcher
  * script (out/main/mcp-bridge.js), the local socket, and the arguments that start Mongrove
- * when it is not running (the app path in development, and a custom user data folder).
+ * when it is not running (the app path in development, and a custom user data folder); the
+ * environment names the launcher's secret file.
  */
 function mcpStdioCommand(): { command: string; args: string[]; env: Record<string, string> } {
   const launch = app.isPackaged ? [] : [app.getAppPath()]
@@ -128,7 +129,9 @@ function mcpStdioCommand(): { command: string; args: string[]; env: Record<strin
   return {
     command: process.execPath,
     args: [bridge, mcpPipePath(app.getPath('userData')), ...launch],
-    env: { ELECTRON_RUN_AS_NODE: '1' }
+    // The launcher reads the secret from this file (only the user can read it) and sends it
+    // first: other local users cannot use the socket.
+    env: { ELECTRON_RUN_AS_NODE: '1', [BRIDGE_KEY_ENV]: bridgeKeyPath(app.getPath('userData')) }
   }
 }
 

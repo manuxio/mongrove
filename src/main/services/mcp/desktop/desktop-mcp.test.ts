@@ -23,8 +23,8 @@ import { SCHEMA_RESOURCE_TEMPLATE } from '../mcp-server'
 import { DesktopMcpService } from './desktop-mcp-service'
 import { DesktopPrompts } from './desktop-prompts'
 import { McpDesktopSettingsStore } from './desktop-settings'
-import { historyAuditSink, historyPort } from './history-bridge'
-import { mcpPipePath } from './pipe-server'
+import { MCP_NO_CONNECTION_ID, historyAuditSink, historyPort } from './history-bridge'
+import { BRIDGE_AUTH_PREFIX, loadBridgeSecret, mcpPipePath } from './pipe-server'
 import type { PromptTarget } from './prompt-queue'
 import { DESKTOP_MESSAGES } from './session-hub'
 
@@ -168,6 +168,7 @@ beforeEach(async () => {
     audit: historyAuditSink(history, () => configs),
     history: historyPort(history),
     pipePath: mcpPipePath(dir),
+    pipeSecret: () => loadBridgeSecret(dir),
     stdioCommand: () => ({
       command: 'mongrove',
       args: ['bridge.js', 'socket'],
@@ -532,12 +533,15 @@ describe('resources, history and audit', () => {
     expect(recent.text).not.toContain('"mcp"')
 
     const mcpEntries = env.history.list().filter((entry) => entry.type === 'mcp')
-    // list_connections names no connection: not recorded. query_history is.
+    // Every call is recorded: list_connections (no connection) under "mcp".
     expect(mcpEntries.map((e) => [e.mcp?.tool, e.connectionId, e.outcome])).toEqual([
       ['query_history', 'c-read', 'success'],
       ['count', 'c-hidden', 'error'],
-      ['count', 'c-read', 'success']
+      ['count', 'c-read', 'success'],
+      ['list_connections', MCP_NO_CONNECTION_ID, 'success']
     ])
+    // The full arguments are identified by their hash.
+    expect(mcpEntries[0]?.text).toMatch(/\/\/ arguments: sha256 [0-9a-f]{64} \(\d+ characters\)/)
     // Opt-in per connection: c-read-all never turned it on.
     const refused = await env.call(client, 'query_history', {
       connection: 'c-read-all',
@@ -583,6 +587,8 @@ describe('stdio socket', () => {
       }
     }
     const send = (message: unknown): boolean => socket.write(`${JSON.stringify(message)}\n`)
+    // The launcher's secret comes first, here in the same write as the first message.
+    socket.write(`${BRIDGE_AUTH_PREFIX}${loadBridgeSecret(env.dir)}\n`)
     send({
       jsonrpc: '2.0',
       id: 1,
@@ -604,5 +610,35 @@ describe('stdio socket', () => {
     expect(tools.tools.map((t) => t.name)).toContain('find')
     expect(env.service.status().connected).toEqual(['Claude Desktop'])
     socket.destroy()
+  })
+
+  it.each([
+    ['no secret', ''],
+    ['a wrong secret', `${BRIDGE_AUTH_PREFIX}${'0'.repeat(64)}\n`]
+  ])('closes a connection that sends %s', async (_label, first) => {
+    const socket = createConnection(mcpPipePath(env.dir))
+    await new Promise<void>((resolve, reject) => {
+      socket.once('connect', resolve)
+      socket.once('error', reject)
+    })
+    const received: Buffer[] = []
+    socket.on('data', (chunk: Buffer) => received.push(chunk))
+    socket.on('error', () => undefined)
+    const closed = new Promise<void>((resolve) => socket.once('close', () => resolve()))
+    socket.write(
+      `${first}${JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-06-18',
+          capabilities: {},
+          clientInfo: { name: 'Intruder', version: '1' }
+        }
+      })}\n`
+    )
+    await closed
+    expect(Buffer.concat(received).length).toBe(0)
+    expect(env.approvalTarget.shown.some((q) => q.client === 'Intruder')).toBe(false)
   })
 })

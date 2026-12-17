@@ -300,3 +300,23 @@ describe('redirect URIs', () => {
     expect(matchesRedirectUri(registered, 'http://localhost:5000/cb')).toBe(false)
   })
 })
+
+describe('dynamic client registration limits', () => {
+  it('expires clients nobody granted after a day, and never pushes out recent ones', async () => {
+    const old = await store.registerClient('Old', ['http://127.0.0.1/cb'])
+    const granted = await store.registerClient('Granted', ['http://127.0.0.1/cb'])
+    await store.issueCode('bob', {
+      clientId: granted.clientId,
+      redirectUri: 'http://127.0.0.1/cb',
+      codeChallenge: s256(VERIFIER),
+      resource: RESOURCE,
+      state: null,
+      scope: 'mcp'
+    })
+    clock += DAY + 1
+    const fresh = await store.registerClient('Fresh', ['http://127.0.0.1/cb'])
+    expect(store.getClient(old.clientId)).toBeUndefined()
+    expect(store.getClient(granted.clientId)).toBeDefined()
+    expect(store.getClient(fresh.clientId)).toBeDefined()
+  })
+})

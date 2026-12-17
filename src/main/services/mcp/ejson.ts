@@ -140,6 +140,56 @@ export interface DocumentsResult {
   truncated: boolean
 }
 
+/** Documents read from a cursor, already serialised, without holding more than needed. */
+export interface CollectedDocuments {
+  serialized: string[]
+  /** More documents exist after `limit` (or the byte limit stopped the read). */
+  hasMore: boolean
+  /** The read stopped because the documents went over the byte limit. */
+  stoppedAtBytes: boolean
+}
+
+/** What `collectDocuments` reads from: a find or aggregation cursor. */
+export interface DocumentCursor {
+  [Symbol.asyncIterator](): AsyncIterator<unknown>
+  close(): Promise<void>
+}
+
+/**
+ * Reads at most `limit` documents (and one more, to know whether there are more) from
+ * `cursor`, serialising each one at once and stopping as soon as they add up to more than
+ * `maxBytes`: a large result is never held in memory as a whole. The cursor is closed.
+ */
+export async function collectDocuments(
+  cursor: DocumentCursor,
+  limit: number,
+  maxBytes: number
+): Promise<CollectedDocuments> {
+  const serialized: string[] = []
+  let bytes = 0
+  let hasMore = false
+  let stoppedAtBytes = false
+  try {
+    for await (const document of cursor) {
+      if (serialized.length >= limit) {
+        hasMore = true
+        break
+      }
+      const text = toRelaxedJson(document)
+      serialized.push(text)
+      bytes += byteLength(text) + 1
+      if (bytes > maxBytes) {
+        stoppedAtBytes = true
+        hasMore = true
+        break
+      }
+    }
+  } finally {
+    await cursor.close().catch(() => undefined)
+  }
+  return { serialized, hasMore, stoppedAtBytes }
+}
+
 /**
  * Builds `{ ...fields, documents: [...] }` as relaxed EJSON. When it is larger than
  * `maxBytes`, documents are dropped from the end and a `truncated` notice says how many are
@@ -150,7 +200,24 @@ export function documentsResult(
   fields: Record<string, unknown>,
   maxBytes: number
 ): DocumentsResult {
-  const serialized = documents.map((doc) => toRelaxedJson(doc))
+  return serializedDocumentsResult(
+    documents.map((doc) => toRelaxedJson(doc)),
+    fields,
+    maxBytes,
+    true
+  )
+}
+
+/**
+ * `documentsResult` of documents already serialised. `totalKnown` is false when the read
+ * stopped at the byte limit, so the notice does not claim a total.
+ */
+export function serializedDocumentsResult(
+  serialized: readonly string[],
+  fields: Record<string, unknown>,
+  maxBytes: number,
+  totalKnown: boolean
+): DocumentsResult {
   const render = (count: number, notice?: string): string => {
     const head = { ...fields, ...(notice ? { truncated: notice } : {}) }
     const headText = JSON.stringify(head)
@@ -158,13 +225,15 @@ export function documentsResult(
     return headText === '{}' ? `{${body}}` : `${headText.slice(0, -1)},${body}}`
   }
   const full = render(serialized.length)
-  if (byteLength(full) <= maxBytes) {
+  if (totalKnown && byteLength(full) <= maxBytes) {
     return { text: full, shown: serialized.length, truncated: false }
   }
   const notice = (shown: number): string =>
-    `Result truncated: ${shown} of ${serialized.length} documents shown because the response ` +
-    `limit is ${Math.round(maxBytes / 1024)} KB. Use a projection, a smaller limit or a more ` +
-    'selective filter.'
+    (totalKnown
+      ? `Result truncated: ${shown} of ${serialized.length} documents shown`
+      : `Result truncated: ${shown} documents shown (more match)`) +
+    ` because the response limit is ${Math.round(maxBytes / 1024)} KB. Use a projection, a ` +
+    'smaller limit or a more selective filter.'
   // Binary search on the number of documents that fit.
   let low = 0
   let high = serialized.length

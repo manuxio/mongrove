@@ -21,13 +21,29 @@ export const TRANSFER_TTL_MS = 60 * 60 * 1000
 /** Uploads kept per user (the oldest is deleted first). */
 export const MAX_UPLOADS_PER_USER = 10
 export const MAX_UPLOAD_NAME_LENGTH = 255
+/** Uploads of one user receiving at the same time. */
+export const MAX_PARALLEL_UPLOADS_PER_USER = 2
 
 const ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 /** 32 random bytes, base64url. */
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
 
 export class UploadTooLargeError extends Error {
-  override readonly name = 'UploadTooLargeError'
+  override readonly name: string = 'UploadTooLargeError'
+}
+
+/**
+ * Too many uploads of the user are still being received. A subclass of
+ * `UploadTooLargeError` so the route answers it the same way (the body is not read).
+ */
+export class TooManyUploadsError extends UploadTooLargeError {
+  override readonly name = 'TooManyUploadsError'
+}
+
+/** Uploads of one user still being received, and the bytes they wrote so far. */
+interface InFlight {
+  count: number
+  bytes: number
 }
 
 interface UploadEntry {
@@ -64,6 +80,7 @@ export class TransferStore {
   readonly dir: string
   private readonly uploads = new Map<string, UploadEntry>()
   private readonly downloads = new Map<string, DownloadEntry>()
+  private readonly inFlight = new Map<string, InFlight>()
   private readonly ttlMs: number
   private readonly now: () => number
   private sweeper: ReturnType<typeof setInterval> | undefined
@@ -100,13 +117,21 @@ export class TransferStore {
 
   /**
    * Streams an upload to disk. Fails with `UploadTooLargeError` past the limit (the partial
-   * file is removed).
+   * file is removed). The limit holds per user, not per request: parallel uploads of a user
+   * share it (at most `MAX_PARALLEL_UPLOADS_PER_USER` at once, `maxUploadBytes` together),
+   * otherwise `TooManyUploadsError`.
    */
   async receive(
     sub: string,
     rawName: string | null,
     body: Readable
   ): Promise<{ id: string; size: number }> {
+    const mine = this.inFlight.get(sub) ?? { count: 0, bytes: 0 }
+    if (mine.count >= MAX_PARALLEL_UPLOADS_PER_USER) {
+      throw new TooManyUploadsError('Too many uploads at once')
+    }
+    mine.count++
+    this.inFlight.set(sub, mine)
     const id = randomUUID()
     const path = join(this.dir, `up-${id}`)
     const limit = this.options.maxUploadBytes
@@ -114,8 +139,10 @@ export class TransferStore {
     const counter = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
         size += chunk.length
-        if (size > limit) callback(new UploadTooLargeError('Upload too large'))
-        else callback(null, chunk)
+        mine.bytes += chunk.length
+        if (size > limit || mine.bytes > limit) {
+          callback(new UploadTooLargeError('Upload too large'))
+        } else callback(null, chunk)
       }
     })
     try {
@@ -123,6 +150,11 @@ export class TransferStore {
     } catch (error) {
       await rm(path, { force: true }).catch(() => undefined)
       throw error
+    } finally {
+      // Released on success, error and abort alike.
+      mine.count--
+      mine.bytes -= size
+      if (mine.count === 0) this.inFlight.delete(sub)
     }
     this.uploads.set(id, {
       sub,
@@ -203,6 +235,7 @@ export class TransferStore {
     this.stopSweeping()
     this.uploads.clear()
     this.downloads.clear()
+    this.inFlight.clear()
     await rm(this.dir, { recursive: true, force: true }).catch(() => undefined)
   }
 

@@ -119,7 +119,10 @@
     "reason": "Reason given by the client: “{reason}”",
     "trust": "Trust for 10 min",
     "deny": "Deny",
-    "allow": "Allow once"
+    "allow": "Allow once",
+    "ttlWarning": "This creates a TTL index: MongoDB will delete by itself every document whose indexed date is older than {seconds, plural, one {# second} other {# seconds}}, now and from now on.",
+    "expiring": "{count, plural, one {# document} other {# documents}} would be deleted as soon as the index is built (counted just now)",
+    "clientReported": "Name reported by the client itself"
   },
   "admin": {
     "title": "MCP server",
@@ -206,7 +209,8 @@
       "target": "Connection › database › collection",
       "duration": "Duration",
       "size": "Size",
-      "ms": "{value} ms"
+      "ms": "{value} ms",
+      "clientReported": "Name reported by the client itself"
     }
   },
   "approval": {

@@ -3,7 +3,10 @@
  * over real HTTP, and jobs through the registrar, against an in-memory MongoDB.
  */
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
-import { readdir } from 'node:fs/promises'
+import { mkdtemp, readdir, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { MongoClient } from 'mongodb'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -20,7 +23,13 @@ import type { IpcResult } from '@shared/types/ipc'
 import { startHttpServer, type RunningServer } from '../http/server'
 import { connectionConfig, createTestApp, type TestApp } from '../test-support'
 import { contentDisposition, handleTransferRequest } from './transfer-routes'
-import { uploadDisplayName } from './transfer-store'
+import {
+  MAX_PARALLEL_UPLOADS_PER_USER,
+  TooManyUploadsError,
+  TransferStore,
+  UploadTooLargeError,
+  uploadDisplayName
+} from './transfer-store'
 
 const ORIGIN = 'http://localhost:8080'
 const CONNECTION_ID = 'c1'
@@ -354,5 +363,45 @@ describe('helpers', () => {
       new URL('http://localhost/api/other')
     )
     expect(handled).toBe(false)
+  })
+})
+
+describe('transfer store limits', () => {
+  it('shares the size limit among parallel uploads of a user and caps how many run', async () => {
+    const data = await mkdtemp(join(tmpdir(), 'mongrove-transfers-'))
+    const store = new TransferStore(data, { maxUploadBytes: 100 })
+    await store.init()
+    try {
+      const bodies = Array.from({ length: MAX_PARALLEL_UPLOADS_PER_USER }, () => new PassThrough())
+      const pending = bodies.map((body) => store.receive('ann', 'a.json', body))
+      // A third one at the same time is refused before reading anything.
+      await expect(store.receive('ann', 'c.json', new PassThrough())).rejects.toBeInstanceOf(
+        TooManyUploadsError
+      )
+      // Another user is not affected.
+      const other = new PassThrough()
+      const otherDone = store.receive('ben', 'b.json', other)
+      other.end(Buffer.alloc(80))
+      expect((await otherDone).size).toBe(80)
+      // 60 + 60 bytes: each within the limit, together beyond it.
+      bodies[0]?.write(Buffer.alloc(60))
+      await new Promise((resolve) => setImmediate(resolve))
+      bodies[1]?.end(Buffer.alloc(60))
+      bodies[0]?.end()
+      const results = await Promise.allSettled(pending)
+      expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+      const failure = results.find((r) => r.status === 'rejected')
+      expect((failure as PromiseRejectedResult).reason).toBeInstanceOf(UploadTooLargeError)
+      // Everything is released: two more uploads fit again.
+      const again = new PassThrough()
+      const done = store.receive('ann', 'd.json', again)
+      again.end(Buffer.alloc(100))
+      expect((await done).size).toBe(100)
+      // The partial file of the refused upload is gone (ann's and ben's uploads remain).
+      expect((await readdir(store.dir)).length).toBe(3)
+    } finally {
+      await store.close()
+      await rm(data, { recursive: true, force: true })
+    }
   })
 })

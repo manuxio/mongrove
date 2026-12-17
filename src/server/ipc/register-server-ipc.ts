@@ -145,6 +145,11 @@ export interface ServerIpcDeps {
   cancelUserOperations: (sub: string, connectionId: string) => Promise<void>
   /** Cancels everybody's running operations on a connection. */
   cancelConnectionOperations: (connectionId: string) => Promise<void>
+  /**
+   * `MONGROVE_MAX_TIME_MS`: ceiling of `maxTimeMS` for the per-user services (aggregation,
+   * charts, schema analysis, bulk previews). Absent or 0 = none.
+   */
+  maxTimeMSCeiling?: number
   /** A removed user loses every MCP grant and personal token. */
   revokeUserCredentials: (sub: string) => Promise<void>
   /** `MONGROVE_AUTH`, told to the renderer by `app:getInfo`. */
@@ -324,7 +329,25 @@ export function validateSetGroupMembersRequest(raw: unknown): SetGroupMembersReq
  * validators as in Electron; `ServerRegistrar` enforces `CHANNEL_POLICY` before any of these
  * handlers runs, so they only deal with the per-user side (whose settings, which socket…).
  */
-export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDeps): void {
+/** A per-user service whose running operations can be cancelled. */
+interface Cancellable {
+  cancelAll(connectionId?: string): Promise<void>
+}
+
+/** What `registerServerIpc` gives back to the app: reach into its per-user services. */
+export interface ServerIpcHandle {
+  /**
+   * Cancels the running aggregations, chart reads, schema analyses and bulk changes of the
+   * users matching `match` (on one connection, or all), e.g. when their access is revoked or
+   * they disconnect.
+   */
+  cancelWhere(match: (sub: string) => boolean, connectionId?: string): Promise<void>
+}
+
+export function registerServerIpc(
+  registrar: ServerRegistrar,
+  deps: ServerIpcDeps
+): ServerIpcHandle {
   const { access, connections, shared, uploads, users, hub } = deps
   const ops = createConnectionOps(connections)
 
@@ -348,6 +371,15 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       typedConfirmationRequired: (connectionId) =>
         connections.store.require(connectionId).appearance.typedConfirmation
     })
+  const ceiling =
+    deps.maxTimeMSCeiling === undefined ? {} : { maxTimeMSCeiling: deps.maxTimeMSCeiling }
+  // Every per-user service with running operations, once created: `cancelWhere` reaches them
+  // synchronously, so operations are aborted before a revoked client closes under them.
+  const cancellable: { sub: string; service: Cancellable }[] = []
+  const track = <T extends Cancellable>(sub: string, service: T): T => {
+    cancellable.push({ sub, service })
+    return service
+  }
   // Bulk changes: one service per user, so that `bulk:cancel` only reaches the user's own
   // operations. Write access is checked by policy. Backups become downloads of the user.
   const bulkServices = new Map<string, BulkService>()
@@ -358,9 +390,12 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
       service = new BulkService(shared.providerFor(sub), {
         typedConfirmationRequired: (connectionId) =>
           connections.store.require(connectionId).appearance.typedConfirmation,
-        backupTarget: downloadBackupTarget(deps.transfers, sub)
+        backupTarget: downloadBackupTarget(deps.transfers, sub),
+        // Revoked write access stops a batched change before its next batch.
+        canWrite: (connectionId) => access.accessFor(sub, connectionId) === 'readwrite',
+        ...ceiling
       })
-      bulkServices.set(sub, service)
+      bulkServices.set(sub, track(sub, service))
     }
     return service
   }
@@ -371,13 +406,16 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     const sub = requireUser(event).user.sub
     let service = aggregationServices.get(sub)
     if (!service) {
-      service = users.get(sub).then(
-        (data) =>
+      service = users.get(sub).then((data) =>
+        track(
+          sub,
           new AggregationService(shared.providerFor(sub), {
             defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs,
             typedConfirmationRequired: (connectionId) =>
-              connections.store.require(connectionId).appearance.typedConfirmation
+              connections.store.require(connectionId).appearance.typedConfirmation,
+            ...ceiling
           })
+        )
       )
       aggregationServices.set(sub, service)
     }
@@ -390,11 +428,14 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     const sub = requireUser(event).user.sub
     let service = chartServices.get(sub)
     if (!service) {
-      service = users.get(sub).then(
-        (data) =>
+      service = users.get(sub).then((data) =>
+        track(
+          sub,
           new ChartDataService(shared.providerFor(sub), {
-            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs
+            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs,
+            ...ceiling
           })
+        )
       )
       chartServices.set(sub, service)
     }
@@ -407,11 +448,14 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     const sub = requireUser(event).user.sub
     let service = analysisServices.get(sub)
     if (!service) {
-      service = users.get(sub).then(
-        (data) =>
+      service = users.get(sub).then((data) =>
+        track(
+          sub,
           new SchemaAnalysisService(shared.providerFor(sub), {
-            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs
+            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs,
+            ...ceiling
           })
+        )
       )
       analysisServices.set(sub, service)
     }
@@ -1022,4 +1066,14 @@ export function registerServerIpc(registrar: ServerRegistrar, deps: ServerIpcDep
     (request, event) => indexes(event).cancelBuild(request),
     validateCancelIndexBuildRequest
   )
+
+  return {
+    async cancelWhere(match, connectionId) {
+      await Promise.all(
+        cancellable
+          .filter((entry) => match(entry.sub))
+          .map((entry) => entry.service.cancelAll(connectionId))
+      )
+    }
+  }
 }

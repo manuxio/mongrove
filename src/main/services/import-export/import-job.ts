@@ -3,7 +3,7 @@
  * in batches with the chosen mode (features/import-export.md, "Import").
  */
 import { createReadStream } from 'node:fs'
-import { open, readFile } from 'node:fs/promises'
+import { open, readFile, stat } from 'node:fs/promises'
 import { pipeline, Transform, type Readable } from 'node:stream'
 import { createGunzip, gunzipSync } from 'node:zlib'
 import { BSON, EJSON, type Document } from 'bson'
@@ -31,7 +31,7 @@ import { valueAtPath } from './csv-values'
 import { isFileSystemError, yieldToEventLoop } from './export-job'
 import { JobFailure, type JobContext } from './job-manager'
 import { readDocuments, type ReadItem, type ReaderInfo } from './readers'
-import { chooseEntry, isZipFile, openEntryStream, openZip } from './zip-reader'
+import { MAX_METADATA_BYTES, chooseEntry, isZipFile, openEntryStream, openZip } from './zip-reader'
 
 export const IMPORT_BATCH_DOCUMENTS = 1000
 export const IMPORT_BATCH_BYTES = 8 * 1024 * 1024
@@ -123,7 +123,12 @@ export async function openInput(
 
 /** Index descriptions of a (possibly gzipped) metadata file's bytes. */
 export function indexesOfMetadata(raw: Buffer): Document[] {
-  const bytes = raw[0] === 0x1f && raw[1] === 0x8b ? gunzipSync(raw) : raw
+  // A gzip bomb stops at the limit (RangeError) instead of filling the memory.
+  const bytes =
+    raw[0] === 0x1f && raw[1] === 0x8b
+      ? gunzipSync(raw, { maxOutputLength: MAX_METADATA_BYTES })
+      : raw
+  if (bytes.length > MAX_METADATA_BYTES) throw new Error('Metadata file too large')
   const metadata = EJSON.parse(bytes.toString('utf8'), { relaxed: false }) as Document
   const indexes: unknown = metadata['indexes']
   return Array.isArray(indexes) ? (indexes as Document[]) : []
@@ -131,6 +136,8 @@ export function indexesOfMetadata(raw: Buffer): Document[] {
 
 /** Reads a (possibly gzipped) metadata file and returns its index descriptions. */
 export async function readIndexMetadata(path: string): Promise<Document[]> {
+  // Checked before reading: a huge file never reaches the memory.
+  if ((await stat(path)).size > MAX_METADATA_BYTES) throw new Error('Metadata file too large')
   return indexesOfMetadata(await readFile(path))
 }
 

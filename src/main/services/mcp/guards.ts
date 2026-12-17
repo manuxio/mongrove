@@ -8,19 +8,47 @@ import { MCP_MESSAGES, McpToolError } from './errors'
 /** Operators that run JavaScript on the server. */
 const JS_OPERATORS = new Set(['$where', '$function', '$accumulator'])
 
-/** Stages refused in `aggregate` (and in `explain` of a pipeline). */
-export const REJECTED_STAGES: readonly string[] = [
-  '$out',
-  '$merge',
-  // Not about the collection, or never ending: they reach beyond the exposed databases.
-  '$currentOp',
-  '$listSessions',
-  '$listLocalSessions',
-  '$changeStream',
-  '$changeStreamSplitLargeEvent',
-  '$listSampledQueries',
-  '$queryStats'
-]
+/**
+ * Stages `aggregate` (and `explain` of a pipeline, and update pipelines) may use: an
+ * allowlist, so stages added by future server versions are refused until reviewed. Left
+ * out on purpose: stages that write (`$out`, `$merge`), that reach beyond the exposed
+ * databases or report on the server (`$currentOp`, `$listSessions`, `$listLocalSessions`,
+ * `$changeStream`, `$listSampledQueries`, `$queryStats`, `$shardedDataDistribution`), and
+ * stages whose output names hosts (`$collStats`, `$indexStats`, `$planCacheStats`;
+ * `list_indexes` reports index usage without them).
+ */
+export const ALLOWED_STAGES: ReadonlySet<string> = new Set([
+  '$addFields',
+  '$bucket',
+  '$bucketAuto',
+  '$count',
+  '$densify',
+  '$documents',
+  '$facet',
+  '$fill',
+  '$geoNear',
+  '$graphLookup',
+  '$group',
+  '$limit',
+  '$lookup',
+  '$match',
+  '$project',
+  '$redact',
+  '$replaceRoot',
+  '$replaceWith',
+  '$sample',
+  '$search',
+  '$searchMeta',
+  '$set',
+  '$setWindowFields',
+  '$skip',
+  '$sort',
+  '$sortByCount',
+  '$unionWith',
+  '$unset',
+  '$unwind',
+  '$vectorSearch'
+])
 
 const MAX_DEPTH = 200
 
@@ -61,7 +89,8 @@ function stageName(stage: unknown, index: number): string {
 
 /**
  * Checks a pipeline (and the pipelines nested in `$lookup`, `$unionWith` and `$facet`):
- * - stages that write or reach other databases are refused (`REJECTED_STAGES`);
+ * - only the stages of `ALLOWED_STAGES` are accepted (nothing that writes or reaches other
+ *   databases);
  * - `$lookup`, `$graphLookup` and `$unionWith` may only name collections of `database`
  *   (an explicit `{ db, coll }` naming another database is refused);
  * - no server-side JavaScript anywhere.
@@ -70,9 +99,9 @@ export function checkPipeline(pipeline: readonly unknown[], database: string, de
   if (depth > 20) throw new McpToolError('the pipeline is nested too deeply')
   pipeline.forEach((stage, index) => {
     const name = stageName(stage, index)
-    if (REJECTED_STAGES.includes(name)) {
+    if (!ALLOWED_STAGES.has(name)) {
       throw new McpToolError(
-        `stage ${name} is not allowed through MCP (refused: ${REJECTED_STAGES.join(', ')})`
+        `stage ${name} is not allowed through MCP (allowed: ${[...ALLOWED_STAGES].join(', ')})`
       )
     }
     const body = (stage as Record<string, unknown>)[name]

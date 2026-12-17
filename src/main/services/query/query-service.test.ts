@@ -70,6 +70,17 @@ async function serverOpsWithComment(comment: string): Promise<Document[]> {
     .toArray()
 }
 
+/** Server find operations on a collection of the test database. */
+async function serverFindsOn(collection: string): Promise<Document[]> {
+  return env.client
+    .db('admin')
+    .aggregate([
+      { $currentOp: { localOps: true } },
+      { $match: { 'command.find': collection, 'command.$db': DB } }
+    ])
+    .toArray()
+}
+
 beforeAll(async () => {
   env = await startTestServer()
   service = new QueryService(env.provider)
@@ -354,11 +365,15 @@ describe('QueryService timeouts and cancellation', () => {
 
   it('cancels a running query on the client and on the server', async () => {
     const req = request({ query: { filter: slowFilter } })
-    const comment = `mongrove:${req.operationId}`
     const running = service.find(req)
     const settled = running.catch((error: unknown) => error)
-    await waitFor(async () => (await serverOpsWithComment(comment)).length > 0)
+    await waitFor(async () => (await serverFindsOn('items')).length > 0)
     expect(service.runningOperations()).toContain(req.operationId)
+    // The comment is a server-generated nonce, never the caller's operationId.
+    const [op] = await serverFindsOn('items')
+    const comment = String((op?.['command'] as Document | undefined)?.['comment'])
+    expect(comment).toMatch(/^mongrove:[0-9a-f-]{36}$/)
+    expect(comment).not.toContain(req.operationId)
 
     const started = Date.now()
     await service.cancel(req.operationId)
@@ -366,6 +381,35 @@ describe('QueryService timeouts and cancellation', () => {
     expect(Date.now() - started).toBeLessThan(2000)
     expect(service.runningOperations()).not.toContain(req.operationId)
     await waitFor(async () => (await serverOpsWithComment(comment)).length === 0)
+  })
+
+  it("cancelling with someone else's operationId never reaches their operation", async () => {
+    // Two users (one service each, as in server mode) on the same shared client.
+    const other = new QueryService(env.provider)
+    const victim = request({ query: { filter: "{ $where: 'sleep(1000) || true' }" } })
+    const victimRun = other.find(victim).catch((error: unknown) => error)
+    await waitFor(async () => (await serverFindsOn('items')).length > 0)
+    // The attacker runs its own slow query under the victim's operationId, then cancels it.
+    const own = service.find({ ...victim, collection: 'indexed' }).catch((error: unknown) => error)
+    await waitFor(async () => (await serverFindsOn('indexed')).length > 0)
+    await service.cancel(victim.operationId)
+    expect(await own).toMatchObject({ code: QUERY_ERROR_CODES.cancelled })
+    await waitFor(async () => (await serverFindsOn('indexed')).length === 0)
+    // The victim's operation still runs.
+    expect(await serverFindsOn('items')).toHaveLength(1)
+    expect(other.runningOperations()).toContain(victim.operationId)
+    await other.cancel(victim.operationId)
+    expect(await victimRun).toMatchObject({ code: QUERY_ERROR_CODES.cancelled })
+  })
+
+  it('applies the maxTimeMS ceiling to "no limit" and to longer values', async () => {
+    const capped = new QueryService(env.provider, { maxTimeMSCeiling: 50 })
+    await expect(
+      capped.find(request({ maxTimeMS: 0, query: { filter: slowFilter } }))
+    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.timeout })
+    await expect(
+      capped.find(request({ maxTimeMS: 60_000, query: { filter: slowFilter } }))
+    ).rejects.toMatchObject({ code: QUERY_ERROR_CODES.timeout })
   })
 
   it('ignores cancel of unknown or finished operations', async () => {

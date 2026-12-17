@@ -586,6 +586,40 @@ describe('BulkService batched changes', () => {
     expect(service.progress(id)).toBeNull()
   })
 
+  it('stops before the next batch when write access is revoked', async () => {
+    await collection.deleteMany({})
+    await collection.insertMany(mixedDocuments())
+    let checks = 0
+    // Write access is lost after the second batch.
+    const guarded = new BulkService(env.provider, { canWrite: () => ++checks <= 2 })
+    const result = await guarded.delete({
+      ...ref(),
+      operationId: op(),
+      filter: '{ g: 1 }',
+      batchSize: 3
+    })
+    expect(result.deletedCount).toBe(6)
+    expect(result.batch).toMatchObject({ batches: 2, stopped: true })
+    expect(await collection.countDocuments({ g: 1 })).toBe(4)
+  })
+
+  it('caps the preview maxTimeMS with the server ceiling', async () => {
+    const capped = new BulkService(env.provider, { maxTimeMSCeiling: 50 })
+    await collection.insertMany(
+      Array.from({ length: 5 }, (_, i): Document => ({ _id: 5000 + i, slow: true }))
+    )
+    await expect(
+      capped.count({
+        ...ref(),
+        operationId: op(),
+        // countDocuments is an aggregation: $where is refused there, $function is not.
+        filter:
+          '{ slow: true, $expr: { $function: { body: "function() { sleep(100); return true }", args: [], lang: "js" } } }',
+        maxTimeMS: 0
+      })
+    ).rejects.toMatchObject({ code: 'errors:query.timeout' })
+  })
+
   it('rejects a batch size out of range', async () => {
     await expect(
       service.delete({ ...ref(), operationId: op(), filter: '{}', batchSize: 0 })

@@ -17,14 +17,21 @@ import type {
 export interface McpCaller {
   /** Server mode: the signed-in user's `sub`. Desktop: null. */
   sub: string | null
-  /** MCP client name (and version) as reported, e.g. "Claude Code 2.1.0". */
+  /** MCP client name (and version) as reported, e.g. "Claude Code 2.1.0" (self-reported). */
   client: string
   tokenKind: McpTokenKind
   /**
-   * Identifies the user and client for "Trust for 10 minutes" (per user, client and
-   * connection; the tool and connection are added by the core).
+   * Identifies who may reuse a "Trust for 10 minutes": the user and credential in server
+   * mode, one client session on the desktop (never the self-reported name alone). The core
+   * adds the tool, connection, database and collection.
    */
   trustKey: string
+  /** The token or grant used (server mode, audit); null on the desktop. */
+  credentialId?: string | null
+  /** The OAuth client id (server mode, audit); null otherwise. */
+  clientId?: string | null
+  /** Concurrent calls are capped per this key (default: `trustKey`). */
+  limitKey?: string
 }
 
 /** A caller's effective access to one connection, after every restriction. */
@@ -101,18 +108,32 @@ export const DEFAULT_MCP_LIMITS: McpLimits = {
   maxInsertDocuments: 1000
 }
 
-/** "Trust for 10 minutes": allowed (caller, tool, connection) triples until a deadline. */
+/** What a "Trust for 10 minutes" covers: one tool on one collection of one connection. */
+export interface McpTrustScope {
+  tool: string
+  connectionId: string
+  database: string
+  collection: string
+}
+
+/** "Trust for 10 minutes": allowed (caller, tool, connection, namespace) until a deadline. */
 export class McpTrustStore {
   private readonly until = new Map<string, number>()
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
-  private key(caller: McpCaller, tool: string, connectionId: string): string {
-    return JSON.stringify([caller.trustKey, tool, connectionId])
+  private key(caller: McpCaller, scope: McpTrustScope): string {
+    return JSON.stringify([
+      caller.trustKey,
+      scope.tool,
+      scope.connectionId,
+      scope.database,
+      scope.collection
+    ])
   }
 
-  isTrusted(caller: McpCaller, tool: string, connectionId: string): boolean {
-    const key = this.key(caller, tool, connectionId)
+  isTrusted(caller: McpCaller, scope: McpTrustScope): boolean {
+    const key = this.key(caller, scope)
     const deadline = this.until.get(key)
     if (deadline === undefined) return false
     if (deadline > this.now()) return true
@@ -120,8 +141,8 @@ export class McpTrustStore {
     return false
   }
 
-  trust(caller: McpCaller, tool: string, connectionId: string, ms: number): void {
-    this.until.set(this.key(caller, tool, connectionId), this.now() + ms)
+  trust(caller: McpCaller, scope: McpTrustScope, ms: number): void {
+    this.until.set(this.key(caller, scope), this.now() + ms)
   }
 
   /** Forgets every trust of a user (e.g. their access changed). */
@@ -166,7 +187,37 @@ export interface McpRuntime {
   limits: McpLimits
   /** Enables `query_history`. */
   history?: McpHistoryPort
+  /** Caps concurrent tool calls (per caller and in total); none = unlimited (tests). */
+  calls?: McpCallLimiter
   now?: () => number
+}
+
+/** Per-key and global caps of concurrent tool calls (features/mcp-server.md, "Limits"). */
+export class McpCallLimiter {
+  private readonly running = new Map<string, number>()
+  private total = 0
+
+  constructor(
+    readonly perKey = 4,
+    readonly global = 32
+  ) {}
+
+  /** A release function, or null when a cap is reached. */
+  tryAcquire(key: string): (() => void) | null {
+    const mine = this.running.get(key) ?? 0
+    if (mine >= this.perKey || this.total >= this.global) return null
+    this.running.set(key, mine + 1)
+    this.total += 1
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      this.total -= 1
+      const left = (this.running.get(key) ?? 1) - 1
+      if (left <= 0) this.running.delete(key)
+      else this.running.set(key, left)
+    }
+  }
 }
 
 export type { ReadPreferenceMode }

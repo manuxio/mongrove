@@ -130,6 +130,12 @@ export interface ServerConfig {
    * absent = `DEFAULT_MAX_IMPORT_BYTES`.
    */
   maxImportBytes?: number
+  /**
+   * `MONGROVE_MAX_TIME_MS`: the longest `maxTimeMS` of the reads users run (query,
+   * aggregation, chart, schema analysis, bulk preview); "no limit" and longer values become
+   * this ceiling. 0 = no ceiling. Absent = `DEFAULT_MAX_TIME_MS`.
+   */
+  maxTimeMSCeiling?: number
   /** Present with a shared state database (several replicas); absent = the data folder. */
   state?: StateConfig
 }
@@ -145,6 +151,8 @@ export class ConfigError extends Error {
 export const DEFAULT_PORT = 8080
 /** Default largest uploaded import file: 1 GiB. */
 export const DEFAULT_MAX_IMPORT_BYTES = 1024 * 1024 * 1024
+/** Default ceiling of `maxTimeMS` in server mode: 2 minutes. */
+export const DEFAULT_MAX_TIME_MS = 120_000
 export const DEFAULT_DATA_DIR = '/data'
 export const MAX_SUB_LENGTH = 256
 export const MAX_NAME_LENGTH = 256
@@ -623,6 +631,19 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
     }
   }
 
+  const maxTimeRaw = env['MONGROVE_MAX_TIME_MS']?.trim()
+  let maxTimeMSCeiling = DEFAULT_MAX_TIME_MS
+  if (maxTimeRaw) {
+    const value = Number(maxTimeRaw)
+    if (!Number.isSafeInteger(value) || value < 0 || (value > 0 && value < 1000)) {
+      problems.push(
+        'MONGROVE_MAX_TIME_MS must be 0 (no ceiling) or an integer of at least 1000 (ms)'
+      )
+    } else {
+      maxTimeMSCeiling = value
+    }
+  }
+
   if (problems.length > 0) throw new ConfigError(problems)
   return {
     port,
@@ -642,6 +663,7 @@ export function loadConfig(env: Env, defaults: ConfigDefaults): ServerConfig {
     mcp,
     staticDir,
     maxImportBytes,
+    maxTimeMSCeiling,
     ...(state ? { state } : {})
   }
 }

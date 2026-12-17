@@ -237,8 +237,11 @@ in the preview column move between the samples.
   between batches: the counts so far are shown (*Stopped*), the documents of the batches
   already applied stay changed.
 - **Single run** Stop: the call ends at once with *Stopped* and the server operation is
-  killed (`killOp`, found by its `mongrove:<operationId>` comment); documents already
-  changed stay changed.
+  killed (`killOp`, found by its `mongrove:<nonce>` comment, a random nonce generated for
+  the operation); documents already changed stay changed.
+- **Server mode:** a batched change re-checks the user's write access before each batch and
+  stops (with the counts so far) once it is revoked; revoking access or disconnecting also
+  cancels a running change.
 - **Backup**: one `find(filter)` streamed into the file; desktop: only a path chosen in the
   save dialog can be written (the dialog grants it); server mode: a per-user download in the
   transfers folder (one-hour lifetime, as exports). A failed or stopped backup deletes the
@@ -356,3 +359,6 @@ toolbar buttons in `bulk` (`toolbar.*`), menu items in `bulk` (`menu.*`).
   sampled documents asks for a second, explicit confirmation (@manuxio)
 - 2026-12-17 — refused writes show the unique index and duplicated value, or the failed validation rules (features/error-states.md, *Write errors*) (@manuxio)
 - 2026-12-17 — closing the editor with typed input asks *Discard changes?* (Escape no longer loses the filter) (@manuxio)
+- 2026-12-17 — the server operation's comment is a random nonce (not the operation id);
+  server mode: batched changes re-check write access between batches, and revocation
+  cancels running changes (@manuxio)

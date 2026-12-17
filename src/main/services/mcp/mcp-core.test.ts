@@ -16,8 +16,11 @@ import { combineAccess, createDesktopPrincipal, createPrincipal } from './access
 import { MCP_MESSAGES } from './errors'
 import { createMcpServer } from './mcp-server'
 import { MCP_TOOL_NAMES } from './tools'
+import { sanitizeMessage } from './sanitize'
+import { MAX_PART_TEXT } from './write-service'
 import {
   DEFAULT_MCP_LIMITS,
+  McpCallLimiter,
   McpTrustStore,
   type McpCaller,
   type McpConfirmQuestion,
@@ -119,6 +122,9 @@ async function harness(
     readOnlyToken?: boolean
     limits?: Partial<McpLimits>
     trust?: McpTrustStore
+    calls?: McpCallLimiter
+    /** Confirmations wait for this before answering. */
+    confirmGate?: Promise<void>
   } = {}
 ): Promise<Harness> {
   const audit: McpActivityEntry[] = []
@@ -128,7 +134,9 @@ async function harness(
     sub: 'bob',
     client: 'Test client 1.0',
     tokenKind: 'pat',
-    trustKey: 'bob:test'
+    trustKey: 'bob:test',
+    credentialId: 'tok-1',
+    clientId: null
   }
   const runtime: McpRuntime = {
     principal: createPrincipal(
@@ -155,14 +163,16 @@ async function harness(
       }
     },
     confirm: {
-      confirm: (question) => {
+      confirm: async (question) => {
         questions.push(question)
-        return Promise.resolve(answer.result)
+        await options.confirmGate
+        return answer.result
       }
     },
     audit: { record: (entry) => audit.push(entry) },
     trust: options.trust ?? new McpTrustStore(),
-    limits: { ...DEFAULT_MCP_LIMITS, ...options.limits }
+    limits: { ...DEFAULT_MCP_LIMITS, ...options.limits },
+    ...(options.calls ? { calls: options.calls } : {})
   }
   const server = createMcpServer(runtime, '0.0.0-test')
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
@@ -590,11 +600,18 @@ describe('limits', () => {
       limit: 50
     })
     expect(Buffer.byteLength(text)).toBeLessThanOrEqual(4096)
-    const result = json<{ returned: number; truncated: string; documents: unknown[] }>(text)
-    expect(result.returned).toBe(50)
+    const result = json<{
+      returned: number
+      hasMore: boolean
+      truncated: string
+      documents: unknown[]
+    }>(text)
+    // The cursor is read only until the documents pass the limit, not to the end.
+    expect(result.returned).toBeLessThan(50)
+    expect(result.hasMore).toBe(true)
     expect(result.documents.length).toBeGreaterThan(0)
     expect(result.documents.length).toBeLessThan(50)
-    expect(result.truncated).toContain(`${result.documents.length} of 50 documents`)
+    expect(result.truncated).toContain(`${result.documents.length} documents shown (more match)`)
   })
 })
 
@@ -623,7 +640,8 @@ describe('write tools', () => {
       reason: 'Add two orders',
       canTrust: true
     })
-    expect(h.questions[0]?.operation).toContain('db.orders.insertMany([')
+    expect(h.questions[0]?.operation).toMatch(/^\/\/ 2 documents\n/)
+    expect(h.questions[0]?.operation).toContain('db.orders.insertMany(documents)')
     expect(h.questions[0]?.operation).toContain('ISODate("2026-01-01T00:00:00.000Z")')
     const stored = await mongoClient.db('shop').collection('orders').findOne({ n: 10 })
     expect(stored?.['at']).toBeInstanceOf(Date)
@@ -818,5 +836,257 @@ describe('audit and secrets', () => {
     })
     expect(h.audit[4]?.resultBytes).toBeGreaterThan(0)
     expect(h.audit[11]?.outcome).toBe('error')
+  })
+})
+
+describe('write confirmation hardening', () => {
+  it('shows the update and its options before the filter, in full', async () => {
+    const h = await harness()
+    await h.call('update_documents', {
+      connection: 'c-rw',
+      database: 'shop',
+      collection: 'orders',
+      filter: { n: 1, note: 'x'.repeat(5_000) },
+      update: { $set: { flagged: true } },
+      upsert: true
+    })
+    const operation = h.questions[0]?.operation ?? ''
+    expect(operation.indexOf('$set')).toBeLessThan(operation.indexOf('note'))
+    expect(operation.indexOf('upsert: true')).toBeLessThan(operation.indexOf('note'))
+    expect(operation).toContain('x'.repeat(5_000))
+    expect(operation).toMatch(/db\.orders\.updateOne\(filter, update, options\)$/)
+  })
+
+  it('refuses without asking when the filter cannot be shown in full', async () => {
+    const h = await harness()
+    const result = await h.call('update_documents', {
+      connection: 'c-rw',
+      database: 'shop',
+      collection: 'orders',
+      filter: { n: 1, note: 'x'.repeat(MAX_PART_TEXT) },
+      update: { $set: { flagged: true } },
+      upsert: true
+    })
+    expect(result).toEqual({ isError: true, text: MCP_MESSAGES.operationTooLarge })
+    expect(h.questions).toEqual([])
+    expect(h.audit.at(-1)?.outcome).toBe('denied')
+    expect(
+      await mongoClient.db('shop').collection('orders').countDocuments({ flagged: true })
+    ).toBe(0)
+  })
+
+  it('shows every inserted document, or refuses when they do not fit', async () => {
+    const h = await harness()
+    const documents = Array.from({ length: 60 }, (_, n) => ({ n: 1000 + n }))
+    await h.call('insert_documents', {
+      connection: 'c-rw',
+      database: 'shop',
+      collection: 'orders',
+      documents
+    })
+    expect(h.questions[0]?.operation).toContain('// 60 documents')
+    expect(h.questions[0]?.operation).toContain('{ n: 1059 }')
+    const big = await h.call('insert_documents', {
+      connection: 'c-rw',
+      database: 'shop',
+      collection: 'orders',
+      documents: Array.from({ length: 30 }, (_, n) => ({ n, text: 'y'.repeat(5_000) }))
+    })
+    expect(big).toEqual({ isError: true, text: MCP_MESSAGES.operationTooLarge })
+    expect(h.questions).toHaveLength(1)
+  })
+
+  it('a TTL index is a destructive write: warned, counted, never trusted', async () => {
+    const h = await harness()
+    h.answer.result = { outcome: 'allowed', trust: true }
+    await mongoClient
+      .db('shop')
+      .collection('sessions')
+      .insertMany([
+        { at: new Date(Date.now() - 3 * 86_400_000) },
+        { at: new Date(Date.now() - 2 * 86_400_000) },
+        { at: new Date() }
+      ])
+    const ttl = (): Promise<unknown> =>
+      h.call('create_index', {
+        connection: 'c-rw',
+        database: 'shop',
+        collection: 'sessions',
+        keys: { at: 1 },
+        options: { expireAfterSeconds: 86_400 }
+      })
+    await ttl()
+    expect(h.questions[0]).toMatchObject({
+      affected: 2,
+      warning: { kind: 'ttlIndex', expireAfterSeconds: 86_400 },
+      canTrust: false
+    })
+    await ttl()
+    expect(h.questions).toHaveLength(2)
+  })
+
+  it('"Trust for 10 minutes" covers one collection, small writes, and never deleteMany', async () => {
+    const h = await harness()
+    h.answer.result = { outcome: 'allowed', trust: true }
+    const insert = (collection: string, count = 1): Promise<unknown> =>
+      h.call('insert_documents', {
+        connection: 'c-rw',
+        database: 'shop',
+        collection,
+        documents: Array.from({ length: count }, (_, n) => ({ n }))
+      })
+    await insert('orders')
+    await insert('orders')
+    expect(h.questions).toHaveLength(1)
+    // Another collection is asked again.
+    await insert('invoices')
+    expect(h.questions).toHaveLength(2)
+    // More than 100 documents: asked, and no trust offered.
+    await insert('orders', 101)
+    expect(h.questions).toHaveLength(3)
+    expect(h.questions[2]?.canTrust).toBe(false)
+    const deleteMany = (): Promise<unknown> =>
+      h.call('delete_documents', {
+        connection: 'c-rw',
+        database: 'shop',
+        collection: 'orders',
+        filter: { n: 0 },
+        many: true
+      })
+    await deleteMany()
+    await deleteMany()
+    expect(h.questions).toHaveLength(5)
+    expect(h.questions[3]?.canTrust).toBe(false)
+  })
+
+  it('audits the hash of the full arguments and of the confirmed operation', async () => {
+    const h = await harness()
+    await h.call('update_documents', {
+      connection: 'c-rw',
+      database: 'shop',
+      collection: 'orders',
+      filter: { n: 2, note: 'z'.repeat(800) },
+      update: { $set: { flagged: true } }
+    })
+    const entry = h.audit.at(-1)
+    expect(entry?.args.length).toBeLessThanOrEqual(500)
+    expect(entry?.argsLength).toBeGreaterThan(800)
+    expect(entry?.argsHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(entry?.operationHash).toMatch(/^[0-9a-f]{64}$/)
+    expect(entry?.operationLength).toBe(h.questions[0]?.operation.length)
+    expect(entry).toMatchObject({ credentialId: 'tok-1', clientId: null, clientSelfReported: true })
+  })
+})
+
+describe('call limits', () => {
+  it('caps concurrent calls per caller', async () => {
+    let open = (): void => undefined
+    const gate = new Promise<void>((resolve) => {
+      open = resolve
+    })
+    const h = await harness({ calls: new McpCallLimiter(1, 10), confirmGate: gate })
+    const pending = h.call('insert_documents', {
+      connection: 'c-rw',
+      database: 'shop',
+      collection: 'orders',
+      documents: [{ n: 50 }]
+    })
+    while (h.questions.length === 0) await new Promise((resolve) => setTimeout(resolve, 5))
+    const second = await h.call('count', {
+      connection: 'c-read',
+      database: 'shop',
+      collection: 'orders'
+    })
+    expect(second).toEqual({ isError: true, text: MCP_MESSAGES.tooManyCalls })
+    open()
+    expect((await pending).isError).toBe(false)
+    const third = await h.call('count', {
+      connection: 'c-read',
+      database: 'shop',
+      collection: 'orders'
+    })
+    expect(third.isError).toBe(false)
+  })
+
+  it('McpCallLimiter: per key and global caps, released once', () => {
+    const limiter = new McpCallLimiter(2, 3)
+    const a1 = limiter.tryAcquire('a')
+    const a2 = limiter.tryAcquire('a')
+    expect(limiter.tryAcquire('a')).toBeNull()
+    const b1 = limiter.tryAcquire('b')
+    expect(limiter.tryAcquire('c')).toBeNull()
+    a1?.()
+    a1?.()
+    expect(limiter.tryAcquire('c')).not.toBeNull()
+    expect(limiter.tryAcquire('b')).toBeNull()
+    a2?.()
+    b1?.()
+  })
+
+  it('reads find results as a stream and stops at the response limit', async () => {
+    await mongoClient
+      .db('shop')
+      .collection('wide')
+      .insertMany(Array.from({ length: 300 }, (_, n) => ({ n, text: 'w'.repeat(1_000) })))
+    const h = await harness({ limits: { maxResponseBytes: 8_192, maxDocuments: 500 } })
+    const result = json<{ returned: number; hasMore: boolean; documents: unknown[] }>(
+      (
+        await h.call('find', {
+          connection: 'c-read',
+          database: 'shop',
+          collection: 'wide',
+          limit: 500
+        })
+      ).text
+    )
+    // Only about the limit's worth of documents was fetched, not 300.
+    expect(result.returned).toBeLessThan(20)
+    expect(result.hasMore).toBe(true)
+  })
+})
+
+describe('pipeline allowlist', () => {
+  it.each([
+    ['$indexStats', [{ $indexStats: {} }]],
+    ['$collStats', [{ $collStats: { latencyStats: {} } }]],
+    ['$planCacheStats', [{ $planCacheStats: {} }]],
+    ['an unknown stage', [{ $futureStage: {} }]],
+    [
+      '$indexStats in $lookup',
+      [{ $lookup: { from: 'x', pipeline: [{ $indexStats: {} }], as: 'y' } }]
+    ]
+  ])('refuses %s', async (_label, pipeline) => {
+    const h = await harness()
+    const result = await h.call('aggregate', {
+      connection: 'c-read',
+      database: 'shop',
+      collection: 'orders',
+      pipeline
+    })
+    expect(result.isError).toBe(true)
+    expect(result.text).toMatch(/is not allowed through MCP/)
+  })
+})
+
+describe('sanitizing', () => {
+  it('hides TLS and SSH key paths and proxy hosts', () => {
+    const base = configs[0] as ConnectionConfig
+    const withFiles: ConnectionConfig = {
+      ...base,
+      tls: {
+        ...base.tls,
+        enabled: true,
+        caFile: 'C:\\Users\\alice\\certs\\ca.pem',
+        keyFile: '/home/alice/.ssl/client.key'
+      },
+      ssh: { ...base.ssh, privateKeyFile: '/home/alice/.ssh/id_ed25519' },
+      uri: 'mongodb://db.internal.example/?proxyHost=proxy.corp.example&proxyPort=1080'
+    }
+    const message = sanitizeMessage(
+      'cannot open C:/Users/alice/certs/ca.pem, /home/alice/.ssl/client.key, ' +
+        '/home/alice/.ssh/id_ed25519 via proxy.corp.example:1080',
+      withFiles
+    )
+    expect(message).not.toMatch(/alice|proxy\.corp/)
   })
 })

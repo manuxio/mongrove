@@ -22,6 +22,7 @@ function request(id: string, overrides: Partial<McpConfirmRequest> = {}): McpCon
     collection: 'orders',
     operation: 'db.orders.insertOne({ a: 1 })',
     affected: 1,
+    warning: null,
     samples: [],
     reason: null,
     canTrust: true,

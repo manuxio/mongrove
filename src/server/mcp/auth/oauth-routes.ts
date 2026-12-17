@@ -14,6 +14,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { SERVER_HTTP } from '@shared/server-protocol'
 import { languageFromAcceptLanguage } from '../../auth/language'
+import { AttemptWindow, clientAddress, type AttemptLimiter } from '../../auth/local/rate-limit'
 import { SESSION_COOKIE, type SessionStore } from '../../auth/session-store'
 import type { ServerConfig } from '../../config'
 import {
@@ -43,6 +44,23 @@ export interface OAuthContext {
   /** The signed-in user's MCP access, for the consent page. */
   accessSummary(sub: string): { name: string; level: 'read' | 'readwrite' }[]
   log(message: string): void
+  /** Dynamic client registrations per client address (default: 10 per hour, in memory). */
+  registrations?: AttemptLimiter
+}
+
+/** Dynamic client registrations one address may make per window. */
+export const REGISTRATIONS_PER_ADDRESS = 10
+export const REGISTRATION_WINDOW_MS = 60 * 60 * 1000
+const defaultRegistrations = new WeakMap<OAuthContext, AttemptLimiter>()
+
+function registrationLimiter(ctx: OAuthContext): AttemptLimiter {
+  if (ctx.registrations) return ctx.registrations
+  let limiter = defaultRegistrations.get(ctx)
+  if (!limiter) {
+    limiter = new AttemptWindow(REGISTRATIONS_PER_ADDRESS, REGISTRATION_WINDOW_MS)
+    defaultRegistrations.set(ctx, limiter)
+  }
+  return limiter
 }
 
 export const MCP_PATH = '/mcp'
@@ -189,6 +207,14 @@ async function handleRegister(
   request: IncomingMessage,
   response: ServerResponse
 ): Promise<void> {
+  const address = clientAddress(request, ctx.config.trustProxy)
+  if (!(await registrationLimiter(ctx).take(address, Date.now()))) {
+    response.setHeader('Retry-After', String(Math.ceil(REGISTRATION_WINDOW_MS / 1000)))
+    return sendJson(response, 429, {
+      error: 'temporarily_unavailable',
+      error_description: 'Too many client registrations from this address; try again later'
+    })
+  }
   const type = String(request.headers['content-type'] ?? '').toLowerCase()
   if (!type.startsWith('application/json')) {
     return sendJson(response, 400, {
@@ -421,8 +447,11 @@ async function handleAuthorizeGet(
   // whose CSP we do not know: the session's flag asks for the consent form once.
   const afterOidcSignIn = session.consentAfterSignIn === true
   delete session.consentAfterSignIn
+  // A code goes silently only to the redirect URI the grant already used: another one
+  // (another loopback port may be another local program) asks again.
   if (
     ctx.credentials.findGrant(sub, check.params.clientId) &&
+    ctx.credentials.grantUsedRedirect(sub, check.params.clientId, check.params.redirectUri) &&
     !cameFromSignIn(request) &&
     !afterOidcSignIn
   ) {

@@ -34,6 +34,11 @@ export const AUTHORIZATION_CODE_TTL_MS = 5 * 60 * 1000
 /** Pending consent requests (the consent page's CSRF token): 10 minutes, memory only. */
 export const PENDING_AUTHORIZATION_TTL_MS = 10 * 60 * 1000
 export const MAX_CLIENTS = 1000
+/**
+ * A registered client nobody granted is forgotten after this long (dynamic registration is
+ * open: unused registrations must not pile up, nor push out recent ones).
+ */
+export const UNGRANTED_CLIENT_TTL_MS = 24 * 60 * 60 * 1000
 export const MAX_TOKENS_PER_USER = 100
 const MAX_CONNECTION_IDS = 500
 const MAX_CONNECTION_ID_LENGTH = 128
@@ -118,6 +123,11 @@ interface StoredGrant {
   clientId: string
   createdAt: string
   lastUsedAt: string | null
+  /**
+   * The redirect URI the last code was sent to. A request to another one (e.g. another
+   * loopback port) shows the consent page again. Absent in files written before it existed.
+   */
+  lastRedirectUri?: string
 }
 
 interface StoredAccessToken {
@@ -503,16 +513,14 @@ export class McpCredentialStore {
     clientName: string,
     redirectUris: string[]
   ): Promise<OAuthClient> {
-    if (this.clients.size >= MAX_CLIENTS) {
-      // Evict the oldest client nobody granted.
-      const granted = new Set([...this.grants.values()].map((g) => g.clientId))
-      const victim = [...this.clients.values()]
-        .filter((c) => !granted.has(c.clientId))
-        .sort((a, b) => ((a.lastUsedAt ?? a.createdAt) < (b.lastUsedAt ?? b.createdAt) ? -1 : 1))[0]
-      if (!victim) {
-        throw new OAuthError('temporarily_unavailable', 'Too many registered clients', 503)
-      }
-      this.clients.delete(victim.clientId)
+    // Clients nobody granted expire by age; recent registrations are never pushed out.
+    const granted = new Set([...this.grants.values()].map((g) => g.clientId))
+    const cutoff = this.now() - UNGRANTED_CLIENT_TTL_MS
+    const expired = [...this.clients.values()]
+      .filter((c) => !granted.has(c.clientId) && Date.parse(c.createdAt) <= cutoff)
+      .map((c) => c.clientId)
+    if (this.clients.size - expired.length >= MAX_CLIENTS) {
+      throw new OAuthError('temporarily_unavailable', 'Too many registered clients', 503)
     }
     const client: OAuthClient = {
       clientId: `mgv_client_${randomId()}`,
@@ -521,7 +529,10 @@ export class McpCredentialStore {
       createdAt: iso(this.now()),
       lastUsedAt: null
     }
-    await this.mutate([], () => this.clients.set(client.clientId, client))
+    await this.mutate([], () => {
+      for (const id of expired) this.clients.delete(id)
+      this.clients.set(client.clientId, client)
+    })
     return { ...client, redirectUris: [...client.redirectUris] }
   }
 
@@ -533,6 +544,15 @@ export class McpCredentialStore {
   /** The user's live grant for a client, if any. */
   findGrant(sub: string, clientId: string): McpGrantInfo | undefined {
     return this.listGrants(sub).find((g) => g.clientId === clientId)
+  }
+
+  /**
+   * True when the user's grant for the client last sent a code to exactly `redirectUri`:
+   * only then may a new code be issued without showing the consent page again.
+   */
+  grantUsedRedirect(sub: string, clientId: string, redirectUri: string): boolean {
+    const grant = [...this.grants.values()].find((g) => g.sub === sub && g.clientId === clientId)
+    return grant?.lastRedirectUri !== undefined && grant.lastRedirectUri === redirectUri
   }
 
   /** Keeps a validated authorization request for the consent page; returns its id. */
@@ -573,10 +593,17 @@ export class McpCredentialStore {
         sub,
         clientId: params.clientId,
         createdAt: iso(this.now()),
-        lastUsedAt: null
+        lastUsedAt: null,
+        lastRedirectUri: params.redirectUri
       }
       await this.mutate([sub], () => this.grants.set(created.id, created))
       grant = created
+    }
+    if (grant.lastRedirectUri !== params.redirectUri) {
+      const current = grant
+      await this.mutate([sub], () => {
+        current.lastRedirectUri = params.redirectUri
+      })
     }
     this.pruneCodes()
     const code = randomToken()

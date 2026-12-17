@@ -98,7 +98,8 @@
     "unauthenticated": "Non hai effettuato l'accesso. Accedi di nuovo per continuare.",
     "forbidden": "Non hai i permessi per farlo.",
     "readOnlyAccess": "Hai accesso in sola lettura a questa connessione.",
-    "sessionExpired": "La sessione è scaduta. Accedi di nuovo per continuare."
+    "sessionExpired": "La sessione è scaduta. Accedi di nuovo per continuare.",
+    "serverJavaScript": "Il JavaScript lato server ($where, $function, $accumulator) richiede l'accesso in lettura e scrittura a questa connessione."
   },
   "admin": {
     "providerNameTaken": "Questo nome del provider appartiene già a un altro gruppo. Rimuovilo prima da lì.",

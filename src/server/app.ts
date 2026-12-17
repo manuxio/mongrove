@@ -26,7 +26,7 @@ import { registerLocalAuthIpc } from './auth/local/register-local-ipc'
 import type { ServerConfig } from './config'
 import { SharedConnections } from './connections/shared-connections'
 import type { ChannelPolicyTable } from './policy/channel-policy'
-import { connectionsFor, registerServerIpc } from './ipc/register-server-ipc'
+import { connectionsFor, registerServerIpc, type ServerIpcHandle } from './ipc/register-server-ipc'
 import { ServerRegistrar } from './ipc/server-registrar'
 import {
   CREDENTIALS_FILE,
@@ -46,7 +46,7 @@ import { registerImportExportIpc } from '../main/ipc/import-export'
 import { requireUser } from './ipc/server-registrar'
 import { ImportExportService } from '../main/services/import-export/import-export-service'
 import { JobManager } from '../main/services/import-export/job-manager'
-import { DEFAULT_MAX_IMPORT_BYTES } from './config'
+import { DEFAULT_MAX_IMPORT_BYTES, DEFAULT_MAX_TIME_MS } from './config'
 import { ServerFilePorts } from './transfers/server-file-ports'
 import { TransferStore } from './transfers/transfer-store'
 import { USERS_DIR, UserDataRegistry } from './users/user-data'
@@ -264,7 +264,8 @@ export async function createServerApp(
       const service = users.get(sub).then(
         (data) =>
           new QueryService(shared.providerFor(sub), {
-            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs
+            defaultMaxTimeMS: () => data.settings.get().query.defaultTimeoutMs,
+            maxTimeMSCeiling: config.maxTimeMSCeiling ?? DEFAULT_MAX_TIME_MS
           })
       )
       entry = { sub, service }
@@ -284,12 +285,23 @@ export async function createServerApp(
       removed: (sub, jobId) => hub.sendToUser(sub, IPC_EVENTS.jobs.removed, { jobId })
     }
   })
+  // The per-user services of the IPC handlers (aggregation, charts, schema analysis, bulk),
+  // set once they are registered below.
+  let ipc: ServerIpcHandle | undefined = undefined
+  /**
+   * Cancels the running operations of the matching users (on one connection, or all): query
+   * tabs, aggregations, chart reads, schema analyses, bulk changes and import / export jobs.
+   * Used when access is revoked, on disconnect, connection deletion and shutdown.
+   */
   const cancelWhere = async (
     match: (sub: string) => boolean,
     connectionId?: string
   ): Promise<void> => {
+    // Started first: these services abort synchronously, before a revoked client closes.
+    const perUser = ipc?.cancelWhere(match, connectionId)
     const services = [...queries.values()].filter((e) => match(e.sub)).map((e) => e.service)
     for (const service of await Promise.all(services)) await service.cancelAll(connectionId)
+    await perUser
     await jobs.cancelWhere(
       (sub, job) => match(sub) && (connectionId === undefined || job.connectionId === connectionId)
     )
@@ -327,8 +339,9 @@ export async function createServerApp(
     accessOf: (user, connectionId) => access.accessFor(user.sub, connectionId),
     shellOf: (user) => access.canUseShell(user.sub)
   })
-  registerServerIpc(registrar, {
+  ipc = registerServerIpc(registrar, {
     version: SERVER_VERSION,
+    maxTimeMSCeiling: config.maxTimeMSCeiling ?? DEFAULT_MAX_TIME_MS,
     access,
     connections,
     shared,
@@ -503,6 +516,10 @@ export async function createServerApp(
       const entry = queries.get(session.id)
       queries.delete(session.id)
       void entry?.service.then((service) => service.cancelAll())
+      // The per-user services (aggregation, charts, schema analysis, bulk) are shared by the
+      // user's sessions on this replica: they stop with the last one.
+      const sub = session.user.sub
+      if (sessions.sessionsOf(sub).length === 0) void ipc?.cancelWhere((s) => s === sub)
     })
   ]
   sessions.startSweeping(state.sweepMs)

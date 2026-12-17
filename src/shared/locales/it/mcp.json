@@ -119,7 +119,10 @@
     "reason": "Motivo indicato dal client: “{reason}”",
     "trust": "Fidati per 10 min",
     "deny": "Nega",
-    "allow": "Consenti una volta"
+    "allow": "Consenti una volta",
+    "ttlWarning": "Crea un indice TTL: MongoDB cancellerà da solo ogni documento con la data indicizzata più vecchia di {seconds, plural, one {# secondo} other {# secondi}}, adesso e da ora in poi.",
+    "expiring": "{count, plural, one {# documento sarebbe cancellato} other {# documenti sarebbero cancellati}} appena creato l'indice (contati ora)",
+    "clientReported": "Nome dichiarato dal client stesso"
   },
   "admin": {
     "title": "Server MCP",
@@ -206,7 +209,8 @@
       "target": "Connessione › database › collezione",
       "duration": "Durata",
       "size": "Dimensione",
-      "ms": "{value} ms"
+      "ms": "{value} ms",
+      "clientReported": "Nome dichiarato dal client stesso"
     }
   },
   "approval": {

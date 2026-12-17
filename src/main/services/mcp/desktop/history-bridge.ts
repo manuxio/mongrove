@@ -24,10 +24,32 @@ function resolve(
 }
 
 /**
+ * Connection id of the history entries of calls that name no saved connection (such as
+ * `list_connections`, or an unknown connection): every call is recorded.
+ */
+export const MCP_NO_CONNECTION_ID = 'mcp'
+const MCP_NO_CONNECTION_NAME = 'MCP'
+
+/** The audit details appended to the arguments: hashes of the full arguments and operation. */
+function auditSuffix(entry: McpActivityEntry): string {
+  const lines: string[] = []
+  if (entry.argsHash !== undefined) {
+    lines.push(`// arguments: sha256 ${entry.argsHash} (${entry.argsLength ?? 0} characters)`)
+  }
+  if (entry.operationHash !== undefined) {
+    lines.push(
+      `// confirmed operation: sha256 ${entry.operationHash} (${entry.operationLength ?? 0} characters)`
+    )
+  }
+  return lines.length > 0 ? `\n${lines.join('\n')}` : ''
+}
+
+/**
  * Records MCP calls in the query history with type `mcp` (features/mcp-server.md,
- * "Activity"): client, tool, arguments (already cut to 500 characters by the core),
- * duration, result size and outcome. Calls that name no saved connection (such as
- * `list_connections`) have no place in a per-connection history and are not recorded.
+ * "Activity"): client (as the client reported it), tool, arguments (cut to 500 characters
+ * by the core, with the SHA-256 of the full arguments and of the confirmed operation),
+ * duration, result size and outcome. Calls that name no saved connection are recorded
+ * under `MCP_NO_CONNECTION_ID`.
  */
 export function historyAuditSink(
   history: HistoryLike,
@@ -35,19 +57,19 @@ export function historyAuditSink(
 ): McpAuditSink {
   return {
     record(entry: McpActivityEntry): void {
-      if (entry.connectionId === null) return
-      const config = resolve(configs(), entry.connectionId)
-      if (!config) return
+      const config =
+        entry.connectionId === null ? undefined : resolve(configs(), entry.connectionId)
       const ok = entry.outcome === 'ok'
       history.add({
         type: 'mcp',
-        connectionId: config.id,
-        connectionName: config.name,
-        environment: config.appearance.environment,
-        database: entry.database,
-        collection: entry.collection,
+        connectionId: config?.id ?? MCP_NO_CONNECTION_ID,
+        connectionName: config?.name ?? MCP_NO_CONNECTION_NAME,
+        environment: config?.appearance.environment ?? 'none',
+        // An unknown connection's database and collection names are the client's text.
+        database: config ? entry.database : null,
+        collection: config ? entry.collection : null,
         query: null,
-        text: `${entry.tool} ${entry.args}`,
+        text: `${entry.tool} ${entry.args}${auditSuffix(entry)}`,
         durationMs: entry.durationMs,
         resultCount: null,
         hasMore: false,
