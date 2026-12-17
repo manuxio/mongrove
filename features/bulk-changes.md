@@ -115,10 +115,11 @@ and the danger button **Update N documents** / **Delete N documents** on the rig
 - Problems are shown on the control concerned (red border and message): missing or invalid
   field, invalid value for its type, two rows changing the same field (or a field and one
   of its sub-fields), `_id`, a positional path (`items.$`) mixed with expressions.
-- **Code** panel (collapsed by default, under the rows): the whole change as mongosh code
-  (`db.getCollection("orders").updateMany(filter, update)`), live, with a badge *Update
-  document* or *Update pipeline*, **Copy** and **Open in SmartShell** (a new SmartShell tab
-  with the code, not run; only for users who can use the SmartShell).
+- **Query** panel (open by default, between the changes and the run options; also in the
+  delete editor): the query that will run as mongosh code, filter and update together
+  (`db.getCollection("orders").updateMany(filter, update)`, or `deleteMany(filter)`), live,
+  with a badge *Update document* or *Update pipeline*, **Copy** and **Open in SmartShell** (a
+  new SmartShell tab with the code, not run; only for users who can use the SmartShell).
 
 **Code** mode: a code editor for the update document or update pipeline, validated as you
 type (same rules as before, below). Switching from Builder to Code fills the editor with the
@@ -338,3 +339,5 @@ toolbar buttons in `bulk` (`toolbar.*`), menu items in `bulk` (`menu.*`).
   backup file and batched run with progress and Stop, history recording; reachable from the
   result toolbar, the results' context menu (selected documents), the tree and the command
   palette (@manuxio)
+- 2026-12-17 — the Query panel (filter + update) is open by default, sits between the changes
+  and the run options, and is shown in the delete editor too (@manuxio)

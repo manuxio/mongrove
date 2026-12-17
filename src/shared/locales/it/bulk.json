@@ -243,12 +243,12 @@
     "hint": "Espressione di aggregazione nella sintassi della shell. Scrivi \"$ per inserire un campo."
   },
   "code": {
-    "title": "Codice",
-    "label": "Codice shell della modifica",
+    "title": "Query",
+    "label": "Query che verrà eseguita (filtro e modifica)",
     "copy": "Copia",
     "copied": "Copiato",
     "openShell": "Apri in SmartShell",
-    "invalid": "Correggi le modifiche per vedere il codice."
+    "invalid": "Correggi il filtro e le modifiche per vedere la query."
   },
   "codeMode": {
     "label": "Aggiornamento",
