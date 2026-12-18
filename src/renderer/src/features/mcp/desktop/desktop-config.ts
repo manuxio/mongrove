@@ -23,7 +23,10 @@ export function claudeDesktopStdioConfig(stdio: StdioCommand): string {
 
 /** Quotes a command-line word when it has spaces or quotes (POSIX and Windows shells). */
 export function shellWord(word: string): string {
-  return /^[A-Za-z0-9_@%+=:,./\\-]+$/.test(word) ? word : `"${word.replace(/"/g, '\\"')}"`
+  if (/^[A-Za-z0-9_@%+=:,./\\-]+$/.test(word)) return word
+  // Backslashes are literal except right before a quote or the closing quote: those are
+  // doubled, and quotes escaped (the Windows argv rule, also read right by POSIX shells).
+  return `"${word.replace(/(\\*)("|$)/g, (_, slashes: string, quote: string) => slashes + slashes + (quote ? '\\"' : ''))}"`
 }
 
 /** Claude Code with stdio (`-e` sets the launcher's environment). */

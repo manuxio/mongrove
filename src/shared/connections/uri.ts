@@ -200,7 +200,7 @@ function parseHost(raw: string, srv: boolean): HostPort {
       if (!after.startsWith(':')) throw new UriError(URI_ERROR_CODES.invalidHost)
       portText = after.slice(1)
     }
-    if (!/^[0-9A-Fa-f:.%a-z]+$/.test(host)) throw new UriError(URI_ERROR_CODES.invalidHost)
+    if (!/^[0-9A-Fa-z:.%]+$/.test(host)) throw new UriError(URI_ERROR_CODES.invalidHost)
   } else {
     const colon = raw.indexOf(':')
     host = colon === -1 ? raw : raw.slice(0, colon)

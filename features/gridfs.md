@@ -243,3 +243,4 @@ types, field names of the file document.
 ## Changelog
 
 - 2026-12-16 — first version (@manuxio)
+- 2026-12-18 — the media server reads the Range header in linear time and ignores headers over 200 characters (@manuxio)

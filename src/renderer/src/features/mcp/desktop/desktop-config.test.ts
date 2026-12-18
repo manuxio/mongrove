@@ -39,6 +39,9 @@ describe('desktop client configurations', () => {
 
   it('quotes paths with spaces in the stdio command', () => {
     expect(shellWord('--mcp-stdio')).toBe('--mcp-stdio')
+    expect(shellWord('C:\\My Dir\\')).toBe('"C:\\My Dir\\\\"')
+    expect(shellWord('say "hi"\\')).toBe('"say \\"hi\\"\\\\"')
+    expect(shellWord('a\\"b')).toBe('"a\\\\\\"b"')
     expect(claudeCodeStdioCommand(stdio)).toBe(
       'claude mcp add mongrove -e ELECTRON_RUN_AS_NODE=1 -- ' +
         '"C:\\Program Files\\Mongrove\\Mongrove.exe" ' +
