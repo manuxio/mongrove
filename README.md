@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/manuxio/mongrove"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/manuxio/mongrove"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/manuxio/mongrove/badge"></a>
   <a href="ROADMAP.md"><img alt="Status: in development" src="https://img.shields.io/badge/status-in%20development-orange"></a>
   <a href="CONTRIBUTING.md"><img alt="PRs welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen"></a>
 </p>
