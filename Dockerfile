@@ -6,7 +6,7 @@
 # published (both FROM lines). Debian 13 (trixie): fewer outdated system packages than
 # bookworm.
 
-FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS build
+FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 WORKDIR /app
 # Electron and the test MongoDB binary are dev tools: never downloaded in the image build.
 ENV ELECTRON_SKIP_BINARY_DOWNLOAD=1 \
@@ -20,7 +20,7 @@ RUN npm run build:server \
  && npm prune --omit=dev --no-audit \
  && npm cache clean --force
 
-FROM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS runtime
+FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runtime
 # Security fixes of the Debian packages published after the base image was built.
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
