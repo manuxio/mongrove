@@ -30,6 +30,14 @@ describe('parseRange', () => {
     })
   })
 
+  it('accepts spaces and ignores oversized headers', () => {
+    expect(parseRange(' bytes = 0 - 9 ', 100)).toEqual({
+      kind: 'partial',
+      range: { start: 0, end: 10 }
+    })
+    expect(parseRange(`bytes=${' '.repeat(5000)}x`, 100)).toEqual({ kind: 'full' })
+  })
+
   it('refuses ranges outside the file', () => {
     expect(parseRange('bytes=1000-', 1000)).toEqual({ kind: 'unsatisfiable' })
     expect(parseRange('bytes=-0', 1000)).toEqual({ kind: 'unsatisfiable' })

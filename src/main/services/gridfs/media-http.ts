@@ -24,9 +24,12 @@ export type RangeResult =
  * anything else (other units, several ranges, bad syntax) is ignored and the whole file is
  * sent, as RFC 9110 allows.
  */
+const MAX_RANGE_HEADER = 200
+
 export function parseRange(header: string | null | undefined, size: number): RangeResult {
-  if (!header) return { kind: 'full' }
-  const match = /^\s*bytes\s*=\s*(\d*)\s*-\s*(\d*)\s*$/i.exec(header)
+  // A real Range header is short; whitespace is dropped first so the pattern stays linear.
+  if (!header || header.length > MAX_RANGE_HEADER) return { kind: 'full' }
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.replace(/\s+/g, ''))
   if (!match) return { kind: 'full' }
   const [, first = '', last = ''] = match
   if (first === '' && last === '') return { kind: 'full' }

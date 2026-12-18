@@ -534,5 +534,6 @@ Decisions where this file was silent or could not be followed:
   registration rate-limited with ungranted clients expiring after 24 hours; consent asked
   again when the redirect URI changes (@manuxio)
 - 2026-12-17 — credentials of removed or disabled users are refused on every request, and
+- 2026-12-18 — the copied stdio command keeps a trailing backslash inside quotes (Windows argv quoting) (@manuxio)
   revoked when a local account is disabled or its password reset; OAuth grants expire
   90 days after the user last authorized the client (`authorizedAt`) (@manuxio)
