@@ -133,6 +133,7 @@
     "hint": "Un'eventuale password nella stringa viene spostata nel portachiavi di sistema e non viene salvata nella connessione.",
     "hintServer": "Un'eventuale password nella stringa viene spostata nell'archivio cifrato dei segreti del server e non viene salvata nella connessione.",
     "invalid": "Questa non è una stringa di connessione valida.",
+    "unsupportedOptions": "Mongrove non supporta {count, plural, one {questa opzione} other {queste opzioni}} della stringa di connessione: {options}. {count, plural, one {Rimuovila} other {Rimuovile}} e riprova.",
     "continue": "Continua"
   },
   "dialog": {

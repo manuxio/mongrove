@@ -307,6 +307,9 @@ fills those gaps so the behaviour is documented in one place.
   outside the list, and refuses to connect with one (`errors:connection.uriOptionNotAllowed`).
   Strings saved by older versions are converted when `connections.json` is loaded (secrets
   found in them are discarded: enter them again).
+  Options other MongoDB clients add for themselves (prefix `3t.`, such as `3t.uriVersion`) are
+  ignored and never stored; `3t.connection.name` becomes the connection's name. When a pasted
+  string is refused, the dialog names the unsupported options (`pasteUri.unsupportedOptions`).
 - **Secrets** are stored only when `safeStorage` encryption is available. On Linux the
   `basic_text` backend counts as unavailable. Otherwise saving fails with a clear error;
   nothing is ever written in plain text.
@@ -468,3 +471,5 @@ packaged renderer with Playwright.
   password, AWS session token) to the secret store, other options are refused; checked on
   save and again on connect; older strings are converted on load. The SSH tunnel port accepts
   loopback peers only and a bounded number of sockets; residual risk documented (@manuxio)
+- 2026-12-18 — pasted connection strings: options other clients add (`3t.*`) are ignored, the
+  client's connection name is used, and a refusal names the unsupported options (@manuxio)
