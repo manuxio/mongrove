@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIsServerMode } from '@renderer/platform/mode'
-import { parseConnectionUri } from '@shared/connections/uri'
+import { URI_ERROR_CODES, parseConnectionUri } from '@shared/connections/uri'
 import type { ConnectionConfig, ConnectionSecretsPatch } from '@shared/types/connection'
 import { Button } from '@renderer/components/ui/Button'
 import { Dialog, DialogBody, DialogFooter, DialogForm } from '@renderer/components/ui/Dialog'
@@ -52,6 +52,13 @@ function PasteUriForm({
   const submit = (): void => {
     const result = parseConnectionUri(text.trim())
     if (!result.ok) {
+      if (result.code === URI_ERROR_CODES.unsupportedOption && result.detail) {
+        const options = result.detail.split(', ')
+        setError(
+          t('pasteUri.unsupportedOptions', { count: options.length, options: result.detail })
+        )
+        return
+      }
       setError(errorText({ code: result.code, message: t('pasteUri.invalid') }))
       return
     }

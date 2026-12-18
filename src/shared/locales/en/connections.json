@@ -133,6 +133,7 @@
     "hint": "A password in the string is moved to your system keychain and is not stored in the connection.",
     "hintServer": "A password in the string is moved to the server's encrypted secret store and is not stored in the connection.",
     "invalid": "This is not a valid connection string.",
+    "unsupportedOptions": "Mongrove does not support {count, plural, one {this option} other {these options}} of the connection string: {options}. Remove {count, plural, one {it} other {them}} and try again.",
     "continue": "Continue"
   },
   "dialog": {

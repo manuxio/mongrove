@@ -235,6 +235,37 @@ describe('connection string options of saved uri connections', () => {
     expect(code('mongodb://h/?proxyHost=p')).toBe(URI_ERROR_CODES.unsupportedOption)
   })
 
+  it('ignores the options other clients add, taking their connection name', () => {
+    const { config } = ok(
+      'mongodb://localhost:27028/?retryWrites=true&loadBalanced=false' +
+        '&serverSelectionTimeoutMS=5000&connectTimeoutMS=10000' +
+        '&3t.uriVersion=3&3t.connection.name=Gigas'
+    )
+    expect(config.kind).toBe('direct')
+    expect(config.hosts).toEqual([{ host: 'localhost', port: 27028 }])
+    expect(config.name).toBe('Gigas')
+
+    const srv = ok('mongodb+srv://c.example.net/app?w=majority&3t.uriVersion=3&3T.Extra=x')
+    expect(srv.config.name).toBe('c.example.net')
+    expect(srv.config.uri).toBe('mongodb+srv://c.example.net/app?w=majority')
+
+    // A real unsupported option is still refused, without the ignored ones in the list.
+    expect(parseConnectionUri('mongodb://h/?proxyHost=p&3t.uriVersion=3')).toEqual({
+      ok: false,
+      code: URI_ERROR_CODES.unsupportedOption,
+      detail: 'proxyhost'
+    })
+    expect(
+      liftUriOptions({
+        kind: 'uri',
+        uri: 'mongodb+srv://c.example.net/?3t.uriVersion=3',
+        auth: { mechanism: 'none' },
+        tls: { enabled: true, allowInvalidCertificates: false, allowInvalidHostnames: false },
+        readPreference: 'primary'
+      }).unsupported
+    ).toEqual([])
+  })
+
   it('lists the options a saved string must not carry', () => {
     expect(disallowedStoredUriOptions('mongodb://a,b/?w=1&retryWrites=true')).toEqual([])
     expect(

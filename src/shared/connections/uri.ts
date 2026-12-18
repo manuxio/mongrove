@@ -92,6 +92,23 @@ export const STORED_URI_OPTIONS: ReadonlySet<string> = new Set([
 ])
 
 /**
+ * Prefixes (lower case) of options other MongoDB clients add for themselves, such as
+ * `3t.uriVersion` and `3t.connection.name` in Studio 3T connection strings. The driver
+ * ignores them: Mongrove drops them silently and never stores them. A connection name among
+ * them (`3t.connection.name`) becomes the connection's name.
+ */
+const CLIENT_OPTION_PREFIXES = ['3t.'] as const
+
+const CLIENT_CONNECTION_NAME = '3t.connection.name'
+
+/** Longest connection name taken from a connection string (the store's own limit). */
+const MAX_CLIENT_NAME = 200
+
+function isClientOption(key: string): boolean {
+  return CLIENT_OPTION_PREFIXES.some((prefix) => key.startsWith(prefix))
+}
+
+/**
  * Options (lower case) the parser turns into the structured settings (TLS tab, Authentication
  * tab, read preference) or into secrets. They never stay in a saved connection string, so
  * the file rules (server mode: uploads only) and the dialog apply to them.
@@ -366,7 +383,7 @@ export function parseConnectionUri(uri: string): ParseUriResult {
 /** Options that are neither kept nor mapped (proxies, revocation lists…): refused. */
 function unsupportedOptions(parts: UriParts): string[] {
   return [...parts.options.keys()].filter(
-    (key) => !STORED_URI_OPTIONS.has(key) && !MAPPED_URI_OPTIONS.has(key)
+    (key) => !STORED_URI_OPTIONS.has(key) && !MAPPED_URI_OPTIONS.has(key) && !isClientOption(key)
   )
 }
 
@@ -421,7 +438,11 @@ function parseOrThrow(parts: UriParts, ignoreUnsupported: boolean): ParsedUri {
   }
 
   const { username, password } = credentialsOf(parts)
-  const config: ParsedUriConfig = { name: hosts[0]?.host ?? '', ...defaultConnectionFields() }
+  const clientName = options.get(CLIENT_CONNECTION_NAME)?.trim().slice(0, MAX_CLIENT_NAME)
+  const config: ParsedUriConfig = {
+    name: clientName || (hosts[0]?.host ?? ''),
+    ...defaultConnectionFields()
+  }
 
   // Authentication.
   config.auth = authFromParts(parts, username)
@@ -583,7 +604,9 @@ export function liftUriOptions<T extends UriConfigFields>(config: T): LiftedUriC
     parsed = parseOrThrow(parts, true)
   } catch {
     // Invalid values: nothing can be mapped, every option outside the list is dropped.
-    const dropped = [...parts.options.keys()].filter((key) => !STORED_URI_OPTIONS.has(key))
+    const dropped = [...parts.options.keys()].filter(
+      (key) => !STORED_URI_OPTIONS.has(key) && !isClientOption(key)
+    )
     return { config: next, secrets: {}, unsupported: dropped }
   }
   const { options } = parts
