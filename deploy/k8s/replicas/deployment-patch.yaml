@@ -4,7 +4,8 @@ metadata:
   name: mongrove
   namespace: mongrove
   annotations:
-    checkov.io/skip1: CKV_K8S_40=uid 1000 is the image's node user, non-root, no capabilities
+    # Same key as in the base, so the merged Deployment keeps all of them.
+    checkov.io/skip3: CKV_K8S_40=uid 1000 is the image's node user, non-root, no capabilities
 spec:
   replicas: 2
   # The pods share no volume: a rolling update keeps one replica serving.
