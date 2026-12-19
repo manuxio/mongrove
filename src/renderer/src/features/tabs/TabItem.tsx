@@ -34,7 +34,7 @@ export function tabLook(
   switch (style) {
     case 'classic':
       return {
-        className: `${BASE} h-9 rounded-t-md border-x border-t-2 ${
+        className: `${BASE} h-9 border-x border-t-2 ${
           active
             ? '-mb-px border-x-border bg-surface font-medium text-fg'
             : `border-x-transparent ${INACTIVE}`
@@ -43,7 +43,7 @@ export function tabLook(
       }
     case 'raised':
       return {
-        className: `${BASE} h-9 rounded-t-md border-x border-t-[3px] ${
+        className: `${BASE} h-9 border-x border-t-[3px] ${
           active
             ? '-mb-px border-x-border bg-surface font-semibold text-fg shadow-[0_-2px_6px_rgb(0_0_0/0.08)]'
             : `border-x-transparent border-t-transparent ${INACTIVE}`
@@ -61,7 +61,7 @@ export function tabLook(
       }
     case 'tint':
       return {
-        className: `${BASE} h-9 rounded-t-md border-t-[3px] ${
+        className: `${BASE} h-9 border-t-[3px] ${
           active ? 'font-semibold text-fg' : `border-t-transparent ${INACTIVE}`
         }`,
         style: active

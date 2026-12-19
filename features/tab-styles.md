@@ -83,3 +83,4 @@ New setting `tabStyle` (`classic` | `raised` | `underline` | `tint` | `inverted`
 
 - 2026-12-16 — first version (@manuxio)
 - 2026-12-16 — wheel scrolls the tab strip sideways, scroll arrows at the edges, fixed a few pixels of vertical scrolling of the strip (@manuxio)
+- 2026-12-19 — square corners: the Classic, Raised and Tint tabs (and the tab of the workspace colour preview) have straight edges instead of rounded top corners; Inverted keeps its pill (@manuxio)
