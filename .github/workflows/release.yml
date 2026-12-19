@@ -6,7 +6,8 @@ name: release
 # - workflow_dispatch: dry run, checks and builds only; the installers are kept as workflow
 #   artifacts and no release is created.
 # Every run also produces the SBOM (software bill of materials) of the production
-# dependencies, in CycloneDX and SPDX, attached to the release next to the installers.
+# dependencies, in CycloneDX and SPDX, attached to the release next to the installers. On a
+# tag, the release job also signs the build provenance of every attached file.
 
 on:
   push:
@@ -145,8 +146,11 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     # The only job that can write: it creates the draft release and uploads the installers.
+    # id-token and attestations: signing the build provenance with GitHub's Sigstore instance.
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,6 +171,25 @@ jobs:
 
       - name: List installers
         run: find dist -type f -print | sort
+
+      # Signed SLSA build provenance for every installer and SBOM: it ties each file to this
+      # workflow run and commit. Stored by GitHub (gh attestation verify) and attached to the
+      # release as a Sigstore bundle, for verification offline (docs/releasing.md).
+      - name: Attest build provenance
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/**/*.exe
+            dist/**/*.dmg
+            dist/**/*.AppImage
+            dist/**/*.deb
+            dist/sbom/*.json
+
+      - name: Provenance bundle
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: cp "$BUNDLE" "dist/mongrove-${GITHUB_REF_NAME#v}.sigstore.json"
 
       # Release notes: the section of CHANGELOG.md for this version when the file exists
       # (heading "## [0.4.0]" or "## 0.4.0"); otherwise GitHub generates them from the merged
@@ -202,3 +225,4 @@ jobs:
             dist/**/*.AppImage
             dist/**/*.deb
             dist/sbom/*.json
+            dist/*.sigstore.json

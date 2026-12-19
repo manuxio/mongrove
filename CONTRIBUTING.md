@@ -6,6 +6,7 @@ and merged quickly.
 ## Ways to contribute
 
 - **Report a bug**: open an issue with the *Bug report* form.
+- **Report a vulnerability**: privately, never in a public issue; see [SECURITY.md](SECURITY.md).
 - **Suggest a feature**: open an issue with the *Feature request* form, or go straight to
   a pull request with a feature file (see below).
 - **Send code**: fixes, features, tests, documentation.
