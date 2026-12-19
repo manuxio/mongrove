@@ -28,6 +28,7 @@ import {
 import { useTabsStore } from '../tabs/store'
 import { useExplorerStore } from './store'
 import { buildTree, flattenTree, type TreeNode, type TreeRow } from './tree-model'
+import { revealStep } from './reveal'
 import { TREE_SIZES, TreeRowView } from './TreeRowView'
 import { useDensity, rowHeight } from '../../app/density'
 import { copyText } from '@renderer/lib/clipboard'
@@ -103,14 +104,16 @@ export function ExplorerTree(): React.JSX.Element {
         textSize: s.textSize
       }))
     )
-  const { select, setExpanded, load, refresh } = useExplorerStore(
+  const { select, setExpanded, load, refresh, reveal } = useExplorerStore(
     useShallow((s) => ({
       select: s.select,
       setExpanded: s.setExpanded,
       load: s.load,
-      refresh: s.refresh
+      refresh: s.refresh,
+      reveal: s.reveal
     }))
   )
+  const revealTarget = useExplorerStore((s) => s.revealTarget)
 
   const connectionsById = useMemo(
     () => new Map(openConnections.map((c) => [c.config.id, c])),
@@ -186,6 +189,38 @@ export function ExplorerTree(): React.JSX.Element {
     }
     return -1
   }
+
+  // The tree follows the selected tab (features/tree-follows-tab.md): expand the ancestors as
+  // their data arrive, then select the node and scroll it into view. Focus stays where it is.
+  useEffect(() => {
+    if (!revealTarget) return
+    const connected = statuses[revealTarget.connectionId]?.state === 'connected'
+    const step = revealStep(revealTarget, { databases, contents, indexes }, loads, connected)
+    const collapsed = step.expand.filter((id) => expanded[id] !== true)
+    for (const id of collapsed) setExpanded(id, true)
+    // Newly expanded rows appear on the next render: look for the node then.
+    if (step.select === null || collapsed.length > 0) return
+    const index = rows.findIndex((r) => isNodeRow(r) && r.node.id === step.select)
+    if (index !== -1) {
+      select(step.select)
+      virtualizer.scrollToIndex(index, { align: 'auto' })
+    }
+    // Not shown (hidden by the search filter, or its connection is not open): nothing to do.
+    if (step.final) reveal(null)
+  }, [
+    revealTarget,
+    statuses,
+    databases,
+    contents,
+    indexes,
+    loads,
+    expanded,
+    rows,
+    setExpanded,
+    select,
+    reveal,
+    virtualizer
+  ])
 
   const onToggle = useCallback(
     (id: string, expand: boolean) => setExpanded(id, expand),

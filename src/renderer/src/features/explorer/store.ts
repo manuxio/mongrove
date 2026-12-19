@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { useConnectionsStore } from '../connections/store'
+import { useTabsStore } from '../tabs/store'
 import { disconnectedConnections } from '../tabs/tabs-logic'
+import { revealTargetOfTab, type RevealTarget } from './reveal'
 import { toErrorInfo } from './errors'
 import {
   keyInScope,
@@ -32,12 +34,16 @@ interface ExplorerState extends TreeData {
   filter: string
   /** 0 small, 1 normal, 2 large (aA button). Persisted. */
   textSize: number
+  /** Node the tree is revealing for the selected tab (features/tree-follows-tab.md). */
+  revealTarget: RevealTarget | null
 
   setFilter: (filter: string) => void
   select: (id: string | null) => void
   setExpanded: (id: string, expanded: boolean) => void
   toggle: (id: string) => void
   cycleTextSize: () => void
+  /** Expands the tree down to `target` as its data load, then selects and scrolls to it. */
+  reveal: (target: RevealTarget | null) => void
   /** Fetches the data behind a load key (see `loadKeys`); no-op while already loading. */
   load: (key: string) => Promise<void>
   /** Drops the cached data of a node and below; expanded nodes reload on the next render. */
@@ -85,6 +91,7 @@ export const useExplorerStore = create<ExplorerState>()((set, get) => ({
   selectedId: null,
   filter: '',
   textSize: readTextSize(),
+  revealTarget: null,
 
   setFilter(filter) {
     set({ filter })
@@ -110,6 +117,10 @@ export const useExplorerStore = create<ExplorerState>()((set, get) => ({
     } catch {
       // Storage unavailable: the size still applies for this session.
     }
+  },
+
+  reveal(target) {
+    set({ revealTarget: target })
   },
 
   async load(key) {
@@ -155,7 +166,8 @@ export const useExplorerStore = create<ExplorerState>()((set, get) => ({
       indexes: without(s.indexes, drop),
       loads: without(s.loads, drop),
       expanded: without(s.expanded, ownsNode),
-      selectedId: s.selectedId && ownsNode(s.selectedId) ? null : s.selectedId
+      selectedId: s.selectedId && ownsNode(s.selectedId) ? null : s.selectedId,
+      revealTarget: s.revealTarget?.connectionId === connectionId ? null : s.revealTarget
     }))
   }
 }))
@@ -171,5 +183,18 @@ export function startExplorerConnectionSync(): () => void {
     const closed = disconnectedConnections(previous, state.statuses)
     previous = state.statuses
     for (const id of closed) useExplorerStore.getState().forgetConnection(id)
+  })
+}
+
+/**
+ * The tree follows the selected tab (features/tree-follows-tab.md): each time another tab is
+ * selected, its collection, bucket, database or connection entry is revealed. Call once at
+ * start-up; returns the unsubscribe function.
+ */
+export function startExplorerTabSync(): () => void {
+  return useTabsStore.subscribe((state, previous) => {
+    if (state.activeTabId === previous.activeTabId || state.activeTabId === null) return
+    const tab = state.tabs.find((t) => t.id === state.activeTabId)
+    if (tab) useExplorerStore.getState().reveal(revealTargetOfTab(tab))
   })
 }

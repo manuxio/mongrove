@@ -3,7 +3,7 @@ import { isServerMode, loadAppMode } from '../platform/mode'
 import { serverSocket } from '../platform/install'
 import { useConnectionsStore } from '../features/connections/store'
 import { useWorkspaceColor } from '../features/environment/useWorkspaceColor'
-import { startExplorerConnectionSync } from '../features/explorer/store'
+import { startExplorerConnectionSync, startExplorerTabSync } from '../features/explorer/store'
 import { useQueryStore } from '../features/query/store'
 import { useChartStore } from '../features/charts/store'
 import { installReconnectOffer, rememberClosingTabs } from '../features/session/reconnect'
@@ -14,7 +14,7 @@ import { useTabShortcuts } from '../features/tabs/useTabShortcuts'
 
 /**
  * Window-level wiring: loads connections, keeps tabs / tree / per-tab query state in step
- * with connection changes (remembering the tabs of a disconnected connection and offering them
+ * with connection changes (the tree also follows the selected tab; remembering the tabs of a disconnected connection and offering them
  * on reconnect), restores and saves the window session, moves tabs between windows,
  * applies the workspace colour and the tab shortcuts.
  */
@@ -30,6 +30,7 @@ export function useAppSync(): void {
     const stopOffer = installReconnectOffer()
     const stopTabs = startTabsConnectionSync(rememberClosingTabs)
     const stopExplorer = startExplorerConnectionSync()
+    const stopTreeFollow = startExplorerTabSync()
     // Per-tab query state is dropped when its tab closes.
     const stopQuery = useTabsStore.subscribe((state, previous) => {
       if (state.tabs === previous.tabs) return
@@ -52,6 +53,7 @@ export function useAppSync(): void {
       stopOffer()
       stopTabs()
       stopExplorer()
+      stopTreeFollow()
       stopQuery()
     }
   }, [])
