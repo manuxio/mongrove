@@ -27,6 +27,11 @@ metadata:
   namespace: mongrove
   labels:
     app.kubernetes.io/name: mongrove-state
+  annotations:
+    # Accepted (OpenSSF/Checkov): uid 999 is the image's own mongodb user (the entrypoint
+    # needs no root); the image is pinned by digest, so the pull policy adds nothing.
+    checkov.io/skip1: CKV_K8S_40=uid 999 is the image's mongodb user, non-root, no capabilities
+    checkov.io/skip2: CKV_K8S_15=image pinned by digest
 spec:
   serviceName: mongrove-state
   replicas: 1
@@ -48,13 +53,18 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mongo
-          image: mongo:8
+          image: mongo:8.3.18@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
+          imagePullPolicy: IfNotPresent
           ports:
             - name: mongo
               containerPort: 27017
-          envFrom:
-            - secretRef:
-                name: mongrove-state-secret
+          # The root credentials are read from files (only used to initialise an empty
+          # database), so they are not in the process environment.
+          env:
+            - name: MONGO_INITDB_ROOT_USERNAME_FILE
+              value: /run/secrets/mongo/MONGO_INITDB_ROOT_USERNAME
+            - name: MONGO_INITDB_ROOT_PASSWORD_FILE
+              value: /run/secrets/mongo/MONGO_INITDB_ROOT_PASSWORD
           # The image's mongodb user (uid 999): the entrypoint runs without root, so it does
           # not need to change owners or switch users. Writable: /data/db and /tmp only.
           securityContext:
@@ -72,21 +82,38 @@ spec:
               command: [mongosh, --quiet, --eval, 'db.adminCommand({ ping: 1 })']
             periodSeconds: 10
             timeoutSeconds: 5
+          # A cheap TCP check: a hung mongod is restarted, a slow mongosh never is.
+          livenessProbe:
+            tcpSocket:
+              port: mongo
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests:
               cpu: 50m
               memory: 256Mi
             limits:
+              cpu: '1'
               memory: 1Gi
           volumeMounts:
             - name: data
               mountPath: /data/db
             - name: tmp
               mountPath: /tmp
+            - name: credentials
+              mountPath: /run/secrets/mongo
+              readOnly: true
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
+        # Readable by the mongodb group (fsGroup 999) only.
+        - name: credentials
+          secret:
+            secretName: mongrove-state-secret
+            defaultMode: 0440
   volumeClaimTemplates:
     - metadata:
         name: data

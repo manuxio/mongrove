@@ -6,6 +6,14 @@ metadata:
   name: mongrove
   labels:
     app.kubernetes.io/name: mongrove
+  annotations:
+    # Accepted (Checkov): the image name is a placeholder that kustomization.yaml pins to a
+    # registry and version; uid 1000 is the image's node user (existing volumes are owned by
+    # it); the server reads its configuration, secrets included, from the environment.
+    checkov.io/skip1: CKV_K8S_43=image set by kustomization.yaml (images)
+    checkov.io/skip2: CKV_K8S_14=image set by kustomization.yaml (images)
+    checkov.io/skip3: CKV_K8S_40=uid 1000 is the image's node user, non-root, no capabilities
+    checkov.io/skip4: CKV_K8S_35=the server reads its secrets from the environment
 spec:
   replicas: 1
   strategy:

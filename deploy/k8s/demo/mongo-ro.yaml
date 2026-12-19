@@ -16,6 +16,11 @@ kind: StatefulSet
 metadata:
   name: mongo-ro
   namespace: mongrove
+  annotations:
+    # Accepted (OpenSSF/Checkov): uid 999 is the image's own mongodb user (the entrypoint
+    # needs no root); the image is pinned by digest, so the pull policy adds nothing.
+    checkov.io/skip1: CKV_K8S_40=uid 999 is the image's mongodb user, non-root, no capabilities
+    checkov.io/skip2: CKV_K8S_15=image pinned by digest
 spec:
   serviceName: mongo-ro
   replicas: 1
@@ -37,7 +42,8 @@ spec:
           type: RuntimeDefault
       containers:
         - name: mongo
-          image: mongo:8
+          image: mongo:8.3.18@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
+          imagePullPolicy: IfNotPresent
           ports:
             - name: mongo
               containerPort: 27017
@@ -58,11 +64,20 @@ spec:
               command: [mongosh, --quiet, --eval, 'db.adminCommand({ ping: 1 })']
             periodSeconds: 10
             timeoutSeconds: 5
+          # A cheap TCP check: a hung mongod is restarted, a slow mongosh never is.
+          livenessProbe:
+            tcpSocket:
+              port: mongo
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests:
               cpu: 50m
               memory: 256Mi
             limits:
+              cpu: '1'
               memory: 1Gi
           volumeMounts:
             - name: data
