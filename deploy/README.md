@@ -155,6 +155,33 @@ Notes:
 - **MCP.** The MCP OAuth flow sends users through the same local sign-in before the
   consent page.
 
+## Published image
+
+Every push to `main` and every release publishes the image to the GitHub Container
+Registry, for `linux/amd64` and `linux/arm64` (`.github/workflows/image.yml`):
+
+| Tag | What it is |
+|---|---|
+| `0.4.0`, `0.4` | A release (`0.4` follows the latest patch release). Use a full version in production. |
+| `latest` | The latest release (not pre-releases). |
+| `sha-<commit>` | A build of that commit on `main`: a fixed image before the first release. |
+| `edge` | The latest build of `main`: moves with every merge, for trying changes. |
+
+```bash
+docker pull ghcr.io/manuxio/mongrove:edge
+docker run -p 127.0.0.1:8080:8080 -v mongrove-data:/data \
+  --env-file deploy/mongrove.env ghcr.io/manuxio/mongrove:edge
+```
+
+Every published image carries signed build provenance: the commit and workflow run that
+built it. Check it before deploying:
+
+```bash
+gh attestation verify oci://ghcr.io/manuxio/mongrove:edge --repo manuxio/mongrove
+```
+
+To build it yourself instead: `docker build -t mongrove .` from the repository root.
+
 ## Run from the sources
 
 ```bash
@@ -223,8 +250,8 @@ kubectl create namespace mongrove
 kubectl -n mongrove create secret generic mongrove-secret \
   --from-literal=MONGROVE_SECRET_KEY="$(openssl rand -base64 32)"
 
-# 2. Edit the image and its version (k8s/base/kustomization.yaml: a fixed tag, never
-#    "latest"), the host (k8s/base/ingress.yaml), MONGROVE_PUBLIC_URL and
+# 2. Set the image version (k8s/base/kustomization.yaml: a fixed tag of
+#    ghcr.io/manuxio/mongrove such as 0.4.0 or sha-<commit>, never "latest" or "edge"), the host (k8s/base/ingress.yaml), MONGROVE_PUBLIC_URL and
 #    MONGROVE_LOCAL_ADMIN (k8s/base/configmap.yaml), and narrow the egress NetworkPolicy
 #    (k8s/base/networkpolicy.yaml).
 
@@ -261,7 +288,7 @@ Cilium, the k3s default, …); elsewhere they are ignored.
 
 - **Image.** The `Dockerfile` pins its Node base image by digest (Dependabot proposes the
   new digest every week) and installs the pending Debian security updates when it builds:
-  rebuild and redeploy regularly, under a new version tag.
+  redeploy regularly with a newer published tag (or rebuild yours under a new version tag).
 - **One replica with the base.** Sessions live in memory and the state in the data
   folder. For more replicas use the `k8s/replicas/` overlay (next section).
 - **WebSockets.** The interface uses one long-lived WebSocket (`/api/ws`): the Ingress must

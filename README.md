@@ -48,6 +48,9 @@ cp deploy/mongrove.env.example deploy/mongrove.env
 docker compose -f deploy/docker-compose.yml up --build
 ```
 
+Without cloning, the image is published as `ghcr.io/manuxio/mongrove` (amd64 and arm64,
+with signed provenance): see [Published image](deploy/README.md#published-image).
+
 Read the setup code with `docker compose -f deploy/docker-compose.yml logs mongrove`, open
 <http://localhost:8080/auth/login>, set up the administrator (`admin`, with a password and
 an authenticator app), and add `mongo-ro:27017` and `mongo-rw:27017` under
