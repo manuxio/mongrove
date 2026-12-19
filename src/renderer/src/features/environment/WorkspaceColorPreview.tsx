@@ -83,7 +83,7 @@ export function WorkspaceColorPreview({
           >
             <span
               style={{ borderTopColor: color ?? 'transparent' }}
-              className="-mb-px flex h-5 w-20 items-center rounded-t border-x border-t-2 border-x-border bg-surface px-2"
+              className="-mb-px flex h-5 w-20 items-center border-x border-t-2 border-x-border bg-surface px-2"
             >
               <TextBar className="w-full bg-fg" />
             </span>
