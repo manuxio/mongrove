@@ -72,6 +72,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Selected tab styles](tab-styles.md) | implemented | settings |
 | [SmartShell](smartshell.md) | implemented | shell |
 | [Tab close actions](tab-close-actions.md) | implemented | other |
+| [The tree follows the selected tab](tree-follows-tab.md) | implemented | explorer |
 | [Users and roles](users-and-roles.md) | implemented | users |
 | [Import and export with background jobs](import-export.md) | implemented | import-export |
 | [GridFS buckets](gridfs.md) | implemented | gridfs |
