@@ -1,6 +1,8 @@
 # Mongrove in server mode with two demo MongoDB servers.
 #   cp deploy/mongrove.env.example deploy/mongrove.env   # then set MONGROVE_SECRET_KEY
 #   docker compose -f deploy/docker-compose.yml up --build
+# To run the published image instead of building it, remove the `build:` section below and
+# set `image: ghcr.io/manuxio/mongrove:<tag>` (deploy/README.md, "Published image").
 # Open http://localhost:8080/auth/login, set up the administrator with the setup code from
 # `docker compose -f deploy/docker-compose.yml logs mongrove`, and add the connections
 # mongo-ro:27017 and mongo-rw:27017 (see deploy/README.md).

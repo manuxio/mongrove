@@ -573,6 +573,10 @@ they are.
   the link-local cloud metadata ranges, to be narrowed by operators) and ingress to the
   demo databases from Mongrove's pods only. The image's base is pinned by digest and gets
   the Debian security updates at build.
+- **Published image:** CI publishes `ghcr.io/manuxio/mongrove` (linux/amd64 and
+  linux/arm64): `edge` and `sha-<commit>` for every push to `main`, the version, `X.Y` and
+  `latest` for every release tag. Each image has signed build provenance
+  (`gh attestation verify oci://…`). Deployments use a fixed tag, never `latest` or `edge`.
 
 ## Data and compatibility
 
@@ -789,3 +793,4 @@ These complete the sections above; the renderer relies on them.
 - 2026-12-17 — `Permissions-Policy` header: camera, microphone, geolocation and other unused
   browser features off; clipboard allowed for the app (@manuxio)
 - 2026-12-19 — deployment hardening: base image `node:26.15.1-trixie-slim` and `mongo:8.3.18` pinned by version and digest (Dependabot updates both, with a 7-day cooldown), CPU limits and liveness probes on the MongoDB pods, accepted scanner findings recorded as Checkov annotations (@manuxio)
+- 2026-12-19 — published image: `ghcr.io/manuxio/mongrove` for amd64 and arm64, `edge` and `sha-<commit>` from `main`, version tags and `latest` from releases, signed build provenance (@manuxio)
