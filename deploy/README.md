@@ -326,8 +326,9 @@ run behind one Ingress (`features/server-replicas.md`):
 The `k8s/replicas/` overlay sets this up: 2 replicas with rolling updates and preferred
 anti-affinity, a PodDisruptionBudget (`minAvailable: 1`), `/data` as an `emptyDir`,
 readiness checking the state database, the affinity annotations above, and an **example**
-state database (one `mongo:8` pod with a password, reachable only from Mongrove's pods;
-not highly available: use a managed or operator-run replica set in production).
+state database (one MongoDB 8 pod, pinned by version and digest, with a password read from
+a mounted file, reachable only from Mongrove's pods; not highly available: use a managed or
+operator-run replica set in production).
 
 ```bash
 kubectl create namespace mongrove

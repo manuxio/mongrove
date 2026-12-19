@@ -788,3 +788,4 @@ These complete the sections above; the renderer relies on them.
   ceiling (@manuxio)
 - 2026-12-17 — `Permissions-Policy` header: camera, microphone, geolocation and other unused
   browser features off; clipboard allowed for the app (@manuxio)
+- 2026-12-19 — deployment hardening: base image `node:26.15.1-trixie-slim` and `mongo:8.3.18` pinned by version and digest (Dependabot updates both, with a 7-day cooldown), CPU limits and liveness probes on the MongoDB pods, accepted scanner findings recorded as Checkov annotations (@manuxio)

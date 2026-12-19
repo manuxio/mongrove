@@ -1,5 +1,8 @@
 # Security and version updates (Dependabot). Security alerts are enabled in the repository
 # settings; these entries open grouped update pull requests once a week.
+# cooldown: a new version is proposed only once it has been public for 7 days, the window in
+# which hijacked releases are usually found and pulled. Security updates are not delayed;
+# an urgent base-image fix is applied by hand.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,6 +10,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -17,12 +22,28 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']
 
+  # The Dockerfile and the images of the Kubernetes manifests (pinned by version and digest).
   - package-ecosystem: docker
-    directory: /
+    directories:
+      - /
+      - /deploy/k8s/demo
+      - /deploy/k8s/replicas
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
+
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7

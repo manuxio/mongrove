@@ -220,3 +220,4 @@ restarts it).
 - 2026-12-17 — the example state database runs with a read-only root filesystem and an
   explicit container securityContext; the deployment patch repeats the base's securityContext
   (@manuxio)
+- 2026-12-19 — the example state database reads its root credentials from a mounted secret file instead of the environment (@manuxio)
