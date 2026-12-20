@@ -253,7 +253,10 @@ most restrictive of these, so access never exceeds what the user has in the web 
 
 - **Where it appears:** the confirmation dialog appears in the user's open Mongrove browser
   tabs (the most recently active one), with the same 60-second countdown, contents and
-  buttons as the desktop app.
+  buttons as the desktop app. With several server replicas the tab may be on any of them
+  (`features/server-replicas.md`, "MCP write confirmations").
+- **Several tabs:** if the tab showing the dialog closes, the request moves to the user's
+  next most recently active tab, on any replica, without restarting the queue.
 - **Without an open tab:** if the user has no Mongrove tab open, the call is denied
   immediately with "denied: no Mongrove session open to confirm the write".
 - **Production:** writes on production connections are always confirmed.
@@ -534,6 +537,9 @@ Decisions where this file was silent or could not be followed:
   registration rate-limited with ungranted clients expiring after 24 hours; consent asked
   again when the redirect URI changes (@manuxio)
 - 2026-12-17 — credentials of removed or disabled users are refused on every request, and
-- 2026-12-18 — the copied stdio command keeps a trailing backslash inside quotes (Windows argv quoting) (@manuxio)
   revoked when a local account is disabled or its password reset; OAuth grants expire
   90 days after the user last authorized the client (`authorizedAt`) (@manuxio)
+- 2026-12-18 — the copied stdio command keeps a trailing backslash inside quotes (Windows argv quoting) (@manuxio)
+- 2026-12-20 — server mode with several replicas: write confirmations reach the user's
+  most recent tab on any replica, and move to the user's other tab when the shown one
+  closes (@manuxio)

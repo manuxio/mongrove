@@ -31,7 +31,26 @@ export const CLOSE_GOING_AWAY = 1001
  */
 export class SocketHub {
   private readonly sockets = new Map<number, ClientSocket>()
+  private readonly listeners = new Set<() => void>()
   private counter = 0
+
+  /** Calls `listener` after sockets are added or removed. Returns the unsubscriber. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private changed(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener()
+      } catch (error) {
+        console.error('[ws] hub listener failed', error)
+      }
+    }
+  }
 
   nextId(): number {
     return ++this.counter
@@ -39,10 +58,11 @@ export class SocketHub {
 
   add(socket: ClientSocket): void {
     this.sockets.set(socket.id, socket)
+    this.changed()
   }
 
   remove(id: number): void {
-    this.sockets.delete(id)
+    if (this.sockets.delete(id)) this.changed()
   }
 
   get(id: number): ClientSocket | undefined {
@@ -98,6 +118,7 @@ export class SocketHub {
       socket.close(CLOSE_SESSION_ENDED, reason)
       this.sockets.delete(socket.id)
     }
+    this.changed()
   }
 
   closeAll(): void {
@@ -105,5 +126,6 @@ export class SocketHub {
       socket.close(CLOSE_GOING_AWAY, 'Server shutting down')
     }
     this.sockets.clear()
+    this.changed()
   }
 }

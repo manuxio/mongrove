@@ -345,8 +345,9 @@ run behind one Ingress (`features/server-replicas.md`):
   again. Queries in progress, SmartShell sessions and transfers of the lost replica fail and
   must be started again.
 - **MCP** clients need no affinity (the endpoint is stateless, credentials are shared).
-  Write confirmations only reach browser tabs on the replica serving the MCP request; the
-  activity log is per replica.
+  Write confirmations reach the user's most recent browser tab on any replica, through the
+  state database (`features/server-replicas.md`, "MCP write confirmations"); the activity
+  log is per replica.
 - **Data folder.** Each replica still needs a writable `/data` for transfers in progress
   and the MCP activity log; an `emptyDir` is enough.
 

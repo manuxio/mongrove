@@ -73,11 +73,14 @@ log names the database, the replica id and the change-detection mode.
 | Sign-in attempts per client address, lockouts of unknown usernames | `rate_limits` | Atomic updates; TTL index. |
 | The first administrator's setup code, the migration marker | `meta` | The code encrypted with the server key; one code for every replica. |
 | Cross-replica locks | `locks` | Leases of 30 seconds. |
+| MCP write confirmations shown on another replica | `mcp_confirmations` | One record per request, removed 10 minutes after its last change; the request text is removed as soon as it is settled. See "MCP write confirmations". |
+| Which replica holds browser tabs of which user | `tab_presence` | One record per replica and user: when a tab was last active. Expires 30 seconds after the replica stops refreshing it. |
 
 Stays in each replica: the open MongoDB clients and cursors, running operations,
 SmartShell workers, import / export jobs and their files, GridFS links, pending sign-in
 steps of local accounts, OIDC sign-in state, pending MCP consents, the MCP activity log
-(`/data/mcp-activity.jsonl` of each replica) and write confirmations sent to browser tabs.
+(`/data/mcp-activity.jsonl` of each replica), and the queue and deadline of MCP write
+confirmations (on the replica serving the tool call).
 
 ### Consistency
 
@@ -119,6 +122,39 @@ steps of local accounts, OIDC sign-in state, pending MCP consents, the MCP activ
   it had open are reopened. Transfers in progress fail and must be started again.
 - MCP clients need no affinity: the endpoint is stateless and credentials are shared.
 
+### MCP write confirmations
+
+MCP clients carry no affinity cookie, so the replica serving a write that needs a
+confirmation (the *origin*) may not hold the user's browser tabs. The confirmation still
+reaches the user's most recently active tab, on any replica:
+
+- **Presence.** Every replica publishes, per user with open tabs there, when one of those
+  tabs was last active (`tab_presence`). It is written as soon as a tab opens or closes,
+  checked for new activity every 2 seconds, refreshed every 10 seconds while unchanged, and
+  removed when the user's last tab there closes or the replica shuts down. A replica that
+  dies stops refreshing it: it is ignored after 30 seconds.
+- **Choosing the tab.** The origin compares its own most recent tab of the user with the
+  most recent presence on the other replicas and shows the request on the more recent one.
+  No tab anywhere: denied at once, as with one replica.
+- **Relay.** A request for another replica is written to `mcp_confirmations` (state
+  `shown`); that replica (the *target*) shows it on the user's most recent tab there. The
+  answer travels back the same way (`answered`); the origin settles the call and marks the
+  record `closed`, removing the request text; the target then closes the dialog on the
+  user's tabs. Only the user the request was sent to can answer, from the tab's replica.
+- **A user with several tabs.** When the tab showing a request closes, the request moves to
+  the user's next most recent tab: first on the same replica, otherwise the target hands it
+  back (`returned`) and the origin chooses again among the other replicas. A replica that
+  handed a request back is chosen again for it only after new activity there (for example a
+  new tab). With no tab left anywhere, the request is denied (`noSession`).
+- **Deadline.** The origin keeps the queue and the 60 seconds; the countdown shown in the
+  tab uses the origin's clock. If the target replica dies, the request times out on the
+  origin. If the origin dies, the call is lost with it and the dialog closes when the record
+  expires or the tab reloads.
+- Changes travel by change stream (milliseconds) or, on a standalone state database, by
+  polling every `MONGROVE_STATE_POLL_MS`: each hop can take up to that delay.
+- Without the state database (one replica) nothing of this runs: confirmations go to the
+  replica's own tabs only, as before.
+
 ### Migration
 
 At start, a replica with an empty state database copies the data folder into it: the six
@@ -136,10 +172,10 @@ restarts it).
 
 ### Limits
 
-- Write confirmations of MCP tools reach the user's browser tabs on the replica that
-  serves the MCP request only. With several replicas, a write that needs confirmation may
-  find no tab there and is refused like with no tab open.
 - The MCP activity log is per replica.
+- "Most recently active" across replicas compares the replicas' clocks, and activity is
+  published at most every 2 seconds: with several tabs active at about the same time, the
+  request may go to either.
 - Changes reach other replicas after the change-detection delay (milliseconds with a
   change stream, up to `MONGROVE_STATE_POLL_MS` otherwise).
 
@@ -188,6 +224,13 @@ restarts it).
   notifications, revision conflicts, last-writer-wins documents, locks, concurrent access
   changes, lockouts, an authorization code exchanged on another replica, shared setup
   code and attempt counters; change streams on a one-member replica set.
+- MCP write confirmations (`src/server/mcp/confirm-relay.test.ts` over change streams and
+  polling, `src/server/mcp/confirm-replicas.test.ts` with two server instances): a write
+  served by A shown on B's tab and the answer returned; denial, timeout on the origin,
+  answers from another user refused, request text removed once closed; a user with two tabs
+  on two replicas (the most recent one asked, the request moving to the other when the shown
+  tab closes, both directions), two tabs on the target replica, the last tab closing
+  everywhere; presence published, refreshed after new activity and removed.
 - Migration: copied once with two replicas starting together, idempotent, skipped on a
   non-empty database.
 - Two server instances sharing a state database: a sign-in on A is valid on B (session and
@@ -220,4 +263,7 @@ restarts it).
 - 2026-12-17 — the example state database runs with a read-only root filesystem and an
   explicit container securityContext; the deployment patch repeats the base's securityContext
   (@manuxio)
+- 2026-12-20 — MCP write confirmations reach the user's most recent tab on any replica
+  (`tab_presence`, `mcp_confirmations`); a closed tab moves the request to the user's other
+  tab, on any replica (@manuxio)
 - 2026-12-19 — the example state database reads its root credentials from a mounted secret file instead of the environment (@manuxio)

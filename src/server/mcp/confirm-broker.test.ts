@@ -55,17 +55,17 @@ describe('McpConfirmBroker', () => {
     expect(requests(other)).toEqual([])
     const request = requests(older)[0]
     expect(request?.expiresAt).toBe(new Date(70_000).toISOString())
-    expect(() =>
+    await expect(
       broker.answer('carol', { id: request?.id ?? '', decision: 'allow', trust: false })
-    ).toThrow()
-    broker.answer('bob', { id: request?.id ?? '', decision: 'allow', trust: true })
+    ).rejects.toThrow()
+    await broker.answer('bob', { id: request?.id ?? '', decision: 'allow', trust: true })
     await expect(pending).resolves.toEqual({ outcome: 'allowed', trust: true })
     expect(older.events('mcp:confirmClosed')).toEqual([{ id: request?.id }])
     expect(newer.events('mcp:confirmClosed')).toEqual([{ id: request?.id }])
     expect(other.events('mcp:confirmClosed')).toEqual([])
-    expect(() =>
+    await expect(
       broker.answer('bob', { id: request?.id ?? '', decision: 'deny', trust: false })
-    ).toThrow()
+    ).rejects.toThrow()
   })
 
   it('shows one request at a time, each with its own deadline, and times out', async () => {
@@ -76,7 +76,11 @@ describe('McpConfirmBroker', () => {
     const first = broker.confirm(question, caller)
     const second = broker.confirm({ ...question, tool: 'delete_documents' }, caller)
     expect(requests(socket).map((r) => r.tool)).toEqual(['insert_documents'])
-    broker.answer('bob', { id: requests(socket)[0]?.id ?? '', decision: 'deny', trust: false })
+    await broker.answer('bob', {
+      id: requests(socket)[0]?.id ?? '',
+      decision: 'deny',
+      trust: false
+    })
     await expect(first).resolves.toEqual({ outcome: 'denied' })
     expect(requests(socket).map((r) => r.tool)).toEqual(['insert_documents', 'delete_documents'])
     await expect(second).resolves.toEqual({ outcome: 'timeout' })
