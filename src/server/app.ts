@@ -38,6 +38,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { McpTrustStore } from '../main/services/mcp/types'
 import { McpAuditLog } from './mcp/audit-log'
 import { McpConfirmBroker } from './mcp/confirm-broker'
+import { McpConfirmRelay, type McpConfirmRelayOptions } from './mcp/confirm-relay'
 import { createMcpEndpoint } from './mcp/mcp-endpoint'
 import { MCP_SWITCH_FILE, McpSwitch } from './mcp/mcp-switch'
 import { registerMcpIpc } from './mcp/register-mcp-ipc'
@@ -70,6 +71,8 @@ export interface ServerAppOptions {
   credentials?: McpCredentialStoreOptions
   /** How long a write confirmation waits for the user (default 60 s). */
   mcpConfirmTimeoutMs?: number
+  /** Timings of the cross-replica confirmation relay (tests). */
+  mcpRelay?: McpConfirmRelayOptions
   /** Starts SmartShell workers (tests); default: `shell-worker.js` next to the server build. */
   shellLauncher?: WorkerLauncher
   /** Largest GridFS upload in bytes (`MONGROVE_GRIDFS_MAX_UPLOAD_MB`, default 1024 MiB). */
@@ -433,10 +436,13 @@ export async function createServerApp(
   })
 
   // MCP (features/mcp-server.md, "Server mode").
-  const mcpConfirmations = new McpConfirmBroker(
-    hub,
-    options.mcpConfirmTimeoutMs === undefined ? {} : { timeoutMs: options.mcpConfirmTimeoutMs }
-  )
+  // With several replicas the user's tabs may be on another one (features/server-replicas.md).
+  const mcpConfirmations = new McpConfirmBroker(hub, {
+    ...(options.mcpConfirmTimeoutMs === undefined
+      ? {}
+      : { timeoutMs: options.mcpConfirmTimeoutMs }),
+    ...(state.mongo ? { relay: new McpConfirmRelay(state.mongo, hub, options.mcpRelay ?? {}) } : {})
+  })
   const mcpTrust = new McpTrustStore()
   registerMcpIpc(registrar, {
     config,
@@ -639,7 +645,9 @@ export async function createServerApp(
       unsubscribers.forEach((unsubscribe) => unsubscribe())
       stopForgetting()
       if (activityTimer !== undefined) clearTimeout(activityTimer)
-      mcpConfirmations.close()
+      await mcpConfirmations.close().catch((error: unknown) => {
+        console.error('[server] cannot close the MCP confirmations', error)
+      })
       shell.closeAll()
       hub.closeAll()
       await cancelWhere(() => true)

@@ -15,7 +15,9 @@ import {
   type ChangeStream,
   type Collection,
   type Db,
-  type Document
+  type Document,
+  type Filter,
+  type Timestamp
 } from 'mongodb'
 import { DEFAULT_STATE_DATABASE, DEFAULT_STATE_POLL_MS } from '../config'
 
@@ -32,8 +34,21 @@ export const STATE_COLLECTIONS = {
   rateLimits: 'rate_limits',
   locks: 'locks',
   uploads: 'uploads',
-  meta: 'meta'
+  meta: 'meta',
+  /** MCP write confirmations passed between replicas (features/server-replicas.md). */
+  mcpConfirmations: 'mcp_confirmations',
+  /** Which replica has browser tabs of which user (for MCP write confirmations). */
+  tabPresence: 'tab_presence'
 } as const
+
+/** A record that `MongoState.follow` can track: a version bumped on every write. */
+export interface FollowedRecord {
+  _id: string
+  /** Incremented on every write. */
+  v: number
+  /** Database server time of the last write. */
+  updatedAt: Date
+}
 
 export interface StateDocumentRecord {
   _id: string
@@ -87,6 +102,9 @@ export class MongoState {
   private readonly seen = new Map<string, { rev: string; at: number }>()
   private closed = false
   private mode: FeedMode = 'polling'
+  private readonly followers = new Set<() => Promise<void>>()
+  /** Cluster time when the feed started: followers' change streams start there. */
+  private feedStart: Timestamp | undefined
 
   private constructor(options: MongoStateOptions) {
     this.client = new MongoClient(options.uri, {
@@ -131,7 +149,11 @@ export class MongoState {
       this.collection(c.sessions).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
       this.collection(c.sessions).createIndex({ sub: 1 }),
       this.collection(c.rateLimits).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-      this.collection(c.locks).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 3600 })
+      this.collection(c.locks).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 3600 }),
+      this.collection(c.mcpConfirmations).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      this.collection(c.mcpConfirmations).createIndex({ updatedAt: 1 }),
+      this.collection(c.tabPresence).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      this.collection(c.tabPresence).createIndex({ sub: 1, lastActiveAt: -1 })
     ])
   }
 
@@ -235,6 +257,10 @@ export class MongoState {
   private async startFeed(): Promise<void> {
     const hello = await this.db.admin().command({ hello: 1 })
     const replicated = typeof hello['setName'] === 'string' || hello['msg'] === 'isdbgrid'
+    const operationTime: unknown = hello['operationTime']
+    if (operationTime !== null && typeof operationTime === 'object') {
+      this.feedStart = operationTime as Timestamp
+    }
     if (replicated) {
       try {
         this.startStream()
@@ -301,9 +327,108 @@ export class MongoState {
     for (const [id, entry] of this.seen) if (entry.at < horizon) this.seen.delete(id)
   }
 
+  /**
+   * Follows the inserts and updates of the collection `name` (records written with a
+   * version `v` and `updatedAt` stamped with `$$NOW`): `listener` receives each new version
+   * once, as a full document. With a change stream the listener sees the latest version at
+   * the time of the lookup (intermediate versions may be skipped); when polling, records
+   * matching `pollFilter` written since the last round are read every `pollMs`.
+   * Returns a function that stops following.
+   */
+  follow<T extends FollowedRecord>(
+    name: string,
+    pollFilter: Filter<T>,
+    listener: (record: T) => void
+  ): () => Promise<void> {
+    const collection = this.collection<T>(name)
+    const seen = new Map<string, { v: number; at: number }>()
+    let stream: ChangeStream<T> | undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let since = new Date(Date.now() - POLL_OVERLAP_MS)
+    let stopped = false
+
+    const deliver = (record: T): void => {
+      const known = seen.get(record._id)
+      if (known !== undefined && known.v >= record.v) return
+      seen.set(record._id, { v: record.v, at: record.updatedAt.getTime() })
+      try {
+        listener(record)
+      } catch (error) {
+        console.error(`[state] follower of ${name} failed`, error)
+      }
+    }
+    const round = async (): Promise<void> => {
+      const from = new Date(since.getTime() - POLL_OVERLAP_MS)
+      const records = await collection
+        .find({ $and: [pollFilter, { updatedAt: { $gte: from } }] } as Filter<T>)
+        .toArray()
+      for (const record of records as T[]) {
+        if (record.updatedAt > since) since = record.updatedAt
+        deliver(record)
+      }
+      const horizon = from.getTime() - POLL_OVERLAP_MS
+      for (const [id, entry] of seen) if (entry.at < horizon) seen.delete(id)
+    }
+    const schedule = (): void => {
+      if (stopped || this.closed) return
+      timer = setTimeout(() => {
+        round()
+          .catch((error: unknown) => {
+            if (!stopped) this.log(`[state] polling ${name} failed: ${(error as Error).message}`)
+          })
+          .finally(schedule)
+      }, this.pollMs)
+      timer.unref()
+    }
+    const poll = (): void => {
+      since = new Date(Date.now() - POLL_OVERLAP_MS)
+      schedule()
+    }
+
+    if (this.mode === 'changeStream') {
+      try {
+        stream = collection.watch<T>(
+          [{ $match: { operationType: { $in: ['insert', 'update', 'replace'] } } }],
+          {
+            fullDocument: 'updateLookup',
+            // The stream opens asynchronously: starting at the connection's cluster time
+            // keeps the writes made while it opens.
+            ...(this.feedStart ? { startAtOperationTime: this.feedStart } : {})
+          }
+        )
+        stream.on('change', (change) => {
+          if ('fullDocument' in change && change.fullDocument) deliver(change.fullDocument)
+        })
+        stream.on('error', (error: Error) => {
+          if (stopped || this.closed) return
+          this.log(`[state] change stream on ${name} failed (${error.message}): polling`)
+          void stream?.close().catch(() => undefined)
+          stream = undefined
+          poll()
+        })
+      } catch (error) {
+        this.log(`[state] change stream on ${name} unavailable (${(error as Error).message})`)
+        stream = undefined
+        poll()
+      }
+    } else {
+      poll()
+    }
+
+    const stop = async (): Promise<void> => {
+      stopped = true
+      this.followers.delete(stop)
+      if (timer !== undefined) clearTimeout(timer)
+      await stream?.close().catch(() => undefined)
+    }
+    this.followers.add(stop)
+    return stop
+  }
+
   /** Stops the feed and closes the client. */
   async close(): Promise<void> {
     this.closed = true
+    await Promise.all([...this.followers].map((stop) => stop()))
     if (this.pollTimer !== undefined) clearTimeout(this.pollTimer)
     await this.stream?.close().catch(() => undefined)
     await this.client.close()
