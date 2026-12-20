@@ -16,7 +16,8 @@ import {
   type Collection,
   type Db,
   type Document,
-  type Filter
+  type Filter,
+  type Timestamp
 } from 'mongodb'
 import { DEFAULT_STATE_DATABASE, DEFAULT_STATE_POLL_MS } from '../config'
 
@@ -102,6 +103,8 @@ export class MongoState {
   private closed = false
   private mode: FeedMode = 'polling'
   private readonly followers = new Set<() => Promise<void>>()
+  /** Cluster time when the feed started: followers' change streams start there. */
+  private feedStart: Timestamp | undefined
 
   private constructor(options: MongoStateOptions) {
     this.client = new MongoClient(options.uri, {
@@ -254,6 +257,10 @@ export class MongoState {
   private async startFeed(): Promise<void> {
     const hello = await this.db.admin().command({ hello: 1 })
     const replicated = typeof hello['setName'] === 'string' || hello['msg'] === 'isdbgrid'
+    const operationTime: unknown = hello['operationTime']
+    if (operationTime !== null && typeof operationTime === 'object') {
+      this.feedStart = operationTime as Timestamp
+    }
     if (replicated) {
       try {
         this.startStream()
@@ -382,7 +389,12 @@ export class MongoState {
       try {
         stream = collection.watch<T>(
           [{ $match: { operationType: { $in: ['insert', 'update', 'replace'] } } }],
-          { fullDocument: 'updateLookup' }
+          {
+            fullDocument: 'updateLookup',
+            // The stream opens asynchronously: starting at the connection's cluster time
+            // keeps the writes made while it opens.
+            ...(this.feedStart ? { startAtOperationTime: this.feedStart } : {})
+          }
         )
         stream.on('change', (change) => {
           if ('fullDocument' in change && change.fullDocument) deliver(change.fullDocument)
