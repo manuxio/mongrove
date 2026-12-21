@@ -21,4 +21,4 @@ resources:
 images:
   - name: mongrove
     newName: ghcr.io/manuxio/mongrove
-    newTag: 0.0.1
+    newTag: 0.1.0
