@@ -30,8 +30,9 @@ roll back.
 
 The person installing Mongrove:
 
-1. creates the namespace and the Secret with `MONGROVE_SECRET_KEY` (and, when needed, the
-   OIDC client secret and the state database URI);
+1. either lets the chart create the Secret (`secret.create`), or creates the namespace and
+   the Secret with `MONGROVE_SECRET_KEY` (and, when needed, the OIDC client secret and the
+   state database URI) beforehand;
 2. runs `helm install mongrove oci://ghcr.io/manuxio/charts/mongrove --version <version>`
    with the public URL and host, either as `--set` flags or in a values file;
 3. reads the notes printed by Helm: the URL to open and, with local accounts, the command
@@ -47,14 +48,26 @@ the release and keeps the data volume. `helm show values` lists every setting wi
   `config.auth` accepts `local` or `oidc` only, and `MONGROVE_AUTH`, `MONGROVE_ALLOW_MOCK` and
   `MONGROVE_MOCK_USERS` cannot be set through `config.env`. For a demo, use
   `deploy/k8s/with-demo` or docker-compose.
-- **Secrets stay out of Helm.** The chart never creates or reads the Secret: it references
-  `existingSecret` (default `mongrove-secret`) through `envFrom`, so the key never appears in
-  values, in the release history or in `helm get values`, and an uninstall cannot delete it.
+- **The Secret**, read by the pods through `envFrom`, comes from one of two places:
+  - `existingSecret` (default `mongrove-secret`, with `secret.create: false`): created and
+    managed outside Helm, so the key never appears in values or in the release history, and
+    an uninstall cannot delete it;
+  - `secret.create: true`: the chart creates `<fullname>-secret` with `MONGROVE_SECRET_KEY`
+    (`secret.secretKey`, or else the value already in the cluster's Secret, or else 32 random
+    bytes in base64), and `MONGROVE_OIDC_CLIENT_SECRET`, `MONGROVE_STATE_MONGODB_URI` and
+    `secret.extra` entries when given. The Secret has `helm.sh/resource-policy: keep`, so an
+    uninstall leaves it and a new install with the same release name adopts it and reuses
+    the key. A change to it restarts the pods (checksum annotation). Renderers without
+    cluster access (Argo CD, `helm template`) cannot read the key back: with them
+    `secret.secretKey` must be set, as `values.yaml` and the README say.
   Secret variable names (`MONGROVE_SECRET_KEY`, `MONGROVE_OIDC_CLIENT_SECRET`,
   `MONGROVE_STATE_MONGODB_URI`) are refused in `config.env`.
 - **Refused values**, before anything is applied: an empty `config.publicUrl`, an empty
   `ingress.host` with the Ingress on, `replicaCount` above 1 without `state.enabled`,
-  `config.auth=oidc` without issuer and client id, and the image tags `latest` and `edge`.
+  `config.auth=oidc` without issuer and client id, the image tags `latest` and `edge`, no
+  `existingSecret` without `secret.create`, `state.enabled` with `secret.create` but no
+  `secret.stateMongodbUri`, an HTTPRoute without `parentRefs` or host, a Route without host,
+  and a Route TLS termination other than `edge`.
 - **Image.** Default: `ghcr.io/manuxio/mongrove` at the chart's `appVersion` (chart 0.4.0
   deploys image 0.4.0). `image.tag` or `image.digest` override it.
 - **One replica** (default): a PersistentVolumeClaim for `/data` (or `persistence.existingClaim`),
@@ -73,8 +86,18 @@ the release and keeps the data volume. `helm show values` lists every setting wi
 - **Network policy** (on by default): egress allows DNS plus either `networkPolicy.egress`
   (the destinations given) or, when empty, the cluster's pods and any address except the
   link-local ranges. The notes remind the installer to narrow it.
-- **Ingress** on by default, with TLS (`ingress.tls.secretName`) and the long WebSocket
-  timeouts for ingress-nginx; `ingress.className` and annotations are configurable.
+- **Exposure**: any combination of
+  - an **Ingress** (on by default), with TLS (`ingress.tls.secretName`) and the long
+    WebSocket timeouts for ingress-nginx; `ingress.className` and annotations configurable;
+  - a Gateway API **HTTPRoute** (`httpRoute.enabled`, `gateway.networking.k8s.io/v1`)
+    attached to the Gateways in `httpRoute.parentRefs` (required), for `httpRoute.hostnames`
+    (default `ingress.host`), with optional `timeouts` and, with several replicas,
+    cookie `sessionPersistence` (experimental channel, opt-in);
+  - an OpenShift **Route** (`route.enabled`, `route.openshift.io/v1`) for `route.host`
+    (default `ingress.host`), edge TLS with redirect from http, a 3600 s router timeout for
+    the WebSocket and, with several replicas, the router cookie named `mongrove_route`.
+- **Pod ids**: uid / gid / fsGroup 1000 by default; `podSecurity.fixedIds: false` leaves them
+  to the platform (OpenShift's restricted-v2 security context constraint).
 - **Names**: resources are named after the release (`mongrove` for a release called
   `mongrove`, otherwise `<release>-mongrove`).
 
@@ -85,8 +108,11 @@ English, like the rest of `deploy/`.
 
 ## Safety
 
-- No demo data, no simulated sign-in, no secrets in values (see above).
-- Uninstalling keeps the data volume by default; the Secret is never managed by Helm.
+- No demo data, no simulated sign-in.
+- Secrets reach values only with `secret.create` and explicit values; the generated key never
+  does (it lives only in the cluster's Secret).
+- Uninstalling keeps the data volume by default, and the Secret always (created by the chart
+  with the keep policy, or not managed by Helm at all).
 - The egress policy defaults to "anything but cloud metadata": the notes and the README ask
   to narrow it, because SmartShell code shares the pod's network.
 
@@ -104,7 +130,8 @@ English, like the rest of `deploy/`.
   `ci/*.yaml`, the values files used by CI.
 - `.github/workflows/chart.yml`: on changes to the chart, `helm lint --strict` and
   `helm template` with every `ci/` values file, kubeconform against the Kubernetes 1.30
-  schemas, and a check that the refused values above are refused.
+  schemas (HTTPRoute against the Gateway API CRD schema; the OpenShift Route, which has no
+  public schema, is only rendered), and a check that the refused values above are refused.
 - `.github/workflows/image.yml`, job `chart`: after the image is published, packages the
   chart and pushes it with `helm push` to `oci://ghcr.io/manuxio/charts`, with signed build
   provenance. A tag `v0.4.0` publishes chart 0.4.0 (image 0.4.0); a push to `main` publishes
@@ -114,7 +141,10 @@ English, like the rest of `deploy/`.
 
 CI only (no application code changes): lint, render, schema validation and refused values in
 `chart.yml`. Checked by hand on a local cluster: install, pod ready, setup code in the log,
-uninstall keeping the claim.
+uninstall keeping the claim; with `secret.create`, the generated key unchanged after an
+upgrade, an uninstall and a new install, and the pod running with `podSecurity.fixedIds:
+false`. The OpenShift Route and the HTTPRoute were not tried on a live OpenShift cluster or
+Gateway.
 
 ## Alternatives considered
 
@@ -124,9 +154,13 @@ uninstall keeping the claim.
   values (sticky sessions only with several replicas, refused combinations) do not map well.
 - **Demo databases behind `demo.enabled`**: left out to keep the chart for production; the
   kustomize `with-demo` overlay covers demos.
-- **Creating the Secret from values**: simpler, but the key would sit in the release history.
+- **Only `existingSecret`** (the first version): keeps every secret out of Helm, but adds a
+  manual step; `secret.create` now offers both, with the generated key never in values.
 
 ## Changelog
 
 - 2026-12-21 — first version: chart for one or several replicas, OCI publishing on GHCR from
   `main` and release tags, CI checks (@manuxio)
+- 2026-12-21 — Gateway API HTTPRoute and OpenShift Route next to the Ingress, Secret created
+  by the chart (`secret.create`, key generated once and kept), `podSecurity.fixedIds`, Entra
+  ID guide (`deploy/entra-id.md`) (@manuxio)

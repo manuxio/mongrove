@@ -37,6 +37,9 @@ spec:
       annotations:
         # A configuration change restarts the pods.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- if .Values.secret.create }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
@@ -51,9 +54,11 @@ spec:
       {{- end }}
       securityContext:
         runAsNonRoot: true
+        {{- if .Values.podSecurity.fixedIds }}
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        {{- end }}
         seccompProfile:
           type: RuntimeDefault
       terminationGracePeriodSeconds: 30
@@ -94,11 +99,13 @@ spec:
             - configMapRef:
                 name: {{ include "mongrove.fullname" . }}
             - secretRef:
-                name: {{ .Values.existingSecret }}
+                name: {{ include "mongrove.secretName" . }}
           securityContext:
             runAsNonRoot: true
+            {{- if .Values.podSecurity.fixedIds }}
             runAsUser: 1000
             runAsGroup: 1000
+            {{- end }}
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:

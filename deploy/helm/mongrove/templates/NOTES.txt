@@ -18,6 +18,13 @@ Register these URIs at your OpenID Connect provider:
   redirect URI:             {{ .Values.config.publicUrl }}/auth/callback
   post-logout redirect URI: {{ .Values.config.publicUrl }}/auth/signed-out
 {{- end }}
+{{- if and .Values.secret.create (not .Values.secret.secretKey) }}
+
+The chart generated MONGROVE_SECRET_KEY in the Secret {{ include "mongrove.secretName" . }}. Keep a backup
+of it: without it, stored passwords and uploaded files cannot be read.
+
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "mongrove.secretName" . }} -o jsonpath='{.data.MONGROVE_SECRET_KEY}' | base64 -d
+{{- end }}
 {{- if and .Values.networkPolicy.enabled (not .Values.networkPolicy.egress) }}
 
 The egress NetworkPolicy allows any address except the link-local ranges. Narrow it to your

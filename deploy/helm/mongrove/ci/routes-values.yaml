@@ -1,0 +1,26 @@
+# CI: HTTPRoute and OpenShift Route without Ingress, chart-created Secret, two replicas,
+# platform-assigned ids.
+replicaCount: 2
+state:
+  enabled: true
+config:
+  publicUrl: https://mongrove.example.com
+ingress:
+  enabled: false
+httpRoute:
+  enabled: true
+  parentRefs:
+    - name: public
+      namespace: gateway-system
+  hostnames: [mongrove.example.com]
+  timeouts:
+    request: 0s
+  # sessionPersistence needs the experimental-channel CRDs: not validated here.
+route:
+  enabled: true
+  host: mongrove.example.com
+secret:
+  create: true
+  stateMongodbUri: mongodb://mongrove:secret@state-0.state:27017/?replicaSet=rs0
+podSecurity:
+  fixedIds: false

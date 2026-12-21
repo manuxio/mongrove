@@ -32,13 +32,39 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- if gt (int .Values.replicaCount) 1 -}}true{{- end -}}
 {{- end -}}
 
+{{/* The Secret the pods read: the chart's own with secret.create, otherwise existingSecret. */}}
+{{- define "mongrove.secretName" -}}
+{{- if .Values.secret.create -}}
+{{- printf "%s-secret" (include "mongrove.fullname" .) -}}
+{{- else -}}
+{{- .Values.existingSecret -}}
+{{- end -}}
+{{- end -}}
+
+{{/* The external host name: ingress.host unless the route sets its own. */}}
+{{- define "mongrove.routeHost" -}}
+{{- .Values.route.host | default .Values.ingress.host -}}
+{{- end -}}
+
 {{/* Refuses combinations that cannot work, before anything is applied. */}}
 {{- define "mongrove.validate" -}}
 {{- if not .Values.config.publicUrl -}}
 {{- fail "config.publicUrl is required: the external URL users open, e.g. https://mongrove.example.com" -}}
 {{- end -}}
-{{- if not .Values.existingSecret -}}
-{{- fail "existingSecret is required: a Secret with MONGROVE_SECRET_KEY (deploy/README.md, \"Helm\")" -}}
+{{- if and (not .Values.secret.create) (not .Values.existingSecret) -}}
+{{- fail "existingSecret is required (a Secret with MONGROVE_SECRET_KEY), or set secret.create=true" -}}
+{{- end -}}
+{{- if and .Values.secret.create .Values.state.enabled (not .Values.secret.stateMongodbUri) -}}
+{{- fail "state.enabled with secret.create needs secret.stateMongodbUri" -}}
+{{- end -}}
+{{- if and .Values.httpRoute.enabled (not .Values.httpRoute.parentRefs) -}}
+{{- fail "httpRoute.enabled needs httpRoute.parentRefs: the Gateway to attach to" -}}
+{{- end -}}
+{{- if and .Values.httpRoute.enabled (not .Values.httpRoute.hostnames) (not .Values.ingress.host) -}}
+{{- fail "httpRoute.enabled needs httpRoute.hostnames or ingress.host" -}}
+{{- end -}}
+{{- if and .Values.route.enabled (not (include "mongrove.routeHost" .)) -}}
+{{- fail "route.enabled needs route.host or ingress.host" -}}
 {{- end -}}
 {{- if and .Values.ingress.enabled (not .Values.ingress.host) -}}
 {{- fail "ingress.host is required with ingress.enabled" -}}

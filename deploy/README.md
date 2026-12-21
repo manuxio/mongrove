@@ -83,7 +83,7 @@ provider").
 | Provider | Typical settings |
 |---|---|
 | Keycloak | Issuer `https://<host>/realms/<realm>`. Groups: add a *Group Membership* mapper (claim `groups`, "Full group path" off, or keep it and set `MONGROVE_OIDC_GROUPS_PATTERN=([^/]+)$`), or use roles with `MONGROVE_OIDC_GROUPS_CLAIM=realm_access.roles`. |
-| Microsoft Entra ID | Issuer `https://login.microsoftonline.com/<tenant>/v2.0`. Groups: in the app registration, *Token configuration › Add groups claim*, preferably "Groups assigned to the application" (users in more than 200 groups otherwise get no groups claim). The values are object ids: add them as provider names. |
+| Microsoft Entra ID | Issuer `https://login.microsoftonline.com/<tenant id>/v2.0`. Roles (`MONGROVE_OIDC_GROUPS_CLAIM=roles`) or groups (object ids). Step by step: [entra-id.md](entra-id.md). |
 | Okta | Issuer `https://<org>.okta.com/oauth2/default`. Add a groups claim to the authorization server and the `groups` scope to `MONGROVE_OIDC_SCOPES`. |
 | Auth0 | Issuer `https://<tenant>.auth0.com/`. Groups through an Action that adds a namespaced claim, e.g. `MONGROVE_OIDC_GROUPS_CLAIM=https://example.com/groups`. |
 | Google | Issuer `https://accounts.google.com`. No groups claim by default, and no provider sign-out (Mongrove signs out locally). |
@@ -376,7 +376,9 @@ kubectl apply -k deploy/k8s/replicas
 
 The chart in `helm/mongrove/` installs the same pods as `k8s/base/` (or, with
 `replicaCount` above 1, as `k8s/replicas/`), for production: no demo databases, no simulated
-sign-in. It is published to GHCR as an OCI artifact (`features/helm-chart.md`):
+sign-in. It exposes Mongrove through an Ingress, a Gateway API `HTTPRoute` or an OpenShift
+`Route` (one or more), and can create the Secret itself. It is published to GHCR as an OCI
+artifact (`features/helm-chart.md`):
 
 | Version | What it deploys |
 |---|---|
@@ -384,21 +386,61 @@ sign-in. It is published to GHCR as an OCI artifact (`features/helm-chart.md`):
 | `0.4.0-main.<n>` | Pre-release from `main`: image `sha-<commit>`. Install it with `--devel` (newest) or `--version`. |
 
 ```bash
-# 1. Namespace and Secret (once; Helm never creates or deletes it). Keep a backup of the key:
-#    without it, stored passwords and uploaded files cannot be read.
-kubectl create namespace mongrove
-kubectl -n mongrove create secret generic mongrove-secret \
-  --from-literal=MONGROVE_SECRET_KEY="$(openssl rand -base64 32)"
-
-# 2. Install (before the first release, add --devel to get the latest build of main)
-helm install mongrove oci://ghcr.io/manuxio/charts/mongrove --version 0.4.0 -n mongrove \
+# 1. Install: the chart creates the Secret with a random MONGROVE_SECRET_KEY
+helm install mongrove oci://ghcr.io/manuxio/charts/mongrove --version 0.4.0 \
+  -n mongrove --create-namespace \
   --set config.publicUrl=https://mongrove.example.com \
   --set ingress.host=mongrove.example.com \
-  --set config.localAdmin=admin
+  --set config.localAdmin=admin \
+  --set secret.create=true
+
+# 2. Back up the key: without it, stored passwords and uploaded files cannot be read
+kubectl -n mongrove get secret mongrove-secret -o jsonpath='{.data.MONGROVE_SECRET_KEY}' | base64 -d
 
 # 3. Set up the administrator with the setup code from the log (Helm prints this too)
 kubectl -n mongrove logs deploy/mongrove | grep "setup code"
 ```
+
+**The Secret.** Two ways:
+
+- `secret.create: true`: the chart creates `<release>-secret` with `MONGROVE_SECRET_KEY`
+  (random at install and read back from the cluster at every upgrade, or `secret.secretKey`),
+  plus `secret.oidcClientSecret`, `secret.stateMongodbUri` and `secret.extra` when set. It is
+  kept on uninstall and adopted again by a new install with the same release name. Values
+  passed this way are stored in the release history. **With Argo CD or `helm template`**
+  the chart cannot read the cluster and would generate a new key at every render: set
+  `secret.secretKey` explicitly, or use `existingSecret`.
+- `existingSecret` (default `mongrove-secret`, with `secret.create: false`): a Secret you
+  create and manage yourself (kubectl, External Secrets, Sealed Secrets, Vault); Helm never
+  touches it:
+  ```bash
+  kubectl create namespace mongrove
+  kubectl -n mongrove create secret generic mongrove-secret \
+    --from-literal=MONGROVE_SECRET_KEY="$(openssl rand -base64 32)"
+  ```
+
+**Gateway API or OpenShift instead of the Ingress:**
+
+```yaml
+ingress:
+  enabled: false
+httpRoute:                 # gateway.networking.k8s.io/v1, attached to an existing Gateway
+  enabled: true
+  parentRefs:
+    - { name: public, namespace: gateway-system }
+  hostnames: [mongrove.example.com]
+  timeouts: { request: 0s }   # the WebSocket is long-lived (where supported)
+route:                     # OpenShift / OKD, edge TLS at the router
+  enabled: true
+  host: mongrove.example.com
+podSecurity:
+  fixedIds: false          # OpenShift restricted-v2: ids from the namespace's range
+```
+
+With several replicas, the OpenShift router keeps each browser on one pod with its cookie
+(named `mongrove_route`). With Gateway API, set `httpRoute.sessionPersistence: true` if your
+implementation supports it (experimental channel), or configure stickiness in the
+implementation.
 
 Every setting, with comments: `helm show values oci://ghcr.io/manuxio/charts/mongrove`.
 Keep yours in a file and pass it with `-f`:
@@ -429,7 +471,8 @@ networkPolicy:
         - { protocol: TCP, port: 443 }
 ```
 
-With OIDC, put `MONGROVE_OIDC_CLIENT_SECRET` in the Secret. Upgrade, roll back and remove:
+With OIDC, put `MONGROVE_OIDC_CLIENT_SECRET` in the Secret (or `secret.oidcClientSecret`);
+for Microsoft Entra ID follow [entra-id.md](entra-id.md). Upgrade, roll back and remove:
 
 ```bash
 helm upgrade mongrove oci://ghcr.io/manuxio/charts/mongrove --version 0.5.0 -n mongrove -f my-values.yaml
@@ -438,13 +481,15 @@ helm uninstall mongrove -n mongrove     # keeps the data volume (persistence.kee
 ```
 
 - **Several replicas.** `replicaCount: 3` and `state.enabled: true`, with
-  `MONGROVE_STATE_MONGODB_URI` in the Secret pointing at a replica set (the chart does not
+  `MONGROVE_STATE_MONGODB_URI` in the Secret (or `secret.stateMongodbUri`) pointing at a
+  replica set (the chart does not
   install the state database). The chart then sets the per-pod `/data`, rolling updates,
   anti-affinity, a PodDisruptionBudget and the sticky-session annotations for ingress-nginx
   and Traefik ([Several replicas](#several-replicas)).
 - **Refused values.** The chart stops before applying anything when the public URL or the
   host is missing, when several replicas lack the state database, with the image tags
-  `latest` or `edge`, and when a secret is passed in `config.env`.
+  `latest` or `edge`, when a secret is passed in `config.env`, and when an `HTTPRoute` has no
+  Gateway or a route no host.
 - **From kustomize to Helm.** Keep the volume and the key: remove the kustomize resources
   except the claim and the Secret, then install with the same Secret and
   `persistence.existingClaim: mongrove-data`:
