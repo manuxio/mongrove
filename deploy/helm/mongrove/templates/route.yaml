@@ -1,0 +1,33 @@
+{{- if .Values.route.enabled }}
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: {{ include "mongrove.fullname" . }}
+  labels:
+    {{- include "mongrove.labels" . | nindent 4 }}
+  {{- $sticky := dict -}}
+  {{- if include "mongrove.multi" . }}
+  {{- /* The OpenShift router pins browsers with a cookie; name it as on the other controllers. */}}
+  {{- $sticky = dict "router.openshift.io/cookie_name" "mongrove_route" }}
+  {{- end }}
+  {{- with (merge (deepCopy .Values.route.annotations) $sticky) }}
+  annotations:
+    {{- range $k, $v := . }}
+    {{ $k }}: {{ $v | toString | quote }}
+    {{- end }}
+  {{- end }}
+spec:
+  host: {{ include "mongrove.routeHost" . | quote }}
+  to:
+    kind: Service
+    name: {{ include "mongrove.fullname" . }}
+    weight: 100
+  port:
+    targetPort: http
+  {{- with .Values.route.tls }}
+  tls:
+    termination: {{ .termination }}
+    insecureEdgeTerminationPolicy: {{ .insecureEdgeTerminationPolicy }}
+  {{- end }}
+  wildcardPolicy: None
+{{- end }}

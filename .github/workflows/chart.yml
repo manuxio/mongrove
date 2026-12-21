@@ -54,8 +54,13 @@ jobs:
           for values in ci/*.yaml; do
             echo "::group::${values}"
             helm lint . --strict -f "${values}"
+            # HTTPRoute: CRD schema from the datreeio catalog. OpenShift's Route has no public
+            # schema there: skipped (helm lint still renders it).
             helm template mongrove . -f "${values}" \
-              | kubeconform -strict -summary -kubernetes-version 1.30.0
+              | kubeconform -strict -summary -kubernetes-version 1.30.0 \
+                  -schema-location default \
+                  -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+                  -skip Route
             echo "::endgroup::"
           done
 
@@ -75,3 +80,8 @@ jobs:
           refuse --set image.tag=latest
           refuse --set config.env.MONGROVE_SECRET_KEY=x
           refuse --set config.auth=oidc
+          refuse --set existingSecret=
+          refuse --set secret.create=true --set state.enabled=true
+          refuse --set httpRoute.enabled=true
+          refuse --set ingress.enabled=false --set route.enabled=true --set ingress.host=
+          refuse --set route.tls.termination=passthrough

@@ -1,6 +1,7 @@
 # Mongrove server mode (features/server-mode.md, deploy/README.md "Helm").
-# Required: config.publicUrl, ingress.host (with ingress.enabled) and an existing Secret
-# with MONGROVE_SECRET_KEY (existingSecret).
+# Required: config.publicUrl, the host (ingress.host, or httpRoute.hostnames / route.host)
+# and the server's secrets: an existing Secret (existingSecret) or one created by the chart
+# (secret.create).
 
 image:
   repository: ghcr.io/manuxio/mongrove
@@ -13,16 +14,35 @@ image:
 imagePullSecrets: []
 
 # More than one replica needs the shared state database (state.enabled) and sticky
-# sessions at the ingress controller, which the chart sets for ingress-nginx and Traefik.
+# sessions, which the chart sets for ingress-nginx, Traefik and OpenShift routes (and for
+# Gateway API with httpRoute.sessionPersistence).
 replicaCount: 1
 
-# The Secret with the server's secrets, created beforehand and never managed by Helm (an
-# uninstall must not lose the key):
+# The server's secrets, in a Secret whose every key becomes an environment variable:
 #   MONGROVE_SECRET_KEY          required: encrypts stored passwords and uploaded files
 #   MONGROVE_OIDC_CLIENT_SECRET  with config.auth=oidc and a confidential client
 #   MONGROVE_STATE_MONGODB_URI   with state.enabled
-# Every key of the Secret becomes an environment variable of the server.
+# With secret.create false (default): the Secret below, created beforehand, never touched by
+# Helm.
 existingSecret: mongrove-secret
+
+# Or let the chart create the Secret, named <release name>-secret (mongrove-secret for a
+# release called mongrove). It is kept when the release is uninstalled, so the key is not
+# lost. Values passed here are stored in the release history (helm get values): prefer
+# existingSecret where secrets are managed elsewhere (External Secrets, Sealed Secrets, Vault).
+secret:
+  create: false
+  # Empty: a random key is generated at install and reused at every upgrade (read back from
+  # the cluster). Tools that render the chart without cluster access (Argo CD, helm template)
+  # would generate a new key at every render: with them, set it explicitly
+  # (openssl rand -base64 32). Keep a backup: without it, stored passwords and uploaded files
+  # cannot be read.
+  secretKey: ''
+  oidcClientSecret: ''
+  # Required with state.enabled, e.g. mongodb://user:password@host1,host2/?replicaSet=rs0
+  stateMongodbUri: ''
+  # Other secret environment variables, by name (MONGROVE_...).
+  extra: {}
 
 config:
   # The external URL users open (the Ingress host). Required.
@@ -91,6 +111,38 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
     nginx.ingress.kubernetes.io/proxy-body-size: 20m
 
+# Gateway API (gateway.networking.k8s.io/v1): an HTTPRoute attached to an existing Gateway,
+# instead of or next to the Ingress. TLS is terminated by the Gateway's listener.
+httpRoute:
+  enabled: false
+  # The Gateway(s) to attach to, e.g. - { name: public, namespace: gateway-system }
+  parentRefs: []
+  # Empty: ingress.host.
+  hostnames: []
+  annotations: {}
+  # Request timeouts of the route (Gateway API "timeouts"; not every implementation supports
+  # them). The WebSocket (/api/ws) is long-lived: e.g. { request: 0s } disables the limit.
+  timeouts: {}
+  # With more than one replica: cookie session persistence (Gateway API sessionPersistence).
+  # Only with the experimental-channel CRDs and an implementation that supports it (the
+  # standard CRDs drop the field). Otherwise configure stickiness in the Gateway
+  # implementation (Traefik reads the Service annotations the chart sets).
+  sessionPersistence: false
+
+# OpenShift / OKD: a Route (route.openshift.io/v1), instead of or next to the Ingress. On the
+# restricted-v2 security context constraint also set podSecurity.fixedIds: false.
+route:
+  enabled: false
+  # Empty: ingress.host.
+  host: ''
+  # edge (default), reencrypt or passthrough is not supported (the server speaks plain http).
+  tls:
+    termination: edge
+    insecureEdgeTerminationPolicy: Redirect
+  annotations:
+    # The WebSocket (/api/ws) is long-lived.
+    haproxy.router.openshift.io/timeout: 3600s
+
 networkPolicy:
   enabled: true
   # Egress of Mongrove's pods. SmartShell workers run user code in the same pod and share
@@ -114,6 +166,12 @@ resources:
   limits:
     cpu: '1'
     memory: 1Gi
+
+# true: run as uid / gid 1000, the image's node user (fsGroup 1000 makes the volume
+# writable). false: leave the ids to the platform, e.g. OpenShift's restricted-v2, which
+# assigns them from the namespace's range.
+podSecurity:
+  fixedIds: true
 
 podAnnotations: {}
 podLabels: {}

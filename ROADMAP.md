@@ -42,6 +42,7 @@ See `features/server-mode.md`.
 - [x] Administration page: connections and access matrix
 - [x] Dockerfile, docker-compose with demo MongoDB, Kubernetes manifests (kustomize)
 - [x] Helm chart for production, published to GHCR as an OCI artifact (see `features/helm-chart.md`)
+- [x] Helm chart: Gateway API HTTPRoute and OpenShift Route, Secret created by the chart; Entra ID sign-in guide (`deploy/entra-id.md`)
 - [x] Groups: assignments per group, admin groups, membership from sign-in and local
 - [x] Group provider names: claim values (any strings) mapped to groups, "From sign-in"
   values linked or turned into groups, last sign-in details
