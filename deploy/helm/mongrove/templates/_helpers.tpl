@@ -1,0 +1,52 @@
+{{/* Resource names: the release name, or <release>-mongrove when it does not contain "mongrove". */}}
+{{- define "mongrove.fullname" -}}
+{{- if contains .Chart.Name .Release.Name -}}
+{{- .Release.Name | trunc 63 | trimSuffix "-" -}}
+{{- else -}}
+{{- printf "%s-%s" .Release.Name .Chart.Name | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "mongrove.selectorLabels" -}}
+app.kubernetes.io/name: {{ .Chart.Name }}
+app.kubernetes.io/instance: {{ .Release.Name }}
+{{- end -}}
+
+{{- define "mongrove.labels" -}}
+{{ include "mongrove.selectorLabels" . }}
+app.kubernetes.io/version: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
+app.kubernetes.io/managed-by: {{ .Release.Service }}
+app.kubernetes.io/part-of: mongrove
+helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
+{{- end -}}
+
+{{- define "mongrove.image" -}}
+{{- if .Values.image.digest -}}
+{{- printf "%s@%s" .Values.image.repository .Values.image.digest -}}
+{{- else -}}
+{{- printf "%s:%s" .Values.image.repository (.Values.image.tag | default .Chart.AppVersion) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "mongrove.multi" -}}
+{{- if gt (int .Values.replicaCount) 1 -}}true{{- end -}}
+{{- end -}}
+
+{{/* Refuses combinations that cannot work, before anything is applied. */}}
+{{- define "mongrove.validate" -}}
+{{- if not .Values.config.publicUrl -}}
+{{- fail "config.publicUrl is required: the external URL users open, e.g. https://mongrove.example.com" -}}
+{{- end -}}
+{{- if not .Values.existingSecret -}}
+{{- fail "existingSecret is required: a Secret with MONGROVE_SECRET_KEY (deploy/README.md, \"Helm\")" -}}
+{{- end -}}
+{{- if and .Values.ingress.enabled (not .Values.ingress.host) -}}
+{{- fail "ingress.host is required with ingress.enabled" -}}
+{{- end -}}
+{{- if and (include "mongrove.multi" .) (not .Values.state.enabled) -}}
+{{- fail "replicaCount > 1 needs the shared state database: set state.enabled=true and MONGROVE_STATE_MONGODB_URI in the Secret" -}}
+{{- end -}}
+{{- if and (eq .Values.config.auth "oidc") (or (not .Values.config.oidc.issuer) (not .Values.config.oidc.clientId)) -}}
+{{- fail "config.auth=oidc needs config.oidc.issuer and config.oidc.clientId" -}}
+{{- end -}}
+{{- end -}}

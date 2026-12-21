@@ -58,6 +58,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Update check](update-check.md) | implemented | settings |
 | [UI consistency — design tokens and base components](ui-consistency.md) | implemented | other |
 | [Server mode (Docker / Kubernetes)](server-mode.md) | implemented | other |
+| [Helm chart for production clusters](helm-chart.md) | implemented | other |
 | [Branding — logo, app icon, splash screen and About credits](branding.md) | implemented | other |
 | [Document editing](document-editing.md) | implemented | documents |
 | [Query code in driver languages](query-code-languages.md) | implemented | query |

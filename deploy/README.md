@@ -227,6 +227,8 @@ access in **Access** to reach every member at once.
 
 ## Kubernetes
 
+Two ways: the kustomize manifests in `k8s/` (below), or the Helm chart (see [Helm](#helm)).
+
 The manifests in `k8s/` are applied with kustomize:
 
 - `k8s/base/`: Namespace `mongrove`, ConfigMap, PersistentVolumeClaim, Deployment (one
@@ -369,6 +371,89 @@ kubectl -n mongrove create secret generic mongrove-secret \
   --from-literal=MONGROVE_STATE_MONGODB_URI="mongodb://mongrove:$PASSWORD@mongrove-state-0.mongrove-state.mongrove.svc.cluster.local:27017/?authSource=admin"
 kubectl apply -k deploy/k8s/replicas
 ```
+
+## Helm
+
+The chart in `helm/mongrove/` installs the same pods as `k8s/base/` (or, with
+`replicaCount` above 1, as `k8s/replicas/`), for production: no demo databases, no simulated
+sign-in. It is published to GHCR as an OCI artifact (`features/helm-chart.md`):
+
+| Version | What it deploys |
+|---|---|
+| `0.4.0` | Release chart: image `0.4.0`. Use it in production. |
+| `0.4.0-main.<n>` | Pre-release from `main`: image `sha-<commit>`. Install it with `--devel` (newest) or `--version`. |
+
+```bash
+# 1. Namespace and Secret (once; Helm never creates or deletes it). Keep a backup of the key:
+#    without it, stored passwords and uploaded files cannot be read.
+kubectl create namespace mongrove
+kubectl -n mongrove create secret generic mongrove-secret \
+  --from-literal=MONGROVE_SECRET_KEY="$(openssl rand -base64 32)"
+
+# 2. Install (before the first release, add --devel to get the latest build of main)
+helm install mongrove oci://ghcr.io/manuxio/charts/mongrove --version 0.4.0 -n mongrove \
+  --set config.publicUrl=https://mongrove.example.com \
+  --set ingress.host=mongrove.example.com \
+  --set config.localAdmin=admin
+
+# 3. Set up the administrator with the setup code from the log (Helm prints this too)
+kubectl -n mongrove logs deploy/mongrove | grep "setup code"
+```
+
+Every setting, with comments: `helm show values oci://ghcr.io/manuxio/charts/mongrove`.
+Keep yours in a file and pass it with `-f`:
+
+```yaml
+# my-values.yaml
+config:
+  publicUrl: https://mongrove.example.com
+  auth: oidc
+  oidc:
+    issuer: https://login.example.com/realms/main
+    clientId: mongrove
+  adminGroups: dba
+  env:
+    MONGROVE_OIDC_GROUPS_CLAIM: groups
+ingress:
+  host: mongrove.example.com
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt
+networkPolicy:
+  egress:            # your MongoDB servers, SSH hosts and identity provider
+    - to:
+        - ipBlock: { cidr: 10.20.0.0/16 }
+      ports:
+        - { protocol: TCP, port: 27017 }
+    - ports:
+        - { protocol: TCP, port: 443 }
+```
+
+With OIDC, put `MONGROVE_OIDC_CLIENT_SECRET` in the Secret. Upgrade, roll back and remove:
+
+```bash
+helm upgrade mongrove oci://ghcr.io/manuxio/charts/mongrove --version 0.5.0 -n mongrove -f my-values.yaml
+helm rollback mongrove -n mongrove
+helm uninstall mongrove -n mongrove     # keeps the data volume (persistence.keep) and the Secret
+```
+
+- **Several replicas.** `replicaCount: 3` and `state.enabled: true`, with
+  `MONGROVE_STATE_MONGODB_URI` in the Secret pointing at a replica set (the chart does not
+  install the state database). The chart then sets the per-pod `/data`, rolling updates,
+  anti-affinity, a PodDisruptionBudget and the sticky-session annotations for ingress-nginx
+  and Traefik ([Several replicas](#several-replicas)).
+- **Refused values.** The chart stops before applying anything when the public URL or the
+  host is missing, when several replicas lack the state database, with the image tags
+  `latest` or `edge`, and when a secret is passed in `config.env`.
+- **From kustomize to Helm.** Keep the volume and the key: remove the kustomize resources
+  except the claim and the Secret, then install with the same Secret and
+  `persistence.existingClaim: mongrove-data`:
+  ```bash
+  kubectl -n mongrove delete deployment,service,ingress,configmap,networkpolicy \
+    -l app.kubernetes.io/part-of=mongrove
+  ```
+- **Provenance.** Every published chart carries signed build provenance:
+  `gh attestation verify oci://ghcr.io/manuxio/charts/mongrove:0.4.0 --repo manuxio/mongrove`.
 
 ## MCP server
 

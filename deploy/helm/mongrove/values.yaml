@@ -1,0 +1,125 @@
+# Mongrove server mode (features/server-mode.md, deploy/README.md "Helm").
+# Required: config.publicUrl, ingress.host (with ingress.enabled) and an existing Secret
+# with MONGROVE_SECRET_KEY (existingSecret).
+
+image:
+  repository: ghcr.io/manuxio/mongrove
+  # Empty: the chart's appVersion (chart 0.4.0 deploys image 0.4.0). Set a fixed version,
+  # never "latest" or "edge", so every pod and every restart runs the same image.
+  tag: ''
+  # Or pin by digest (sha256:...): it wins over the tag.
+  digest: ''
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+# More than one replica needs the shared state database (state.enabled) and sticky
+# sessions at the ingress controller, which the chart sets for ingress-nginx and Traefik.
+replicaCount: 1
+
+# The Secret with the server's secrets, created beforehand and never managed by Helm (an
+# uninstall must not lose the key):
+#   MONGROVE_SECRET_KEY          required: encrypts stored passwords and uploaded files
+#   MONGROVE_OIDC_CLIENT_SECRET  with config.auth=oidc and a confidential client
+#   MONGROVE_STATE_MONGODB_URI   with state.enabled
+# Every key of the Secret becomes an environment variable of the server.
+existingSecret: mongrove-secret
+
+config:
+  # The external URL users open (the Ingress host). Required.
+  publicUrl: ''
+  # Behind an ingress controller: read X-Forwarded-Proto / X-Forwarded-Host.
+  trustProxy: true
+  cookieSecure: true
+  # local: accounts with password and authenticator codes (features/local-auth.md); the
+  #        first start logs a setup code for the administrator localAdmin.
+  # oidc:  an OpenID Connect provider (deploy/README.md, "Sign-in with OpenID Connect").
+  auth: local
+  localAdmin: admin
+  # true resets the administrator at every start (to recover a lost account): set it back
+  # to false once they have signed in.
+  localAdminReset: false
+  oidc:
+    issuer: ''
+    clientId: ''
+    scopes: openid profile email
+  # Comma-separated: OIDC `sub` values that are global admins.
+  admins: ''
+  # Comma-separated group ids whose members are global admins.
+  adminGroups: ''
+  # Initial state of the MCP switch (/mcp), "on" or "off"; the admin's later choice is kept.
+  mcp: 'off'
+  # Any other variable of deploy/README.md, "Configuration" (not secrets: those go in
+  # existingSecret), e.g. MONGROVE_OIDC_GROUPS_CLAIM: groups
+  env: {}
+
+# Shared state database (features/server-replicas.md): sessions, accounts, access,
+# connections and user data live in MongoDB instead of the data volume, so several replicas
+# can run. Put MONGROVE_STATE_MONGODB_URI in existingSecret; use a replica set (changes then
+# arrive through a change stream) and a user limited to the state database.
+state:
+  enabled: false
+  database: mongrove_state
+
+# The data folder (/data) without the state database. With state.enabled each pod gets an
+# emptyDir instead (transfers in progress and the MCP activity log only).
+persistence:
+  size: 1Gi
+  # Empty: the cluster's default StorageClass.
+  storageClass: ''
+  # Use a PersistentVolumeClaim created beforehand instead of creating one.
+  existingClaim: ''
+  # Keep the claim (and the data) when the release is uninstalled.
+  keep: true
+scratchSizeLimit: 2Gi
+
+service:
+  type: ClusterIP
+  port: 80
+  annotations: {}
+
+ingress:
+  enabled: true
+  className: ''
+  host: ''
+  # The TLS certificate (e.g. issued by cert-manager through an annotation below).
+  tls:
+    enabled: true
+    secretName: mongrove-tls
+  # The WebSocket (/api/ws) is long-lived: raise the proxy timeouts of your controller.
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-read-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-send-timeout: '3600'
+    nginx.ingress.kubernetes.io/proxy-body-size: 20m
+
+networkPolicy:
+  enabled: true
+  # Egress of Mongrove's pods. SmartShell workers run user code in the same pod and share
+  # its network. Empty: DNS, the cluster's pods and any address except the link-local ranges
+  # (cloud metadata services). NARROW IT: list the destinations of your MongoDB servers,
+  # SSH hosts, OpenID Connect provider and state database (DNS stays allowed), e.g.
+  #   - to:
+  #       - ipBlock: { cidr: 10.20.0.0/16 }
+  #     ports:
+  #       - { protocol: TCP, port: 27017 }
+  egress: []
+
+# With more than one replica.
+podDisruptionBudget:
+  minAvailable: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: '1'
+    memory: 1Gi
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+# Empty: with more than one replica, pods preferably on different nodes.
+affinity: {}
+topologySpreadConstraints: []
+priorityClassName: ''

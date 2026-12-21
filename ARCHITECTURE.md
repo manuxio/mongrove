@@ -161,7 +161,7 @@ src/
         settings/            # Settings window
       components/ui/         # base components (Radix UI + Tailwind), see features/ui-consistency.md
       lib/
-deploy/                      # server mode: docker-compose, Kubernetes (kustomize), README
+deploy/                      # server mode: docker-compose, Kubernetes (kustomize), Helm chart, README
 Dockerfile                   # server-mode image (multi-stage, non-root)
 vite.server.config.ts        # server bundle (npm run build:server → out/server)
 vite.web.config.ts           # browser build of the renderer (→ out/web)

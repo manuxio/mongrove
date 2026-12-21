@@ -1,0 +1,14 @@
+{{- if include "mongrove.multi" . }}
+# Voluntary disruptions (node drains, upgrades) keep replicas serving.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "mongrove.fullname" . }}
+  labels:
+    {{- include "mongrove.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.podDisruptionBudget.minAvailable }}
+  selector:
+    matchLabels:
+      {{- include "mongrove.selectorLabels" . | nindent 6 }}
+{{- end }}

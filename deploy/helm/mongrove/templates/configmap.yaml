@@ -1,0 +1,31 @@
+{{- include "mongrove.validate" . -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mongrove.fullname" . }}
+  labels:
+    {{- include "mongrove.labels" . | nindent 4 }}
+data:
+  MONGROVE_PORT: '8080'
+  MONGROVE_DATA_DIR: /data
+  MONGROVE_PUBLIC_URL: {{ .Values.config.publicUrl | quote }}
+  MONGROVE_TRUST_PROXY: {{ .Values.config.trustProxy | toString | quote }}
+  MONGROVE_COOKIE_SECURE: {{ .Values.config.cookieSecure | toString | quote }}
+  MONGROVE_AUTH: {{ .Values.config.auth | quote }}
+  {{- if eq .Values.config.auth "local" }}
+  MONGROVE_LOCAL_ADMIN: {{ .Values.config.localAdmin | quote }}
+  MONGROVE_LOCAL_ADMIN_RESET: {{ .Values.config.localAdminReset | toString | quote }}
+  {{- else }}
+  MONGROVE_OIDC_ISSUER: {{ .Values.config.oidc.issuer | quote }}
+  MONGROVE_OIDC_CLIENT_ID: {{ .Values.config.oidc.clientId | quote }}
+  MONGROVE_OIDC_SCOPES: {{ .Values.config.oidc.scopes | quote }}
+  {{- end }}
+  MONGROVE_ADMINS: {{ .Values.config.admins | quote }}
+  MONGROVE_ADMIN_GROUPS: {{ .Values.config.adminGroups | quote }}
+  MONGROVE_MCP: {{ .Values.config.mcp | quote }}
+  {{- if .Values.state.enabled }}
+  MONGROVE_STATE_DATABASE: {{ .Values.state.database | quote }}
+  {{- end }}
+  {{- range $name, $value := .Values.config.env }}
+  {{ $name }}: {{ $value | toString | quote }}
+  {{- end }}
