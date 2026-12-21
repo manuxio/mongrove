@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "image",
+    "replicaCount",
+    "existingSecret",
+    "config",
+    "state",
+    "persistence",
+    "service",
+    "ingress",
+    "networkPolicy"
+  ],
+  "properties": {
+    "image": {
+      "type": "object",
+      "required": ["repository"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string", "not": { "enum": ["latest", "edge"] } },
+        "digest": { "type": "string", "pattern": "^(sha256:[a-f0-9]{64})?$" },
+        "pullPolicy": { "enum": ["IfNotPresent", "Always", "Never"] }
+      }
+    },
+    "imagePullSecrets": { "type": "array" },
+    "replicaCount": { "type": "integer", "minimum": 1 },
+    "existingSecret": { "type": "string" },
+    "config": {
+      "type": "object",
+      "required": ["publicUrl", "auth"],
+      "properties": {
+        "publicUrl": { "type": "string", "pattern": "^(https?://.+)?$" },
+        "trustProxy": { "type": "boolean" },
+        "cookieSecure": { "type": "boolean" },
+        "auth": { "enum": ["local", "oidc"] },
+        "localAdmin": { "type": "string" },
+        "localAdminReset": { "type": "boolean" },
+        "oidc": {
+          "type": "object",
+          "properties": {
+            "issuer": { "type": "string" },
+            "clientId": { "type": "string" },
+            "scopes": { "type": "string" }
+          }
+        },
+        "admins": { "type": "string" },
+        "adminGroups": { "type": "string" },
+        "mcp": { "enum": ["on", "off"] },
+        "env": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^MONGROVE_[A-Z0-9_]+$",
+            "not": {
+              "enum": [
+                "MONGROVE_SECRET_KEY",
+                "MONGROVE_OIDC_CLIENT_SECRET",
+                "MONGROVE_STATE_MONGODB_URI",
+                "MONGROVE_AUTH",
+                "MONGROVE_ALLOW_MOCK",
+                "MONGROVE_MOCK_USERS"
+              ]
+            }
+          },
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        }
+      }
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "database": { "type": "string", "minLength": 1 }
+      }
+    },
+    "persistence": {
+      "type": "object",
+      "properties": {
+        "size": { "type": "string" },
+        "storageClass": { "type": "string" },
+        "existingClaim": { "type": "string" },
+        "keep": { "type": "boolean" }
+      }
+    },
+    "scratchSizeLimit": { "type": "string" },
+    "service": {
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["ClusterIP", "NodePort", "LoadBalancer"] },
+        "port": { "type": "integer" },
+        "annotations": { "type": "object" }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "className": { "type": "string" },
+        "host": { "type": "string" },
+        "tls": {
+          "type": "object",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "secretName": { "type": "string" }
+          }
+        },
+        "annotations": { "type": "object" }
+      }
+    },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "egress": { "type": "array" }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "properties": { "minAvailable": { "type": ["integer", "string"] } }
+    }
+  }
+}

@@ -96,7 +96,9 @@ the app only sees published (non-draft, non-pre-release) releases.
    pre-release suffix (`v0.5.0-beta.1`) creates a draft marked as pre-release.
    The same tag also starts the `image` workflow, which publishes the server image as
    `ghcr.io/manuxio/mongrove:<version>` (plus `X.Y` and, for a final release, `latest`)
-   right away: unlike the draft, it does not wait for the release to be published.
+   right away: unlike the draft, it does not wait for the release to be published. Once the
+   image is out, the same workflow publishes the Helm chart
+   `oci://ghcr.io/manuxio/charts/mongrove` at the same version (`features/helm-chart.md`).
 4. **Review the draft** on GitHub (Releases): edit the notes, download and try at least one
    installer.
 5. **Publish** the release. From then on the update check of every installed Mongrove (with

@@ -1,0 +1,31 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "mongrove.fullname" . }}
+  labels:
+    {{- include "mongrove.labels" . | nindent 4 }}
+  {{- $sticky := dict -}}
+  {{- if include "mongrove.multi" . }}
+  {{- /* Sticky sessions with Traefik (the k3s default), read from the Service. */}}
+  {{- $secure := .Values.config.cookieSecure | toString }}
+  {{- $sticky = dict
+      "traefik.ingress.kubernetes.io/service.sticky.cookie" "true"
+      "traefik.ingress.kubernetes.io/service.sticky.cookie.name" "mongrove_route"
+      "traefik.ingress.kubernetes.io/service.sticky.cookie.secure" $secure
+      "traefik.ingress.kubernetes.io/service.sticky.cookie.httponly" "true"
+      "traefik.ingress.kubernetes.io/service.sticky.cookie.samesite" "lax" }}
+  {{- end }}
+  {{- with (merge (deepCopy .Values.service.annotations) $sticky) }}
+  annotations:
+    {{- range $k, $v := . }}
+    {{ $k }}: {{ $v | toString | quote }}
+    {{- end }}
+  {{- end }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "mongrove.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http

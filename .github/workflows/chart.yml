@@ -1,0 +1,77 @@
+name: chart
+
+# Checks the Helm chart (deploy/helm/mongrove, features/helm-chart.md) when it changes:
+# helm lint --strict and helm template with every values file in ci/, and the rendered
+# manifests validated against the Kubernetes schemas with kubeconform. The chart is
+# published by the image workflow, after the image it deploys (.github/workflows/image.yml).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/helm/**
+      - .github/workflows/chart.yml
+  pull_request:
+    paths:
+      - deploy/helm/**
+      - .github/workflows/chart.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chart-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KUBECONFORM_VERSION: v0.7.0
+  KUBECONFORM_SHA256: c31518ddd122663b3f3aa874cfe8178cb0988de944f29c74a0b9260920d115d3
+
+jobs:
+  check:
+    name: lint and validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Helm is preinstalled on the GitHub-hosted Ubuntu runners.
+      - name: Install kubeconform
+        run: |
+          curl -fsSL -o kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  kubeconform.tar.gz" | sha256sum -c -
+          tar -xzf kubeconform.tar.gz kubeconform
+          sudo mv kubeconform /usr/local/bin/
+          helm version --short
+          kubeconform -v
+
+      - name: Lint and validate
+        working-directory: deploy/helm/mongrove
+        run: |
+          for values in ci/*.yaml; do
+            echo "::group::${values}"
+            helm lint . --strict -f "${values}"
+            helm template mongrove . -f "${values}" \
+              | kubeconform -strict -summary -kubernetes-version 1.30.0
+            echo "::endgroup::"
+          done
+
+      # The checks in templates/_helpers.tpl and values.schema.json must refuse these.
+      - name: Refused values
+        working-directory: deploy/helm/mongrove
+        run: |
+          refuse() {
+            if helm template mongrove . -f ci/local-values.yaml "$@" > /dev/null 2>&1; then
+              echo "::error::accepted: $*"
+              exit 1
+            fi
+          }
+          refuse --set config.publicUrl=
+          refuse --set replicaCount=2
+          refuse --set config.auth=mock
+          refuse --set image.tag=latest
+          refuse --set config.env.MONGROVE_SECRET_KEY=x
+          refuse --set config.auth=oidc

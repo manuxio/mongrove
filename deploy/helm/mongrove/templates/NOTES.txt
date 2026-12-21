@@ -1,0 +1,25 @@
+Mongrove {{ .Values.image.tag | default .Chart.AppVersion }} is starting in namespace {{ .Release.Namespace }}.
+
+Open {{ .Values.config.publicUrl }}
+{{- if eq .Values.config.auth "local" }}
+
+First start with local accounts: set up the administrator "{{ .Values.config.localAdmin }}" with the
+setup code from the server log, at {{ .Values.config.publicUrl }}/auth/login
+
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "mongrove.fullname" . }} | grep "setup code"
+{{- if .Values.config.localAdminReset }}
+
+config.localAdminReset is true: the administrator is reset at every start. Set it back to
+false once they have signed in.
+{{- end }}
+{{- else }}
+
+Register these URIs at your OpenID Connect provider:
+  redirect URI:             {{ .Values.config.publicUrl }}/auth/callback
+  post-logout redirect URI: {{ .Values.config.publicUrl }}/auth/signed-out
+{{- end }}
+{{- if and .Values.networkPolicy.enabled (not .Values.networkPolicy.egress) }}
+
+The egress NetworkPolicy allows any address except the link-local ranges. Narrow it to your
+MongoDB servers, SSH hosts and identity provider with networkPolicy.egress.
+{{- end }}

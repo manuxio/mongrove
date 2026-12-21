@@ -1,0 +1,132 @@
+---
+title: Helm chart for production clusters
+slug: helm-chart
+status: implemented
+area: other
+authors: ["@manuxio"]
+created: 2026-12-21
+since:
+issue:
+pr:
+superseded_by:
+---
+
+# Helm chart for production clusters
+
+## Summary
+
+A Helm chart that installs Mongrove in server mode on a Kubernetes cluster, published to the
+GitHub Container Registry as `oci://ghcr.io/manuxio/charts/mongrove`. It sits next to the
+kustomize manifests (`deploy/k8s/`), which stay as they are.
+
+## Problem
+
+Until now, installing Mongrove on Kubernetes meant cloning the repository and editing the
+kustomize files (image tag, host, ConfigMap) by hand. Teams that manage their clusters with
+Helm (or with tools built on it, such as Argo CD and Flux) had nothing to install, upgrade or
+roll back.
+
+## User experience
+
+The person installing Mongrove:
+
+1. creates the namespace and the Secret with `MONGROVE_SECRET_KEY` (and, when needed, the
+   OIDC client secret and the state database URI);
+2. runs `helm install mongrove oci://ghcr.io/manuxio/charts/mongrove --version <version>`
+   with the public URL and host, either as `--set` flags or in a values file;
+3. reads the notes printed by Helm: the URL to open and, with local accounts, the command
+   that shows the administrator's setup code (with OIDC, the redirect URIs to register).
+
+`helm upgrade` moves to a new version, `helm rollback` goes back, `helm uninstall` removes
+the release and keeps the data volume. `helm show values` lists every setting with comments.
+`deploy/README.md`, section "Helm", is the guide.
+
+## Behaviour details
+
+- **Production only.** The chart installs no demo database and offers no simulated sign-in:
+  `config.auth` accepts `local` or `oidc` only, and `MONGROVE_AUTH`, `MONGROVE_ALLOW_MOCK` and
+  `MONGROVE_MOCK_USERS` cannot be set through `config.env`. For a demo, use
+  `deploy/k8s/with-demo` or docker-compose.
+- **Secrets stay out of Helm.** The chart never creates or reads the Secret: it references
+  `existingSecret` (default `mongrove-secret`) through `envFrom`, so the key never appears in
+  values, in the release history or in `helm get values`, and an uninstall cannot delete it.
+  Secret variable names (`MONGROVE_SECRET_KEY`, `MONGROVE_OIDC_CLIENT_SECRET`,
+  `MONGROVE_STATE_MONGODB_URI`) are refused in `config.env`.
+- **Refused values**, before anything is applied: an empty `config.publicUrl`, an empty
+  `ingress.host` with the Ingress on, `replicaCount` above 1 without `state.enabled`,
+  `config.auth=oidc` without issuer and client id, and the image tags `latest` and `edge`.
+- **Image.** Default: `ghcr.io/manuxio/mongrove` at the chart's `appVersion` (chart 0.4.0
+  deploys image 0.4.0). `image.tag` or `image.digest` override it.
+- **One replica** (default): a PersistentVolumeClaim for `/data` (or `persistence.existingClaim`),
+  `Recreate` strategy. The claim has `helm.sh/resource-policy: keep` unless `persistence.keep`
+  is false.
+- **Several replicas** (`replicaCount > 1`, `state.enabled: true`): the state lives in the
+  database of `MONGROVE_STATE_MONGODB_URI` (`features/server-replicas.md`), `/data` becomes a
+  per-pod `emptyDir`, rolling updates with no unavailable pod, preferred anti-affinity across
+  nodes, a PodDisruptionBudget, and the sticky-session cookie annotations for ingress-nginx
+  (on the Ingress) and Traefik (on the Service). The state database itself is not part of the
+  chart: use a managed or operator-run replica set.
+- **Pods** are hardened as in the kustomize base: non-root uid 1000, read-only root
+  filesystem, no capabilities, `RuntimeDefault` seccomp, no service account token, startup /
+  liveness / readiness probes on `/healthz` and `/readyz`. A configuration change restarts
+  them (checksum annotation).
+- **Network policy** (on by default): egress allows DNS plus either `networkPolicy.egress`
+  (the destinations given) or, when empty, the cluster's pods and any address except the
+  link-local ranges. The notes remind the installer to narrow it.
+- **Ingress** on by default, with TLS (`ingress.tls.secretName`) and the long WebSocket
+  timeouts for ingress-nginx; `ingress.className` and annotations are configurable.
+- **Names**: resources are named after the release (`mongrove` for a release called
+  `mongrove`, otherwise `<release>-mongrove`).
+
+## Translations
+
+None: the chart has no interface text. Its notes and error messages are for operators and in
+English, like the rest of `deploy/`.
+
+## Safety
+
+- No demo data, no simulated sign-in, no secrets in values (see above).
+- Uninstalling keeps the data volume by default; the Secret is never managed by Helm.
+- The egress policy defaults to "anything but cloud metadata": the notes and the README ask
+  to narrow it, because SmartShell code shares the pod's network.
+
+## Data and compatibility
+
+- Kubernetes 1.25 or later (`policy/v1`, `networking.k8s.io/v1`).
+- The environment variables are the ones of `deploy/README.md`, "Configuration": a
+  deployment moved from the kustomize base to the chart keeps its data if it reuses the
+  claim (`persistence.existingClaim: mongrove-data`) and the same `MONGROVE_SECRET_KEY`.
+
+## Implementation notes
+
+- `deploy/helm/mongrove/`: `Chart.yaml`, `values.yaml` (commented), `values.schema.json`,
+  templates (ConfigMap, PVC, Deployment, Service, Ingress, NetworkPolicy, PDB, notes) and
+  `ci/*.yaml`, the values files used by CI.
+- `.github/workflows/chart.yml`: on changes to the chart, `helm lint --strict` and
+  `helm template` with every `ci/` values file, kubeconform against the Kubernetes 1.30
+  schemas, and a check that the refused values above are refused.
+- `.github/workflows/image.yml`, job `chart`: after the image is published, packages the
+  chart and pushes it with `helm push` to `oci://ghcr.io/manuxio/charts`, with signed build
+  provenance. A tag `v0.4.0` publishes chart 0.4.0 (image 0.4.0); a push to `main` publishes
+  the pre-release `<package.json version>-main.<run number>` deploying image `sha-<commit>`.
+
+## Tests
+
+CI only (no application code changes): lint, render, schema validation and refused values in
+`chart.yml`. Checked by hand on a local cluster: install, pod ready, setup code in the log,
+uninstall keeping the claim.
+
+## Alternatives considered
+
+- **A Helm repository on GitHub Pages** (`index.yaml`): needs a `gh-pages` branch and a
+  separate release flow; OCI on GHCR uses the registry that already holds the image.
+- **Generating the chart from the kustomize manifests**: keeps one source, but templated
+  values (sticky sessions only with several replicas, refused combinations) do not map well.
+- **Demo databases behind `demo.enabled`**: left out to keep the chart for production; the
+  kustomize `with-demo` overlay covers demos.
+- **Creating the Secret from values**: simpler, but the key would sit in the release history.
+
+## Changelog
+
+- 2026-12-21 — first version: chart for one or several replicas, OCI publishing on GHCR from
+  `main` and release tags, CI checks (@manuxio)

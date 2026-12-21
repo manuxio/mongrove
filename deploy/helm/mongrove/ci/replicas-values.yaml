@@ -1,0 +1,8 @@
+# CI: three replicas with the shared state database.
+replicaCount: 3
+state:
+  enabled: true
+config:
+  publicUrl: https://mongrove.example.com
+ingress:
+  host: mongrove.example.com

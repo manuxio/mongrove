@@ -8,3 +8,5 @@ docs/mockups/
 docs/reference/
 # Hand-written documentation and specifications are not reformatted.
 *.md
+# Helm templates are Go templates, not YAML.
+deploy/helm/mongrove/templates/

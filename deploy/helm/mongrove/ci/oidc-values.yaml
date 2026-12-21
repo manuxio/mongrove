@@ -1,0 +1,21 @@
+# CI: OpenID Connect sign-in, existing claim, narrowed egress.
+config:
+  publicUrl: https://mongrove.example.com
+  auth: oidc
+  oidc:
+    issuer: https://login.example.com/realms/main
+    clientId: mongrove
+  adminGroups: dba
+  env:
+    MONGROVE_OIDC_GROUPS_CLAIM: groups
+ingress:
+  host: mongrove.example.com
+  className: nginx
+persistence:
+  existingClaim: mongrove-data
+networkPolicy:
+  egress:
+    - to:
+        - ipBlock: { cidr: 10.20.0.0/16 }
+      ports:
+        - { protocol: TCP, port: 27017 }

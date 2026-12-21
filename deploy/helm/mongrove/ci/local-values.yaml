@@ -1,0 +1,5 @@
+# CI: one replica, local accounts (helm lint / template, .github/workflows/chart.yml).
+config:
+  publicUrl: https://mongrove.example.com
+ingress:
+  host: mongrove.example.com

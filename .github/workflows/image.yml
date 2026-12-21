@@ -8,6 +8,8 @@ name: image
 #   such as v0.5.0-beta.1 gets only its own version);
 # - pull request that touches the image: builds both platforms, publishes nothing.
 # Every published image carries signed build provenance (gh attestation verify).
+# After the image, the job `chart` publishes the Helm chart (deploy/helm/mongrove) as
+# oci://ghcr.io/manuxio/charts/mongrove.
 
 on:
   push:
@@ -160,4 +162,66 @@ jobs:
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.index.outputs.digest }}
+          push-to-registry: true
+
+  # The Helm chart (deploy/helm/mongrove, features/helm-chart.md), published only once the
+  # image it deploys exists, as an OCI artifact: oci://ghcr.io/manuxio/charts/mongrove.
+  # - tag v0.4.0: chart 0.4.0, deploying image 0.4.0;
+  # - push to main: pre-release chart <package.json version>-main.<run number>, deploying
+  #   image sha-<commit> (helm install --devel, or that --version).
+  chart:
+    name: chart
+    needs: publish
+    # main and release tags only: the image tag sha-<commit> exists only for main.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      CHART_REPO: ghcr.io/manuxio/charts
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Versions
+        id: version
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            app="${version}"
+          else
+            version="$(jq -r .version package.json)-main.${GITHUB_RUN_NUMBER}"
+            app="sha-${GITHUB_SHA::7}"
+          fi
+          echo "chart ${version}, image ${app}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "app=${app}" >> "$GITHUB_OUTPUT"
+
+      # Helm is preinstalled on the GitHub-hosted Ubuntu runners.
+      - name: Package and push
+        id: push
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          APP_VERSION: ${{ steps.version.outputs.app }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          helm version --short
+          helm lint deploy/helm/mongrove --strict -f deploy/helm/mongrove/ci/local-values.yaml
+          helm package deploy/helm/mongrove --version "${VERSION}" --app-version "${APP_VERSION}"
+          echo "${REGISTRY_TOKEN}" | helm registry login ghcr.io -u "${REGISTRY_USER}" --password-stdin
+          helm push "mongrove-${VERSION}.tgz" "oci://${CHART_REPO}" 2>&1 | tee push.log
+          digest="$(grep -oE 'sha256:[a-f0-9]{64}' push.log | head -1)"
+          test -n "${digest}"
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.CHART_REPO }}/mongrove
+          subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
