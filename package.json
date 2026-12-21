@@ -1,6 +1,6 @@
 {
   "name": "mongrove",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Web and desktop client for MongoDB",
   "license": "Apache-2.0",
   "author": "Mongrove contributors",
