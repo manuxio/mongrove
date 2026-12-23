@@ -242,7 +242,13 @@ export function completeFind(
   } else if (result.silent && previous) {
     tree = remapTree(state.tree, indexMap(previous.documents, result.documents))
   }
-  return { ...state, find: { ...state.find, status: 'done', error: null, result }, tree }
+  // The selector shows `pageSize`: after a failed or stopped change it follows the result.
+  return {
+    ...state,
+    pageSize: result.pageSize,
+    find: { ...state.find, status: 'done', error: null, result },
+    tree
+  }
 }
 
 export function startCount(

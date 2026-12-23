@@ -146,6 +146,11 @@ beforeAll(async () => {
     .db('shop')
     .collection('orders')
     .insertMany([{ n: 1 }, { n: 2 }, { n: 3 }])
+  // 70 documents of 1 MiB: 20 exceed the request limit (16 MiB), 70 the response limit.
+  await client
+    .db('shop')
+    .collection('large')
+    .insertMany(Array.from({ length: 70 }, () => ({ text: 'x'.repeat(1024 * 1024) })))
   await client.close()
 
   test = await createTestApp(
@@ -290,6 +295,30 @@ describe('WebSocket', () => {
     )
     expect(JSON.stringify([admin.frames, bob.frames, carol.frames])).not.toContain('never-sent')
     for (const client of [admin, bob, carol]) client.close()
+  })
+
+  it('sends results over 16 MiB, and says so when one is too large', async () => {
+    const admin = await openSocket(await signIn('alice'))
+    await admin.call(IPC.connections.save, {
+      config: connectionConfig('large', mongoPort, { name: 'Large' })
+    })
+    await admin.call(IPC.connections.connect, { connectionId: 'large' })
+    const page = (operationId: string, pageSize: number): unknown => ({
+      connectionId: 'large',
+      database: 'shop',
+      collection: 'large',
+      operationId,
+      query: { filter: '', projection: '', sort: '', skip: 0, limit: 0 },
+      page: 0,
+      pageSize
+    })
+    const found = await admin.call<{ documents: unknown[] }>(IPC.query.find, page('l1', 20))
+    expect(found.documents).toHaveLength(20)
+    expect(await admin.invoke(IPC.query.find, page('l2', 100))).toMatchObject({
+      ok: false,
+      error: { code: 'errors:ipc.responseTooLarge' }
+    })
+    admin.close()
   })
 
   it('mock sign-in: test users carry their configured groups, the free form takes groups', async () => {

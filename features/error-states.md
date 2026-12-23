@@ -240,3 +240,6 @@ translated.
 - 2026-12-16 — first version (@mongrove-maintainers)
 - 2026-12-17 — write errors name the unique index and duplicated value of a duplicate key,
   and list the failed validation rules with the full `errInfo` (@manuxio)
+- 2026-12-23 — "The request is not valid" shows the reason under it; after a failed change of
+  the page size the selector shows the size that failed, so a smaller one can be chosen
+  (@manuxio)

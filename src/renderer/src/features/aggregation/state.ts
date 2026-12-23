@@ -388,6 +388,8 @@ export function completeRun(
   }
   return {
     ...state,
+    // The selector shows `pageSize`: after a failed or stopped change it follows the result.
+    pageSize: result.pageSize,
     run: { ...state.run, status: 'done', error: null, result, written: null },
     tree
   }

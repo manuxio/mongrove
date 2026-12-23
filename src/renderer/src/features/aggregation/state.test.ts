@@ -142,6 +142,7 @@ describe('operations', () => {
     const done = completeRun(running, 'op1', result)
     expect(done.run).toMatchObject({ status: 'done', result })
     expect(done.tree.expanded.has('0')).toBe(true)
+    expect(done.pageSize).toBe(result.pageSize)
     const cancelled = cancelOperation(running, 'run', 'op1')
     expect(cancelled.run.status).toBe('cancelled')
     expect(completeRun(cancelled, 'op1', result)).toBe(cancelled)

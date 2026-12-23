@@ -16,8 +16,15 @@ export const SERVER_WS_PATH = '/api/ws'
  */
 export const SERVER_WS_WINDOW_PARAM = 'window'
 
-/** Largest frame accepted by either side, in bytes. */
+/** Largest request frame the server accepts, in bytes. */
 export const SERVER_WS_MAX_FRAME = 16 * 1024 * 1024
+
+/**
+ * Largest result frame the server sends, in bytes. Higher than the request limit: a page of
+ * large documents easily exceeds 16 MiB as canonical EJSON. It protects the memory of the
+ * server and of the browser tab.
+ */
+export const SERVER_WS_MAX_RESPONSE = 64 * 1024 * 1024
 
 /** Client → server: call an invoke channel. `id` is unique per socket. */
 export interface InvokeFrame {
