@@ -144,6 +144,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   },
   [IPC.admin.setShellGrant]: { subject: { kind: 'user', sub: 'ghost' }, granted: false },
   [IPC.admin.listGroups]: undefined,
+  [IPC.admin.unreadableSecrets]: undefined,
   [IPC.admin.saveGroup]: { id: 'newgroup', name: 'New group' },
   [IPC.admin.deleteGroup]: { id: 'ghosts' },
   [IPC.admin.setGroupMembers]: { id: 'ghosts', members: [] },

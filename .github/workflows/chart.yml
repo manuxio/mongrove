@@ -81,6 +81,7 @@ jobs:
           refuse --set config.env.MONGROVE_SECRET_KEY=x
           refuse --set config.auth=oidc
           refuse --set existingSecret=
+          refuse --set secret.create=true --set secret.extra.MONGROVE_SECRET_KEY=x
           refuse --set secret.create=true --set state.enabled=true
           refuse --set httpRoute.enabled=true
           refuse --set ingress.enabled=false --set route.enabled=true --set ingress.host=

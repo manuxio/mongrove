@@ -8,6 +8,10 @@
     "connections": "Connections",
     "mcp": "MCP"
   },
+  "unreadableSecrets": {
+    "title": "The encryption key of the server has changed",
+    "message": "{count, plural, one {The stored passwords of # connection cannot be read} other {The stored passwords of # connections cannot be read}}: {names}. Restore the previous MONGROVE_SECRET_KEY, or enter the passwords again in Connections. TLS and SSH files uploaded with the previous key must be uploaded again too."
+  },
   "toolbar": "Access tools",
   "search": "Search users, groups and connections",
   "loading": "Loading users and access…",

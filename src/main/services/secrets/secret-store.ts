@@ -84,6 +84,20 @@ export class SecretStore {
     return result
   }
 
+  /** Connections with a secret that cannot be decrypted (the encryption key changed). */
+  unreadable(): string[] {
+    return Object.keys(this.data).filter((id) =>
+      Object.values(this.data[id] ?? {}).some((cipher) => {
+        try {
+          this.encryptor.decrypt(Buffer.from(cipher, 'base64'))
+          return false
+        } catch {
+          return true
+        }
+      })
+    )
+  }
+
   /** Which secrets are stored for a connection. */
   flags(connectionId: string): SecretFlags {
     const flags = emptySecretFlags()

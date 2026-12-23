@@ -30,18 +30,26 @@ revisionHistoryLimit: 2
 # Helm.
 existingSecret: mongrove-secret
 
-# Or let the chart create the Secret, named <release name>-secret (mongrove-secret for a
-# release called mongrove). It is kept when the release is uninstalled, so the key is not
-# lost. Values passed here are stored in the release history (helm get values): prefer
-# existingSecret where secrets are managed elsewhere (External Secrets, Sealed Secrets, Vault).
+# Or let the chart create them (existingSecret is then not read by the pods), in two Secrets:
+#   <release name>-key      only MONGROVE_SECRET_KEY: created once, then never changed, also
+#                           when the values below change
+#   <release name>-secret   the secrets below, updated from the values at every upgrade
+# Both are kept when the release is uninstalled. Values passed here are stored in the release
+# history (helm get values): prefer existingSecret where secrets are managed elsewhere
+# (External Secrets, Sealed Secrets, Vault).
 secret:
   create: false
-  # Empty: a random key is generated at install and reused at every upgrade (read back from
-  # the cluster). Tools that render the chart without cluster access (Argo CD, helm template)
-  # would generate a new key at every render: with them, set it explicitly
-  # (openssl rand -base64 32). Keep a backup: without it, stored passwords and uploaded files
-  # cannot be read.
+  # Empty (recommended): the key already in the cluster is kept (also the one of an earlier
+  # chart version or of existingSecret), and a random one is created only if there is none.
+  # Set it only to restore a key: it replaces the one in the cluster (Helm 4: with
+  # --force-conflicts). Keep a backup of the key: without it, stored passwords and uploaded
+  # files cannot be read.
   secretKey: ''
+  # Look for the key and create it with a Job before each install and upgrade, which also
+  # works with Argo CD and helm template. It needs permission to create a ServiceAccount, a
+  # Role and a RoleBinding (deleted when the Job ends). false: Helm looks for the key while
+  # rendering, only with helm install / upgrade: anything else would change the key.
+  keyJob: true
   oidcClientSecret: ''
   # Required with state.enabled, e.g. mongodb://user:password@host1,host2/?replicaSet=rs0
   stateMongodbUri: ''

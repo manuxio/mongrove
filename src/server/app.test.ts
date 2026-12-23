@@ -7,6 +7,7 @@ import type { InsertDocumentsResponse } from '@shared/types/documents'
 import type { FindResponse } from '@shared/types/query'
 import type { Settings } from '@shared/types/settings'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { createServerApp } from './app'
 import {
   ALICE,
   BOB,
@@ -15,6 +16,7 @@ import {
   createTestApp,
   eventually,
   signIn,
+  testConfig,
   type TestApp,
   type TestClient
 } from './test-support'
@@ -108,6 +110,26 @@ describe('connections in server mode', () => {
 
     const dave = await signIn(test.app, { sub: 'dave', name: 'Dave', isAdmin: false })
     expect(await dave.call(IPC.connections.list)).toEqual([])
+  })
+
+  it('reports secrets saved with another encryption key, to admins only', async () => {
+    expect(await alice.call(IPC.admin.unreadableSecrets)).toEqual([])
+    const logged: string[] = []
+    // The same data folder with a new key, as after a lost MONGROVE_SECRET_KEY.
+    const restarted = await createServerApp(testConfig(test.dir), {
+      log: (message) => logged.push(message)
+    })
+    try {
+      expect(logged.join()).toContain('the stored passwords of 1 connection(s) cannot be decrypted')
+      const admin = await signIn(restarted, ALICE)
+      expect(await admin.call(IPC.admin.unreadableSecrets)).toEqual([
+        { connectionId: 'c1', name: 'Orders' }
+      ])
+      const reader = await signIn(restarted, BOB)
+      expect(await reader.invoke(IPC.admin.unreadableSecrets)).toMatchObject({ ok: false })
+    } finally {
+      await restarted.close()
+    }
   })
 
   it('never sends a secret, in any response or event, to anybody', async () => {

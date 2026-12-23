@@ -150,6 +150,12 @@ export interface Group {
   providerNames: string[]
 }
 
+/** A connection whose stored secrets cannot be decrypted: the encryption key changed. */
+export interface UnreadableSecrets {
+  connectionId: string
+  name: string
+}
+
 /** A group as the Administration page sees it. */
 export interface AdminGroup extends Group {
   /**

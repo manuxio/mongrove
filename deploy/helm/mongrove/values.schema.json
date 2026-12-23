@@ -219,6 +219,9 @@
         "secretKey": {
           "type": "string"
         },
+        "keyJob": {
+          "type": "boolean"
+        },
         "oidcClientSecret": {
           "type": "string"
         },

@@ -158,7 +158,8 @@ import type {
   SetAssignmentRequest,
   SetShellGrantRequest,
   UploadFileRequest,
-  UploadFileResponse
+  UploadFileResponse,
+  UnreadableSecrets
 } from './types/auth'
 import type {
   CreateMcpTokenRequest,
@@ -404,6 +405,8 @@ export const IPC = {
     setAssignment: 'admin:setAssignment',
     setShellGrant: 'admin:setShellGrant',
     listGroups: 'admin:listGroups',
+    /** Connections whose stored secrets cannot be decrypted with the server's key. */
+    unreadableSecrets: 'admin:unreadableSecrets',
     saveGroup: 'admin:saveGroup',
     deleteGroup: 'admin:deleteGroup',
     setGroupMembers: 'admin:setGroupMembers',
@@ -781,6 +784,7 @@ export interface InvokeContract {
   [IPC.admin.setShellGrant]: { request: SetShellGrantRequest; response: void }
   /** Managed groups plus the groups seen only in sign-in claims (`managed: false`). */
   [IPC.admin.listGroups]: { request: void; response: AdminGroup[] }
+  [IPC.admin.unreadableSecrets]: { request: void; response: UnreadableSecrets[] }
   [IPC.admin.saveGroup]: { request: SaveGroupRequest; response: AdminGroup }
   /** Removes the group, its assignments and its local memberships. */
   [IPC.admin.deleteGroup]: { request: DeleteGroupRequest; response: void }
@@ -1113,6 +1117,7 @@ export interface MongroveApi {
     /** Grants or revokes SmartShell to a user or a group (features/smartshell.md). */
     setShellGrant(request: SetShellGrantRequest): Promise<void>
     listGroups(): Promise<AdminGroup[]>
+    unreadableSecrets(): Promise<UnreadableSecrets[]>
     saveGroup(request: SaveGroupRequest): Promise<AdminGroup>
     deleteGroup(id: string): Promise<void>
     setGroupMembers(request: SetGroupMembersRequest): Promise<AdminGroup>

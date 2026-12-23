@@ -182,6 +182,14 @@ export async function createServerApp(
     credentials.load(),
     mcpAudit.load()
   ])
+  const unreadable = secrets.unreadable().length
+  if (unreadable > 0) {
+    log(
+      `[secrets] WARNING: the stored passwords of ${unreadable} connection(s) cannot be ` +
+        'decrypted: MONGROVE_SECRET_KEY is not the key they were saved with. Restore that key, ' +
+        'or enter the passwords again (Administration, Connections).'
+    )
+  }
   // MONGROVE_LOCAL_ADMIN_RESET (features/local-auth.md): the first administrator sets up
   // their account again; nothing else changes.
   if (localUsers && config.local?.reset) {

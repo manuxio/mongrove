@@ -1,0 +1,132 @@
+{{- if include "mongrove.keyJob" . }}
+{{- $name := printf "%s-key-job" (include "mongrove.fullname" .) -}}
+{{- $sources := without (list (include "mongrove.secretName" .) .Values.existingSecret | uniq) "" }}
+# Creates the Secret of MONGROVE_SECRET_KEY if it is missing (files/ensure-key.mjs). A Job,
+# because only something that runs in the cluster knows whether the key exists: Argo CD and
+# helm template render the chart without reading the cluster. Argo CD runs it as PreSync.
+# Everything here is deleted once the Job has succeeded.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/part-of: mongrove
+  annotations:
+    {{- include "mongrove.keyJobHook" . | nindent 4 }}
+    helm.sh/hook-weight: '-10'
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/part-of: mongrove
+  annotations:
+    {{- include "mongrove.keyJobHook" . | nindent 4 }}
+    helm.sh/hook-weight: '-10'
+rules:
+  # Reads only the key's Secret and the ones it may be copied from; "create" cannot be
+  # limited by name. No update, no delete.
+  - apiGroups: ['']
+    resources: [secrets]
+    resourceNames:
+      - {{ include "mongrove.keySecretName" . }}
+      {{- range $sources }}
+      - {{ . }}
+      {{- end }}
+    verbs: [get]
+  - apiGroups: ['']
+    resources: [secrets]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/part-of: mongrove
+  annotations:
+    {{- include "mongrove.keyJobHook" . | nindent 4 }}
+    helm.sh/hook-weight: '-9'
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ $name }}
+  labels:
+    app.kubernetes.io/part-of: mongrove
+  annotations:
+    {{- include "mongrove.keyJobHook" . | nindent 4 }}
+    helm.sh/hook-weight: '-5'
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 280
+  template:
+    metadata:
+      # Not the selector labels: the Service and the egress policy must not match this pod.
+      labels:
+        app.kubernetes.io/name: mongrove-key-job
+        app.kubernetes.io/part-of: mongrove
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ $name }}
+      automountServiceAccountToken: true
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        {{- if .Values.podSecurity.fixedIds }}
+        runAsUser: 1000
+        runAsGroup: 1000
+        {{- end }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: key
+          image: {{ include "mongrove.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [node, --input-type=module, -e]
+          args:
+            - |
+              {{- .Files.Get "files/ensure-key.mjs" | nindent 14 }}
+          env:
+            - name: NODE_EXTRA_CA_CERTS
+              value: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            - name: NAMESPACE
+              value: {{ .Release.Namespace | quote }}
+            - name: RELEASE
+              value: {{ .Release.Name | quote }}
+            - name: MANAGED_BY
+              value: {{ .Release.Service | quote }}
+            - name: TARGET
+              value: {{ include "mongrove.keySecretName" . | quote }}
+            - name: SOURCES
+              value: {{ join "," $sources | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+{{- end }}

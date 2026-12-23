@@ -194,6 +194,7 @@ export function createWebApi(options: CreateWebApiOptions = {}): WebApi {
       setAssignment: (request) => invoke(IPC.admin.setAssignment, request),
       setShellGrant: (request) => invoke(IPC.admin.setShellGrant, request),
       listGroups: () => invoke(IPC.admin.listGroups),
+      unreadableSecrets: () => invoke(IPC.admin.unreadableSecrets),
       saveGroup: (request) => invoke(IPC.admin.saveGroup, request),
       deleteGroup: (id) => invoke(IPC.admin.deleteGroup, { id }),
       setGroupMembers: (request) => invoke(IPC.admin.setGroupMembers, request),

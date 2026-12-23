@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IpcRequestError } from '../../ipc/errors'
+import { aesGcmEncryptor } from '../../../server/secrets/aes-gcm-encryptor'
 import { fakeEncryptor } from './fake-encryptor'
 import { SECRETS_FILE, SecretStore } from './secret-store'
 
@@ -46,6 +47,18 @@ describe('SecretStore', () => {
     expect(store.get('c1')).toEqual({ tlsKeyPassphrase: 'c' })
     await store.apply('c1', { tlsKeyPassphrase: 'd' })
     expect(store.get('c1')).toEqual({ tlsKeyPassphrase: 'd' })
+  })
+
+  it('lists the connections whose secrets cannot be decrypted', async () => {
+    const store = new SecretStore(dir, aesGcmEncryptor(Buffer.alloc(32, 1)))
+    await store.apply('c1', { password: 'a' })
+    expect(store.unreadable()).toEqual([])
+    const changed = new SecretStore(dir, aesGcmEncryptor(Buffer.alloc(32, 2)))
+    await changed.load()
+    await changed.apply('c2', { password: 'b' })
+    expect(changed.unreadable()).toEqual(['c1'])
+    await changed.apply('c1', { password: 'again' })
+    expect(changed.unreadable()).toEqual([])
   })
 
   it('copies and deletes', async () => {
