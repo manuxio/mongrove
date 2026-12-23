@@ -75,7 +75,7 @@ the app only sees published (non-draft, non-pre-release) releases.
 
 1. **Bump the version** in `package.json` (and `package-lock.json`) on a branch, following
    [semantic versioning](https://semver.org): `npm version 0.4.0 --no-git-tag-version`.
-   If `CHANGELOG.md` exists, add a `## [0.4.0] - <date>` section with the changes. Open a
+   In `CHANGELOG.md` add a `## [0.4.0] - <date>` section with the changes. Open a
    pull request (`chore(release): 0.4.0`) and merge it when CI is green.
 2. **Tag** the merge commit on `main` and **push the tag**:
 
