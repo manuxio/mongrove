@@ -5,13 +5,18 @@ import { defaultAppDir, shellWorkerExecArgv } from './worker-flags'
 
 describe('shellWorkerExecArgv', () => {
   it('limits the heap, disables code generation and limits reads to the built server and node_modules (POSIX)', () => {
-    expect(shellWorkerExecArgv('/app', 'linux')).toEqual([
+    expect(shellWorkerExecArgv('/app', 'linux', false)).toEqual([
       '--max-old-space-size=512',
       '--disallow-code-generation-from-strings',
       '--permission',
       '--allow-fs-read=/app/out/server',
       '--allow-fs-read=/app/node_modules'
     ])
+  })
+
+  it('allows the network where the permission model restricts it (Node 25 and later)', () => {
+    expect(shellWorkerExecArgv('/app', 'linux', true)).toContain('--allow-net')
+    expect(shellWorkerExecArgv('/app', 'linux', false)).not.toContain('--allow-net')
   })
 
   it('never grants writes, child processes, workers, addons or WASI', () => {
@@ -22,7 +27,7 @@ describe('shellWorkerExecArgv', () => {
   })
 
   it('allows both drive-letter cases on Windows', () => {
-    expect(shellWorkerExecArgv('C:\\Program Files\\Mongrove', 'win32')).toEqual([
+    expect(shellWorkerExecArgv('C:\\Program Files\\Mongrove', 'win32', false)).toEqual([
       '--max-old-space-size=512',
       '--disallow-code-generation-from-strings',
       '--permission',

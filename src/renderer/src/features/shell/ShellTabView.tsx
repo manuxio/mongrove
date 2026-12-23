@@ -4,6 +4,7 @@ import { Button } from '@renderer/components/ui/Button'
 import { SpinnerIcon } from '@renderer/components/ui/icons'
 import { Splitter } from '@renderer/components/ui/Splitter'
 import { usePersistedSize } from '@renderer/lib/use-persisted-size'
+import { SHELL_ERROR_CODES } from '@shared/types/shell'
 import { useSavedConnection } from '../connections/store'
 import { useTabLock } from '../documents/useTabLock'
 import { useOperationErrorText } from '../query/use-query-controller'
@@ -127,6 +128,9 @@ function SessionBanner({ controller }: { controller: ShellController }): React.J
   const { state } = controller
   if (state.status === 'error' && state.startError) {
     const text = errorText(state.startError)
+    // The label already says that the shell could not start: show the driver's reason.
+    const reason =
+      state.startError.code === SHELL_ERROR_CODES.startFailed ? state.startError.message : ''
     return (
       <div
         role="alert"
@@ -134,7 +138,7 @@ function SessionBanner({ controller }: { controller: ShellController }): React.J
       >
         <span className="text-danger">{t('banner.startFailed')}</span>
         <span className="min-w-0 flex-1 break-words text-fg">
-          {text.detail ? `${text.title} ${text.detail}` : text.title}
+          {reason || (text.detail ? `${text.title} ${text.detail}` : text.title)}
         </span>
         <Button size="sm" onClick={controller.start}>
           {t('banner.startAgain')}

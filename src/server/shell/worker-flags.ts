@@ -7,8 +7,9 @@
  * `node:vm`, which the switch does not affect. As a second line, Node's permission model
  * limits what code that gets out anyway can do: it may read only the app's own code (the built server and node_modules), so
  * the data folder (secrets, users, settings) and the rest of the disk are out of reach; it
- * may not write files, start processes or worker threads, or load native addons. Network
- * access is not restricted by Node 24 (the worker must reach MongoDB anyway).
+ * may not write files, start processes or worker threads, or load native addons. The network
+ * must stay reachable (the worker connects to MongoDB): Node 24 does not restrict it, newer
+ * versions deny it unless `--allow-net` is given, a flag Node 24 refuses as unknown.
  *
  * Optional native dependencies of the driver (kerberos, os-dns-native, client-side
  * encryption…) fail to load and are skipped; system CA stores are not read, so TLS trusts
@@ -45,9 +46,15 @@ function driveVariants(path: string, platform: NodeJS.Platform): string[] {
   return [match[1]!.toUpperCase() + rest, match[1]!.toLowerCase() + rest]
 }
 
+/** Whether this Node version's permission model covers the network. */
+export function nodeRestrictsNetwork(): boolean {
+  return process.allowedNodeEnvironmentFlags.has('--allow-net')
+}
+
 export function shellWorkerExecArgv(
   appDir: string = defaultAppDir(),
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
+  restrictsNetwork: boolean = nodeRestrictsNetwork()
 ): string[] {
   const path = platform === 'win32' ? win32 : posix
   const root = path.resolve(appDir)
@@ -57,6 +64,8 @@ export function shellWorkerExecArgv(
     `--max-old-space-size=${SHELL_WORKER_HEAP_MB}`,
     '--disallow-code-generation-from-strings',
     '--permission',
+    // The flag is experimental: without the second one, every shell logs a warning.
+    ...(restrictsNetwork ? ['--allow-net', '--disable-warning=ExperimentalWarning'] : []),
     ...readable
       .flatMap((dir) => driveVariants(dir, platform))
       .map((dir) => `--allow-fs-read=${dir}`)

@@ -47,6 +47,8 @@ export interface ShellServiceDeps {
   forcedReadOnly?(owner: ShellOwner, connectionId: string): boolean
   emit(ownerKey: string, event: ShellOutputEvent): void
   runtimeVersion: string
+  /** Where failed starts are reported (server mode: the server's log). */
+  log?(message: string): void
   /** Grace period of Stop before the worker is killed; tests shorten it. */
   graceMs?: number
   /** Time allowed for a worker to connect. */
@@ -82,6 +84,14 @@ interface Session {
 }
 
 const DEFAULT_START_TIMEOUT_MS = 30_000
+
+/** A driver message as one log line, without credentials of a connection string. */
+function logLine(message: string): string {
+  return message
+    .replace(/\/\/[^\s/]*@/g, '//***@')
+    .replace(/\s+/g, ' ')
+    .slice(0, 500)
+}
 
 export class ShellService {
   private readonly sessions = new Map<string, Session>()
@@ -168,15 +178,20 @@ export class ShellService {
     await new Promise<void>((resolve, reject) => {
       let settled = false
       const timer = setTimeout(() => {
-        fail('timeout')
+        fail(SHELL_ERROR_CODES.startTimeout, 'The shell did not start in time')
       }, this.deps.startTimeoutMs ?? DEFAULT_START_TIMEOUT_MS)
-      const fail = (message: string): void => {
+      const fail = (code: string, message: string): void => {
         if (settled) return
         settled = true
         clearTimeout(timer)
         channel.kill()
         if (session.channel === channel) session.channel = null
-        reject(new IpcRequestError(SHELL_ERROR_CODES.startFailed, message))
+        if (!session.closed) {
+          this.deps.log?.(
+            `[shell] cannot start a shell on connection ${session.connectionId}: ${logLine(message)}`
+          )
+        }
+        reject(new IpcRequestError(code, message))
       }
       channel.onMessage((message) => {
         if (!settled) {
@@ -185,7 +200,7 @@ export class ShellService {
             clearTimeout(timer)
             resolve()
           } else if (message.t === 'initError') {
-            fail(message.message)
+            fail(SHELL_ERROR_CODES.startFailed, message.message)
           }
           return
         }
@@ -193,7 +208,7 @@ export class ShellService {
       })
       channel.onExit(() => {
         if (!settled) {
-          fail('The shell process exited')
+          fail(SHELL_ERROR_CODES.processExited, 'The shell process exited')
           return
         }
         this.onWorkerExit(session, channel)
@@ -288,7 +303,7 @@ export class ShellService {
     if (!session.ready) await this.spawn(session)
     else await session.ready
     if (!session.channel) {
-      throw new IpcRequestError(SHELL_ERROR_CODES.startFailed, 'The shell process is not running')
+      throw new IpcRequestError(SHELL_ERROR_CODES.processExited, 'The shell process is not running')
     }
     return session.channel
   }

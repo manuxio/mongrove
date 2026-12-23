@@ -126,6 +126,8 @@
     "busy": "The shell is still running the previous code.",
     "notAllowed": "Opening other connections is not allowed in the shell on the server.",
     "startFailed": "The shell could not be started.",
+    "processExited": "The shell process ended unexpectedly.",
+    "startTimeout": "The shell did not start in time.",
     "locked": "This connection is locked: the shell can only read. Unlock it to write.",
     "interrupted": "Stopped.",
     "restarted": "The shell was restarted: variables were lost.",

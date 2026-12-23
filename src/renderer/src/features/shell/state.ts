@@ -12,6 +12,7 @@ import { fromIpc, type EjsonPayload } from '@shared/bson-serialize'
 import { findDestructiveCalls, type DestructiveCall } from '@shared/shell/destructive-scan'
 import {
   SHELL_ERROR_CODES,
+  SHELL_START_ERROR_CODES,
   SHELL_NOTICES,
   type ShellError,
   type ShellEvaluateResponse,
@@ -619,7 +620,7 @@ export function runFailed(
   if (error.code === SHELL_ERROR_CODES.notFound) {
     return { ...withError, status: 'error', session: null, startError: error }
   }
-  if (error.code === SHELL_ERROR_CODES.startFailed) return { ...withError, status: 'crashed' }
+  if (SHELL_START_ERROR_CODES.includes(error.code)) return { ...withError, status: 'crashed' }
   return { ...withError, status: 'ready' }
 }
 

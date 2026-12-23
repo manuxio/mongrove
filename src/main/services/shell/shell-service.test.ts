@@ -356,6 +356,45 @@ describe('ShellService', () => {
     expect(service.size).toBe(0)
   })
 
+  it('reports why a worker did not start and logs it without credentials', async () => {
+    const logged: string[] = []
+    /** A worker that answers `init` with a message, dies, or never answers. */
+    const failing = (how: 'initError' | 'exit' | 'silent') => (): WorkerChannel => {
+      const toMain: ((message: WorkerToMain) => void)[] = []
+      const exits: (() => void)[] = []
+      return {
+        send: () => {
+          setImmediate(() => {
+            if (how === 'exit') exits.forEach((listener) => listener())
+            if (how !== 'initError') return
+            const message = 'connect ERR_ACCESS_DENIED\nmongodb://joe:s3cret@db1/'
+            toMain.forEach((listener) => listener({ t: 'initError', message }))
+          })
+        },
+        onMessage: (listener) => toMain.push(listener),
+        onExit: (listener) => exits.push(listener),
+        kill: () => undefined
+      }
+    }
+    for (const [how, code] of [
+      ['initError', SHELL_ERROR_CODES.startFailed],
+      ['exit', SHELL_ERROR_CODES.processExited],
+      ['silent', SHELL_ERROR_CODES.startTimeout]
+    ] as const) {
+      const service = makeService({
+        launch: failing(how),
+        startTimeoutMs: 100,
+        log: (message) => logged.push(message)
+      })
+      await expect(
+        service.start(owner, { connectionId: TEST_CONNECTION_ID, database: DB, locked: false })
+      ).rejects.toMatchObject({ code })
+    }
+    expect(logged).toHaveLength(3)
+    expect(logged[0]).toContain('connect ERR_ACCESS_DENIED mongodb://***@db1/')
+    expect(logged.join()).not.toContain('s3cret')
+  })
+
   it('keeps the driver and the credentials out of reach, read-only or not', async () => {
     await env.client.db('admin').command({
       createUser: SHELL_USER,
