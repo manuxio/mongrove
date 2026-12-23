@@ -41,6 +41,22 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- end -}}
 {{- end -}}
 
+{{/* With secret.create: the Secret of MONGROVE_SECRET_KEY alone, never changed once created. */}}
+{{- define "mongrove.keySecretName" -}}
+{{- printf "%s-key" (include "mongrove.fullname" .) -}}
+{{- end -}}
+
+{{/* Whether the key's Secret is created by the Job (not with an explicit secret.secretKey). */}}
+{{- define "mongrove.keyJob" -}}
+{{- if and .Values.secret.create .Values.secret.keyJob (not .Values.secret.secretKey) -}}true{{- end -}}
+{{- end -}}
+
+{{/* Runs before install and upgrade; deleted once everything succeeded. */}}
+{{- define "mongrove.keyJobHook" -}}
+helm.sh/hook: pre-install,pre-upgrade
+helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+{{- end -}}
+
 {{/* The external host name: ingress.host unless the route sets its own. */}}
 {{- define "mongrove.routeHost" -}}
 {{- .Values.route.host | default .Values.ingress.host -}}
@@ -53,6 +69,9 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" }}
 {{- end -}}
 {{- if and (not .Values.secret.create) (not .Values.existingSecret) -}}
 {{- fail "existingSecret is required (a Secret with MONGROVE_SECRET_KEY), or set secret.create=true" -}}
+{{- end -}}
+{{- if hasKey .Values.secret.extra "MONGROVE_SECRET_KEY" -}}
+{{- fail "secret.extra cannot set MONGROVE_SECRET_KEY: use secret.secretKey" -}}
 {{- end -}}
 {{- if and .Values.secret.create .Values.state.enabled (not .Values.secret.stateMongodbUri) -}}
 {{- fail "state.enabled with secret.create needs secret.stateMongodbUri" -}}

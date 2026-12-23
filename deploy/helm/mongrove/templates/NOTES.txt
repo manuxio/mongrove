@@ -20,10 +20,10 @@ Register these URIs at your OpenID Connect provider:
 {{- end }}
 {{- if and .Values.secret.create (not .Values.secret.secretKey) }}
 
-The chart generated MONGROVE_SECRET_KEY in the Secret {{ include "mongrove.secretName" . }}. Keep a backup
-of it: without it, stored passwords and uploaded files cannot be read.
+MONGROVE_SECRET_KEY is in the Secret {{ include "mongrove.keySecretName" . }}, created once and never changed by
+upgrades. Keep a backup: without it, stored passwords and uploaded files cannot be read.
 
-  kubectl -n {{ .Release.Namespace }} get secret {{ include "mongrove.secretName" . }} -o jsonpath='{.data.MONGROVE_SECRET_KEY}' | base64 -d
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "mongrove.keySecretName" . }} -o jsonpath='{.data.MONGROVE_SECRET_KEY}' | base64 -d
 {{- end }}
 {{- if and .Values.networkPolicy.enabled (not .Values.networkPolicy.egress) }}
 

@@ -823,6 +823,15 @@ export function registerServerIpc(
   )
   registrar.handle(IPC.admin.listGroups, () => access.listGroups(), noRequest)
   registrar.handle(
+    IPC.admin.unreadableSecrets,
+    () =>
+      connections.secrets.unreadable().flatMap((connectionId) => {
+        const config = connections.store.get(connectionId)
+        return config ? [{ connectionId, name: config.name }] : []
+      }),
+    noRequest
+  )
+  registrar.handle(
     IPC.admin.saveGroup,
     (request) => access.saveGroup(request),
     validateSaveGroupRequest

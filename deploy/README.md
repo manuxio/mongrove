@@ -395,7 +395,7 @@ helm install mongrove oci://ghcr.io/manuxio/charts/mongrove --version 0.4.0 \
   --set secret.create=true
 
 # 2. Back up the key: without it, stored passwords and uploaded files cannot be read
-kubectl -n mongrove get secret mongrove-secret -o jsonpath='{.data.MONGROVE_SECRET_KEY}' | base64 -d
+kubectl -n mongrove get secret mongrove-key -o jsonpath='{.data.MONGROVE_SECRET_KEY}' | base64 -d
 
 # 3. Set up the administrator with the setup code from the log (Helm prints this too)
 kubectl -n mongrove logs deploy/mongrove | grep "setup code"
@@ -403,13 +403,31 @@ kubectl -n mongrove logs deploy/mongrove | grep "setup code"
 
 **The Secret.** Two ways:
 
-- `secret.create: true`: the chart creates `<release>-secret` with `MONGROVE_SECRET_KEY`
-  (random at install and read back from the cluster at every upgrade, or `secret.secretKey`),
-  plus `secret.oidcClientSecret`, `secret.stateMongodbUri` and `secret.extra` when set. It is
-  kept on uninstall and adopted again by a new install with the same release name. Values
-  passed this way are stored in the release history. **With Argo CD or `helm template`**
-  the chart cannot read the cluster and would generate a new key at every render: set
-  `secret.secretKey` explicitly, or use `existingSecret`.
+- `secret.create: true`: the chart creates two Secrets, both kept on uninstall:
+  - `<release>-key`, with only `MONGROVE_SECRET_KEY`. It is created once, with a random key,
+    and **never changed afterwards**, whatever changes in the values. A key that already
+    exists is copied into it: the one of `<release>-secret` (chart 0.1.1 and earlier) or of
+    `existingSecret`. Set `secret.secretKey` only to restore a key from a backup: it replaces
+    the one in the cluster (Helm 4 refuses a different key unless you add
+    `--force-conflicts`).
+  - `<release>-secret`, with `secret.oidcClientSecret`, `secret.stateMongodbUri` and
+    `secret.extra`, updated from the values at every upgrade (a secret removed from the values
+    is removed from it). Values passed this way are stored in the release history.
+
+  The key is created by a Job that runs before each install and upgrade (`PreSync` in Argo CD),
+  because Argo CD and `helm template` render the chart without reading the cluster. The Job
+  needs permission to create a ServiceAccount, a Role and a RoleBinding, deleted when it
+  ends, and access to the Kubernetes API. Where that is not allowed, set `secret.keyJob:
+  false` with `helm install` / `helm upgrade` only, or use `existingSecret`.
+
+  Moving from your own Secret to `secret.create`: leave `existingSecret` set to its name for
+  the first upgrade, so its key is copied, and put the other secrets in the values. If it is
+  already called `<release>-secret`, let Helm take it over first:
+  ```bash
+  kubectl -n mongrove label secret mongrove-secret app.kubernetes.io/managed-by=Helm
+  kubectl -n mongrove annotate secret mongrove-secret \
+    meta.helm.sh/release-name=mongrove meta.helm.sh/release-namespace=mongrove
+  ```
 - `existingSecret` (default `mongrove-secret`, with `secret.create: false`): a Secret you
   create and manage yourself (kubectl, External Secrets, Sealed Secrets, Vault); Helm never
   touches it:

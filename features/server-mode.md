@@ -794,3 +794,5 @@ These complete the sections above; the renderer relies on them.
   browser features off; clipboard allowed for the app (@manuxio)
 - 2026-12-19 — deployment hardening: base image `node:26.15.1-trixie-slim` and `mongo:8.3.18` pinned by version and digest (Dependabot updates both, with a 7-day cooldown), CPU limits and liveness probes on the MongoDB pods, accepted scanner findings recorded as Checkov annotations (@manuxio)
 - 2026-12-19 — published image: `ghcr.io/manuxio/mongrove` for amd64 and arm64, `edge` and `sha-<commit>` from `main`, version tags and `latest` from releases, signed build provenance (@manuxio)
+- 2026-12-23 — a changed `MONGROVE_SECRET_KEY` is reported: a warning in the log at start and a
+  notice in Administration with the connections whose stored passwords cannot be read (@manuxio)

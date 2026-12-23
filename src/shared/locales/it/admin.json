@@ -8,6 +8,10 @@
     "connections": "Connessioni",
     "mcp": "MCP"
   },
+  "unreadableSecrets": {
+    "title": "La chiave di cifratura del server è cambiata",
+    "message": "{count, plural, one {Le password salvate di # connessione non si possono leggere} other {Le password salvate di # connessioni non si possono leggere}}: {names}. Ripristina la MONGROVE_SECRET_KEY precedente, oppure reinserisci le password in Connessioni. Anche i file TLS e SSH caricati con la chiave precedente vanno caricati di nuovo."
+  },
   "toolbar": "Strumenti degli accessi",
   "search": "Cerca utenti, gruppi e connessioni",
   "loading": "Caricamento di utenti e accessi…",

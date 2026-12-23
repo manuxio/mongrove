@@ -39,7 +39,8 @@ spec:
         # A configuration change restarts the pods.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- if .Values.secret.create }}
-        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        # Only what comes from the values: a generated key would differ at every render.
+        checksum/secret: {{ pick .Values.secret "secretKey" "oidcClientSecret" "stateMongodbUri" "extra" | toJson | sha256sum }}
         {{- end }}
         {{- with .Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
@@ -101,6 +102,10 @@ spec:
                 name: {{ include "mongrove.fullname" . }}
             - secretRef:
                 name: {{ include "mongrove.secretName" . }}
+            {{- if .Values.secret.create }}
+            - secretRef:
+                name: {{ include "mongrove.keySecretName" . }}
+            {{- end }}
           securityContext:
             runAsNonRoot: true
             {{- if .Values.podSecurity.fixedIds }}

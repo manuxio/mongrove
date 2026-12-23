@@ -7,6 +7,7 @@ import { useCanAdminister } from '../access/hooks'
 import { AccessSection } from './AccessSection'
 import { ADMIN_SECTIONS, useAdminDialog } from './dialog-store'
 import { GroupsSection } from './GroupsSection'
+import { UnreadableSecretsNotice } from './UnreadableSecretsNotice'
 import { McpAdminSection } from '../mcp/McpAdminSection'
 
 /**
@@ -51,6 +52,7 @@ export function AdminDialog(): React.JSX.Element | null {
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>
+              <UnreadableSecretsNotice refreshKey={section} />
               <Tabs.Content
                 value="access"
                 className="flex min-h-0 flex-1 flex-col focus-visible:outline-none"
