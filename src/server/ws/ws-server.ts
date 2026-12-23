@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 import { STATUS_CODES } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { WebSocket, WebSocketServer, type RawData } from 'ws'
+import { WebSocket, WebSocketServer, type PerMessageDeflateOptions, type RawData } from 'ws'
 import {
   SERVER_WS_MAX_FRAME,
   SERVER_WS_MAX_RESPONSE,
@@ -24,6 +24,19 @@ const MAX_CHANNEL_LENGTH = 64
 const CLOSE_UNSUPPORTED_DATA = 1003
 const CLOSE_INVALID_PAYLOAD = 1007
 const CLOSE_POLICY_VIOLATION = 1008
+
+/**
+ * Compression of the frames (`permessage-deflate`, negotiated by the browser). Canonical EJSON
+ * repeats its keys and type names, so results shrink several times. Level 1: higher levels
+ * cost much more CPU for little gain. No context is kept between messages: it would hold
+ * memory for every open tab.
+ */
+export const COMPRESSION: PerMessageDeflateOptions = {
+  threshold: 4096,
+  zlibDeflateOptions: { level: 1 },
+  serverNoContextTakeover: true,
+  clientNoContextTakeover: true
+}
 
 /**
  * Whether a socket that has not answered its last `missed` pings is dead. While data is still
@@ -97,7 +110,11 @@ export function createWebSocketEndpoint(
   app: ServerApp,
   options: { pingIntervalMs?: number } = {}
 ): WebSocketEndpoint {
-  const wss = new WebSocketServer({ noServer: true, maxPayload: SERVER_WS_MAX_FRAME })
+  const wss = new WebSocketServer({
+    noServer: true,
+    maxPayload: SERVER_WS_MAX_FRAME,
+    perMessageDeflate: COMPRESSION
+  })
   /** Pings sent since the last pong. */
   const missedPings = new WeakMap<WebSocket, number>()
 
