@@ -4,6 +4,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { request as httpRequest, type IncomingHttpHeaders } from 'node:http'
+import type { Socket } from 'node:net'
 import { join } from 'node:path'
 import { MongoClient } from 'mongodb'
 import { MongoMemoryServer } from 'mongodb-memory-server'
@@ -121,6 +122,11 @@ class Client {
     const result = await this.invoke(channel, request)
     if (!result.ok) throw new Error(result.error.code)
     return result.value as T
+  }
+
+  /** Bytes read from the network, before decompression. */
+  bytesReceived(): number {
+    return (this.ws as unknown as { _socket: Socket })._socket.bytesRead
   }
 
   close(): void {
@@ -314,6 +320,9 @@ describe('WebSocket', () => {
     })
     const found = await admin.call<{ documents: unknown[] }>(IPC.query.find, page('l1', 20))
     expect(found.documents).toHaveLength(20)
+    // Compressed on the wire (permessage-deflate).
+    expect(admin.ws.extensions).toContain('permessage-deflate')
+    expect(admin.bytesReceived()).toBeLessThan(2 * 1024 * 1024)
     expect(await admin.invoke(IPC.query.find, page('l2', 100))).toMatchObject({
       ok: false,
       error: { code: 'errors:ipc.responseTooLarge' }

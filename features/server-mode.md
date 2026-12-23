@@ -402,7 +402,11 @@ ignored, with a warning in the server log that does not contain the values.
 - **Message limits:** requests over 16 MiB are refused. A result may be up to 64 MiB;
   over that the call fails with `errors:ipc.responseTooLarge`, which suggests a smaller page
   or a projection. A socket that is still sending data gets more time to answer the
-  keep-alive ping, so a large result on a slow link does not drop it. Every request is validated by the
+  keep-alive ping, so a large result on a slow link does not drop it.
+- **Compression:** messages over 4 KiB are compressed (`permessage-deflate`, level 1, no
+  context kept between messages). The browser negotiates it; behind a proxy that removes the
+  extension the connection works uncompressed. The limits above are on uncompressed sizes.
+- **Validation:** every request is validated by the
   same validators as in Electron.
 - **Events** go only to the sessions allowed to see them:
   - a connection's status goes only to users who have access to it;
@@ -801,3 +805,4 @@ These complete the sections above; the renderer relies on them.
   notice in Administration with the connections whose stored passwords cannot be read (@manuxio)
 - 2026-12-23 — results up to 64 MiB (were 16 MiB, like requests); a larger one fails with its
   own message instead of "The request is not valid" (@manuxio)
+- 2026-12-23 — WebSocket messages are compressed (@manuxio)
