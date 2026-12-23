@@ -126,6 +126,8 @@
     "busy": "La shell sta ancora eseguendo il codice precedente.",
     "notAllowed": "Nella shell sul server non è consentito aprire altre connessioni.",
     "startFailed": "Non è stato possibile avviare la shell.",
+    "processExited": "Il processo della shell è terminato in modo imprevisto.",
+    "startTimeout": "La shell non si è avviata in tempo.",
     "locked": "Questa connessione è bloccata: la shell può solo leggere. Sbloccala per scrivere.",
     "interrupted": "Interrotto.",
     "restarted": "La shell è stata riavviata: le variabili sono andate perse.",

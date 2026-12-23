@@ -126,7 +126,12 @@ export const SHELL_ERROR_CODES = {
   notFound: 'errors:shell.sessionNotFound',
   busy: 'errors:shell.busy',
   notAllowed: 'errors:shell.notAllowed',
+  /** The worker could not connect or start (the driver's own message is kept). */
   startFailed: 'errors:shell.startFailed',
+  /** The worker process ended before the shell was ready, or is not running. */
+  processExited: 'errors:shell.processExited',
+  /** The worker was not ready in time. */
+  startTimeout: 'errors:shell.startTimeout',
   locked: 'errors:shell.locked',
   interrupted: 'errors:shell.interrupted',
   restarted: 'errors:shell.restarted',
@@ -136,6 +141,13 @@ export const SHELL_ERROR_CODES = {
   /** The code threw (history entries; the runtime's message follows). */
   runFailed: 'errors:shell.runFailed'
 } as const
+
+/** Codes that mean the shell has no running process. */
+export const SHELL_START_ERROR_CODES: readonly string[] = [
+  SHELL_ERROR_CODES.startFailed,
+  SHELL_ERROR_CODES.processExited,
+  SHELL_ERROR_CODES.startTimeout
+]
 
 export const SHELL_NOTICES = {
   /** The worker was killed (Stop did not end the run in time, or it crashed). */

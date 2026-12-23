@@ -12,6 +12,7 @@ metadata:
     checkov.io/skip2: CKV_K8S_35=the server reads its secrets from the environment
 spec:
   replicas: {{ .Values.replicaCount }}
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   {{- if .Values.state.enabled }}
   # The pods share no volume: a rolling update keeps one replica serving.
   strategy:

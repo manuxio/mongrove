@@ -269,7 +269,8 @@ export async function createServerApp(
       const socketId = socketIdOf(ownerKey)
       if (socketId !== undefined) hub.sendTo(socketId, IPC_EVENTS.shell.output, event)
     },
-    runtimeVersion
+    runtimeVersion,
+    log
   })
   const isClosed = (status: ConnectionStatus): boolean =>
     status.state === 'disconnected' || status.state === 'error'

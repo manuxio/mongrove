@@ -52,3 +52,39 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # The server image runs a newer Node than the desktop app: the server and SmartShell tests
+  # also run on the version of the Dockerfile.
+  server-node:
+    name: server tests (Node of the image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Read the Node version of the Dockerfile
+        id: node
+        run: |
+          version=$(sed -nE 's/^FROM node:([0-9.]+)-.* AS runtime$/\1/p' Dockerfile)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+
+      # Binaries downloaded by mongodb-memory-server for the tests.
+      - name: Cache MongoDB binaries
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npx vitest run src/server src/main/services/shell

@@ -279,7 +279,8 @@ This is the only place where Mongrove runs code written by the user (CLAUDE.md).
        file reads, no writes, no child processes, no worker threads, no native addons. So
        it does not read the operating system's certificate store either: a server behind a
        private CA needs the CA file in the connection.
-     - Node's permissions do not limit the network. In server mode the workers run in
+     - Node's permissions do not limit the network: where they would (Node 25 and later), the
+       worker is started with `--allow-net`. In server mode the workers run in
        Mongrove's pod and share its network: they reach whatever the server reaches. The
        egress NetworkPolicy of `deploy/k8s/base/networkpolicy.yaml` blocks the cloud
        metadata ranges by default; operators should narrow it to their database CIDRs
@@ -449,3 +450,7 @@ None.
   ignored by the utility process); `process.kill` disabled in the worker; output limits per
   run; worker messages validated in main; history skips code that handles passwords; why the
   desktop worker has no Node permission model (rules 1, 5, 6) (@manuxio)
+- 2026-12-23 — server mode: SmartShell starts again on the image's Node 26, whose permission
+  model denies the network without `--allow-net`; the tab shows why a shell could not start and
+  the server logs it (`[shell] cannot start…`); CI runs the server tests on the image's Node
+  version (@manuxio)
