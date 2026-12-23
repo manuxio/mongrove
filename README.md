@@ -33,7 +33,7 @@ forms:
 Both include an MCP server, so an AI assistant can query the same connections with the
 same permissions as the person using it.
 
-**Status:** early 0.1.x versions. The server image is published; the desktop installers are
+**Status:** early 0.x versions. The server image is published; the desktop installers are
 not yet, so build those from source. The [roadmap](ROADMAP.md) is implemented and I use it
 daily, but few other people have. Try it on test data first.
 
