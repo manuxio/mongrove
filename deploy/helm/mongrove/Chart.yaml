@@ -4,8 +4,8 @@ description: Mongrove in server mode, a MongoDB client served to the browser, fo
 type: application
 # version and appVersion are set from the release tag when the chart is published
 # (.github/workflows/chart.yml): chart 0.4.0 deploys image 0.4.0 by default.
-version: 0.1.0
-appVersion: 0.1.0
+version: 0.1.1
+appVersion: 0.1.1
 kubeVersion: '>=1.25.0-0'
 home: https://github.com/manuxio/mongrove
 sources:
