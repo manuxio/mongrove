@@ -16,13 +16,16 @@ import { AutoRefreshButton } from '../auto-refresh/AutoRefreshButton'
 import { HOLD_ATTRIBUTE } from '../auto-refresh/pause-conditions'
 import { useViewKey } from '../auto-refresh/use-view-key'
 import { CloseIcon, PlayIcon, SearchIcon, SpinnerIcon, StopIcon } from '../results/icons'
+import { PartialResultBar } from '../results/PartialResultBar'
+import { downloadStepMb } from '../results/read-page'
+import { useSettingsStore } from '../settings/settings-store'
 import { TableView } from '../results/TableView'
 import { documentRoots } from '../results/tree-model'
 import { TreeView, type TreeViewState } from '../results/TreeView'
 import { EmptyResultState } from '../states/EmptyResultState'
 import { ErrorState, RunningState } from './OperationStates'
 import { ResultToolbar } from './ResultToolbar'
-import { sameQuery, silentFindRunning, type CountState } from './state'
+import { sameQuery, findLoadingMore, silentFindRunning, type CountState } from './state'
 import { useOperationErrorText, type QueryController } from './use-query-controller'
 
 interface ResultViewProps {
@@ -63,7 +66,14 @@ export function ResultView({
   const shown = editing.page.shown
   // Auto-refresh reads the same page again: the table keeps its expanded cells.
   const pageKey = useViewKey(result)
-  const fading = find.status === 'running' && !silentFindRunning(state)
+  const loadingMore = findLoadingMore(state)
+  const fading = find.status === 'running' && !silentFindRunning(state) && !loadingMore
+  const stepMb = useSettingsStore(downloadStepMb)
+  const partialBar =
+    loadingMore ||
+    (result?.partial === true &&
+      !find.partialDismissed &&
+      (find.status === 'done' || find.status === 'cancelled'))
 
   const roots = useMemo(
     () => (result ? documentRoots(shown, result.page * result.pageSize + 1) : []),
@@ -171,6 +181,17 @@ export function ResultView({
       />
       {editing.lockedHint && <LockedHint lock={lock} onDismiss={editing.dismissLockedHint} />}
       {otherCount && <CountBanner count={otherCount} onDismiss={controller.stopCount} />}
+      {result && partialBar && (
+        <PartialResultBar
+          loading={loadingMore}
+          documents={result.documents.length}
+          bytes={result.bytes ?? 0}
+          stepMb={stepMb}
+          onLoadMore={controller.loadMore}
+          onDismiss={() => update((s) => ({ ...s, find: { ...s.find, partialDismissed: true } }))}
+          onStop={controller.stop}
+        />
+      )}
       <div className="min-h-0 flex-1">{body}</div>
       <DocumentDialogs
         tabId={tab.id}

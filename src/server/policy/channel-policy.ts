@@ -146,6 +146,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   [IPC.admin.uploadFile]: 'admin',
 
   [IPC.query.find]: read(byConnectionId),
+  [IPC.query.findNext]: read(byConnectionId),
   [IPC.query.count]: read(byConnectionId),
   [IPC.query.explain]: read(byConnectionId),
   // Operations are owned per session: cancel only finds the caller's own.
@@ -160,6 +161,7 @@ export const CHANNEL_POLICY: ChannelPolicyTable = {
   // (the service refuses $out / $merge on them); a pipeline ending with $out / $merge runs
   // only on its own channel, which needs write access.
   [IPC.aggregation.aggregate]: read(byConnectionId),
+  [IPC.aggregation.aggregateNext]: read(byConnectionId),
   [IPC.aggregation.preview]: read(byConnectionId),
   [IPC.aggregation.count]: read(byConnectionId),
   [IPC.aggregation.explain]: read(byConnectionId),

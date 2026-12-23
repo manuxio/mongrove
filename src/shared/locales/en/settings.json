@@ -112,6 +112,11 @@
       "shell": "Shell syntax",
       "relaxed": "Extended JSON (relaxed)",
       "canonical": "Extended JSON (canonical)"
+    },
+    "downloadStep": {
+      "label": "Ask before downloading more than",
+      "hint": "Per page of results, measured as the documents' size in MongoDB",
+      "option": "{size, number} MB"
     }
   },
   "reconnect": {

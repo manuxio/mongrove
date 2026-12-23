@@ -56,7 +56,8 @@ import type {
   ExplainRequest,
   ExplainResponse,
   FindRequest,
-  FindResponse
+  FindResponse,
+  NextGroupRequest
 } from './types/query'
 import type {
   AddRecentTabsRequest,
@@ -421,6 +422,8 @@ export const IPC = {
   },
   query: {
     find: 'query:find',
+    /** Next group of a page read in groups (features/progressive-results.md). */
+    findNext: 'query:findNext',
     count: 'query:count',
     explain: 'query:explain',
     cancel: 'query:cancel'
@@ -436,6 +439,8 @@ export const IPC = {
   /** Aggregation editor (features/aggregation-editor.md). */
   aggregation: {
     aggregate: 'aggregation:aggregate',
+    /** Next group of a page read in groups (features/progressive-results.md). */
+    aggregateNext: 'aggregation:aggregateNext',
     preview: 'aggregation:preview',
     count: 'aggregation:count',
     explain: 'aggregation:explain',
@@ -807,6 +812,7 @@ export interface InvokeContract {
   [IPC.admin.setLocalUserDisabled]: { request: SetLocalUserDisabledRequest; response: void }
 
   [IPC.query.find]: { request: FindRequest; response: FindResponse }
+  [IPC.query.findNext]: { request: NextGroupRequest; response: FindResponse }
   [IPC.query.count]: { request: CountRequest; response: CountResponse }
   [IPC.query.explain]: { request: ExplainRequest; response: ExplainResponse }
   /** Stops a running find/count/explain; resolves even if it already finished. */
@@ -822,6 +828,7 @@ export interface InvokeContract {
 
   /** One page of a pipeline's result; refuses $out / $merge. */
   [IPC.aggregation.aggregate]: { request: AggregateRequest; response: AggregateResponse }
+  [IPC.aggregation.aggregateNext]: { request: NextGroupRequest; response: AggregateResponse }
   /** First N documents leaving the given stages (per-stage preview); refuses $out / $merge. */
   [IPC.aggregation.preview]: { request: StagePreviewRequest; response: StagePreviewResponse }
   [IPC.aggregation.count]: { request: AggregateCountRequest; response: AggregateCountResponse }
@@ -1132,6 +1139,7 @@ export interface MongroveApi {
   }
   query: {
     find(request: FindRequest): Promise<FindResponse>
+    findNext(request: NextGroupRequest): Promise<FindResponse>
     count(request: CountRequest): Promise<CountResponse>
     explain(request: ExplainRequest): Promise<ExplainResponse>
     cancel(operationId: string): Promise<void>
@@ -1144,6 +1152,7 @@ export interface MongroveApi {
   }
   aggregation: {
     aggregate(request: AggregateRequest): Promise<AggregateResponse>
+    aggregateNext(request: NextGroupRequest): Promise<AggregateResponse>
     preview(request: StagePreviewRequest): Promise<StagePreviewResponse>
     count(request: AggregateCountRequest): Promise<AggregateCountResponse>
     explain(request: AggregateExplainRequest): Promise<AggregateExplainResponse>

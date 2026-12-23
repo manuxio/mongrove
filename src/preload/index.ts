@@ -156,6 +156,7 @@ const api: MongroveApi = {
   },
   query: {
     find: (request) => invoke(IPC.query.find, request),
+    findNext: (request) => invoke(IPC.query.findNext, request),
     count: (request) => invoke(IPC.query.count, request),
     explain: (request) => invoke(IPC.query.explain, request),
     cancel: (operationId) => invoke(IPC.query.cancel, { operationId })
@@ -168,6 +169,7 @@ const api: MongroveApi = {
   },
   aggregation: {
     aggregate: (request) => invoke(IPC.aggregation.aggregate, request),
+    aggregateNext: (request) => invoke(IPC.aggregation.aggregateNext, request),
     preview: (request) => invoke(IPC.aggregation.preview, request),
     count: (request) => invoke(IPC.aggregation.count, request),
     explain: (request) => invoke(IPC.aggregation.explain, request),

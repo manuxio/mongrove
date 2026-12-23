@@ -180,7 +180,9 @@ docs/reference/              # private reference material (local only, excluded 
    mode (no arbitrary code execution). The code shown in the "Query Code" tab uses the same
    formatter.
 4. **Pagination with skip/limit** on the user's query; the total count runs separately with
-   `countDocuments` and can be cancelled (it can be slow on large collections).
+   `countDocuments` and can be cancelled (it can be slow on large collections). A page is
+   pulled in groups from an open cursor, up to a size chosen by the user
+   (`features/progressive-results.md`).
 5. **Long operations as jobs**: job ID, progress events over IPC, cancellation with
    `AbortSignal` / closing cursors. Import and export run in the `JobManager`
    (`jobs:*` channels and events), scoped to an owner: `local` on the desktop, the user in

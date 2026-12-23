@@ -6,6 +6,8 @@ import type {
   CountRequest,
   ExplainRequest,
   FindRequest,
+  NextGroupRequest,
+  PageReadOptions,
   QueryOptions,
   QueryText
 } from '@shared/types/query'
@@ -72,6 +74,26 @@ function validateQueryRequest(raw: unknown): CountRequest & ExplainRequest {
   }
 }
 
+/** `maxBytes` and `offset` of a page read in groups. */
+export function validatePageRead(request: Record<string, unknown>): PageReadOptions {
+  const options: PageReadOptions = {}
+  if (request.maxBytes !== undefined) {
+    const maxBytes = nonNegativeInteger(request, 'maxBytes')
+    if (maxBytes < 1) throw invalidRequest('maxBytes must be at least 1')
+    options.maxBytes = maxBytes
+  }
+  if (request.offset !== undefined) options.offset = nonNegativeInteger(request, 'offset')
+  return options
+}
+
+export function validateNextGroupRequest(raw: unknown): NextGroupRequest {
+  const request = plainObjectRequest(raw)
+  return {
+    connectionId: requireName(request, 'connectionId'),
+    operationId: requireName(request, 'operationId', MAX_OPERATION_ID_LENGTH)
+  }
+}
+
 export function validateFindRequest(raw: unknown): FindRequest {
   const request = plainObjectRequest(raw)
   const pageSize = nonNegativeInteger(request, 'pageSize')
@@ -80,6 +102,7 @@ export function validateFindRequest(raw: unknown): FindRequest {
   }
   return {
     ...validateQueryRequest(request),
+    ...validatePageRead(request),
     page: nonNegativeInteger(request, 'page'),
     pageSize
   }
@@ -110,6 +133,11 @@ export function validateCancelRequest(raw: unknown): CancelRequest {
 
 export function registerQueryIpc(registrar: IpcRegistrar, queries: QueryService): void {
   registrar.handle(IPC.query.find, (request) => queries.find(request), validateFindRequest)
+  registrar.handle(
+    IPC.query.findNext,
+    (request) => queries.findNext(request),
+    validateNextGroupRequest
+  )
   registrar.handle(IPC.query.count, (request) => queries.count(request), validateCountRequest)
   registrar.handle(IPC.query.explain, (request) => queries.explain(request), validateExplainRequest)
   registrar.handle(

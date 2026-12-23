@@ -30,19 +30,49 @@ export interface QueryOptions {
   operationId: string
 }
 
-export interface FindRequest extends CollectionRef, QueryOptions {
+/** How a page is read in groups (features/progressive-results.md). */
+export interface PageReadOptions {
+  /**
+   * Reads the page in groups, up to this total size (BSON bytes of the documents); at least
+   * one document is returned. Absent = the whole page in one response.
+   */
+  maxBytes?: number
+  /** Documents of the page already loaded: the read goes on after them. */
+  offset?: number
+}
+
+export interface PageProgress {
+  /**
+   * `next`: the read is still open, ask for its next group. `limit`: it stopped at
+   * `maxBytes` and the page has more documents. Absent = the page is complete.
+   */
+  more?: 'next' | 'limit'
+  /** BSON size of the documents this read returned so far. */
+  bytes?: number
+}
+
+/** Asks for the next group of an open read. */
+export interface NextGroupRequest {
+  connectionId: string
+  operationId: string
+}
+
+export interface FindRequest extends CollectionRef, QueryOptions, PageReadOptions {
   query: QueryText
   /** Page to read: effective skip = query.skip + page * pageSize. */
   page: number
   pageSize: number
 }
 
-export interface FindResponse {
+export interface FindResponse extends PageProgress {
   /** Canonical EJSON array of documents. */
   documents: EjsonPayload
   /** Effective skip used (first document index, 0-based). */
   firstIndex: number
-  /** True when at least one more document exists after this page (within the user limit). */
+  /**
+   * True when at least one more document exists after the returned ones (within the user
+   * limit): on the next page or, with `more`, still on this one.
+   */
   hasMore: boolean
   durationMs: number
 }

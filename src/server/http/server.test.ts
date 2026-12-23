@@ -327,6 +327,21 @@ describe('WebSocket', () => {
       ok: false,
       error: { code: 'errors:ipc.responseTooLarge' }
     })
+    // In groups the same page has no such limit (features/progressive-results.md).
+    type Group = { documents: unknown[]; more?: string }
+    let group = await admin.call<Group>(IPC.query.find, {
+      ...(page('l3', 100) as object),
+      maxBytes: 256 * 1024 * 1024
+    })
+    let read = group.documents.length
+    while (group.more === 'next') {
+      group = await admin.call<Group>(IPC.query.findNext, {
+        connectionId: 'large',
+        operationId: 'l3'
+      })
+      read += group.documents.length
+    }
+    expect(read).toBe(70)
     admin.close()
   })
 

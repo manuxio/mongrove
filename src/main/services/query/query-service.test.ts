@@ -94,6 +94,53 @@ afterAll(async () => {
   await env?.stop()
 })
 
+describe('pages read in groups', () => {
+  const MB = 1024 * 1024
+  beforeAll(async () => {
+    await env.client
+      .db(DB)
+      .collection('big')
+      .insertMany(Array.from({ length: 12 }, (_, i) => ({ i, text: 'x'.repeat(MB) })))
+  })
+
+  it('stops at maxBytes and goes on from the offset, without gaps or repeats', async () => {
+    const base = { collection: 'big', pageSize: 11 }
+    const first = request({ ...base, maxBytes: 6 * MB })
+    let group = await service.find(first)
+    const seen = values(group.documents)
+    expect(group.more).toBe('next')
+    expect(service.runningOperations()).toContain(first.operationId)
+    while (group.more === 'next') {
+      group = await service.findNext(first)
+      seen.push(...values(group.documents))
+    }
+    expect(group).toMatchObject({ more: 'limit', hasMore: true })
+    expect(group.bytes).toBeLessThanOrEqual(6 * MB)
+    expect(service.runningOperations()).not.toContain(first.operationId)
+
+    const second = request({ ...base, maxBytes: 100 * MB, offset: seen.length })
+    group = await service.find(second)
+    expect(group.firstIndex).toBe(seen.length)
+    seen.push(...values(group.documents))
+    while (group.more === 'next') {
+      group = await service.findNext(second)
+      seen.push(...values(group.documents))
+    }
+    expect(seen).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(group.hasMore).toBe(true)
+  })
+
+  it('cancel closes a read waiting for its next group', async () => {
+    const find = request({ collection: 'big', pageSize: 12, maxBytes: 100 * MB })
+    expect((await service.find(find)).more).toBe('next')
+    await service.cancel(find.operationId)
+    expect(service.runningOperations()).not.toContain(find.operationId)
+    await expect(service.findNext(find)).rejects.toMatchObject({
+      code: QUERY_ERROR_CODES.cancelled
+    })
+  })
+})
+
 describe('QueryService.find', () => {
   it('pages through the results and reports hasMore', async () => {
     const first = await service.find(request())

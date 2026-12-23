@@ -19,15 +19,19 @@ import {
   completeWrite,
   failOperation,
   runningOperations,
+  sameStages,
   startCount,
   startExplain,
   startPreview,
   startRun,
   type AggregationOperationKind,
-  type AggregationTabState
+  type AggregationTabState,
+  type RunResult
 } from './state'
 import { getAggregationTab, updateAggregationTab } from './store'
 import { explainVerbosity } from '../explain/display'
+import { downloadStepMb, readBudget, readPage } from '../results/read-page'
+import { useSettingsStore } from '../settings/settings-store'
 
 interface RequestOptions {
   readPreference?: ReadPreferenceMode
@@ -64,7 +68,8 @@ export type RunOutcome =
 
 /**
  * Loads one page of the pipeline's result. Resolves once the store is updated. `silent`:
- * an auto-refresh run (features/auto-refresh.md), the shown result stays on screen.
+ * an auto-refresh run (features/auto-refresh.md), the shown result stays on screen. `reload`:
+ * the shown page read again. `resume`: goes on with a page not completely loaded.
  */
 export async function runPipeline(
   tabId: string,
@@ -72,52 +77,73 @@ export async function runPipeline(
   stages: PipelineStageText[],
   page: number,
   pageSize: number,
-  options: { silent?: boolean } = {}
+  options: { silent?: boolean; reload?: boolean; resume?: boolean } = {}
 ): Promise<RunOutcome> {
   supersede(tabId, 'run')
   const operationId = randomId()
   const silent = options.silent === true
+  const resume = options.resume === true
+  const shown = getAggregationTab(tabId).run.result
+  const samePage = shown !== null && sameStages(shown.stages, stages) && shown.page === page
+  // Read again: the shown page is replaced at once, at the end.
+  const replace = silent || options.reload === true
+  const stepMb = downloadStepMb(useSettingsStore.getState())
   updateAggregationTab(tabId, (state) =>
     startRun(state, operationId, {
       stages,
       page,
       pageSize,
       write: false,
-      ...(silent ? { silent } : {})
+      ...(silent ? { silent } : {}),
+      ...(resume ? { resume } : {})
     })
   )
   try {
-    const response = await window.api.aggregation.aggregate({
-      ...target,
-      ...requestOptions(getAggregationTab(tabId)),
+    let loaded = 0
+    let hasMore = false
+    const applied = await readPage({
       operationId,
-      stages,
-      page,
-      pageSize
-    })
-    const documents = fromIpc<unknown[]>(response.documents)
-    let applied = false
-    updateAggregationTab(tabId, (state) => {
-      const next = completeRun(state, operationId, {
-        documents,
-        firstIndex: response.firstIndex,
-        hasMore: response.hasMore,
-        durationMs: response.durationMs,
-        stages,
-        page,
-        pageSize,
-        ...(silent ? { silent } : {})
-      })
-      applied = next !== state
-      return next
+      first: () =>
+        window.api.aggregation.aggregate({
+          ...target,
+          ...requestOptions(getAggregationTab(tabId)),
+          operationId,
+          stages,
+          page,
+          pageSize,
+          maxBytes: readBudget(stepMb, replace && samePage ? shown.bytes : 0),
+          ...(resume && shown ? { offset: shown.documents.length } : {})
+        }),
+      next: () =>
+        window.api.aggregation.aggregateNext({ connectionId: target.connectionId, operationId }),
+      ...(resume && shown ? { base: shown } : {}),
+      apply: (part, last) => {
+        const before = getAggregationTab(tabId).run
+        if (replace && !last)
+          return before.operationId === operationId && before.status === 'running'
+        const { appended, ...rest } = part
+        const result: RunResult = {
+          ...rest,
+          // A page replaced at once is not an addition to the one shown before.
+          ...(appended && !replace ? { appended } : {}),
+          stages,
+          page,
+          pageSize,
+          ...(silent ? { silent } : {})
+        }
+        updateAggregationTab(tabId, (state) => completeRun(state, operationId, result))
+        loaded = part.documents.length
+        hasMore = part.hasMore
+        return getAggregationTab(tabId).run.result === result
+      }
     })
     if (!applied) return { status: 'skipped' }
     // The whole result fits in the first page: its count is known without asking.
-    if (page === 0 && !response.hasMore) {
+    if (page === 0 && !hasMore) {
       supersede(tabId, 'count')
       const countId = randomId()
       updateAggregationTab(tabId, (state) =>
-        completeCount(startCount(state, countId, stages), countId, documents.length)
+        completeCount(startCount(state, countId, stages), countId, loaded)
       )
     }
     return { status: 'done' }
@@ -131,6 +157,13 @@ export async function runPipeline(
     })
     return applied ? { status: 'error', error: failure } : { status: 'skipped' }
   }
+}
+
+/** "Download more": goes on with the shown page, up to one more step. */
+export async function loadMore(tabId: string, target: CollectionRef): Promise<void> {
+  const { result, status } = getAggregationTab(tabId).run
+  if (!result?.partial || status === 'running') return
+  await runPipeline(tabId, target, result.stages, result.page, result.pageSize, { resume: true })
 }
 
 /** Runs a pipeline ending with $out / $merge (already confirmed by the user). */

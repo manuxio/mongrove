@@ -6,6 +6,7 @@
  * Every operation (find, count, explain) carries the id chosen when it started. A response
  * whose id is not the current one belongs to a superseded call and is ignored.
  */
+import type { LoadedPart } from '../results/read-page'
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import type { ExplainPlan } from '@shared/types/explain'
 import type { ExplainSummary, QueryText } from '@shared/types/query'
@@ -48,7 +49,7 @@ export interface OperationError {
   details?: WriteErrorDetails
 }
 
-export interface FindResult {
+export interface FindResult extends LoadedPart {
   /** Decoded documents (BSON classes preserved). */
   documents: unknown[]
   firstIndex: number
@@ -62,6 +63,8 @@ export interface FindResult {
 }
 
 export interface FindRequestInfo {
+  /** Goes on with the shown page ("Download more"): the loaded documents stay. */
+  resume?: boolean
   query: QueryText
   page: number
   pageSize: number
@@ -85,6 +88,8 @@ export interface FindState extends OperationState {
   request: FindRequestInfo | null
   /** Last successful result; kept while a new page loads or after a stop. */
   result: FindResult | null
+  /** "Stop here" was chosen for the shown partial page. */
+  partialDismissed?: boolean
 }
 
 export interface CountState extends OperationState {
@@ -218,7 +223,15 @@ export function startFind(
 ): QueryTabState {
   return {
     ...state,
-    find: { ...state.find, status: 'running', operationId, error: null, request, startedAt }
+    find: {
+      ...state.find,
+      status: 'running',
+      operationId,
+      error: null,
+      request,
+      startedAt,
+      partialDismissed: false
+    }
   }
 }
 
@@ -236,7 +249,7 @@ export function completeFind(
   // the expanded nodes, and an auto-refresh moves them with their documents.
   if (!samePage) {
     tree = {
-      expanded: result.documents.length === 1 ? new Set(['0']) : new Set(),
+      expanded: result.documents.length === 1 && !result.partial ? new Set(['0']) : new Set(),
       selectedId: null
     }
   } else if (result.silent && previous) {
@@ -246,7 +259,8 @@ export function completeFind(
   return {
     ...state,
     pageSize: result.pageSize,
-    find: { ...state.find, status: 'done', error: null, result },
+    // More groups follow: the operation goes on, with the loaded documents on screen.
+    find: { ...state.find, status: result.loadingBy ? 'running' : 'done', error: null, result },
     tree
   }
 }
@@ -316,6 +330,15 @@ export function failOperation(
 /** True while an auto-refresh run reads the shown page again (no running state shown). */
 export function silentFindRunning(state: QueryTabState): boolean {
   return state.find.status === 'running' && state.find.request?.silent === true
+}
+
+/** True while a page on screen is still receiving documents. */
+export function findLoadingMore({ find }: Pick<QueryTabState, 'find'>): boolean {
+  return (
+    find.status === 'running' &&
+    find.result !== null &&
+    (find.request?.resume === true || find.result.loadingBy === find.operationId)
+  )
 }
 
 /** Marks a running operation as stopped by the user (its late response is then ignored). */

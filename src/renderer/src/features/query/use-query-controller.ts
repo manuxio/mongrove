@@ -17,6 +17,7 @@ import {
   SHELL_FIELDS,
   runCount,
   runExplain,
+  loadMore,
   runFind,
   stopOperations,
   validateFields
@@ -71,6 +72,8 @@ export interface QueryController {
   runCountOnly: () => void
   /** Reloads the shown page of the last run query. */
   refresh: () => void
+  /** Downloads more of the shown page, when it is not completely loaded. */
+  loadMore: () => void
   /** Like `refresh`, without asking about pending changes (after a write). */
   reload: () => void
   goToPage: (page: number) => void
@@ -274,6 +277,8 @@ export function useQueryController(tab: QueryTab): QueryController {
 
   const refresh = useCallback(() => guarded(tabId, 'navigate', reload), [tabId, reload])
 
+  const more = useCallback(() => void loadMore(tabId, target), [tabId, target])
+
   const setPageSize = useCallback(
     (pageSize: number) => {
       guarded(tabId, 'navigate', () => {
@@ -375,6 +380,7 @@ export function useQueryController(tab: QueryTab): QueryController {
     run,
     runCountOnly,
     refresh,
+    loadMore: more,
     reload,
     goToPage,
     setPageSize,

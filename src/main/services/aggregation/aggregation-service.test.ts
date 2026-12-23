@@ -60,6 +60,26 @@ afterAll(async () => {
 })
 
 describe('AggregationService.aggregate', () => {
+  it('reads a page in two parts within maxBytes', async () => {
+    const stages = [sortBy('{ i: 1 }')]
+    const page = { page: 1, pageSize: 5 }
+    // Each document is about 60 bytes.
+    const first = await service.aggregate({ ...base(stages), ...page, maxBytes: 150 })
+    expect(first).toMatchObject({ firstIndex: 5, more: 'limit', hasMore: true })
+    const loaded = fromIpc<Array<{ i: Int32 }>>(first.documents)
+    const rest = await service.aggregate({
+      ...base(stages),
+      ...page,
+      maxBytes: 10_000,
+      offset: loaded.length
+    })
+    expect(rest.more).toBeUndefined()
+    expect(rest.hasMore).toBe(true)
+    const all = [...loaded, ...fromIpc<Array<{ i: Int32 }>>(rest.documents)]
+    expect(all.map((d) => d.i.value)).toEqual([5, 6, 7, 8, 9])
+    expect(service.runningOperations()).toEqual([])
+  })
+
   it('pages through the result and keeps BSON types', async () => {
     const stages = [match('{ status: "A" }'), sortBy('{ i: 1 }')]
     const first = await service.aggregate({ ...base(stages), page: 0, pageSize: 4 })

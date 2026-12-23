@@ -112,7 +112,8 @@
     "emptyMessage": "La pipeline è stata eseguita in {ms, number} ms e non ha restituito nulla.",
     "writtenTitle": "Pipeline scritta",
     "writtenMessage": "Il risultato è stato scritto in {target} in {ms, number} ms.",
-    "countTooltip": "Conta i documenti restituiti dalla pipeline"
+    "countTooltip": "Conta i documenti restituiti dalla pipeline",
+    "runsAgain": "Per continuare la pipeline viene eseguita di nuovo."
   },
   "count": {
     "result": "{count, plural, =0 {La pipeline non restituisce documenti.} one {La pipeline restituisce # documento.} other {La pipeline restituisce # documenti.}}",

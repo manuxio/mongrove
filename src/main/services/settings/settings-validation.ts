@@ -8,6 +8,7 @@ import {
   CODE_FONTS,
   DEFAULT_SETTINGS,
   DENSITIES,
+  DOWNLOAD_STEPS_MB,
   PAGE_SIZES,
   QUERY_TIMEOUTS_MS,
   RESTORE_TABS_MODES,
@@ -58,6 +59,8 @@ const queryValidators: Validators<QuerySettings> = {
   pageSize: oneOf(PAGE_SIZES),
   defaultTimeoutMs: (value): value is number =>
     (QUERY_TIMEOUTS_MS as readonly unknown[]).includes(value),
+  downloadStepMb: (value): value is number =>
+    (DOWNLOAD_STEPS_MB as readonly unknown[]).includes(value),
   copyFormat: oneOf(COPY_FORMATS),
   historyLimit: (value): value is number => (HISTORY_LIMITS as readonly unknown[]).includes(value),
   recordOpenRun: (value): value is boolean => typeof value === 'boolean'

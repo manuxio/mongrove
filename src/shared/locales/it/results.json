@@ -195,5 +195,13 @@
       "cancel": "Annulla",
       "start": "Avvia"
     }
+  },
+  "partial": {
+    "loading": "Caricamento… {count, plural, one {# documento} other {# documenti}} ({size, number, ::.0} MB)",
+    "loaded": "{count, plural, one {# documento caricato} other {# documenti caricati}} ({size, number, ::.0} MB).",
+    "question": "Scaricare altri dati (max {max, number} MB)?",
+    "download": "Scarica",
+    "dismiss": "Fermati qui",
+    "stop": "Interrompi"
   }
 }

@@ -195,5 +195,13 @@
       "cancel": "Cancel",
       "start": "Start"
     }
+  },
+  "partial": {
+    "loading": "Loading… {count, plural, one {# document} other {# documents}} ({size, number, ::.0} MB)",
+    "loaded": "{count, plural, one {# document} other {# documents}} loaded ({size, number, ::.0} MB).",
+    "question": "Download more data (max {max, number} MB)?",
+    "download": "Download",
+    "dismiss": "Stop here",
+    "stop": "Stop"
   }
 }

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import {
+  DOWNLOAD_STEPS_MB,
   PAGE_SIZES,
   QUERY_TIMEOUTS_MS,
   type Settings,
@@ -71,6 +72,19 @@ export function QueriesSection({ settings, update }: SectionProps): React.JSX.El
             options={QUERY_TIMEOUTS_MS.map((ms) => ({
               value: String(ms),
               label: timeoutLabel(ms)
+            }))}
+            {...a11y}
+          />
+        )}
+      </SettingRow>
+      <SettingRow label={t('query.downloadStep.label')} hint={t('query.downloadStep.hint')}>
+        {(a11y) => (
+          <RowSelect
+            value={String(query.downloadStepMb)}
+            onChange={(value) => update({ query: { downloadStepMb: Number(value) } })}
+            options={DOWNLOAD_STEPS_MB.map((size) => ({
+              value: String(size),
+              label: t('query.downloadStep.option', { size })
             }))}
             {...a11y}
           />

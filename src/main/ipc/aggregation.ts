@@ -21,7 +21,9 @@ import {
   MAX_OPERATION_ID_LENGTH,
   MAX_PAGE_SIZE,
   MAX_QUERY_TEXT_LENGTH,
-  validateExplainVerbosity
+  validateExplainVerbosity,
+  validateNextGroupRequest,
+  validatePageRead
 } from './query'
 
 const MAX_OPERATOR_LENGTH = 64
@@ -116,6 +118,7 @@ export function validateAggregateRequest(raw: unknown): AggregateRequest {
   const request = plainObjectRequest(raw)
   return {
     ...validateBase(request),
+    ...validatePageRead(request),
     page: integer(request, 'page', 0, Number.MAX_SAFE_INTEGER),
     pageSize: integer(request, 'pageSize', 1, MAX_PAGE_SIZE)
   }
@@ -161,6 +164,11 @@ export function registerAggregationIpc(
     IPC.aggregation.aggregate,
     (request) => aggregation.aggregate(request),
     validateAggregateRequest
+  )
+  registrar.handle(
+    IPC.aggregation.aggregateNext,
+    (request) => aggregation.aggregateNext(request),
+    validateNextGroupRequest
   )
   registrar.handle(
     IPC.aggregation.preview,

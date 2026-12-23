@@ -1,7 +1,7 @@
 import type { EjsonPayload } from '../bson-serialize'
 import type { ExplainVerbosity } from './explain'
 import type { CollectionRef } from './explorer'
-import type { ExplainResponse, QueryOptions } from './query'
+import type { ExplainResponse, PageProgress, PageReadOptions, QueryOptions } from './query'
 
 /**
  * One stage of an aggregation pipeline as typed by the user (PROJECT.md §5,
@@ -49,18 +49,18 @@ export interface AggregationRequestBase extends CollectionRef, QueryOptions {
 }
 
 /** One page of the pipeline's result. `$out` / `$merge` are refused here. */
-export interface AggregateRequest extends AggregationRequestBase {
+export interface AggregateRequest extends AggregationRequestBase, PageReadOptions {
   /** Page to read (0-based): the service appends `$skip` / `$limit` to the pipeline. */
   page: number
   pageSize: number
 }
 
-export interface AggregateResponse {
+export interface AggregateResponse extends PageProgress {
   /** Canonical EJSON array of documents. */
   documents: EjsonPayload
   /** Index of the first document (0-based). */
   firstIndex: number
-  /** True when at least one more document follows this page. */
+  /** True when at least one more document follows the returned ones. */
   hasMore: boolean
   durationMs: number
 }

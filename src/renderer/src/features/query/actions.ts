@@ -23,6 +23,8 @@ import {
   startExplain,
   startFind,
   toQueryText,
+  sameQuery,
+  type FindResult,
   type OperationError,
   type OperationKind,
   type QueryFields,
@@ -30,6 +32,9 @@ import {
 } from './state'
 import { getQueryTab, updateQueryTab } from './store'
 import { explainVerbosity } from '../explain/display'
+import { carrySelection } from '../documents/store'
+import { downloadStepMb, readBudget, readPage } from '../results/read-page'
+import { useSettingsStore } from '../settings/settings-store'
 import { randomId } from '@renderer/lib/random-id'
 
 export type ShellFieldName = 'filter' | 'projection' | 'sort'
@@ -104,6 +109,8 @@ export interface FindOptions {
    * the count is never run again (only updated for free when the whole result fits).
    */
   silent?: boolean
+  /** Goes on with the shown page, which is not completely loaded. */
+  resume?: boolean
 }
 
 /** Loads one page of a query. Resolves once the store is updated. */
@@ -118,45 +125,72 @@ export async function runFind(
   supersede(tabId, 'find')
   const operationId = randomId()
   const silent = options.silent === true
+  const resume = options.resume === true
+  const shown = getQueryTab(tabId).find.result
+  const samePage = shown !== null && sameQuery(shown.query, query) && shown.page === page
+  // Read again (refresh, after a write): the shown page is replaced at once, at the end.
+  const replace = silent || options.forgetCount === true
+  const stepMb = downloadStepMb(useSettingsStore.getState())
   updateQueryTab(tabId, (state) =>
-    startFind(state, operationId, { query, page, pageSize, ...(silent ? { silent } : {}) })
-  )
-  try {
-    const response = await window.api.query.find({
-      ...target,
-      ...requestOptions(getQueryTab(tabId)),
-      operationId,
+    startFind(state, operationId, {
       query,
       page,
-      pageSize
+      pageSize,
+      ...(silent ? { silent } : {}),
+      ...(resume ? { resume } : {})
     })
-    const documents = fromIpc<unknown[]>(response.documents)
-    let applied = false
-    updateQueryTab(tabId, (state) => {
-      const next = completeFind(state, operationId, {
-        documents,
-        firstIndex: response.firstIndex,
-        hasMore: response.hasMore,
-        durationMs: response.durationMs,
-        query,
-        page,
-        pageSize,
-        ...(silent ? { silent } : {})
-      })
-      applied = next !== state
-      return next
+  )
+  try {
+    let loaded = 0
+    let hasMore = false
+    const applied = await readPage({
+      operationId,
+      first: () =>
+        window.api.query.find({
+          ...target,
+          ...requestOptions(getQueryTab(tabId)),
+          operationId,
+          query,
+          page,
+          pageSize,
+          maxBytes: readBudget(stepMb, replace && samePage ? shown.bytes : 0),
+          ...(resume && shown ? { offset: shown.documents.length } : {})
+        }),
+      next: () => window.api.query.findNext({ connectionId: target.connectionId, operationId }),
+      ...(resume && shown ? { base: shown } : {}),
+      apply: (part, last) => {
+        const before = getQueryTab(tabId).find
+        if (replace && !last)
+          return before.operationId === operationId && before.status === 'running'
+        const { appended, ...rest } = part
+        const result: FindResult = {
+          ...rest,
+          // A page replaced at once is not an addition to the one shown before.
+          ...(appended && !replace ? { appended } : {}),
+          query,
+          page,
+          pageSize,
+          ...(silent ? { silent } : {})
+        }
+        updateQueryTab(tabId, (state) => completeFind(state, operationId, result))
+        if (getQueryTab(tabId).find.result !== result) return false
+        if (result.appended) carrySelection(tabId, before.result, result, (selection) => selection)
+        loaded = part.documents.length
+        hasMore = part.hasMore
+        return true
+      }
     })
     if (!applied) return { status: 'skipped' }
-    const wholeResult = page === 0 && !response.hasMore
+    const wholeResult = page === 0 && !hasMore
     if (silent) {
       if (wholeResult && knownTotal(getQueryTab(tabId)) !== null) {
-        setFreeCount(tabId, query, documents.length)
+        setFreeCount(tabId, query, loaded)
       }
       return { status: 'done' }
     }
     if (wholeResult) {
       // The whole result fits in the first page: the count is known without asking.
-      setFreeCount(tabId, query, documents.length)
+      setFreeCount(tabId, query, loaded)
     } else if (options.forgetCount) {
       supersede(tabId, 'count')
       updateQueryTab(tabId, forgetCount)
@@ -172,6 +206,13 @@ export async function runFind(
     })
     return applied ? { status: 'error', error: failure } : { status: 'skipped' }
   }
+}
+
+/** "Download more": goes on with the shown page, up to one more step. */
+export async function loadMore(tabId: string, target: CollectionRef): Promise<void> {
+  const { result, status } = getQueryTab(tabId).find
+  if (!result?.partial || status === 'running') return
+  await runFind(tabId, target, result.query, result.page, result.pageSize, { resume: true })
 }
 
 /** Records a count known without asking the server (the whole result is on screen). */
