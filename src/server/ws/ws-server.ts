@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream'
 import { WebSocket, WebSocketServer, type RawData } from 'ws'
 import {
   SERVER_WS_MAX_FRAME,
+  SERVER_WS_MAX_RESPONSE,
   SERVER_WS_PATH,
   SERVER_WS_WINDOW_PARAM,
   type ServerFrame
@@ -15,12 +16,22 @@ import type { Session } from '../auth/session-store'
 import type { ClientSocket } from './socket-hub'
 
 export const PING_INTERVAL_MS = 30_000
+/** Missed pings allowed while data is still being sent: the ping waits behind a large result. */
+export const MAX_MISSED_PINGS_SENDING = 10
 const WINDOW_KEY = /^[A-Za-z0-9_-]{8,128}$/
 const MAX_CHANNEL_LENGTH = 64
 /** Close codes (RFC 6455). */
 const CLOSE_UNSUPPORTED_DATA = 1003
 const CLOSE_INVALID_PAYLOAD = 1007
 const CLOSE_POLICY_VIOLATION = 1008
+
+/**
+ * Whether a socket that has not answered its last `missed` pings is dead. While data is still
+ * waiting to be sent, a slow link may simply not have delivered the ping yet.
+ */
+export function isSocketDead(missed: number, bufferedAmount: number): boolean {
+  return missed >= (bufferedAmount > 0 ? MAX_MISSED_PINGS_SENDING : 1)
+}
 
 export interface WebSocketEndpoint {
   /** Handles an HTTP upgrade request (the `upgrade` event of the HTTP server). */
@@ -87,15 +98,17 @@ export function createWebSocketEndpoint(
   options: { pingIntervalMs?: number } = {}
 ): WebSocketEndpoint {
   const wss = new WebSocketServer({ noServer: true, maxPayload: SERVER_WS_MAX_FRAME })
-  const alive = new WeakMap<WebSocket, boolean>()
+  /** Pings sent since the last pong. */
+  const missedPings = new WeakMap<WebSocket, number>()
 
   const pinger = setInterval(() => {
     for (const ws of wss.clients) {
-      if (alive.get(ws) === false) {
+      const missed = missedPings.get(ws) ?? 0
+      if (isSocketDead(missed, ws.bufferedAmount)) {
         ws.terminate()
         continue
       }
-      alive.set(ws, false)
+      missedPings.set(ws, missed + 1)
       ws.ping()
     }
   }, options.pingIntervalMs ?? PING_INTERVAL_MS)
@@ -108,7 +121,7 @@ export function createWebSocketEndpoint(
     const send = (frame: ServerFrame): void => {
       if (ws.readyState !== WebSocket.OPEN) return
       let text = JSON.stringify(frame)
-      if (frame.type === 'result' && Buffer.byteLength(text) > SERVER_WS_MAX_FRAME) {
+      if (frame.type === 'result' && Buffer.byteLength(text) > SERVER_WS_MAX_RESPONSE) {
         text = JSON.stringify({
           type: 'result',
           id: frame.id,
@@ -116,7 +129,7 @@ export function createWebSocketEndpoint(
             ok: false,
             error: {
               name: 'MongroveIpcError',
-              code: IPC_ERROR_CODES.invalidRequest,
+              code: IPC_ERROR_CODES.responseTooLarge,
               message: 'Response too large: request fewer documents'
             }
           }
@@ -135,8 +148,7 @@ export function createWebSocketEndpoint(
       close: (code, reason) => ws.close(code, reason)
     }
     app.hub.add(client)
-    alive.set(ws, true)
-    ws.on('pong', () => alive.set(ws, true))
+    ws.on('pong', () => missedPings.set(ws, 0))
 
     // Frames wait until the tab has its window (session.load needs it).
     const ready = app.users.get(session.user.sub).then((data) => {

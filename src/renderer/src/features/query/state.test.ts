@@ -109,6 +109,16 @@ describe('find reducers', () => {
     expect(state.find.result?.page).toBe(0)
   })
 
+  it('takes the page size of the shown result, after a failed change too', () => {
+    let state = startFind(createQueryTabState(), 'a', { query, page: 0, pageSize: 50 })
+    state = completeFind(state, 'a', result())
+    state = startFind({ ...state, pageSize: 100 }, 'b', { query, page: 0, pageSize: 100 })
+    state = failOperation(state, 'find', 'b', { code: 'x', message: '' })
+    expect(state.pageSize).toBe(100)
+    state = startFind(state, 'c', { query, page: 0, pageSize: 50 })
+    expect(completeFind(state, 'c', result()).pageSize).toBe(50)
+  })
+
   it('expands a lone document and keeps expansion on refresh', () => {
     let state = completeFind(
       startFind(createQueryTabState(), 'a', { query, page: 0, pageSize: 50 }),

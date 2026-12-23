@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SERVER_MESSAGE_CODES } from '@shared/query/error-codes'
 import type { CollectionRef } from '@shared/types/explorer'
+import { IPC_ERROR_CODES } from '@shared/types/ipc'
 import type { QueryText, ShellParseResult } from '@shared/types/query'
 import { guarded } from '../documents/guard'
 import { refreshQueryTab } from '../auto-refresh/refresh-runs'
@@ -32,6 +33,9 @@ import {
 import { getQueryTab, updateQueryTab, useQueryTab } from './store'
 
 const VALIDATION_DELAY_MS = 250
+
+/** Codes shown with their message: "The request is not valid" alone does not say why. */
+const MESSAGE_CODES: readonly string[] = [...SERVER_MESSAGE_CODES, IPC_ERROR_CODES.invalidRequest]
 
 function useDebouncedValue<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value)
@@ -400,7 +404,7 @@ export function useOperationErrorText(): (error: OperationError) => {
       // Codes carry their namespace (`errors:query.server`); unprefixed ones are in `common`.
       const translated = i18n.exists(error.code, { ns: 'common' })
       const title = translated ? t(error.code, { ns: 'common' }) : t('states.errorTitle')
-      const showMessage = !translated || SERVER_MESSAGE_CODES.includes(error.code)
+      const showMessage = !translated || MESSAGE_CODES.includes(error.code)
       const detail = showMessage && error.message ? error.message : null
       return { title, detail }
     },

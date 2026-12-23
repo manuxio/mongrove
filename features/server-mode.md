@@ -399,7 +399,10 @@ ignored, with a warning in the server log that does not contain the values.
 - **Upgrade checks:** the WebSocket upgrade requires a valid session cookie and an
   `Origin` equal to `MONGROVE_PUBLIC_URL` or to one of `MONGROVE_EXTRA_ORIGINS`. Otherwise
   it gets 401 or 403.
-- **Message limits:** messages over 16 MiB are refused. Every request is validated by the
+- **Message limits:** requests over 16 MiB are refused. A result may be up to 64 MiB;
+  over that the call fails with `errors:ipc.responseTooLarge`, which suggests a smaller page
+  or a projection. A socket that is still sending data gets more time to answer the
+  keep-alive ping, so a large result on a slow link does not drop it. Every request is validated by the
   same validators as in Electron.
 - **Events** go only to the sessions allowed to see them:
   - a connection's status goes only to users who have access to it;
@@ -796,3 +799,5 @@ These complete the sections above; the renderer relies on them.
 - 2026-12-19 — published image: `ghcr.io/manuxio/mongrove` for amd64 and arm64, `edge` and `sha-<commit>` from `main`, version tags and `latest` from releases, signed build provenance (@manuxio)
 - 2026-12-23 — a changed `MONGROVE_SECRET_KEY` is reported: a warning in the log at start and a
   notice in Administration with the connections whose stored passwords cannot be read (@manuxio)
+- 2026-12-23 — results up to 64 MiB (were 16 MiB, like requests); a larger one fails with its
+  own message instead of "The request is not valid" (@manuxio)

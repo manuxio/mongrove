@@ -63,6 +63,7 @@
   },
   "ipc": {
     "invalidRequest": "The request was not valid.",
+    "responseTooLarge": "The result is too large to send to the browser (over 64 MiB). Show fewer documents per page, or exclude the large fields with a projection.",
     "forbidden": "This request is not allowed.",
     "internal": "Something went wrong. Please try again."
   },

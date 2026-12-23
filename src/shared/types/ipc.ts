@@ -10,6 +10,8 @@ export const IPC_ERROR_CODES = {
   invalidRequest: 'errors:ipc.invalidRequest',
   /** The sender is not one of Mongrove's own windows. */
   forbidden: 'errors:ipc.forbidden',
+  /** Server mode: the result exceeds SERVER_WS_MAX_RESPONSE. */
+  responseTooLarge: 'errors:ipc.responseTooLarge',
   /** Unexpected failure; details are logged in main, never sent to the renderer. */
   internal: 'errors:ipc.internal'
 } as const

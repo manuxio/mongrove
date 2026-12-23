@@ -256,7 +256,7 @@ function ResultToolbar({
         </IconButton>
         <Select
           ariaLabel={t('toolbar.pageSize')}
-          value={String(result?.pageSize ?? state.pageSize)}
+          value={String(state.pageSize)}
           onChange={(value) => onPageSizeChange(Number(value))}
           options={pageSizeOptions}
           disabled={busy}
