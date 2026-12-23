@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 
 const KEY = 'MONGROVE_SECRET_KEY'
-const { NAMESPACE, SECRET, SOURCES, RELEASE, MANAGED_BY } = process.env
+const { NAMESPACE, TARGET, SOURCES, RELEASE, MANAGED_BY } = process.env
 const token = readFileSync('/var/run/secrets/kubernetes.io/serviceaccount/token', 'utf8').trim()
 const url = `https://kubernetes.default.svc/api/v1/namespaces/${NAMESPACE}/secrets`
 
@@ -29,10 +29,10 @@ async function read(name) {
 }
 
 async function main() {
-  const current = await read(SECRET)
+  const current = await read(TARGET)
   if (current) {
-    if (!current.data?.[KEY]) throw new Error(`the Secret ${SECRET} exists without ${KEY}`)
-    console.log(`${SECRET} already exists: key kept`)
+    if (!current.data?.[KEY]) throw new Error(`the Secret ${TARGET} exists without ${KEY}`)
+    console.log(`${TARGET} already exists: key kept`)
     return
   }
   let key
@@ -54,7 +54,7 @@ async function main() {
       apiVersion: 'v1',
       kind: 'Secret',
       metadata: {
-        name: SECRET,
+        name: TARGET,
         // Ownership marks: Helm can adopt the Secret if secret.secretKey is set later.
         labels: {
           'app.kubernetes.io/managed-by': MANAGED_BY,
@@ -72,10 +72,10 @@ async function main() {
   })
   // 409: created by a parallel run meanwhile.
   if (status !== 201 && status !== 409) {
-    throw new Error(`cannot create the Secret ${SECRET}: ${status} ${body.message}`)
+    throw new Error(`cannot create the Secret ${TARGET}: ${status} ${body.message}`)
   }
   console.log(
-    status === 409 ? `${SECRET} already exists: key kept` : `${SECRET} created: key ${origin}`
+    status === 409 ? `${TARGET} already exists: key kept` : `${TARGET} created: key ${origin}`
   )
 }
 

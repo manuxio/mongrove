@@ -117,7 +117,7 @@ spec:
               value: {{ .Release.Name | quote }}
             - name: MANAGED_BY
               value: {{ .Release.Service | quote }}
-            - name: SECRET
+            - name: TARGET
               value: {{ include "mongrove.keySecretName" . | quote }}
             - name: SOURCES
               value: {{ join "," $sources | quote }}
