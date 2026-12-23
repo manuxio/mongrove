@@ -41,8 +41,9 @@ secret:
   create: false
   # Empty (recommended): the key already in the cluster is kept (also the one of an earlier
   # chart version or of existingSecret), and a random one is created only if there is none.
-  # Set it only to restore a key: it replaces the one in the cluster (Helm 4: with --force-conflicts). Keep a backup of the
-  # key: without it, stored passwords and uploaded files cannot be read.
+  # Set it only to restore a key: it replaces the one in the cluster (Helm 4: with
+  # --force-conflicts). Keep a backup of the key: without it, stored passwords and uploaded
+  # files cannot be read.
   secretKey: ''
   # Look for the key and create it with a Job before each install and upgrade, which also
   # works with Argo CD and helm template. It needs permission to create a ServiceAccount, a
