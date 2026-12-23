@@ -18,6 +18,10 @@ imagePullSecrets: []
 # Gateway API with httpRoute.sessionPersistence).
 replicaCount: 1
 
+# Old ReplicaSets (scaled to 0) Kubernetes keeps after an upgrade, for kubectl rollout undo.
+# 0 keeps none; helm rollback works anyway, from Helm's own history.
+revisionHistoryLimit: 2
+
 # The server's secrets, in a Secret whose every key becomes an environment variable:
 #   MONGROVE_SECRET_KEY          required: encrypts stored passwords and uploaded files
 #   MONGROVE_OIDC_CLIENT_SECRET  with config.auth=oidc and a confidential client

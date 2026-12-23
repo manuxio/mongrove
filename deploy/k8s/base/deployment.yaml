@@ -16,6 +16,8 @@ metadata:
     checkov.io/skip4: CKV_K8S_35=the server reads its secrets from the environment
 spec:
   replicas: 1
+  # Old ReplicaSets kept after an update (the Kubernetes default is 10).
+  revisionHistoryLimit: 2
   strategy:
     type: Recreate
   selector:

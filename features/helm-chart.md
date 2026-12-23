@@ -164,3 +164,5 @@ Gateway.
 - 2026-12-21 — Gateway API HTTPRoute and OpenShift Route next to the Ingress, Secret created
   by the chart (`secret.create`, key generated once and kept), `podSecurity.fixedIds`, Entra
   ID guide (`deploy/entra-id.md`) (@manuxio)
+- 2026-12-23 — `revisionHistoryLimit` (default 2, it was Kubernetes' 10): upgrades no longer
+  leave up to ten old ReplicaSets behind (@manuxio)
