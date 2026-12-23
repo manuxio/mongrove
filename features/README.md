@@ -86,6 +86,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Charts from queries and aggregations](query-charts.md) | implemented | results |
 | [Auto-refresh of query, aggregation and chart results](auto-refresh.md) | implemented | results |
 | [Document totals counted only on request](manual-count.md) | implemented | query |
+| [Large results loaded in groups](progressive-results.md) | implemented | results |
 | [Authentication mechanisms (X.509, LDAP, Kerberos, AWS IAM, OIDC)](auth-mechanisms.md) | implemented | connections |
 # Feature specs
 
@@ -174,6 +175,7 @@ Maintainers update `status` and `since` when they merge and release.
 | [Charts from queries and aggregations](query-charts.md) | implemented | results |
 | [Auto-refresh of query, aggregation and chart results](auto-refresh.md) | implemented | results |
 | [Document totals counted only on request](manual-count.md) | implemented | query |
+| [Large results loaded in groups](progressive-results.md) | implemented | results |
 | [Database and collection statistics](database-statistics.md) | implemented | explorer |
 | [Schema analysis](schema-analysis.md) | implemented | explorer |
 | [Visual explain](visual-explain.md) | implemented | query |

@@ -7,6 +7,7 @@
  * Like the query tab, every operation carries the id chosen when it started: a response
  * whose id is not the current one belongs to a superseded call and is ignored.
  */
+import type { LoadedPart } from '../results/read-page'
 import { isWriteOperator, stageTemplate } from '@shared/aggregation/operators'
 import { READ_PREFERENCE_MODES, type ReadPreferenceMode } from '@shared/types/connection'
 import {
@@ -62,9 +63,11 @@ export interface RunRequestInfo {
   write: boolean
   /** An auto-refresh run: the shown result stays on screen (features/auto-refresh.md). */
   silent?: boolean
+  /** Goes on with the shown page ("Download more"): the loaded documents stay. */
+  resume?: boolean
 }
 
-export interface RunResult {
+export interface RunResult extends LoadedPart {
   documents: unknown[]
   firstIndex: number
   hasMore: boolean
@@ -86,6 +89,8 @@ export interface RunState extends OperationBase {
   request: RunRequestInfo | null
   /** Last successful page; kept while another page loads. */
   result: RunResult | null
+  /** "Stop here" was chosen for the shown partial page. */
+  partialDismissed?: boolean
   /** Outcome of the last $out / $merge run. */
   written: WriteResult | null
 }
@@ -364,7 +369,17 @@ export function startRun(
   operationId: string,
   request: RunRequestInfo
 ): AggregationTabState {
-  return { ...state, run: { ...state.run, status: 'running', operationId, error: null, request } }
+  return {
+    ...state,
+    run: {
+      ...state.run,
+      status: 'running',
+      operationId,
+      error: null,
+      request,
+      partialDismissed: false
+    }
+  }
 }
 
 export function completeRun(
@@ -379,7 +394,7 @@ export function completeRun(
   let tree = state.tree
   if (!samePage) {
     tree = {
-      expanded: result.documents.length === 1 ? new Set(['0']) : new Set(),
+      expanded: result.documents.length === 1 && !result.partial ? new Set(['0']) : new Set(),
       selectedId: null
     }
   } else if (result.silent && previous) {
@@ -390,9 +405,25 @@ export function completeRun(
     ...state,
     // The selector shows `pageSize`: after a failed or stopped change it follows the result.
     pageSize: result.pageSize,
-    run: { ...state.run, status: 'done', error: null, result, written: null },
+    // More groups follow: the operation goes on, with the loaded documents on screen.
+    run: {
+      ...state.run,
+      status: result.loadingBy ? 'running' : 'done',
+      error: null,
+      result,
+      written: null
+    },
     tree
   }
+}
+
+/** True while a page on screen is still receiving documents. */
+export function runLoadingMore({ run }: Pick<AggregationTabState, 'run'>): boolean {
+  return (
+    run.status === 'running' &&
+    run.result !== null &&
+    (run.request?.resume === true || run.result.loadingBy === run.operationId)
+  )
 }
 
 export function completeWrite(

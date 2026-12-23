@@ -41,7 +41,8 @@ import {
   validateCancelRequest,
   validateCountRequest,
   validateExplainRequest,
-  validateFindRequest
+  validateFindRequest,
+  validateNextGroupRequest
 } from '../../main/ipc/query'
 import {
   validateAddRecentTabsRequest,
@@ -860,6 +861,11 @@ export function registerServerIpc(
     validateFindRequest
   )
   registrar.handle(
+    IPC.query.findNext,
+    async (request, event) => (await queries(event)).findNext(request),
+    validateNextGroupRequest
+  )
+  registrar.handle(
     IPC.query.count,
     async (request, event) => (await queries(event)).count(request),
     validateCountRequest
@@ -902,6 +908,11 @@ export function registerServerIpc(
     IPC.aggregation.aggregate,
     async (request, event) => (await aggregation(event)).aggregate(request),
     validateAggregateRequest
+  )
+  registrar.handle(
+    IPC.aggregation.aggregateNext,
+    async (request, event) => (await aggregation(event)).aggregateNext(request),
+    validateNextGroupRequest
   )
   registrar.handle(
     IPC.aggregation.preview,

@@ -112,7 +112,8 @@
     "emptyMessage": "The pipeline ran in {ms, number} ms and returned nothing.",
     "writtenTitle": "Pipeline written",
     "writtenMessage": "The result was written to {target} in {ms, number} ms.",
-    "countTooltip": "Count the documents the pipeline returns"
+    "countTooltip": "Count the documents the pipeline returns",
+    "runsAgain": "The pipeline runs again to go on."
   },
   "count": {
     "result": "{count, plural, =0 {The pipeline returns no documents.} one {The pipeline returns # document.} other {The pipeline returns # documents.}}",

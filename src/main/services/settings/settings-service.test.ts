@@ -120,6 +120,8 @@ describe('sanitizeSettings: newer fields', () => {
     )
     expect(sanitizeSettings({ query: 'table', reconnect: [1] })).toEqual(DEFAULT_SETTINGS)
     expect(sanitizeSettings({ query: { pageSize: '50' } }).query.pageSize).toBe(50)
+    expect(sanitizeSettings({ query: { downloadStepMb: 64 } }).query.downloadStepMb).toBe(64)
+    expect(sanitizeSettings({ query: { downloadStepMb: 1 } }).query.downloadStepMb).toBe(16)
     expect(sanitizeSettings({ query: { defaultTimeoutMs: -1 } }).query.defaultTimeoutMs).toBe(
       DEFAULT_QUERY_SETTINGS.defaultTimeoutMs
     )

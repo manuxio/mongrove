@@ -154,6 +154,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
   [IPC.admin.resetLocalPassword]: { sub: 'dave' },
   [IPC.admin.resetLocalTotp]: { sub: 'dave' },
   [IPC.admin.setLocalUserDisabled]: { sub: 'dave', disabled: true },
+  [IPC.query.findNext]: { connectionId: CONNECTION_ID, operationId: 'op' },
   [IPC.query.find]: {
     connectionId: CONNECTION_ID,
     database: 'db',
@@ -247,6 +248,7 @@ const REQUESTS: { readonly [C in InvokeChannel]: unknown } = {
     operationId: 'op',
     filter: '{}'
   },
+  [IPC.aggregation.aggregateNext]: { connectionId: CONNECTION_ID, operationId: 'op' },
   [IPC.aggregation.aggregate]: {
     connectionId: CONNECTION_ID,
     database: 'db',

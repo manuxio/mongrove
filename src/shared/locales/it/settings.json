@@ -112,6 +112,11 @@
       "shell": "Sintassi della shell",
       "relaxed": "Extended JSON (relaxed)",
       "canonical": "Extended JSON (canonical)"
+    },
+    "downloadStep": {
+      "label": "Chiedi prima di scaricare più di",
+      "hint": "Per ogni pagina di risultati, secondo la dimensione dei documenti in MongoDB",
+      "option": "{size, number} MB"
     }
   },
   "reconnect": {

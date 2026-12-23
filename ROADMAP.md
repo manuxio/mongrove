@@ -135,3 +135,4 @@ See `features/server-mode.md`.
 - [x] Database and collection statistics tabs, read only on open or Refresh (see features/database-statistics.md)
 - [x] Schema analysis on a sample, cancellable, with histograms and JSON export (see features/schema-analysis.md)
 - [x] Visual explain: winning plan as stage cards, problems highlighted, rejected plans (see features/visual-explain.md)
+- [x] Large results loaded in groups, with a question before downloading more (see features/progressive-results.md)

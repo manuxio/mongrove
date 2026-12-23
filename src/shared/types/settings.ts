@@ -72,6 +72,13 @@ export type PageSize = (typeof PAGE_SIZES)[number]
 /** Query timeout choices in milliseconds; 0 means no timeout (no maxTimeMS sent). */
 export const QUERY_TIMEOUTS_MS = [0, 5000, 15000, 30000, 60000, 120000, 300000] as const
 
+/**
+ * Data a page may load before the interface asks to download more, in MB
+ * (features/progressive-results.md). Not under 16: the largest MongoDB document.
+ */
+export const DOWNLOAD_STEPS_MB = [16, 32, 64, 128, 256] as const
+export const BYTES_PER_MB = 1024 * 1024
+
 export interface QuerySettings {
   /** Results view of new query tabs. */
   defaultView: ResultsView
@@ -79,6 +86,8 @@ export interface QuerySettings {
   pageSize: PageSize
   /** Default `maxTimeMS` for queries; 0 = none. One of QUERY_TIMEOUTS_MS. */
   defaultTimeoutMs: number
+  /** Data loaded before asking to download more, in MB. One of DOWNLOAD_STEPS_MB. */
+  downloadStepMb: number
   /** Text format of copied documents (features/document-editing.md, "Copy"). */
   copyFormat: CopyFormat
   /** Query history entries kept (features/query-history.md). One of HISTORY_LIMITS. */
@@ -153,6 +162,7 @@ export const DEFAULT_QUERY_SETTINGS: QuerySettings = {
   defaultView: 'tree',
   pageSize: 50,
   defaultTimeoutMs: 60000,
+  downloadStepMb: 16,
   copyFormat: 'shell',
   historyLimit: DEFAULT_HISTORY_LIMIT,
   recordOpenRun: false

@@ -15,7 +15,14 @@ import { refreshAggregationTab } from '../auto-refresh/refresh-runs'
 import { useRefreshSignal } from '../auto-refresh/store'
 import { useAutoRefresh, type AutoRefreshControl } from '../auto-refresh/use-auto-refresh'
 import { parseTimeoutField } from '../query/state'
-import { runCount, runExplain, runPipeline, runWritePipeline, stopOperations } from './actions'
+import {
+  runCount,
+  runExplain,
+  loadMore,
+  runPipeline,
+  runWritePipeline,
+  stopOperations
+} from './actions'
 import {
   enabledStages,
   endsWithWrite,
@@ -67,6 +74,8 @@ export interface AggregationController {
   runWrite: (confirmName: string | undefined) => void
   goToPage: (page: number) => void
   setPageSize: (pageSize: number) => void
+  /** Downloads more of the shown page, when it is not completely loaded. */
+  loadMore: () => void
   refresh: () => void
   countShown: () => void
   /** "Run count": counts the documents the typed pipeline returns. */
@@ -229,8 +238,12 @@ export function useAggregationController(
 
   const refresh = useCallback(() => {
     const last = shown()
-    if (last) void runPipeline(tabId, target, last.stages, last.page, last.pageSize)
+    if (last) {
+      void runPipeline(tabId, target, last.stages, last.page, last.pageSize, { reload: true })
+    }
   }, [shown, tabId, target])
+
+  const more = useCallback(() => void loadMore(tabId, target), [tabId, target])
 
   const setPageSize = useCallback(
     (pageSize: number) => {
@@ -315,6 +328,7 @@ export function useAggregationController(
     runWrite,
     goToPage,
     setPageSize,
+    loadMore: more,
     refresh,
     countShown,
     countCurrent,

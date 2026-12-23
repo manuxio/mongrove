@@ -25,13 +25,22 @@ import {
   SpinnerIcon,
   StopIcon
 } from '../results/icons'
+import { PartialResultBar } from '../results/PartialResultBar'
+import { downloadStepMb } from '../results/read-page'
+import { useSettingsStore } from '../settings/settings-store'
 import { TableView } from '../results/TableView'
 import { documentRoots } from '../results/tree-model'
 import { TreeView, type TreeViewState } from '../results/TreeView'
 import { AutoRefreshButton } from '../auto-refresh/AutoRefreshButton'
 import type { AutoRefreshControl } from '../auto-refresh/use-auto-refresh'
 import { useViewKey } from '../auto-refresh/use-view-key'
-import { knownTotal, sameStages, silentRunRunning, type AggregationTabState } from './state'
+import {
+  knownTotal,
+  runLoadingMore,
+  sameStages,
+  silentRunRunning,
+  type AggregationTabState
+} from './state'
 import type { AggregationController } from './use-aggregation-controller'
 
 /**
@@ -53,7 +62,14 @@ export function AggregationResultView({
   const result = run.result
   // Auto-refresh reads the same page again: the table keeps its expanded cells.
   const pageKey = useViewKey(result)
-  const fading = run.status === 'running' && !silentRunRunning(state)
+  const loadingMore = runLoadingMore(state)
+  const fading = run.status === 'running' && !silentRunRunning(state) && !loadingMore
+  const stepMb = useSettingsStore(downloadStepMb)
+  const partialBar =
+    loadingMore ||
+    (result?.partial === true &&
+      !run.partialDismissed &&
+      (run.status === 'done' || run.status === 'cancelled'))
 
   const roots = useMemo(
     () => (result ? documentRoots(result.documents, result.firstIndex + 1) : []),
@@ -167,6 +183,18 @@ export function AggregationResultView({
         onViewModeChange={(viewMode) => update((s) => ({ ...s, viewMode }))}
       />
       {otherCount && <CountBanner state={state} onStop={controller.stopCount} />}
+      {result && partialBar && (
+        <PartialResultBar
+          loading={loadingMore}
+          documents={result.documents.length}
+          bytes={result.bytes ?? 0}
+          stepMb={stepMb}
+          note={ta('result.runsAgain')}
+          onLoadMore={controller.loadMore}
+          onDismiss={() => update((s) => ({ ...s, run: { ...s.run, partialDismissed: true } }))}
+          onStop={controller.stop}
+        />
+      )}
       <div className="min-h-0 flex-1">{body}</div>
     </div>
   )

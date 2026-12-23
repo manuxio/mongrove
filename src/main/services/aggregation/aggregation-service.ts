@@ -24,12 +24,14 @@ import type {
   StagePreviewRequest,
   StagePreviewResponse
 } from '@shared/types/aggregation'
+import type { NextGroupRequest } from '@shared/types/query'
 import { IpcRequestError, invalidRequest } from '../../ipc/errors'
 import type { ClientProvider } from '../connections/client-provider'
 import { buildExplainPlan } from '../query/explain-plan'
 import { summarizeExplain } from '../query/explain-summary'
 import { toQueryError } from '../query/mongo-errors'
 import { killCommentedOperations, newOperationComment } from '../query/kill-operations'
+import { OpenReads, PageReader, type PageGroup } from '../query/page-reader'
 import { capMaxTimeMS } from '../query/time-limit'
 
 export interface AggregationServiceOptions {
@@ -85,6 +87,10 @@ export function parseOptions(
 /** Read options that keep every BSON type (Int32/Double/Long wrappers, BSON regexes). */
 const PRESERVE_TYPES = { promoteValues: false, promoteLongs: false, bsonRegExp: true } as const
 
+function toResponse(group: PageGroup, firstIndex: number): AggregateResponse {
+  return { ...group, documents: toIpc(group.documents), firstIndex }
+}
+
 /** Parses the stages again (never trusts the renderer); throws a translated error. */
 function parseStages(stages: readonly PipelineStageText[]): Document[] {
   const result = parsePipeline(stages)
@@ -118,6 +124,7 @@ export function readPipeline(stages: readonly PipelineStageText[]): Document[] {
  */
 export class AggregationService {
   private readonly running = new Map<string, RunningOperation>()
+  private readonly reads = new OpenReads((id) => this.running.delete(id))
 
   constructor(
     private readonly provider: ClientProvider,
@@ -127,17 +134,24 @@ export class AggregationService {
   /** One page: the pipeline followed by `$skip` / `$limit` (one extra document for hasMore). */
   async aggregate(request: AggregateRequest): Promise<AggregateResponse> {
     const pipeline = readPipeline(request.stages)
-    const skip = request.page * request.pageSize
-    const paged = [
-      ...pipeline,
-      ...(skip > 0 ? [{ $skip: skip }] : []),
-      { $limit: request.pageSize + 1 }
-    ]
+    const offset = request.offset ?? 0
+    const skip = request.page * request.pageSize + offset
+    const limit = request.pageSize - offset
+    if (limit <= 0) {
+      return { documents: toIpc([]), firstIndex: skip, hasMore: false, durationMs: 0 }
+    }
+    const paged = [...pipeline, ...(skip > 0 ? [{ $skip: skip }] : []), { $limit: limit + 1 }]
     return this.run(request, async (collection, common) => {
+      if (request.maxBytes !== undefined) {
+        const cursor = collection.aggregate(paged, { ...common, ...PRESERVE_TYPES })
+        const reader = new PageReader(cursor, { limit, probe: true, maxBytes: request.maxBytes })
+        const group = await this.reads.start(request.operationId, request.connectionId, reader)
+        return toResponse(group, skip)
+      }
       const started = performance.now()
       const documents = await this.toArray(collection, paged, common)
-      const hasMore = documents.length > request.pageSize
-      if (hasMore) documents.length = request.pageSize
+      const hasMore = documents.length > limit
+      if (hasMore) documents.length = limit
       return {
         documents: toIpc(documents),
         firstIndex: skip,
@@ -145,6 +159,18 @@ export class AggregationService {
         durationMs: Math.round(performance.now() - started)
       }
     })
+  }
+
+  /** The next group of a page read with `maxBytes`. */
+  async aggregateNext({ operationId, connectionId }: NextGroupRequest): Promise<AggregateResponse> {
+    const operation = this.running.get(operationId)
+    try {
+      return toResponse(await this.reads.next(operationId, connectionId), 0)
+    } catch (error) {
+      throw toQueryError(error, operation?.controller.signal.aborted)
+    } finally {
+      if (!this.reads.has(operationId)) this.running.delete(operationId)
+    }
   }
 
   /** The first `limit` documents leaving the stages (input or output of a stage). */
@@ -241,6 +267,8 @@ export class AggregationService {
     const operation = this.running.get(operationId)
     if (!operation) return
     operation.controller.abort(new Error('Operation cancelled'))
+    await this.reads.close(operationId)
+    if (this.running.get(operationId) === operation) this.running.delete(operationId)
     await this.killServerOperations(operation)
   }
 
@@ -310,7 +338,9 @@ export class AggregationService {
     } catch (error) {
       throw toQueryError(error, controller.signal.aborted)
     } finally {
-      if (this.running.get(request.operationId) === entry) this.running.delete(request.operationId)
+      if (this.running.get(request.operationId) === entry && !this.reads.has(request.operationId)) {
+        this.running.delete(request.operationId)
+      }
     }
   }
 

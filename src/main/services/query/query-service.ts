@@ -10,6 +10,7 @@ import type {
   ExplainResponse,
   FindRequest,
   FindResponse,
+  NextGroupRequest,
   QueryOptions,
   QueryText
 } from '@shared/types/query'
@@ -19,6 +20,7 @@ import { buildExplainPlan } from './explain-plan'
 import { summarizeExplain } from './explain-summary'
 import { killCommentedOperations, newOperationComment } from './kill-operations'
 import { toQueryError } from './mongo-errors'
+import { OpenReads, PageReader, type PageGroup } from './page-reader'
 import { capMaxTimeMS } from './time-limit'
 
 export interface QueryServiceOptions {
@@ -69,6 +71,10 @@ function nonEmpty(doc: Document): Document | undefined {
   return Object.keys(doc).length > 0 ? doc : undefined
 }
 
+function toResponse(group: PageGroup, firstIndex: number): FindResponse {
+  return { ...group, documents: toIpc(group.documents), firstIndex }
+}
+
 export function parseQuery(query: QueryText): ParsedQuery {
   return {
     filter: parseField(query.filter, 'filter'),
@@ -84,6 +90,7 @@ export function parseQuery(query: QueryText): ParsedQuery {
  */
 export class QueryService {
   private readonly running = new Map<string, RunningOperation>()
+  private readonly reads = new OpenReads((id) => this.running.delete(id))
 
   constructor(
     private readonly provider: ClientProvider,
@@ -93,8 +100,9 @@ export class QueryService {
   async find(request: FindRequest): Promise<FindResponse> {
     const parsed = parseQuery(request.query)
     const window = effectiveWindow(request.query, request.page, request.pageSize)
-    const firstIndex = request.query.skip + request.page * request.pageSize
-    if (window === null) {
+    const offset = request.offset ?? 0
+    const firstIndex = request.query.skip + request.page * request.pageSize + offset
+    if (window === null || offset >= window.limit) {
       return { documents: toIpc([]), firstIndex, hasMore: false, durationMs: 0 }
     }
     // One extra document tells whether a next page exists (unless the user limit ends here).
@@ -106,16 +114,25 @@ export class QueryService {
         ...PRESERVE_TYPES,
         projection: parsed.projection,
         sort: parsed.sort,
-        skip: window.skip,
-        limit: window.limit + probe
+        skip: firstIndex,
+        limit: window.limit - offset + probe
       })
+      if (request.maxBytes !== undefined) {
+        const reader = new PageReader(cursor, {
+          limit: window.limit - offset,
+          probe: probe === 1,
+          maxBytes: request.maxBytes
+        })
+        const group = await this.reads.start(request.operationId, request.connectionId, reader)
+        return toResponse(group, firstIndex)
+      }
       try {
         const documents = await cursor.toArray()
-        const hasMore = documents.length > window.limit
-        if (hasMore) documents.length = window.limit
+        const hasMore = documents.length > window.limit - offset
+        if (hasMore) documents.length = window.limit - offset
         return {
           documents: toIpc(documents),
-          firstIndex: window.skip,
+          firstIndex,
           hasMore,
           durationMs: Math.round(performance.now() - started)
         }
@@ -123,6 +140,18 @@ export class QueryService {
         await cursor.close().catch(() => undefined)
       }
     })
+  }
+
+  /** The next group of a page read with `maxBytes`. */
+  async findNext({ operationId, connectionId }: NextGroupRequest): Promise<FindResponse> {
+    const operation = this.running.get(operationId)
+    try {
+      return toResponse(await this.reads.next(operationId, connectionId), 0)
+    } catch (error) {
+      throw toQueryError(error, operation?.controller.signal.aborted)
+    } finally {
+      if (!this.reads.has(operationId)) this.running.delete(operationId)
+    }
   }
 
   /** countDocuments honouring the user's skip/limit. */
@@ -177,6 +206,8 @@ export class QueryService {
     const operation = this.running.get(operationId)
     if (!operation) return
     operation.controller.abort(new Error('Operation cancelled'))
+    await this.reads.close(operationId)
+    if (this.running.get(operationId) === operation) this.running.delete(operationId)
     await this.killServerOperations(operation)
   }
 
@@ -226,7 +257,9 @@ export class QueryService {
     } catch (error) {
       throw toQueryError(error, controller.signal.aborted)
     } finally {
-      if (this.running.get(request.operationId) === entry) this.running.delete(request.operationId)
+      if (this.running.get(request.operationId) === entry && !this.reads.has(request.operationId)) {
+        this.running.delete(request.operationId)
+      }
     }
   }
 
