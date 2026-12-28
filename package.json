@@ -49,7 +49,7 @@
     "ejson-shell-parser": "^2.0.1",
     "i18next": "^27.2.12",
     "i18next-icu": "^2.7.1",
-    "intl-messageformat": "^12.2.1",
+    "intl-messageformat": "^13.0.0",
     "kerberos": "^7.1.0",
     "monaco-editor": "^0.58.0",
     "mongodb": "^7.10.0",
